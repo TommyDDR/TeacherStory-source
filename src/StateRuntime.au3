@@ -119,15 +119,6 @@ Func State_EnsureLinkedSource($iStudentId, $iEtatId, $bPreferSameTable = False)
     Return $iSourceId
 EndFunc
 
-Func State_CopyStudentIdentity($iTargetStudentId, $iSourceStudentId)
-    If $iTargetStudentId < 0 Or $iTargetStudentId >= UBound($g_aStudents) Or $iSourceStudentId < 0 Or $iSourceStudentId >= UBound($g_aStudents) Then
-        Return
-    EndIf
-
-    $g_aStudents[$iTargetStudentId][$STUDENT_CHARACTER_ID] = $g_aStudents[$iSourceStudentId][$STUDENT_CHARACTER_ID]
-    Student_InvalidateStatusVisuals($iTargetStudentId)
-EndFunc
-
 Func State_RefreshStudentEntity(ByRef $tEntity)
     Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
@@ -137,28 +128,6 @@ Func State_RefreshStudentEntity(ByRef $tEntity)
     $tEntity[$STATE_ENTITY_LIFE] = $g_aStudents[$iStudentId][$STUDENT_HP]
     $tEntity[$STATE_ENTITY_BOREDOM] = $g_aStudents[$iStudentId][$STUDENT_BOREDOM]
     $tEntity[$STATE_ENTITY_GRADE] = $g_aStudents[$iStudentId][$STUDENT_GRADE]
-EndFunc
-
-Func State_ProcessSourceSimpleStates(ByRef $tEntity, $iEtatId, $iSourceStudentId, $sTiming, ByRef $tContext)
-    If $iSourceStudentId < 0 Or $iSourceStudentId >= UBound($g_aStudents) Then
-        Return
-    EndIf
-
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iSourceStudentId Then
-            ContinueLoop
-        EndIf
-
-        Local $iSourceEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
-        If $iSourceEtatId = $iEtatId Then
-            ContinueLoop
-        EndIf
-        If State_GetDefinitionLogicMode($iSourceEtatId) <> $STATE_LOGIC_SIMPLE Then
-            ContinueLoop
-        EndIf
-
-        State_ApplySimpleState($tEntity, $iSourceEtatId, $sTiming, $tContext)
-    Next
 EndFunc
 
 Func State_EnsureRuntimeFlagsSized()

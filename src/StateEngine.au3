@@ -60,6 +60,9 @@ Global Const $STATE_ENTITY_KIND_TEACHER = "teacher"
 Global Const $STATE_LOGIC_SIMPLE = "simple"
 Global Const $STATE_LOGIC_SCRIPTED = "scripted"
 Global Const $STATE_DURATION_INFINITE = -1
+; Mort de rire, et le caractere qui ne le recoit jamais (« Très sérieux »).
+Global Const $STATE_ETAT_ID_LAUGHING = 1
+Global Const $STATE_CHARACTER_VERY_SERIOUS = 41
 
 ; Feedback d'application d'un etat sur un eleve (US #759, fidele a l'original
 ; depuis l'issue #1137) : le retour de jeu L_AddState (GameFeedback.au3), a
@@ -376,6 +379,12 @@ Func State_GetDefaultDuration($iEtatId)
 EndFunc
 
 Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOverride = -2, $iStacks = 1, $sFlags = "")
+    ; Le Très sérieux ne rit jamais : Mort de rire ne lui est pas pose (St,
+    ; methode 4869 ; issue #1214), d'ou que vienne l'etat.
+    If Int($iEtatId) = $STATE_ETAT_ID_LAUGHING And $iStudentId >= 0 And $iStudentId < UBound($g_aStudents) Then
+        If Int($g_aStudents[$iStudentId][$STUDENT_CHARACTER_ID]) = $STATE_CHARACTER_VERY_SERIOUS Then Return
+    EndIf
+
     ; Les trois etats de la bombe (US #868) ne cohabitent jamais : poser l'un
     ; retire les deux autres, que ce soit le chapelet qui descende d'un cran
     ; (State_AdvanceBombChain) ou une bombe relancee sur un eleve deja mine, qui
@@ -796,6 +805,51 @@ Func State_GetNeighborStudentIndices($iStudentId)
     Next
 
     Return $aNeighbors
+EndFunc
+
+; Les autres eleves a $iDist au plus de $iStudentId, en rangs et colonnes
+; ORDINAUX (Solver, methode 4739) : une allee ou une rangee vide ne compte pas.
+; L'eleve lui-meme n'y est jamais. Comme ci-dessus, l'activite n'est PAS filtree :
+; c'est a l'appelant de le faire. Un eleve sans place (retardataire) n'y est pas.
+Func State_GetStudentsWithinDistance($iStudentId, $iDist)
+    Local $aStudents[0]
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return $aStudents
+    EndIf
+
+    Local $iRank = 0, $iCol = 0
+    If Not State_GetStudentOrdinalPlace($iStudentId, $iRank, $iCol) Then
+        Return $aStudents
+    EndIf
+
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iStudentId Then
+            ContinueLoop
+        EndIf
+        Local $iOtherRank = 0, $iOtherCol = 0
+        If Not State_GetStudentOrdinalPlace($i, $iOtherRank, $iOtherCol) Then
+            ContinueLoop
+        EndIf
+        If Not Neighborhood_IsWithinOrdinalDistance($iRank, $iCol, $iOtherRank, $iOtherCol, $iDist) Then
+            ContinueLoop
+        EndIf
+        ReDim $aStudents[UBound($aStudents) + 1]
+        $aStudents[UBound($aStudents) - 1] = $i
+    Next
+    Return $aStudents
+EndFunc
+
+; Rang et colonne ordinaux de la place de l'eleve. False s'il n'est sur aucune
+; table.
+Func State_GetStudentOrdinalPlace($iStudentId, ByRef $iRank, ByRef $iCol)
+    Local $iRow = Int($g_aStudents[$iStudentId][$STUDENT_ROW])
+    Local $iColumn = Int($g_aStudents[$iStudentId][$STUDENT_COL])
+    If Not State_CellHasTable($iRow, $iColumn) Then
+        Return False
+    EndIf
+    $iRank = Neighborhood_OrdinalRow($iRow, $CLASSROOM_LAYOUT_ROWS, $CLASSROOM_LAYOUT_COLS, "State_CellHasTable")
+    $iCol = Neighborhood_OrdinalCol($iColumn, $CLASSROOM_LAYOUT_ROWS, $CLASSROOM_LAYOUT_COLS, "State_CellHasTable")
+    Return ($iRank >= 0 And $iCol >= 0)
 EndFunc
 
 Func State_ConditionMatches(ByRef $tEffect, ByRef $tContext)

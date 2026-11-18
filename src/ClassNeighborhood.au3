@@ -127,6 +127,47 @@ Func Neighborhood_BuildNeighborCells($iRow, $iCol, $iRowCount, $iColCount, $sHas
     Next
 EndFunc
 
+; Rang ORDINAL de la rangee $iRow : combien de rangees de tables la precedent
+; (0 = la premiere). C'est ainsi que l'original compte les distances (Solver,
+; `lines`, et St methode 4851) : les allees et les rangees vides ne comptent pas.
+; -1 si la rangee ne porte aucune table.
+Func Neighborhood_OrdinalRow($iRow, $iRowCount, $iColCount, $sHasTableFunc)
+    If Not Neighborhood_RowHasTable($iRow, $iColCount, $sHasTableFunc) Then
+        Return -1
+    EndIf
+    Local $iOrdinal = 0
+    For $iScan = 0 To $iRow - 1
+        If Neighborhood_RowHasTable($iScan, $iColCount, $sHasTableFunc) Then
+            $iOrdinal += 1
+        EndIf
+    Next
+    Return $iOrdinal
+EndFunc
+
+; Idem pour la colonne : les allees s'enjambent.
+Func Neighborhood_OrdinalCol($iCol, $iRowCount, $iColCount, $sHasTableFunc)
+    If Not Neighborhood_ColHasTable($iCol, $iRowCount, $sHasTableFunc) Then
+        Return -1
+    EndIf
+    Local $iOrdinal = 0
+    For $iScan = 0 To $iCol - 1
+        If Neighborhood_ColHasTable($iScan, $iRowCount, $sHasTableFunc) Then
+            $iOrdinal += 1
+        EndIf
+    Next
+    Return $iOrdinal
+EndFunc
+
+; Deux places a $iDist au plus, en rangs et colonnes ordinaux, diagonales
+; comprises (Solver, methode 4757). A distance 1, ce sont les 8 tables autour de
+; Neighborhood_BuildNeighborCells.
+Func Neighborhood_IsWithinOrdinalDistance($iRankA, $iColA, $iRankB, $iColB, $iDist)
+    If $iRankA < 0 Or $iColA < 0 Or $iRankB < 0 Or $iColB < 0 Then
+        Return False
+    EndIf
+    Return (Abs($iRankA - $iRankB) <= $iDist) And (Abs($iColA - $iColB) <= $iDist)
+EndFunc
+
 ; La cellule ($iRow, $iCol) est-elle dans la liste rendue ci-dessus ?
 Func Neighborhood_CellsContain(ByRef $aCells, $iRow, $iCol)
     For $i = 0 To UBound($aCells) - 1

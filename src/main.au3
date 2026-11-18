@@ -638,16 +638,6 @@ Global Const $CLASS_OBJECT_FLIGHT_FRAME_MS = 120    ; cadence d'animation en vol
 ; tombent vers le milieu haut de cette boite).
 Global Const $CLASS_OBJECT_THROW_OFFSET_X = 7       ; px monde
 Global Const $CLASS_OBJECT_THROW_OFFSET_Y = 3       ; px monde
-; Point d'arrivee : centre de l'objet relatif au centre du composite de l'eleve
-; vise. Un jeu d'offsets par cote : indice 0 = couloir a GAUCHE de l'eleve
-; (cote -1), indice 1 = couloir a DROITE (cote +1).
-Global $g_aClassObjectLandOffsetX[2] = [-16, 12]
-Global $g_aClassObjectLandOffsetY[2] = [10, 24]
-; Profondeur de l'objet au sol, relative a l'ancre de la place visee (la table
-; de cette place est triee a ancre + 29). Meme indexation par cote que les
-; offsets ci-dessus : a GAUCHE l'objet passe DERRIERE la table de l'eleve, a
-; DROITE il passe devant.
-Global $g_aClassObjectDepthOffset[2] = [28, 30]
 ; Teinte du sprite : la feuille est peinte en $CLASS_OBJECT_TINT_SOURCE_RGB
 ; (bordure noire + fond transparent), remplace au tirage de l'objet par une
 ; couleur de cette palette (une feuille teintee par couleur, mise en cache).

@@ -4,23 +4,23 @@
 ; « Passe un truc » : objet lance en classe (US #745)
 ; ----------------------------------------------------------------------------
 ; Attaque d'eleve 56 (logic_key "attack_pass_object") : le lanceur dit « Oops! »
-; et envoie un objet en parabole vers un eleve tire au hasard PARMI CEUX QUI
-; BORDENT UN COULOIR (un eleve entoure de deux tables collees ne peut pas etre
-; choisi). L'objet atterrit dans le couloir, colle a la table de sa cible, y
-; reste fige sur la derniere frame de son animation et emet des particules.
+; et envoie un objet en parabole vers sa cible, tiree au choix de l'attaque (une
+; fois sur trois un eleve actif quelconque, sinon le plus proche ; issue #1214).
+; L'objet atterrit sur la premiere case libre autour de la cible (L_LaunchItem de
+; l'original), y reste fige sur la derniere frame de son animation et emet des
+; particules. L'objet de collection est tire AU LANCER (St, methode 4855).
 ;
 ; Un seul objet est lance par cours : une fois le lancer joue, aucune autre
 ; attaque « Passe un truc » ne spawn quoi que ce soit, que l'objet ait ete
 ; ramasse ou non.
 ;
 ; Au tour de James, deux issues :
-;   - le joueur CLIQUE l'objet : cela consomme son action du tour. Un objet de
-;     collection est tire (rarete ponderee, cf. CollectionItems_RollRewardItemId),
-;     James marche jusqu'a l'objet, joue RAMASSE puis POCKET, annonce l'objet et
-;     le deblocage est persiste.
+;   - le joueur CLIQUE l'objet : cela consomme son action du tour. James marche
+;     jusqu'a l'objet, joue RAMASSE puis POCKET, annonce l'objet et le deblocage
+;     est persiste.
 ;   - le joueur joue AUTRE CHOSE : a l'avancee du tour, si l'eleve vise est
-;     toujours disponible et a sa place, il ramasse l'objet (il disparait, les
-;     particules cessent). Sinon l'objet reste au sol jusqu'a la fin du cours.
+;     actif, il va ramasser l'objet ou qu'il soit, meme s'il a change de place
+;     (Solver, methode 4792). Sinon l'objet attend le tour suivant.
 ;
 ; Z-order : au sol, l'objet entre dans le tri de profondeur de la classe comme
 ; un acteur (indice -6, cf. Render_DrawDepthSortedClassroom). En vol il est
@@ -29,9 +29,20 @@
 
 ;--- Etats -------------------------------------------------------------------
 
-; Etats (table `etats`) qui empechent l'eleve vise de ramasser l'objet.
-; Le KO est declare dans main.au3 ($STUDENT_ETAT_ID_KO) : il sert aussi au rendu.
-Global Const $CLASS_OBJECT_STATE_ID_ASLEEP = 0   ; Endormi
+; Evenement saisonnier en cours : le jeu n'en a pas (objets « xmas » exclus du
+; tirage).
+Global Const $CLASS_OBJECT_CURRENT_EVENT = ""
+; Profondeur de l'objet au sol, relative aux pieds de sa case.
+Global Const $CLASS_OBJECT_DEPTH_FEET_OFFSET = 3
+; Point de l'objet dans sa case (xr, yr de iso.DroppedObject).
+Global Const $CLASS_OBJECT_IN_CASE_XR = 0.8
+Global Const $CLASS_OBJECT_IN_CASE_YR = 0.3
+; Centre des pixels de l'objet : 2 px au-dessus des pieds du point (tuile
+; « droppedObject » de l'original), et sa place dans une frame de la feuille
+; (pixels opaques des colonnes 0 a 6, lignes 1 a 5).
+Global Const $CLASS_OBJECT_CENTER_ABOVE_FEET = 2
+Global Const $CLASS_OBJECT_CENTER_IN_FRAME_X = 3
+Global Const $CLASS_OBJECT_CENTER_IN_FRAME_Y = 3
 
 Global Enum _
         $CLASS_OBJECT_STATE_NONE = 0, _
@@ -52,15 +63,13 @@ Global $g_iClassObjectColorIndex = 0
 Global $g_iClassObjectExprThrower = -1
 Global $g_iClassObjectExprTarget = -1
 
-; Eleve vise par le lancer (celui qui peut le ramasser en fin de tour) et la
-; place qu'il occupait alors : s'il a bouge entre-temps, il ne ramasse rien.
+; Eleve vise par le lancer : celui qui peut le ramasser en fin de tour.
 Global $g_iClassObjectTargetStudent = -1
-Global $g_iClassObjectTargetRow = -1
-Global $g_iClassObjectTargetCol = -1
-; Colonne ou l'objet a atterri (place de James pour le ramassage). Elle est
-; libre dans la rangee de la cible, mais pas forcement sur toute la hauteur de
-; la salle : ce n'est donc pas une allee praticable de bout en bout.
-Global $g_iClassObjectObjectCol = -1
+; Case de la grille de navigation ou git l'objet (-1 : aucun objet).
+Global $g_iClassObjectCellX = -1
+Global $g_iClassObjectCellY = -1
+; Objet de collection passe, tire au lancer (-1 : aucun).
+Global $g_iClassObjectItemId = -1
 
 ; Vol : depart / arrivee en coordonnees MONDE (coin haut-gauche du sprite).
 Global $g_iClassObjectStartX = 0
@@ -99,9 +108,9 @@ Global $g_hClassObjectHoverGlow = 0
 Func ClassroomObject_Reset()
     $g_iClassObjectState = $CLASS_OBJECT_STATE_NONE
     $g_iClassObjectTargetStudent = -1
-    $g_iClassObjectTargetRow = -1
-    $g_iClassObjectTargetCol = -1
-    $g_iClassObjectObjectCol = -1
+    $g_iClassObjectCellX = -1
+    $g_iClassObjectCellY = -1
+    $g_iClassObjectItemId = -1
     $g_fClassObjectFlightMs = 0
     $g_iClassObjectFrame = 0
     $g_fClassObjectFrameMs = 0
@@ -141,36 +150,30 @@ Func ClassroomObject_IsAttackUsedThisCourse()
 EndFunc
 
 ; Point d'entree de l'attaque « Passe un truc ». L'action est consommee pour le
-; cours des qu'elle est tiree, meme si le lancer ne peut pas etre mis en scene
-; (aucune cible bordant un couloir, objet deja au sol) : elle ne sera pas
-; retentee. Retourne False dans ce cas.
-Func ClassroomObject_TryThrow($iAttacker)
+; cours des qu'elle est jouee, meme si le lancer ne peut pas etre mis en scene
+; (pas de cible, objet deja au sol, catalogue vide) : elle ne sera pas retentee.
+; Retourne False dans ce cas.
+Func ClassroomObject_TryThrow($iAttacker, $iTarget)
     If Not Scene_IsSchool() Then Return False
 
     $g_bClassObjectAttackUsedThisCourse = True
     If ClassroomObject_IsActive() Then Return False
     If $iAttacker < 0 Or $iAttacker >= UBound($g_aStudents) Then Return False
+    If $iTarget < 0 Or $iTarget >= UBound($g_aStudents) Then Return False
 
-    Local $iTarget = ClassroomObject_PickTargetStudent($iAttacker)
-    If $iTarget < 0 Then Return False
+    Local $iItemId = ClassroomObject_RollPassedItemId()
+    If $iItemId < 0 Then Return False
 
-    Local $iTargetRow = Int($g_aStudents[$iTarget][$STUDENT_ROW])
-    Local $iTargetCol = Int($g_aStudents[$iTarget][$STUDENT_COL])
-    Local $iSide = ClassroomObject_GetFreeAisleSide($iTarget)
-    Local $iLandX = 0
-    Local $iLandY = 0
-    Local $iLandDepthY = 0
-    If Not ClassroomObject_ResolveLandingSpot($iTargetRow, $iTargetCol, $iSide, $iLandX, $iLandY, $iLandDepthY) Then Return False
+    Local $iCellX = 0, $iCellY = 0
+    ClassroomObject_FindDropCell($iTarget, $iCellX, $iCellY)
 
     $g_iClassObjectTargetStudent = $iTarget
-    $g_iClassObjectTargetRow = $iTargetRow
-    $g_iClassObjectTargetCol = $iTargetCol
-    $g_iClassObjectObjectCol = $iTargetCol + $iSide
+    $g_iClassObjectCellX = $iCellX
+    $g_iClassObjectCellY = $iCellY
+    $g_iClassObjectItemId = $iItemId
+    ClassroomObject_RefreshWorldPosition(True)
     $g_iClassObjectStartX = Int($g_aStudents[$iAttacker][$STUDENT_WORLD_X]) + $CLASS_OBJECT_THROW_OFFSET_X
     $g_iClassObjectStartY = Int($g_aStudents[$iAttacker][$STUDENT_WORLD_Y]) + $CLASS_OBJECT_THROW_OFFSET_Y
-    $g_iClassObjectEndX = $iLandX
-    $g_iClassObjectEndY = $iLandY
-    $g_iClassObjectDepthY = $iLandDepthY
     $g_iClassObjectWorldX = $g_iClassObjectStartX
     $g_iClassObjectWorldY = $g_iClassObjectStartY
     $g_fClassObjectFlightMs = 0
@@ -188,76 +191,35 @@ Func ClassroomObject_TryThrow($iAttacker)
     Return True
 EndFunc
 
-; Eleve eligible : actif, assis, different du lanceur, et sa place borde un
-; couloir (au moins un des deux cotes de la table est libre).
-Func ClassroomObject_IsEligibleTarget($iStudent, $iAttacker)
-    If $iStudent = $iAttacker Then Return False
-    If Not State_IsStudentActive($iStudent) Then Return False
-    If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then Return False
-    Return (ClassroomObject_GetFreeAisleSide($iStudent) <> 0)
-EndFunc
-
-; Sans cible possible, l'attaque « Passe un truc » ne se joue pas du tout : elle
-; est retiree du pool du lanceur (cf. StudentAttacks_GetEligibleAttackIndexes)
-; au lieu d'etre tiree pour rien, ce qui la consommerait pour le cours.
-Func ClassroomObject_HasEligibleTarget($iAttacker)
-    For $i = 0 To UBound($g_aStudents) - 1
-        If ClassroomObject_IsEligibleTarget($i, $iAttacker) Then Return True
+; L'objet passe (St, methode 4855) : rarete 0 a 3 seulement, chacun au poids de
+; sa rarete, triple pour un objet de l'evenement en cours, exclu hors de son
+; evenement. Les doublons sont possibles. -1 si le catalogue ne fournit rien.
+Func ClassroomObject_RollPassedItemId()
+    Local $iCount = UBound($g_aCollectionItemDefs)
+    If $iCount = 0 Then Return -1
+    Local $aWeights[$iCount]
+    For $i = 0 To $iCount - 1
+        $aWeights[$i] = StudentAttackRules_ObjectWeight($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY], _
+                $g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_EVENT], $CLASS_OBJECT_CURRENT_EVENT)
     Next
-    Return False
+    Local $iDrawn = StudentTurnRules_DrawWeighted($aWeights)
+    If $iDrawn < 0 Then Return -1
+    Return Int($g_aCollectionItemDefs[$iDrawn][$COLLECTION_ITEM_DEF_ID])
 EndFunc
 
-Func ClassroomObject_PickTargetStudent($iAttacker)
-    Local $aPool[0]
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not ClassroomObject_IsEligibleTarget($i, $iAttacker) Then ContinueLoop
-        ReDim $aPool[UBound($aPool) + 1]
-        $aPool[UBound($aPool) - 1] = $i
+; Case ou tombe l'objet : la premiere case libre autour de la place de la cible,
+; dans l'ordre de l'original (L_LaunchItem), et sa propre case en dernier
+; recours.
+Func ClassroomObject_FindDropCell($iTarget, ByRef $iCellX, ByRef $iCellY)
+    NavClass_EnsureGrid()
+    Local $iSeatX = 0, $iSeatY = 0
+    NavGrid_SeatCell(Int($g_aStudents[$iTarget][$STUDENT_ROW]), Int($g_aStudents[$iTarget][$STUDENT_COL]), $iSeatX, $iSeatY)
+    For $i = 0 To $SAR_DROP_SPOT_COUNT - 1
+        $iCellX = $iSeatX + $g_aSarDropSpots[$i][0]
+        $iCellY = $iSeatY + $g_aSarDropSpots[$i][1]
+        If $i = $SAR_DROP_SPOT_COUNT - 1 Then Return
+        If Not NavGrid_IsBlocked($iCellX, $iCellY, $NAV_ACTOR_TEACHER) Then Return
     Next
-    If UBound($aPool) = 0 Then Return -1
-    Return $aPool[Random(0, UBound($aPool) - 1, 1)]
-EndFunc
-
-; Cote libre autour de la table d'un eleve : -1 (couloir a gauche), +1 (couloir
-; a droite), 0 (aucun couloir -> eleve ineligible). Quand les deux cotes sont
-; libres, c'est celui de droite qui est retenu.
-;
-; La colonne voisine doit etre DANS la grille : Scene_FindTableIndex renvoie -1
-; aussi bien pour « pas de table » que pour « hors bornes ». Sans ce test, un
-; eleve colle a un mur (colonne 0 ou $CLASSROOM_LAYOUT_COLS - 1) avec une table
-; de l'autre cote se voyait attribuer un couloir hors salle : l'objet atterrit
-; sur une colonne inexistante, James ne peut pas y aller et la sauvegarde perd
-; l'objet (issue #768).
-Func ClassroomObject_GetFreeAisleSide($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return 0
-
-    Local $iRow = Int($g_aStudents[$iStudent][$STUDENT_ROW])
-    Local $iCol = Int($g_aStudents[$iStudent][$STUDENT_COL])
-    If $iCol + 1 < $CLASSROOM_LAYOUT_COLS And Scene_FindTableIndex($iRow, $iCol + 1) < 0 Then Return 1
-    If $iCol - 1 >= 0 And Scene_FindTableIndex($iRow, $iCol - 1) < 0 Then Return -1
-    Return 0
-EndFunc
-
-; Position d'atterrissage (coin haut-gauche du sprite, coords monde) : le centre
-; de l'objet se pose dans le couloir, decale du centre du composite de l'eleve
-; assis a cette place par le jeu d'offsets du cote concerne
-; ($g_aClassObjectLandOffsetX/_Y). Calculee depuis l'ancre de la PLACE (pas depuis la position de
-; l'eleve) : l'objet reste ou il est tombe meme si son occupant bouge, et la
-; position se recalcule a l'identique au chargement d'une sauvegarde.
-Func ClassroomObject_ResolveLandingSpot($iRow, $iCol, $iSide, ByRef $iWorldX, ByRef $iWorldY, ByRef $iDepthY)
-    If $iSide = 0 Then Return False
-
-    Local $iSeatX = 0
-    Local $iSeatY = 0
-    If Not Scene_GetSeatAnchor($iRow, $iCol, $iSeatX, $iSeatY) Then Return False
-
-    Local $iSideIndex = (($iSide > 0) ? 1 : 0)
-    Local $iCenterX = Int($iSeatX) + $STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2)
-    Local $iCenterY = Int($iSeatY) + $STUDENT_COMPOSITE_TOP + Int($STUDENT_COMPOSITE_HEIGHT / 2)
-    $iWorldX = $iCenterX + $g_aClassObjectLandOffsetX[$iSideIndex] - Int($CLASS_OBJECT_FRAME_WIDTH / 2)
-    $iWorldY = $iCenterY + $g_aClassObjectLandOffsetY[$iSideIndex] - Int($CLASS_OBJECT_FRAME_HEIGHT / 2)
-    $iDepthY = Int($iSeatY) + $g_aClassObjectDepthOffset[$iSideIndex]
-    Return True
 EndFunc
 
 ;--- Mise a jour -------------------------------------------------------------
@@ -364,9 +326,10 @@ Func ClassroomObject_UpdateGroundParticles()
     Particles_SpawnClassObjectGlow($iX, $g_iClassObjectWorldY + $CLASS_OBJECT_FRAME_HEIGHT - 4)
 EndFunc
 
-; Avancee d'un tour : si l'eleve vise est toujours disponible et a sa place, il
-; ramasse l'objet (il disparait, les particules cessent). Sinon l'objet reste au
-; sol. Sans effet quand James est deja en train de le ramasser.
+; Avancee d'un tour : si l'eleve vise est actif, il va ramasser l'objet ou qu'il
+; soit -- meme s'il a change de place entre-temps (Solver, methode 4792). Sinon
+; l'objet reste au sol jusqu'au tour suivant. Sans effet quand James est deja en
+; train de le ramasser.
 Func ClassroomObject_OnTurnAdvance($iTurnCount)
     If $iTurnCount <= 0 Then Return
     If Not ClassroomObject_IsOnGround() Then Return
@@ -374,16 +337,9 @@ Func ClassroomObject_OnTurnAdvance($iTurnCount)
 
     Local $iStudent = $g_iClassObjectTargetStudent
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
-    If Not State_IsStudentActive($iStudent) Then Return
+    ; Endormi, KO, Tétanisé, invisible : il ne se baisse pas pour ramasser.
+    If Not StudentAttacks_IsActive($iStudent, True) Then Return
     If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then Return
-    ; Assomme ou endormi : il ne se baisse pas pour ramasser.
-    If StudentAttacks_StudentHasEtat($iStudent, $STUDENT_ETAT_ID_KO) Then Return
-    If StudentAttacks_StudentHasEtat($iStudent, $CLASS_OBJECT_STATE_ID_ASLEEP) Then Return
-
-    ; L'eleve doit toujours occuper la place visee : un deplacement (echange,
-    ; tornade...) l'eloigne de l'objet, qui reste alors au sol.
-    If Int($g_aStudents[$iStudent][$STUDENT_ROW]) <> $g_iClassObjectTargetRow Then Return
-    If Int($g_aStudents[$iStudent][$STUDENT_COL]) <> $g_iClassObjectTargetCol Then Return
 
     ; L_GrabItem de l'original (issue #1138) : il baisse les yeux, « Hop ! », et
     ; l'objet disparait (SceneScore_CbGrabObject). D'ici la, ni James ni un
@@ -393,32 +349,21 @@ Func ClassroomObject_OnTurnAdvance($iTurnCount)
 EndFunc
 
 ;--- Persistance -------------------------------------------------------------
-; Champs : action deja jouee ce cours | objet au sol (0/1) | rangee | colonne |
-; cote du couloir (-1 gauche, +1 droite) | eleve vise | index de couleur |
-; objet confisque ce cours (-1 = aucun) | points rapportes.
-; La POSITION MONDE n'est pas stockee : seule la place visee l'est, et la
-; position est recalculee au chargement (la disposition de la salle donne
-; l'ancre de la place). Un objet EN VOL est sauvegarde comme deja pose sur sa
-; place d'arrivee : la parabole n'a pas de sens a la reprise.
+; Champs : action deja jouee ce cours | objet au sol (0/1) | case X | case Y |
+; objet de collection passe | eleve vise | index de couleur | objet confisque ce
+; cours (-1 = aucun) | points rapportes.
+; La POSITION MONDE n'est pas stockee : seule la case l'est, et la position est
+; recalculee au chargement. Un objet EN VOL est sauvegarde comme deja pose sur sa
+; case d'arrivee : la parabole n'a pas de sens a la reprise.
 ; L'objet confisque voyage ici (et non dans une colonne dediee) : c'est un etat
 ; du cours en cours, au meme titre que l'action deja jouee (US #781).
 
 Func ClassroomObject_Serialize()
-    ; Cote du couloir = signe de l'ecart entre la colonne de l'objet et celle de
-    ; la place visee. Un ecart nul n'est pas relisable (le chargement rejette
-    ; side = 0) : l'objet est alors ecrit comme ABSENT plutot que pose sur un
-    ; cote invalide, qui disparaissait en silence au rechargement (issue #768).
-    Local $iSide = 0
-    If $g_iClassObjectObjectCol > $g_iClassObjectTargetCol Then
-        $iSide = 1
-    ElseIf $g_iClassObjectObjectCol < $g_iClassObjectTargetCol Then
-        $iSide = -1
-    EndIf
-    Local $bOnGround = ((ClassroomObject_IsActive() And $iSide <> 0) ? 1 : 0)
+    Local $bOnGround = ((ClassroomObject_IsActive() And $g_iClassObjectItemId >= 0) ? 1 : 0)
 
     Return Int($g_bClassObjectAttackUsedThisCourse <> 0) & "|" & $bOnGround & "|" & _
-            Int($g_iClassObjectTargetRow) & "|" & Int($g_iClassObjectTargetCol) & "|" & _
-            Int($iSide) & "|" & Int($g_iClassObjectTargetStudent) & "|" & _
+            Int($g_iClassObjectCellX) & "|" & Int($g_iClassObjectCellY) & "|" & _
+            Int($g_iClassObjectItemId) & "|" & Int($g_iClassObjectTargetStudent) & "|" & _
             Int($g_iClassObjectColorIndex) & "|" & _
             Int($g_iMissionEndConfiscatedItemId) & "|" & Int($g_iMissionEndConfiscatedPoints)
 EndFunc
@@ -435,15 +380,11 @@ Func ClassroomObject_Deserialize($sData)
     ; relancement, y compris quand plus rien ne traine au sol (US #781).
     MissionEnd_SetConfiscatedItem(Int($aFields[7]), Int($aFields[8]))
     If Int($aFields[1]) = 0 Then Return True
+    If Int($aFields[4]) < 0 Then Return False
 
-    Local $iRow = Int($aFields[2])
-    Local $iCol = Int($aFields[3])
-    Local $iSide = Int($aFields[4])
-    If $iSide = 0 Then Return False
-
-    $g_iClassObjectTargetRow = $iRow
-    $g_iClassObjectTargetCol = $iCol
-    $g_iClassObjectObjectCol = $iCol + $iSide
+    $g_iClassObjectCellX = Int($aFields[2])
+    $g_iClassObjectCellY = Int($aFields[3])
+    $g_iClassObjectItemId = Int($aFields[4])
     $g_iClassObjectTargetStudent = Int($aFields[5])
     $g_iClassObjectColorIndex = Int($aFields[6])
     ; Au sol : derniere frame figee, comme apres un atterrissage.
@@ -452,31 +393,36 @@ Func ClassroomObject_Deserialize($sData)
     Return True
 EndFunc
 
-; Recalcule la position monde depuis la place stockee : appele a chaque
-; recalcul des places (Scene_RefreshStudentSeatWorldPositions), notamment quand
-; le chargement d'une sauvegarde bascule enfin sur la salle du cours (l'etat du
-; prof est lu bien avant, alors que la salle active vaut encore 0).
-; Retourne False quand la place n'existe pas dans la salle courante.
-Func ClassroomObject_RefreshWorldPosition()
-    If Not ClassroomObject_IsOnGround() Then Return True
+; Recalcule la position monde depuis la case stockee : appele a chaque recalcul
+; des places (Scene_RefreshStudentSeatWorldPositions) et au lancer ($bForce : la
+; position d'arrivee du vol). Comme l'original (iso.DroppedObject) : l'objet se
+; pose en (0.8, 0.3) dans sa case, et son dessin est centre 2 px au-dessus des
+; pieds de ce point (tuile 16 x 16 centree en x, posee 15 px sous le point iso,
+; pieds a 24 px, pixels de l'objet centres sur la ligne 7). Il se trie en
+; profondeur sur ce meme point.
+Func ClassroomObject_RefreshWorldPosition($bForce = False)
+    If Not $bForce And Not ClassroomObject_IsOnGround() Then Return True
+    If $g_iClassObjectCellX < 0 And $g_iClassObjectCellY < 0 Then Return False
 
-    Local $iSide = $g_iClassObjectObjectCol - $g_iClassObjectTargetCol
-    Local $iWorldX = 0
-    Local $iWorldY = 0
-    Local $iDepthY = 0
-    If Not ClassroomObject_ResolveLandingSpot($g_iClassObjectTargetRow, $g_iClassObjectTargetCol, $iSide, $iWorldX, $iWorldY, $iDepthY) Then Return False
+    NavClass_EnsureGrid()
+    Local $fFeetX = 0, $fFeetY = 0
+    NavClass_CaseToFeet($g_iClassObjectCellX - 0.5 + $CLASS_OBJECT_IN_CASE_XR, _
+            $g_iClassObjectCellY - 0.5 + $CLASS_OBJECT_IN_CASE_YR, $fFeetX, $fFeetY)
+    Local $iWorldX = Round($fFeetX) - $CLASS_OBJECT_CENTER_IN_FRAME_X
+    Local $iWorldY = Round($fFeetY) - $CLASS_OBJECT_CENTER_ABOVE_FEET - $CLASS_OBJECT_CENTER_IN_FRAME_Y
 
-    $g_iClassObjectWorldX = $iWorldX
-    $g_iClassObjectWorldY = $iWorldY
     $g_iClassObjectEndX = $iWorldX
     $g_iClassObjectEndY = $iWorldY
-    $g_iClassObjectDepthY = $iDepthY
+    $g_iClassObjectDepthY = Round($fFeetY) + $CLASS_OBJECT_DEPTH_FEET_OFFSET
+    If Not $bForce Then
+        $g_iClassObjectWorldX = $iWorldX
+        $g_iClassObjectWorldY = $iWorldY
+    EndIf
     Return True
 EndFunc
 
-; Fin de chargement d'une sauvegarde : la salle active est definitive. Place
-; introuvable (salle differente, table retiree) : l'objet est perdu, l'action
-; reste consommee pour le cours.
+; Fin de chargement d'une sauvegarde : la salle active est definitive. Case
+; introuvable : l'objet est perdu, l'action reste consommee pour le cours.
 Func ClassroomObject_FinalizeLoadedState()
     If Not ClassroomObject_RefreshWorldPosition() Then ClassroomObject_Reset()
 EndFunc
@@ -524,7 +470,8 @@ EndFunc
 ;--- Ramassage par James -----------------------------------------------------
 
 Func ClassroomObject_StartPickup()
-    $g_iClassObjectPickupItemId = CollectionItems_RollRewardItemId()
+    ; L'objet a ete tire au lancer (St, methode 4855, issue #1214).
+    $g_iClassObjectPickupItemId = $g_iClassObjectItemId
     $g_bClassObjectPickupActive = True
     $g_bClassObjectHovered = False
     Hud_ClearSelection()
@@ -564,36 +511,33 @@ Func ClassroomObject_BuildPickupCutscene()
 EndFunc
 
 ; Resolveur du moteur de cinematique : le point d'arret de James sur la case de
-; l'objet, en coordonnees PIEDS. L'objet git sur la case du siege libre de sa
-; colonne, dans la rangee de sa cible (une case sans table).
+; l'objet, en coordonnees PIEDS.
 Func ClassroomObject_ResolveWalkPath($iArg1 = 0, $iArg2 = 0)
+    #forceref $iArg1, $iArg2
     Local $aEmpty[0][2]
-    If $g_iClassObjectTargetRow < 0 Or $g_iClassObjectObjectCol < 0 Then Return $aEmpty
+    If $g_iClassObjectCellX < 0 And $g_iClassObjectCellY < 0 Then Return $aEmpty
     Local $iStandX = 0, $iStandY = 0
     ClassroomObject_GetPickupStandPoint($iStandX, $iStandY)
     Local $aPath[1][2] = [[$iStandX, $iStandY]]
     Return $aPath
 EndFunc
 
-; Case ou git l'objet (obj.getPoint()) : celle du siege de sa colonne dans la
-; rangee visee. False sans objet au sol.
+; Case ou git l'objet (obj.getPoint()). False sans objet au sol.
 Func ClassroomObject_GetCell(ByRef $iX, ByRef $iY)
-    If $g_iClassObjectTargetRow < 0 Or $g_iClassObjectObjectCol < 0 Then Return False
-    NavGrid_SeatCell($g_iClassObjectTargetRow, $g_iClassObjectObjectCol, $iX, $iY)
+    If $g_iClassObjectCellX < 0 And $g_iClassObjectCellY < 0 Then Return False
+    $iX = $g_iClassObjectCellX
+    $iY = $g_iClassObjectCellY
     Return True
 EndFunc
 
-; Point ou James s'arrete pour ramasser : la case ou git l'objet (celle du
-; siege de sa colonne dans la rangee visee), a sa position dans la case.
+; Point ou James s'arrete pour ramasser : la case ou git l'objet, a sa position
+; dans la case.
 Func ClassroomObject_GetPickupStandPoint(ByRef $iStandX, ByRef $iStandY)
-    Local $iX = 0, $iY = 0
-    NavGrid_SeatCell($g_iClassObjectTargetRow, $g_iClassObjectObjectCol, $iX, $iY)
     Local $fWx = 0, $fWy = 0
-    NavClass_TeacherCellFeet($iX, $iY, $fWx, $fWy)
+    NavClass_TeacherCellFeet($g_iClassObjectCellX, $g_iClassObjectCellY, $fWx, $fWy)
     $iStandX = Round($fWx)
     $iStandY = Round($fWy)
 EndFunc
-
 ; Step CALL : l'objet quitte le sol (les particules cessent avec lui), le
 ; deblocage est persiste et James se met a clignoter : c'est le retour visuel du
 ; ramassage. Le ramassage rapporte aussi des points d'assistant (US #781).
@@ -655,10 +599,9 @@ EndFunc
 
 ;--- Rendu -------------------------------------------------------------------
 
-; Profondeur de l'objet au sol : calee sur la table de la place visee (triee sur
-; « ancre de la place + 29 »), devant ou derriere elle selon le cote du couloir
-; (cf. $g_aClassObjectDepthOffset). Le sprite chevauche cette table : trie sur
-; son propre bord bas, il passerait toujours derriere elle.
+; Profondeur de l'objet au sol : celle d'un acteur debout sur sa case (pieds +
+; $CLASS_OBJECT_DEPTH_FEET_OFFSET), juste derriere James quand il vient le
+; ramasser (Render_GetTeacherDepthY : pieds + 4).
 Func ClassroomObject_GetDepthY()
     Return $g_iClassObjectDepthY
 EndFunc

@@ -259,11 +259,11 @@ EndFunc
 ; qu'abandonnee : une attaque ne doit jamais disparaitre sans avoir eu lieu. En
 ; pratique le verrou de StudentAttacks_HasPendingAnimations rend le cas
 ; impossible -- c'est une ceinture, pas un chemin nominal.
-Func StudentAttackAnim_Start($iStudent, $iAttackIndex, $sLogicKey)
+Func StudentAttackAnim_Start($iStudent, $iAttackIndex, $sLogicKey, $iVictim = -1)
     If StudentAttackAnim_IsActive() Then StudentAttackAnim_SkipToEnd()
 
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        StudentAttacks_ResolveEffects($iStudent, $iAttackIndex, $sLogicKey)
+        StudentAttacks_ResolveEffects($iStudent, $iAttackIndex, $sLogicKey, $iVictim)
         Return
     EndIf
 
@@ -273,26 +273,20 @@ Func StudentAttackAnim_Start($iStudent, $iAttackIndex, $sLogicKey)
     $g_bStudentAttackAnimResolved = False
 
     Local $iAttackId = -1
-    Local $sTarget = ""
-    $g_iStudentAttackAnimVictim = -1
     If $iAttackIndex >= 0 And $iAttackIndex < UBound($g_aStudentAttacks) Then
         $iAttackId = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ID])
-        ; Cible 'other' : la victime est tiree ICI, une fois pour toutes (#1049).
-        ; Tiree au pas $SKS_RESOLVE comme les autres cibles, elle tomberait apres
-        ; l'effet qui la designe -- « Punaises » faisait pleuvoir sur le lanceur.
-        $sTarget = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_TARGET])
-        If StringLower(StringStripWS($sTarget, 3)) = "other" Then
-            $g_iStudentAttackAnimVictim = StudentAttacks_PickRandomOther($g_iStudentAttackAnimStudent)
-        EndIf
     EndIf
+    ; La cible est tiree au CHOIX de l'attaque, avant la mise en scene (#1049,
+    ; St 4852 depuis #1214) : la partition sait ou poser son effet, et l'etat
+    ; tombe sur l'eleve qu'on a vu vise.
+    $g_iStudentAttackAnimVictim = Int($iVictim)
 
-    ; Les eleves que l'attaque touchera (« for(s in affected) ») : resolus avec la
-    ; victime tiree ci-dessus, comme au pas $SKS_RESOLVE.
+    ; Les eleves que l'attaque touche (« for(s in affected) ») : sa cible, comme
+    ; la liste qE que l'original passe a la mise en scene.
     Local $aAffected[0]
-    Local $bTargetTeacher = False
-    If $sTarget <> "" Then
-        StudentAttacks_ResolveTargets($g_iStudentAttackAnimStudent, $sTarget, $aAffected, $bTargetTeacher, _
-                $g_iStudentAttackAnimVictim)
+    If $g_iStudentAttackAnimVictim >= 0 Then
+        ReDim $aAffected[1]
+        $aAffected[0] = $g_iStudentAttackAnimVictim
     EndIf
 
     ; L'ANNONCE COMMUNE (l. 8148) : la popup du nom est deja posee par

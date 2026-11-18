@@ -17,9 +17,10 @@
 ; qui retombent sur la partition generique en blanc.
 ;
 ; La liste est celle de $g_aStudentAttacks, c'est-a-dire les attaques CIBLEES :
-; Data_LoadStudentAttacks ecarte les 12 lignes de `student_attacks` dont la
-; colonne `target` est vide (71 sur 83). Elles ne sont lancables par personne, ni
-; par le tour des eleves ni ici, et aucune ne porte de mise en scene dediee.
+; Data_LoadStudentAttacks ecarte les 10 lignes de `student_attacks` dont la
+; colonne `target` est vide (78 sur 88). Elles ne sont lancables par personne, ni
+; par le tour des eleves ni ici, et aucune ne porte de mise en scene dediee. La
+; cible de l'attaque lancee ici est tiree sans condition (StudentAttacks_ApplyAttack).
 ;
 ; Modalite : le selecteur est modal COTE CLAVIER AUSSI. Input_Handle lui donne la
 ; main avant Input_HandleDevKeyboard, si bien qu'aucun raccourci de scene (a-z, F*,

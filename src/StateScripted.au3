@@ -129,30 +129,18 @@ EndFunc
 ; State_GetNeighborStudentIndices rend desormais ces memes 8 cases, la bombe
 ; l'appelle comme tout le monde.
 
+; Clone et Copiage (issue #1214) : l'etat ne fait rien par lui-meme, il porte
+; seulement l'eleve copie (sa source). Le clone rejoue les attaques de sa source
+; (StudentAttacks_QueueCloneReplays) ; le copieur ajoute a sa table celle du
+; caractere de sa source (StudentAttacks_GetStudentWeight). Ni l'un ni l'autre ne
+; change de caractere, et la source n'est jamais remplacee : un clone dont la
+; source est partie ne rejoue plus rien.
 Func State_ScriptClone(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
-    Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
-    Local $iSourceId = State_EnsureLinkedSource($iStudentId, $iEtatId)
-    If $iSourceId < 0 Then
-        Return
-    EndIf
-
-    If $sTiming = "passive" Or $sTiming = "turn_start" Then
-        State_CopyStudentIdentity($iStudentId, $iSourceId)
-    EndIf
-
-    State_ProcessSourceSimpleStates($tEntity, $iEtatId, $iSourceId, $sTiming, $tContext)
+    #forceref $tEntity, $iEtatId, $sTiming, $tContext
 EndFunc
 
 Func State_ScriptCopiage(ByRef $tEntity, $iEtatId, $sTiming)
-    Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
-    Local $iSourceId = State_EnsureLinkedSource($iStudentId, $iEtatId)
-    If $iSourceId < 0 Then
-        Return
-    EndIf
-
-    If $sTiming = "passive" Or $sTiming = "turn_start" Then
-        State_CopyStudentIdentity($iStudentId, $iSourceId)
-    EndIf
+    #forceref $tEntity, $iEtatId, $sTiming
 EndFunc
 
 Func State_ScriptAmoureux(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
