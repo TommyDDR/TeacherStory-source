@@ -1275,8 +1275,11 @@ Func Student_EnsureBarsBitmap($iIndex)
         $iLayoutStateMask = $iStateMask
     EndIf
     ; L'hostilite entre dans la cle (issue #1195) : le contour orange est cuit avec
-    ; les barres.
-    Local $bHostile = StudentTurn_IsHostile($iIndex)
+    ; les barres. Debranche comme dans l'original (issue #1232) : LifeJauge.setHostile
+    ; existe, mais iso/Student.hx (l. 300) ne l'appelle pas (//bar.setHostile(v)).
+    ; Pour afficher le halo, decommenter la ligne suivante et retirer le False.
+    ;Local $bHostile = StudentTurn_IsHostile($iIndex)
+    Local $bHostile = False
     Local $iStatePacked = $iStateMask + ($iLayoutStateMask * 4) + (Int($bBoredomShiftActive) * 16) + (Int($bHostile) * 32)
     If $iIndex < UBound($g_aStudentBarsBitmap) And $g_aStudentBarsBitmap[$iIndex] <> 0 And _
             $g_aStudentBarsHp[$iIndex] = $iHp And $g_aStudentBarsBoredom[$iIndex] = $iBoredom And $g_aStudentBarsStatePacked[$iIndex] = $iStatePacked Then
