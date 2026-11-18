@@ -2055,21 +2055,16 @@ Global Const $COURSE_ASSISTANT_TIZOC_SAVE_HP = 3
 Global $g_iCourseAssistantActive = -1
 Global $g_iCourseAssistantRow = -1
 Global $g_bCourseAssistantTizocUsed = False
-; Eleves battus dans le TOUR courant (effets Peggy / Nuke, issue #615).
-; Runtime, remis a zero a la cloture du tour (accalmie des animations qui
-; suivent l'avancee de tour, cf. CourseAssistant_UpdateTurnSettlement).
-Global $g_iCourseAssistantTurnDefeats = 0
-; Tour en cours de cloture : l'avancee a eu lieu, on attend la fin des
-; animations sequencees pour solder le tour (bonus Peggy, remise a zero).
-Global $g_bCourseAssistantTurnSettling = False
-; Annonce Peggy en attente : declenchee quand 2+ eleves sont battus dans le
-; meme tour, jouee apres l'accalmie des animations (perte de vie, XP).
-Global $g_bCourseAssistantPeggyPending = False
-Global $g_iCourseAssistantPeggyDefeats = 0
-; Eleves battus du tour, dans l'ordre : la pluie de points jaunes du bonus de
-; Peggy tombe sur eux (L_TriggerHelper de l'original, issue #1138).
-Global $g_aCourseAssistantTurnDefeated[0]
-Global $g_aCourseAssistantPeggyDefeated[0]
+; Eleves battus dans le LOT courant (effets Peggy / Nuke) : une action de James,
+; ou le tour des etats (Solver, methode 4790 ; issue #1216). Runtime, remis a
+; zero a la cloture du lot, cf. CourseAssistant_SettleDefeatBatch. Dans l'ordre :
+; la pluie de points jaunes du bonus de Peggy tombe sur eux (issue #1138).
+Global $g_aCourseAssistantBatchDefeated[0]
+; Lot en cours de cloture : l'action (ou l'avancee de tour) a eu lieu, on attend
+; l'accalmie des animations sequencees pour le solder.
+Global $g_bCourseAssistantBatchSettling = False
+; Bonus de M. Nuke arme : +1 aux degats de toutes les cibles de la prochaine
+; action qui fait des degats (Teacher, methodes 4918 et 4882 ; issue #1216).
 Global $g_bCourseAssistantNukeBonusPending = False
 ; Places surveillees par Dwayne : paires [rang, colonne, rang, colonne...], le
 ; siege tire en premier (colonne de save course_assistant_watched_students,
@@ -2080,12 +2075,17 @@ Global $g_aCourseAssistantWatchedStudents[0]
 Global $g_bCourseAssistantWatchedLegacy = False
 ; Cadence d'emission des particules de la place surveillee par Dwayne (#642).
 Global $g_hDwayneSeatParticleTimer = 0
+; Fenetre synchrone d'une action de James (CourseAssistant_BeginTeacherAction
+; -> EndTeacherAction) : le bonus d'action (Twinoide + Nuke) s'y lit.
+Global $g_bTeacherActionWindowOpen = False
 Global $g_bTeacherTwinoidDamageActionActive = False
+; Le bonus d'action a servi a un coup de l'action courante : il est consomme a
+; sa fin (resetSuperAttack de l'original, Teacher methodes 4915 et 4882).
 Global $g_bTeacherTwinoidDamageActionUsed = False
 ; twinoid_upgrade : nombre d'actions damageantes deja servies par le twinoide
 ; arme courant (0 = premiere -> +2 ; ensuite -> +1). Runtime, non persiste.
 Global $g_iTeacherTwinoidUsedActions = 0
-; Bonus Twinoide capture pour une attaque multi-cibles resolue en differe (#636) :
+; Bonus d'action (Twinoide + Nuke) capture pour une attaque multi-cibles resolue en differe (#636) :
 ; arme le temps de rejouer une cible sequencee, hors de la fenetre synchrone de
 ; l'action ($g_bTeacherTwinoidDamageActionActive est alors deja retombe). 0 = aucun.
 Global $g_iTeacherTwinoidSequencedBonus = 0
@@ -2349,6 +2349,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "DebugAttackPicker.au3"
 #include "Scene.au3"
 #include "TeacherLogic.au3"
+#include "CourseAssistantRules.au3"
 #include "CourseAssistant.au3"
 #include "CourseAssistantVisual.au3"
 #include "LateStudent.au3"

@@ -635,37 +635,6 @@ Func State_RemoveNegativeAndCriticalStates($iStudentId, $bLinked = True)
     Return State_RemoveStatesByPredicate($iStudentId, True, $bLinked)
 EndFunc
 
-; Retrait direct des etats critiques (Electrochoc) : un Amoureux retire ainsi
-; coupe seulement le lien, l'amoureux n'a pas le coeur brise (issue #1217).
-Func State_RemoveCriticalStates($iStudentId)
-    Local $iWrite = 0
-    Local $bChanged = False
-    Local $aRemoved[0][2]
-
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And _
-                State_GetDefinitionType($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) < 0 Then
-            $bChanged = True
-            State_NoteRemovedEtat($aRemoved, $i)
-            ContinueLoop
-        EndIf
-
-        If $iWrite <> $i Then
-            For $j = 0 To $STATE_ACTIVE_MAX - 1
-                $g_aStudentActiveStates[$iWrite][$j] = $g_aStudentActiveStates[$i][$j]
-            Next
-        EndIf
-        $iWrite += 1
-    Next
-
-    ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
-    If $bChanged Then
-        Student_InvalidateStatusVisuals($iStudentId)
-        State_DispatchRemovedEtats($iStudentId, $aRemoved, False)
-    EndIf
-    Return $bChanged
-EndFunc
-
 ; « Perd un etat negatif » (St, methodes 4861 et 4863 ; issue #1212) : retire
 ; les $iCount etats NEGATIFS les plus recents de l'eleve, jamais un critique ni
 ; un positif. Chaque retrait est un retrait direct (Discute libere ses

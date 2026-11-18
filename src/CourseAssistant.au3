@@ -4,26 +4,27 @@
 ; degats/soins directs, avancement de tour. Globals/constantes
 ; ($g_iCourseAssistant*...) declares dans main.au3 et vus au runtime.
 ;
-; Revision #615 :
-; - les effets "plusieurs eleves battus" (Peggy, Nuke) comptent par TOUR et non
-;   plus par action ;
+; Regles (revisions #615 et #1216, Solver de l'original) :
+; - les effets "plusieurs eleves battus" (Peggy, Nuke) comptent par LOT : une
+;   action de James, ou le tour des etats (Solver, methode 4790). Deux actions
+;   gratuites du meme tour ne se cumulent pas ;
+; - le +1 de Nuke vaut pour toutes les cibles de la prochaine action qui fait
+;   des degats, comme le Twinoide : les deux forment le bonus d'action ;
 ; - le rang des marcheurs (Muzot, Sherlock, Tippex) boucle 1 -> 2 -> 3 -> 1 en
 ;   sautant les rangs sans table ;
-; - la table surveillee de Dwayne est memorisee par PLACES (rang + colonne) : le
-;   bloc de tables contigues (sans allee) du siege tire. Depuis l'issue #1212,
-;   une table deplacee emporte sa place.
+; - la table surveillee de Dwayne est tiree parmi toutes les places de la salle,
+;   meme vides, et memorisee par PLACES (rang + colonne) : le bloc de tables
+;   contigues (sans allee) du siege tire. Depuis l'issue #1212, une table
+;   deplacee emporte sa place.
 
 Func CourseAssistant_ResetRuntime()
     $g_iCourseAssistantActive = -1
     $g_iCourseAssistantRow = -1
     $g_bCourseAssistantTizocUsed = False
-    $g_iCourseAssistantTurnDefeats = 0
-    $g_bCourseAssistantTurnSettling = False
-    $g_bCourseAssistantPeggyPending = False
-    $g_iCourseAssistantPeggyDefeats = 0
-    ReDim $g_aCourseAssistantTurnDefeated[0]
-    ReDim $g_aCourseAssistantPeggyDefeated[0]
+    $g_bCourseAssistantBatchSettling = False
+    ReDim $g_aCourseAssistantBatchDefeated[0]
     $g_bCourseAssistantNukeBonusPending = False
+    $g_bTeacherActionWindowOpen = False
     $g_bTeacherTwinoidDamageActionActive = False
     $g_bTeacherTwinoidDamageActionUsed = False
     $g_iTeacherTwinoidUsedActions = 0
@@ -100,30 +101,22 @@ Func CourseAssistant_ActivateSelectedAssistant()
     EndIf
 EndFunc
 
-; Tire la table surveillee de Dwayne : un eleve actif au hasard ; les places du
-; bloc de tables contigues (sans allee) autour de son siege sont surveillees,
-; celle du siege tire en premier. Stocke en paires [rang, colonne...] dans
+; Tire la table surveillee de Dwayne : une place au hasard parmi TOUTES celles de
+; la salle, meme vides (Solver, methode 4761 ; issue #1216) ; les places du bloc
+; de tables contigues (sans allee) autour d'elle sont surveillees, celle tiree en
+; premier. Stocke en paires [rang, colonne...] dans
 ; $g_aCourseAssistantWatchedStudents (colonne de save reutilisee, issues #615 et
 ; #1212).
 Func CourseAssistant_SelectRandomWatchedTable()
     ReDim $g_aCourseAssistantWatchedStudents[0]
     $g_bCourseAssistantWatchedLegacy = False
 
-    Local $aEligibleStudents[0]
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
-        ReDim $aEligibleStudents[UBound($aEligibleStudents) + 1]
-        $aEligibleStudents[UBound($aEligibleStudents) - 1] = $i
-    Next
-
-    If UBound($aEligibleStudents) <= 0 Then
+    If UBound($g_aTables) <= 0 Then
         Return
     EndIf
 
-    Local $iAnchorStudent = $aEligibleStudents[Random(0, UBound($aEligibleStudents) - 1, 1)]
-    CourseAssistant_WatchSeatBlock(Int($g_aStudents[$iAnchorStudent][$STUDENT_ROW]), Int($g_aStudents[$iAnchorStudent][$STUDENT_COL]))
+    Local $iTable = Random(0, UBound($g_aTables) - 1, 1)
+    CourseAssistant_WatchSeatBlock(Int($g_aTables[$iTable][$TABLE_ROW]), Int($g_aTables[$iTable][$TABLE_COL]))
 EndFunc
 
 ; Surveille le bloc de tables contigues du siege ($iRow, $iCol), ce siege en
@@ -217,13 +210,11 @@ Func CourseAssistant_OnTurnAdvance($iTurnDelta)
         Return
     EndIf
 
-    For $iStep = 1 To Int($iTurnDelta)
-        ; Le tour avance des la fin de l'action (Skills_FinalizeAppliedSkill),
-        ; AVANT les pertes de vie sequencees (#609) : la cloture du tour
-        ; (bonus Peggy + remise a zero du compteur de vaincus) est differee a
-        ; l'accalmie des animations, cf. CourseAssistant_UpdateTurnSettlement.
-        $g_bCourseAssistantTurnSettling = True
+    ; Les eleves battus par le tour des etats forment un lot, solde a
+    ; l'accalmie des animations qui suivent (CourseAssistant_UpdateTurnSettlement).
+    $g_bCourseAssistantBatchSettling = True
 
+    For $iStep = 1 To Int($iTurnDelta)
         Switch Int($g_iCourseAssistantActive)
             Case $COURSE_ASSISTANT_MUZOT, $COURSE_ASSISTANT_SHERLOCK, $COURSE_ASSISTANT_TIPPEX
                 $g_iCourseAssistantRow = CourseAssistant_NextRowWithTables($g_iCourseAssistantRow)
@@ -235,59 +226,100 @@ Func CourseAssistant_OnTurnAdvance($iTurnDelta)
     Next
 EndFunc
 
+; Mme Muzot arrive sur un rang (Solver, methode 4791 ; issue #1216) : un eleve
+; PRESENT du rang (ni sorti ni au coin, un endormi compte) qui porte un etat
+; negatif est tire au hasard, et perd un seul etat : le negatif le plus recent,
+; jamais un critique.
 Func CourseAssistant_HandleMuzotArrival()
+    Local $aCandidates[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
+        If Not Skills_IsStudentPresent($i) Then
             ContinueLoop
         EndIf
         If Not CourseAssistant_IsStudentInCurrentRow($i) Then
             ContinueLoop
         EndIf
-        If Not Skills_StudentHasNegativeState($i) Then
+        Local $aEtats = State_GetStudentEtatsInOrder($i)
+        Local $aTypes[UBound($aEtats)]
+        For $e = 0 To UBound($aEtats) - 1
+            $aTypes[$e] = State_GetDefinitionType($aEtats[$e])
+        Next
+        If Not CourseAssistantRules_HasNegativeState($aTypes) Then
             ContinueLoop
         EndIf
-        Skills_RemoveStateTypeFromStudent($i, "negative")
-        ; L_TriggerHelper(Director) de l'original (issue #1138).
-        Local $aTouched[1] = [$i]
-        GameFeedback_Enqueue(SceneScoreBook_DirectorTriggered($aTouched))
-        ExitLoop
+        ReDim $aCandidates[UBound($aCandidates) + 1]
+        $aCandidates[UBound($aCandidates) - 1] = $i
     Next
+    If UBound($aCandidates) = 0 Then
+        Return
+    EndIf
+
+    Local $iStudent = $aCandidates[Random(0, UBound($aCandidates) - 1, 1)]
+    ; L_TriggerHelper(Director) de l'original (issue #1138), puis le retrait.
+    Local $aTouched[1] = [$iStudent]
+    GameFeedback_Enqueue(SceneScoreBook_DirectorTriggered($aTouched))
+    State_RemoveRecentNegativeStates($iStudent, 1)
 EndFunc
 
 Func CourseAssistant_BeginTeacherAction()
+    $g_bTeacherActionWindowOpen = Scene_IsSchool()
     $g_bTeacherTwinoidDamageActionActive = (Scene_IsSchool() And $g_tScene[$SCENE_PROF_GLOW_ACTIVE])
     $g_bTeacherTwinoidDamageActionUsed = False
 EndFunc
 
-; Bonus de degats Twinoide de l'action courante (+2 sur la 1ere action servie,
-; +1 ensuite ; 0 si aucun twinoide arme). Capture a l'enfilage d'une attaque
-; multi-cibles sequencee pour le rejouer sur les cibles differees (#636).
-Func CourseAssistant_GetActiveTwinoidBonus()
+; Part Twinoide du bonus d'action (+2 sur la 1ere action servie, +1 ensuite ; 0
+; si aucun twinoide arme).
+Func CourseAssistant_GetActiveTwinoidPart()
     If Not $g_bTeacherTwinoidDamageActionActive Then
         Return 0
     EndIf
     Return ($g_iTeacherTwinoidUsedActions = 0 ? 2 : 1)
 EndFunc
 
-; Marque l'action courante comme ayant porte des degats avec le twinoide, pour
-; que CourseAssistant_EndTeacherAction la decompte. A appeler A L'ENFILAGE d'une
-; attaque sequencee (#974) : depuis l'US #972 plus aucun degat ne tombe dans la
-; fenetre synchrone, donc l'armement fait par CourseAssistant_ModifyDirectDamageToStudent
-; n'arrivait jamais a temps -- le glow ne s'eteignait plus et le bonus restait a
-; +2 sur toutes les attaques suivantes. Le texte flottant reste annonce une seule
-; fois par action, comme dans la branche synchrone.
-Func CourseAssistant_MarkTwinoidActionUsed($iBonus)
-    If Not $g_bTeacherTwinoidDamageActionActive Then
-        Return
+; Part Nuke du bonus d'action : +1 tant que le bonus est arme.
+Func CourseAssistant_GetActiveNukePart()
+    If Not $g_bTeacherActionWindowOpen Or Not $g_bCourseAssistantNukeBonusPending Then
+        Return 0
     EndIf
+    If Not CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) Then
+        Return 0
+    EndIf
+    Return 1
+EndFunc
+
+; Bonus de degats de l'action courante (`}j0` de l'original : Twinoide + Nuke,
+; Teacher methode 4904) : il s'ajoute a CHAQUE cible de l'action. Capture a
+; l'enfilage d'une attaque multi-cibles sequencee pour le rejouer sur les cibles
+; differees (#636).
+Func CourseAssistant_GetActiveActionBonus()
+    Return CourseAssistant_GetActiveTwinoidPart() + CourseAssistant_GetActiveNukePart()
+EndFunc
+
+; Marque l'action courante comme ayant porte des degats avec le bonus d'action,
+; pour que CourseAssistant_EndTeacherAction le consomme. A appeler A L'ENFILAGE
+; d'une attaque sequencee (#974) : depuis l'US #972 plus aucun degat ne tombe
+; dans la fenetre synchrone, donc l'armement fait par
+; CourseAssistant_ModifyDirectDamageToStudent n'arrivait jamais a temps. Les
+; textes flottants sont annonces une seule fois par action.
+Func CourseAssistant_MarkActionBonusUsed()
     If $g_bTeacherTwinoidDamageActionUsed Then
         Return
     EndIf
+    Local $iTwinoid = CourseAssistant_GetActiveTwinoidPart()
+    Local $iNuke = CourseAssistant_GetActiveNukePart()
+    If $iTwinoid + $iNuke <= 0 Then
+        Return
+    EndIf
     $g_bTeacherTwinoidDamageActionUsed = True
-    Teacher_ShowFloatingText("TWINOIDE +" & Int($iBonus), $COLOR_FLOAT_YELLOW)
+    If $iTwinoid > 0 Then
+        Teacher_ShowFloatingText("TWINOIDE +" & $iTwinoid, $COLOR_FLOAT_YELLOW)
+    EndIf
+    If $iNuke > 0 Then
+        Teacher_ShowFloatingText("NUKE +" & $iNuke, $COLOR_FLOAT_PEACH)
+    EndIf
 EndFunc
 
-; Arme/desarme le bonus Twinoide capture le temps de resoudre une cible
+; Arme/desarme le bonus d'action capture le temps de resoudre une cible
 ; sequencee, hors de la fenetre synchrone de l'action (#636). Consomme par
 ; CourseAssistant_ModifyDirectDamageToStudent.
 Func CourseAssistant_BeginSequencedTwinoid($iBonus)
@@ -298,23 +330,65 @@ Func CourseAssistant_EndSequencedTwinoid()
     $g_iTeacherTwinoidSequencedBonus = 0
 EndFunc
 
-; $bActionApplied conserve pour les appelants (SkillsLogic) ; depuis le passage
-; des effets Peggy/Nuke au comptage par tour (issue #615), seule la logique du
-; twinoide vit encore ici ($g_bTeacherTwinoidDamageActionUsed n'est arme que si
-; l'action a effectivement porte des degats).
+; Fin d'une action de James. Si le bonus d'action a servi
+; ($g_bTeacherTwinoidDamageActionUsed), il est consomme (resetSuperAttack,
+; Teacher methodes 4915 et 4882) : le Twinoide decompte une action, le +1 de
+; Nuke tombe. Les eleves battus par l'action forment un lot, solde a l'accalmie
+; de ses animations (Solver, methode 4790 ; issue #1216).
 Func CourseAssistant_EndTeacherAction($bActionApplied)
     If $g_bTeacherTwinoidDamageActionUsed And $bActionApplied Then
-        ; twinoid_upgrade : le twinoide sert 1 + niveau actions damageantes
-        ; (+2 puis +1) avant d'etre consomme.
-        $g_iTeacherTwinoidUsedActions += 1
-        Local $iTwinoidMaxActions = 1 + SkillChoice_GetPassiveTotal("twinoid_upgrade")
-        If $g_iTeacherTwinoidUsedActions >= $iTwinoidMaxActions Then
-            $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = False
-            $g_iTeacherTwinoidUsedActions = 0
+        If $g_bTeacherTwinoidDamageActionActive Then
+            ; twinoid_upgrade : le twinoide sert 1 + niveau actions damageantes
+            ; (+2 puis +1) avant d'etre consomme.
+            $g_iTeacherTwinoidUsedActions += 1
+            Local $iTwinoidMaxActions = 1 + SkillChoice_GetPassiveTotal("twinoid_upgrade")
+            If $g_iTeacherTwinoidUsedActions >= $iTwinoidMaxActions Then
+                $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = False
+                $g_iTeacherTwinoidUsedActions = 0
+            EndIf
         EndIf
+        $g_bCourseAssistantNukeBonusPending = False
     EndIf
+    $g_bTeacherActionWindowOpen = False
     $g_bTeacherTwinoidDamageActionActive = False
     $g_bTeacherTwinoidDamageActionUsed = False
+    If Scene_IsSchool() Then
+        $g_bCourseAssistantBatchSettling = True
+    EndIf
+EndFunc
+
+; Solde le lot d'eleves battus (Solver, methode 4790 ; issue #1216) : plus d'un
+; eleve battu, Peggy dit sa replique et James gagne X XP (X = eleves battus du
+; lot ; le +1 de base par eleve est deja accorde par StudentLogic, le total fait
+; bien "2 points au lieu d'un par eleve") ; M. Nuke dit la sienne et arme son +1
+; s'il ne l'est pas deja. Le lot repart a zero dans tous les cas.
+Func CourseAssistant_SettleDefeatBatch()
+    $g_bCourseAssistantBatchSettling = False
+    Local $aDefeated = $g_aCourseAssistantBatchDefeated
+    ReDim $g_aCourseAssistantBatchDefeated[0]
+    If Not CourseAssistantRules_IsBatchTriggered(UBound($aDefeated)) Then
+        Return
+    EndIf
+    If CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
+        ; L_TriggerHelper(Peggy) de l'original (issue #1138), puis l'XP gagnee.
+        GameFeedback_Enqueue(SceneScoreBook_PeggyTriggered($aDefeated))
+        Teacher_AddExperience(UBound($aDefeated))
+    ElseIf CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) Then
+        ; L_TriggerHelper(Skeleton) de l'original : Duke chez lui, Nuke ici
+        ; (issue #1138).
+        GameFeedback_Enqueue(SceneScoreBook_DukeTriggered())
+        $g_bCourseAssistantNukeBonusPending = True
+    EndIf
+EndFunc
+
+; Juste avant une avancee de tour : le lot de l'action precedente est clos (le
+; tour n'avance qu'une fois ses animations finies), le tour des etats ouvre le
+; sien.
+Func CourseAssistant_BeforeTurnAdvance()
+    If Not Scene_IsSchool() Or Not CourseAssistant_HasActiveAssistant() Then
+        Return
+    EndIf
+    CourseAssistant_SettleDefeatBatch()
 EndFunc
 
 Func CourseAssistant_RegisterStudentDefeat($iStudent)
@@ -322,26 +396,11 @@ Func CourseAssistant_RegisterStudentDefeat($iStudent)
         Return
     EndIf
 
-    ; Effets "plusieurs eleves battus dans le meme tour" (issue #615).
-    $g_iCourseAssistantTurnDefeats += 1
-    Local $iDefeated = UBound($g_aCourseAssistantTurnDefeated)
-    ReDim $g_aCourseAssistantTurnDefeated[$iDefeated + 1]
-    $g_aCourseAssistantTurnDefeated[$iDefeated] = $iStudent
-    If $g_iCourseAssistantTurnDefeats >= 2 Then
-        If CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
-            ; L'annonce (+X XP) est differee apres les animations de perte de
-            ; vie / gains d'XP, cf. CourseAssistant_UpdatePendingPeggy.
-            $g_bCourseAssistantPeggyPending = True
-            $g_iCourseAssistantPeggyDefeats = $g_iCourseAssistantTurnDefeats
-            $g_aCourseAssistantPeggyDefeated = $g_aCourseAssistantTurnDefeated
-        EndIf
-        If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) And $g_iCourseAssistantTurnDefeats = 2 Then
-            $g_bCourseAssistantNukeBonusPending = True
-            ; L_TriggerHelper(Skeleton) de l'original : Duke chez lui, Nuke ici
-            ; (issue #1138).
-            GameFeedback_Enqueue(SceneScoreBook_DukeTriggered())
-        EndIf
-    EndIf
+    ; Effets "plusieurs eleves battus en meme temps" : compte dans le lot,
+    ; solde par CourseAssistant_SettleDefeatBatch.
+    Local $iDefeated = UBound($g_aCourseAssistantBatchDefeated)
+    ReDim $g_aCourseAssistantBatchDefeated[$iDefeated + 1]
+    $g_aCourseAssistantBatchDefeated[$iDefeated] = $iStudent
 
     If CourseAssistant_IsActive($COURSE_ASSISTANT_DWAYNE) And CourseAssistant_IsStudentInWatchedTable($iStudent) Then
         Student_ApplyGradeDelta($iStudent, 1)
@@ -351,60 +410,22 @@ Func CourseAssistant_RegisterStudentDefeat($iStudent)
     EndIf
 EndFunc
 
-; Bonus de Peggy (issue #615) : quand 2 eleves ou plus sont battus dans le
-; MEME tour, Peggy dit sa replique puis James gagne X XP (X = eleves battus du
-; tour ; le +1 de base par eleve est deja accorde par StudentLogic, le total
-; fait bien "2 points au lieu d'un par eleve"). Tombe a la FIN du tour :
-; declenche par CourseAssistant_OnTurnAdvance juste avant le tour suivant, ou
-; par CourseAssistant_UpdatePendingPeggy juste avant de quitter la classe si le
-; cours s'acheve sans nouveau tour (tous les eleves battus).
-Func CourseAssistant_FirePendingPeggy()
-    If Not $g_bCourseAssistantPeggyPending Then
-        Return
-    EndIf
-    $g_bCourseAssistantPeggyPending = False
-    Local $iBonus = Int($g_iCourseAssistantPeggyDefeats)
-    Local $aDefeated = $g_aCourseAssistantPeggyDefeated
-    $g_iCourseAssistantPeggyDefeats = 0
-    ReDim $g_aCourseAssistantPeggyDefeated[0]
-    If $iBonus <= 0 Or Not CourseAssistant_IsActive($COURSE_ASSISTANT_PEGGY) Then
-        Return
-    EndIf
-    ; L_TriggerHelper(Peggy) de l'original (issue #1138), puis l'XP gagnee.
-    GameFeedback_Enqueue(SceneScoreBook_PeggyTriggered($aDefeated))
-    Teacher_AddExperience($iBonus)
-EndFunc
-
-; Cloture asynchrone du tour (issue #615) : le compteur de tours a deja avance
-; a la fin de l'action, mais les defaites de cette action arrivent PENDANT les
-; animations sequencees qui suivent. La vraie « fin du tour » est donc
-; l'accalmie de ces animations : c'est la que tombe le bonus de Peggy et que
-; le compteur de vaincus du tour repart a zero. Couvre aussi la fin de cours
-; sans nouveau tour (tous les eleves battus) : bonus juste avant le bilan.
+; Cloture asynchrone du lot (issues #615 et #1216) : les defaites d'une action
+; (ou du tour des etats) arrivent PENDANT les animations sequencees qui la
+; suivent. La vraie fin du lot est donc l'accalmie de ces animations : c'est la
+; que Peggy et Nuke se declenchent et que le lot repart a zero. Couvre aussi la
+; fin de cours (tous les eleves battus) : bonus juste avant le bilan.
 ; Appele chaque frame en classe, AVANT le declenchement de la fin de mission
 ; en attente (Game_Update).
 Func CourseAssistant_UpdateTurnSettlement()
-    If Not $g_bCourseAssistantTurnSettling And Not $g_bCourseAssistantPeggyPending Then
+    If Not $g_bCourseAssistantBatchSettling Then
         Return
     EndIf
     ; Meme condition d'accalmie que la fin de mission en attente (Game_Update).
     If UBound($g_aStudentLossIcons) > 0 Or UBound($g_aStudentPendingDefeatBoredomClears) > 0 Or UBound($g_aPendingSequencedAttacks) > 0 Then
         Return
     EndIf
-
-    If $g_bCourseAssistantTurnSettling Then
-        $g_bCourseAssistantTurnSettling = False
-        CourseAssistant_FirePendingPeggy()
-        $g_iCourseAssistantTurnDefeats = 0
-        ReDim $g_aCourseAssistantTurnDefeated[0]
-        Return
-    EndIf
-
-    ; Bonus encore en attente sans avancee de tour : uniquement si le cours se
-    ; termine (le bonus tombe juste avant de quitter la classe).
-    If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE And Not MissionEnd_IsActive() Then
-        CourseAssistant_FirePendingPeggy()
-    EndIf
+    CourseAssistant_SettleDefeatBatch()
 EndFunc
 
 ; Particules decoratives de la place surveillee par Dwayne (issue #642) : tant
@@ -463,31 +484,21 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
         Return $iDamage
     EndIf
 
-    If $g_bTeacherTwinoidDamageActionActive Then
-        ; twinoid_upgrade : +2 sur la premiere action servie, +1 sur la seconde.
-        Local $iTwinoidBonus = ($g_iTeacherTwinoidUsedActions = 0 ? 2 : 1)
-        $iDamage += $iTwinoidBonus
-        If Not $g_bTeacherTwinoidDamageActionUsed Then
-            $g_bTeacherTwinoidDamageActionUsed = True
-            Teacher_ShowFloatingText("TWINOIDE +" & $iTwinoidBonus, $COLOR_FLOAT_YELLOW)
+    If $g_bTeacherActionWindowOpen Then
+        ; Coup dans la fenetre synchrone : le bonus d'action (Twinoide + Nuke)
+        ; s'ajoute a chaque cible ; il est consomme a la fin de l'action.
+        Local $iActionBonus = CourseAssistant_GetActiveActionBonus()
+        If $iActionBonus > 0 Then
+            CourseAssistant_MarkActionBonusUsed()
+            $iDamage += $iActionBonus
         EndIf
     ElseIf $g_iTeacherTwinoidSequencedBonus > 0 Then
         ; Cible d'une attaque multi-cibles resolue en differe (#636) : le bonus
-        ; Twinoide de l'action a ete capture a l'enfilage et est reapplique ici,
-        ; hors de la fenetre synchrone. L'annonce et la consommation de la charge
-        ; ont eu lieu a l'enfilage (CourseAssistant_MarkTwinoidActionUsed) : ici
-        ; on ne fait qu'ajouter les points de degat.
+        ; de l'action a ete capture a l'enfilage et est reapplique ici, hors de
+        ; la fenetre synchrone. L'annonce et la consommation ont eu lieu a
+        ; l'enfilage (CourseAssistant_MarkActionBonusUsed) : ici on ne fait
+        ; qu'ajouter les points de degat.
         $iDamage += $g_iTeacherTwinoidSequencedBonus
-    EndIf
-
-    If Not CourseAssistant_HasActiveAssistant() Then
-        Return $iDamage
-    EndIf
-
-    If CourseAssistant_IsActive($COURSE_ASSISTANT_NUKE) And $g_bCourseAssistantNukeBonusPending Then
-        $iDamage += 1
-        $g_bCourseAssistantNukeBonusPending = False
-        Teacher_ShowFloatingText("NUKE +1", $COLOR_FLOAT_PEACH)
     EndIf
 
     Return $iDamage

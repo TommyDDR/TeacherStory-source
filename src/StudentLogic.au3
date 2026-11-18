@@ -337,11 +337,15 @@ Func Student_AwardDefeatGradeByRow($iStudent)
         Return
     EndIf
 
-    Local $iRow = Int($g_aStudents[$iStudent][$STUDENT_ROW])
-    Local $iBonus = 0
-    If $iRow >= 0 And $iRow < UBound($g_aGradeBonusByRow) Then
-        $iBonus = $g_aGradeBonusByRow[$iRow]
-    EndIf
+    ; Bonus de rang compte depuis l'avant parmi les rangs qui portent des tables
+    ; (Solver, methode 4771 ; issue #1216) : une salle sans table au premier
+    ; rang donne +2 au deuxieme. Les rangs sont relus a chaque defaite.
+    Local $aRowHasTable[$CLASSROOM_LAYOUT_ROWS]
+    For $r = 0 To $CLASSROOM_LAYOUT_ROWS - 1
+        $aRowHasTable[$r] = CourseAssistant_RowHasTable($r)
+    Next
+    Local $aBonusByRow = $g_aGradeBonusByRow
+    Local $iBonus = CourseAssistantRules_RowGradeBonus($aBonusByRow, $aRowHasTable, Int($g_aStudents[$iStudent][$STUDENT_ROW]))
 
     If $iBonus > 0 Then
         Student_ApplyGradeDelta($iStudent, $iBonus)
