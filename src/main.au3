@@ -129,6 +129,10 @@
 ; Etat fatigue de James (#1153) : seuil, vitesse de marche, feuille. Sans
 ; dependance au jeu (tests/test_teacher_tired.au3), lu par TeacherTired.au3.
 #include "TeacherTiredRules.au3"
+; Lumiere et cadrage de l'original (#1200) : luminosite de la salle, fusions,
+; decor de Noel, Eddy ou Peggy en salle des profs. Sans dependance au jeu
+; (tests/test_light_rules.au3).
+#include "LightRules.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -2027,6 +2031,8 @@ Global $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
 ; cours : pilote la popup "Fenetre" ancree sur la souris. Fermee des que la
 ; souris quitte la fenetre.
 Global $g_bClassWindowHovered = False
+; Survol de l'interrupteur des neons de la classe (issue #1200).
+Global $g_bClassLightSwitchHovered = False
 ; Nom (cle L10n) de l'objet de decor interactif survole en classe / en chambre,
 ; ou "" : pilote la popup "nom" ancree sur la souris (issue #719).
 Global $g_sClassDecorHoverName = ""
@@ -2410,6 +2416,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassRevive.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
+; Lumiere et cadrage de l'original (issue #1200) : cuisson des calques, lumiere
+; de la classe (neons, obscurite, alentours, interrupteur).
+#include "LightLayers.au3"
+#include "ClassLight.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
 ; l'etat (scene, mission, son, saisie).
 #include "BugReportUi.au3"
@@ -3627,11 +3637,12 @@ EndFunc
 ; souris (centre horizontalement, 10px sous le curseur). Meme cartouche cache
 ; que les tips hors-cours (Render_EnsureOffClassTipCache) ; independant du HUD,
 ; il ferme des que la souris quitte la fenetre ($g_bClassWindowHovered).
+; Meme cartouche pour l'interrupteur des neons (« Interrupteur », issue #1200).
 Func Render_DrawClassWindowTip()
-    If Not $g_bClassWindowHovered Then
+    If Not $g_bClassWindowHovered And Not $g_bClassLightSwitchHovered Then
         Return
     EndIf
-    Render_EnsureOffClassTipCache(L10n_Get("Window"))
+    Render_EnsureOffClassTipCache(L10n_Get($g_bClassWindowHovered ? "Window" : "LightSwitch"))
     If $g_hOffClassTipBitmap = 0 Then
         Return
     EndIf
@@ -5397,6 +5408,7 @@ Func Input_ResetSceneHover()
     $g_iRestRoomHoveredActionSkillId = -1
     $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
     $g_bClassWindowHovered = False
+    $g_bClassLightSwitchHovered = False
     $g_sClassDecorHoverName = ""
     $g_sHomeDecorHoverName = ""
     $g_iStaffRoomHoverKind = -1
@@ -5681,13 +5693,17 @@ Func Input_HandleMouse()
                     ; L'assistant (deja resolu au-dessus) est dessine DEVANT le
                     ; mur : il masque la popup de fenetre de rue et le decor.
                     $g_bClassWindowHovered = (Not $g_bAssistVisualHovered And Scene_IsPointOnWallStreetWindow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]))
+                    ; Interrupteur des neons (issue #1200), meme regime.
+                    $g_bClassLightSwitchHovered = (Not $g_bAssistVisualHovered And Not $g_bClassWindowHovered And _
+                            ClassLight_IsPointOnSwitch($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]))
                 Else
                     $g_bClassWindowHovered = False
+                    $g_bClassLightSwitchHovered = False
                 EndIf
                 ; Nom de l'objet de decor survole (issue #719) : les popups
                 ; assistant et fenetre de classe sont prioritaires, on ne calcule
                 ; le decor que sinon.
-                If Scene_IsSchool() And Not $g_bClassWindowHovered And Not $g_bAssistVisualHovered Then
+                If Scene_IsSchool() And Not $g_bClassWindowHovered And Not $g_bClassLightSwitchHovered And Not $g_bAssistVisualHovered Then
                     $g_sClassDecorHoverName = Scene_GetClassDecorHoverName($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 Else
                     $g_sClassDecorHoverName = ""
@@ -5710,6 +5726,7 @@ Func Input_HandleMouse()
                 $g_iRestRoomHoveredActionSkillId = -1
                 $g_iHomeHoveredValeurId = -1
                 $g_bClassWindowHovered = False
+                $g_bClassLightSwitchHovered = False
                 $g_sClassDecorHoverName = ""
                 $g_sHomeDecorHoverName = ""
                 RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
@@ -6449,6 +6466,8 @@ Func Render_DrawScene()
     If $bPerf Then Perf_Begin($PERF_SECTION_SC_LIVE_DECOR)
     If Scene_IsSchool() Then
         Render_DrawActiveRoomLiveDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Neons de la salle active (issue #1200) : sur le sol, sous les acteurs.
+        ClassLight_DrawNeons($g_tEngine[$ENGINE_LOGICAL_GFX])
     ElseIf Scene_IsStaffRoom() Then
         DecorAnim_DrawStaffRoomClock($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
@@ -6533,6 +6552,11 @@ Func Render_DrawScene()
         ; Avion en papier en vol (US #1009) : meme regime, par-dessus la scene.
         StudentPaperPlane_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
+        ; Lumiere de la classe (issue #1200), par-dessus la scene et ses effets
+        ; (DP_MASK de l'original) : voile clair autour de la salle active, puis
+        ; obscurite de la salle.
+        ClassLight_DrawSurround($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ClassLight_DrawDarkness($g_tEngine[$ENGINE_LOGICAL_GFX])
         HeadTraits_Draw()
         Render_DrawTeacherHpChanges()
         ; Les textes "tap" de la classe sont dessines plus tard, dans

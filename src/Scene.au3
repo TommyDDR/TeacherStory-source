@@ -312,6 +312,7 @@ Func Scene_SetActiveScene($iSceneType)
     $g_iRestRoomHoveredActionSkillId = -1
     $g_iHomeHoveredValeurId = -1
     $g_bClassWindowHovered = False
+    $g_bClassLightSwitchHovered = False
     ; Changement de scene : masquer toutes les popups (issue #577). Survols de
     ; l'UI hors-jeu + popups d'evenement temporisees (leur minuteur ne tourne
     ; qu'en classe : sans reset elles ressurgissent au retour en cours).
@@ -1176,6 +1177,11 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
 
     ; Fenetre de rue : priorite propre, avant le decor (comme au survol).
     If Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    ; Interrupteur des neons (issue #1200), meme regime.
+    If ClassLight_HandleSwitchClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 
