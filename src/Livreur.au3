@@ -2,23 +2,28 @@
 #include <GDIPlus.au3>
 
 ; ============================================================================
-; Livreur de packs d'objets (US #830)
+; Livreur de packs d'objets (US #830, hors classe depuis l'issue #1211)
 ; ----------------------------------------------------------------------------
 ; A la validation d'un pack dans la popup d'achat (BuyPopup_HandleClick), le
 ; budget est debite tout de suite et cette mise en scene remplace le credit
-; immediat de la quantite :
-;   James marche au repere ACT_SPOT, regarde a gauche, pointe du doigt en lancant
-;   [T_Exclamation] (le ::word:: est le nom de l'objet achete), puis se met de
-;   dos. Le livreur descend le couloir avec un colis (meme ligne de marche que
-;   le prof d'ambiance, cf. CorridorProf), s'arrete a la porte, la porte
-;   s'ouvre, il se teleporte en fondu dans la salle (comme James a l'arrivee
-;   en cours), rejoint James et lui dit [m_deliverN] (N = grade en cours,
-;   plafonne a 4). James pointe la 2e frame de BACK_FINGER_COOL, le colis disparait, le
-;   livreur repart par le meme chemin (la porte se referme quand il la
-;   franchit) et James range l'objet (POCKET) avant de regagner le tableau.
+; immediat de la quantite. Elle suit l'original pas a pas :
+;   - le geste d'achat de James, sur place (TAction.Buy, Manager.hx l. 6344,
+;     partition SceneScoreBook_Buy) : il se tourne, pointe et lance
+;     [T_Exclamation] (le ::word:: est le nom de l'objet achete) ;
+;   - la livraison (L_Bought, l. 5301), selon le lieu :
+;       classe : le livreur descend le couloir avec un colis (meme ligne de
+;       marche que le prof d'ambiance, cf. CorridorProf), la porte s'ouvre, il
+;       apparait en fondu dans la salle, rejoint la case a gauche de James et
+;       repart par le meme chemin (SceneScoreBook_LivreurDeliver) ;
+;       maison : James va en (EXIT.x + 2, EXIT.y), le livreur apparait sur la
+;       porte et avance d'une case (SceneScoreBook_LivreurHome) ;
+;       salle des profs : James va en (EXIT.x, EXIT.y + 2), la porte s'ouvre, le
+;       livreur avance d'une case (SceneScoreBook_LivreurStaff).
+;     Sa replique [m_deliverN] depend du niveau de James (LivreurRules.au3).
 ;
-; La quantite achetee est creditee AU DEBUT de JAMES_ANIM_POCKET (step CALL
-; Livreur_CbCreditItems), pas a la validation du pack.
+; La quantite achetee est creditee au _onBuy de l'original (step CALL
+; Livreur_CbOnBuy) : l'icone de l'objet tourne alors et reste surlignee
+; (HudItemHighlight.au3).
 ;
 ; La timeline de James est une cinematique TeacherCutscene classique ; le
 ; livreur, lui, est un acteur autonome pilote par Livreur_Update, que la
@@ -37,9 +42,8 @@
 ; Le colis (coli.png) est un overlay : il disparait sans changer de feuille,
 ; le livreur repasse simplement sur ses lignes sans colis.
 ;
-; Etat purement runtime (rien de persiste). Toutes les positions sont
-; relatives a la salle de classe active : les nodes ScenePath de l'ecole sont
-; deja stockes en relatif ($SCENE_ACTIVE_ROOM_X/Y ajoute a la lecture).
+; Etat purement runtime (rien de persiste). En classe, les positions sont
+; relatives a la salle active ; hors classe, a la grille de la piece (NavRoom).
 ; ============================================================================
 
 ; --- Geometrie de la feuille -------------------------------------------------
@@ -107,23 +111,13 @@ Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -12
 ; jusqu'a ce que le livreur la refranchisse au depart.
 Global Const $LIVREUR_DOOR_OPEN_MS = 350
 Global Const $LIVREUR_FADE_MS = 180
-
-; Poste de remise, en espace pieds relatif au repere ACT_SPOT (ou James se tient).
-Global Const $LIVREUR_JAMES_OFFSET_X = -20
-Global Const $LIVREUR_JAMES_OFFSET_Y = -6
+; Hors classe, l.fl_visible = false : Iso.applyVisibility fond l'alpha en 250 ms.
+Global Const $LIVREUR_ROOM_HIDE_FADE_MS = 250
 
 ; --- Cinematique de James -----------------------------------------------------
-Global Const $LIVREUR_FINGER_FRAME_MS = 90
-; 2e frame de BACK_FINGER_COOL (0-based) tenue a la remise du colis.
-Global Const $LIVREUR_FINGER_HOLD_FRAME = 1
-Global Const $LIVREUR_SAY_MS = 1200
-Global Const $LIVREUR_WAIT_AFTER_SAY_MS = 500
 ; Garde-fou du WAIT_CALL : si le livreur n'atteignait jamais James (etat de jeu
 ; inattendu), la cinematique reprend son cours au lieu de rester bloquee.
 Global Const $LIVREUR_WAIT_TIMEOUT_MS = 30000
-
-; Grade maximum ayant une replique dediee : au-dela, [m_deliver4] est utilisee.
-Global Const $LIVREUR_MAX_DELIVER_GRADE = 4
 
 ; --- Automate ------------------------------------------------------------------
 Global Enum _
@@ -135,15 +129,14 @@ Global Enum _
         $LIVREUR_STATE_DELIVER, _
         $LIVREUR_STATE_WALK_OUT, _
         $LIVREUR_STATE_FADE_OUT, _
-        $LIVREUR_STATE_CORRIDOR_OUT
+        $LIVREUR_STATE_CORRIDOR_OUT, _
+        $LIVREUR_STATE_AT_EXIT
 
 ; --- Etat runtime (rien de persiste) -------------------------------------------
 Global $g_iLivreurState = $LIVREUR_STATE_NONE
 Global $g_fLivreurK = $LIVREUR_K_SPAWN     ; position sur l'axe du couloir
 Global $g_fLivreurX = 0.0                  ; ancre monde (en salle)
 Global $g_fLivreurY = 0.0
-Global $g_fLivreurTargetX = 0.0            ; cible du deplacement en salle
-Global $g_fLivreurTargetY = 0.0
 ; Mover de la grille de la classe (US #1160) qui porte la marche en salle.
 Global $g_iLivreurMover = -1
 Global $g_bLivreurHasParcel = True
@@ -160,10 +153,15 @@ Global $g_bLivreurBlinking = False
 Global $g_sLivreurSayText = ""
 Global $g_hLivreurSayTimer = 0
 Global $g_iLivreurSayMs = 0
-; Achat en cours : slot HUD, quantite due, et credit deja applique ou non.
+; Achat en cours : slot HUD, objet, quantite due, et credit deja applique ou non.
 Global $g_iLivreurItemIndex = -1
+Global $g_iLivreurItemId = -1
 Global $g_iLivreurItemQty = 0
 Global $g_bLivreurItemsCredited = True
+; Lieu de la livraison ($LIVREUR_PLACE_*) et scene ou elle a commence : un
+; changement de scene en pleine livraison la solde.
+Global $g_iLivreurPlace = $LIVREUR_PLACE_CLASS
+Global $g_iLivreurSceneType = -1
 ; Dimensions memoisees des petits assets poses par-dessus le corps
 ; (tete / tete de dos / yeux / colis) : [asset, largeur, hauteur].
 Global $g_aLivreurAssetSizes[0][3]
@@ -194,12 +192,6 @@ EndFunc
 ; Ancre monde du point d'apparition cote classe (repere EXIT).
 Func Livreur_GetDoorAnchor(ByRef $fX, ByRef $fY)
     Livreur_NodeToAnchor($NAV_SPOT_EXIT, $fX, $fY)
-EndFunc
-
-; Ancre monde du poste de remise, a cote de James (repere ACT_SPOT + offsets).
-Func Livreur_GetDeliverAnchor(ByRef $fX, ByRef $fY)
-    Livreur_FeetToAnchor(NavClass_SpotFeetX($NAV_SPOT_ACT_SPOT) + $LIVREUR_JAMES_OFFSET_X, _
-            NavClass_SpotFeetY($NAV_SPOT_ACT_SPOT) + $LIVREUR_JAMES_OFFSET_Y, $fX, $fY)
 EndFunc
 
 ; Position monde correspondant a la position courante sur l'axe du couloir.
@@ -238,6 +230,39 @@ Func Livreur_IsActive()
     Return ($g_iLivreurState <> $LIVREUR_STATE_NONE)
 EndFunc
 
+; Livraison hors classe (maison, salle des profs).
+Func Livreur_IsRoomMode()
+    Return ($g_iLivreurPlace <> $LIVREUR_PLACE_CLASS)
+EndFunc
+
+; Lieu de l'achat pour la scene active, -1 si on ne peut pas y acheter.
+Func Livreur_GetScenePlace()
+    If Scene_IsSchool() Then Return $LIVREUR_PLACE_CLASS
+    If Scene_IsHome() Then Return $LIVREUR_PLACE_HOME
+    If Scene_IsStaffRoom() Then Return $LIVREUR_PLACE_STAFF
+    Return -1
+EndFunc
+
+; Porte de la piece hors classe (Const.EXIT).
+Func Livreur_GetRoomExitCell(ByRef $iX, ByRef $iY)
+    If $g_iLivreurPlace = $LIVREUR_PLACE_HOME Then
+        $iX = $NAV_HOME_EXIT_X
+        $iY = $NAV_HOME_EXIT_Y
+    Else
+        $iX = $NAV_STAFF_EXIT_X
+        $iY = $NAV_STAFF_EXIT_Y
+    EndIf
+EndFunc
+
+; Case de remise du livreur hors classe.
+Func Livreur_GetRoomDeliverCell(ByRef $iX, ByRef $iY)
+    Local $iExitX = 0, $iExitY = 0
+    Livreur_GetRoomExitCell($iExitX, $iExitY)
+    Local $iTeacherX = 0, $iTeacherY = 0
+    SceneMoveRules_LivreurRoomCells(($g_iLivreurPlace = $LIVREUR_PLACE_HOME), $iExitX, $iExitY, _
+            $iTeacherX, $iTeacherY, $iX, $iY)
+EndFunc
+
 ; Vrai quand le livreur marche (couloir ou salle) : les seules phases pilotees
 ; par le delta de frame, donc les seules qui avancent en accelere quand les
 ; animations sont coupees (US #1075, Anim_StepStaging). L'attente a la porte et
@@ -274,26 +299,29 @@ EndFunc
 ; ============================================================================
 
 ; Lance la livraison du pack valide. Retourne False si la mise en scene ne peut
-; pas jouer (hors ecole, cinematique deja en cours, livraison deja en cours,
-; quantite nulle) : l'appelant credite alors la quantite immediatement, comme
-; avant cette US.
+; pas jouer (hors des trois lieux, cinematique deja en cours, livraison deja en
+; cours, quantite nulle) : l'appelant credite alors la quantite immediatement.
 Func Livreur_TryStart($iItemIndex, $iQty, $iItemId)
-    If Not Scene_IsSchool() Then Return False
+    Local $iPlace = Livreur_GetScenePlace()
+    If $iPlace < 0 Then Return False
     If Livreur_IsActive() Then Return False
     If TeacherCutscene_IsActive() Then Return False
     If Teacher_HasSpecialAnimation() Then Return False
     If Int($iQty) <= 0 Then Return False
 
     Livreur_Reset()
+    $g_iLivreurPlace = $iPlace
+    $g_iLivreurSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
     $g_iLivreurItemIndex = Int($iItemIndex)
+    $g_iLivreurItemId = Int($iItemId)
     $g_iLivreurItemQty = Int($iQty)
     $g_bLivreurItemsCredited = False
 
     ; La selection HUD est soldee des le clic (comme SkillCast) : elle resterait
-    ; sinon surlignee pendant tout l'aller-retour de James.
+    ; sinon surlignee pendant toute la livraison.
     Hud_ClearSelection()
 
-    Local $aSteps = Livreur_BuildSteps($iItemId)
+    Local $aSteps = Livreur_BuildSteps($iPlace)
     TeacherCutscene_Start($aSteps, "Livreur_OnCutsceneEnd")
     Return True
 EndFunc
@@ -303,40 +331,39 @@ Func Livreur_GetItemName($iItemId)
     Return String(Items_GetValueById($iItemId, $ITEM_DEF_NAME, ""))
 EndFunc
 
-; Replique du livreur : groupe aleatoire m_deliverN, N = grade en cours plafonne
-; a $LIVREUR_MAX_DELIVER_GRADE (grade 4 et plus -> m_deliver4).
+; Replique du livreur : groupe aleatoire m_deliverN selon le niveau de James
+; (iso/Livreur.sayDelivered).
 Func Livreur_GetDeliverLine()
-    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
-    If $iGrade < 1 Then
-        $iGrade = 1
-    ElseIf $iGrade > $LIVREUR_MAX_DELIVER_GRADE Then
-        $iGrade = $LIVREUR_MAX_DELIVER_GRADE
-    EndIf
-    Return L10n_Random("m_deliver" & $iGrade)
+    Return L10n_Random(LivreurRules_DeliverGroup(Int($g_tScene[$SCENE_PROF_LEVEL])))
 EndFunc
 
-; Cinematique de James. Le livreur est lance par le step CALL Livreur_CbBegin et
-; avance seul : seul le WAIT_CALL synchronise les deux.
-; Une fois le livreur arrive, la remise suit l'original (L_Bought en classe,
-; Manager.hx l. 5333, issue #1138) : SceneScoreBook_LivreurDeliver.
-Func Livreur_BuildSteps($iItemId)
-    Local $sSayLine = L10n_Get("T_Exclamation", __L10n_P("word", Livreur_GetItemName($iItemId)))
+; Cinematique de James : le geste d'achat (TAction.Buy), puis la livraison du
+; lieu (L_Bought). En classe, le livreur est lance par le step CALL
+; Livreur_CbBegin et avance seul : seul le WAIT_CALL synchronise les deux. Hors
+; classe, James gagne d'abord sa case (300; teacher.gotoXY(...) > end;) et la
+; partition du lieu pilote le livreur.
+Func Livreur_BuildSteps($iPlace)
+    Local $iPyjama = ($iPlace = $LIVREUR_PLACE_HOME And $g_bHomePyjama) ? 1 : 0
 
     Local $aSteps[16][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/45__SFX_windShort.wav")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM_RANGE, $JAMES_ANIM_BACK_FINGER_COOL, 0, $LIVREUR_FINGER_HOLD_FRAME, _
-            $LIVREUR_FINGER_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, $sSayLine, $LIVREUR_SAY_MS, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $LIVREUR_WAIT_AFTER_SAY_MS)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Livreur_CbBegin")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "Livreur_HasReachedJames", $LIVREUR_WAIT_TIMEOUT_MS)
-    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LivreurDeliver")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Buy", $iPlace, $iPyjama)
+    Switch $iPlace
+        Case $LIVREUR_PLACE_HOME
+            SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 300)
+            SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_LIVREUR)
+            SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LivreurHome", $iPyjama)
+        Case $LIVREUR_PLACE_STAFF
+            SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 300)
+            SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_LIVREUR)
+            SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LivreurStaff")
+        Case Else
+            SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Livreur_CbBegin")
+            SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "Livreur_HasReachedJames", $LIVREUR_WAIT_TIMEOUT_MS)
+            SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LivreurDeliver")
+    EndSwitch
+    SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
@@ -367,8 +394,41 @@ Func Livreur_CbBegin($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Livreur_GetCorridorAnchor($g_fLivreurX, $g_fLivreurY)
 EndFunc
 
+; Hors classe (L_Bought Home / HQ) : l.setPos(Const.EXIT) puis
+; l.gotoXY(case de remise) > end. Il apparait sur la porte, sans fondu.
+Func Livreur_CbBeginRoom($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_bLivreurHasParcel = True
+    $g_bLivreurFacingBack = False
+    $g_bLivreurFacingRight = False
+    $g_iLivreurWalkFrame = 0
+    $g_hLivreurWalkTimer = TimerInit()
+    Livreur_ArmBlinkTimer()
+    If Not NavMover_IsValid($g_iLivreurMover) Then
+        $g_iLivreurMover = NavMover_Create($NAV_SPEED_LIVREUR, $NAV_MIN_SPEED_ISO)
+    EndIf
+    Local $iExitX = 0, $iExitY = 0
+    Livreur_GetRoomExitCell($iExitX, $iExitY)
+    NavMover_PlaceCell($g_iLivreurMover, $iExitX, $iExitY)
+    Livreur_SyncFromMover()
+    $g_iLivreurState = $LIVREUR_STATE_WALK_IN
+    Livreur_BeginRoomWalk()
+EndFunc
+
 Func Livreur_CbSay($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Livreur_Say(Livreur_GetDeliverLine())
+EndFunc
+
+; Geste d'achat : t.say(Tx.T_Exclamation({_word:odata.name})).
+Func Livreur_CbSayBuy($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Anim_IsMuted() Then Return
+    Local $sLine = L10n_Get("T_Exclamation", __L10n_P("word", Livreur_GetItemName($g_iLivreurItemId)))
+    If $sLine = "" Then Return
+    TeacherCutscene_ShowSayBubble($sLine, TeacherCutscene_SayDurationMs($sLine))
+EndFunc
+
+; openDoor() / closeDoor() de la salle des profs (le flag joue le son).
+Func Livreur_CbStaffDoor($iOpen = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    TeacherCutscene_SetFlag("staff_room_door_open", Int($iOpen))
 EndFunc
 
 Func Livreur_CbDropParcel($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -377,21 +437,38 @@ Func Livreur_CbDropParcel($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_bLivreurHasParcel = False
 EndFunc
 
+; l.ambiant(); l.goto(Const.EXIT) : la bulle s'efface et il repart.
 Func Livreur_CbLeave($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If $g_iLivreurState <> $LIVREUR_STATE_DELIVER Then
         Return
     EndIf
-    Livreur_GetDoorAnchor($g_fLivreurTargetX, $g_fLivreurTargetY)
+    $g_sLivreurSayText = ""
     $g_iLivreurState = $LIVREUR_STATE_WALK_OUT
     Livreur_BeginRoomWalk()
 EndFunc
 
-Func Livreur_CbCreditItems($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+; Hors classe, revenu sur la porte : l.fl_visible = false a la maison (fondu de
+; 250 ms), l.destroy() direct en salle des profs.
+Func Livreur_CbHide($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If $g_iLivreurState <> $LIVREUR_STATE_AT_EXIT Then
+        Return
+    EndIf
+    If $g_iLivreurPlace = $LIVREUR_PLACE_HOME Then
+        $g_iLivreurState = $LIVREUR_STATE_FADE_OUT
+        $g_hLivreurPhaseTimer = TimerInit()
+        Return
+    EndIf
+    Livreur_Reset()
+EndFunc
+
+; _onBuy de l'original : la quantite arrive, l'icone de l'objet tourne et reste
+; surlignee.
+Func Livreur_CbOnBuy($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Livreur_CreditItems()
 EndFunc
 
-; Credit effectif de la quantite achetee (au debut de JAMES_ANIM_POCKET).
-; Idempotent : le filet de fin de cinematique peut le rappeler.
+; Credit effectif de la quantite achetee (_onBuy). Idempotent : le filet de fin
+; de cinematique peut le rappeler.
 Func Livreur_CreditItems()
     If $g_bLivreurItemsCredited Then
         Return
@@ -400,14 +477,24 @@ Func Livreur_CreditItems()
     If $g_iLivreurItemIndex < 0 Or $g_iLivreurItemQty <= 0 Then
         Return
     EndIf
-    Scene_SetProfItemCount($g_iLivreurItemIndex, Scene_GetProfItemCount($g_iLivreurItemIndex) + $g_iLivreurItemQty)
+    Local $iIndex = $g_iLivreurItemIndex
+    Scene_SetProfItemCount($iIndex, Scene_GetProfItemCount($iIndex) + $g_iLivreurItemQty)
     $g_iLivreurItemIndex = -1
     $g_iLivreurItemQty = 0
+    ; mainBar.shuffleAnim(id); mainBar.getAction(id).setHighlight(true);
+    HudItemHighlight_Set($iIndex)
+    Local $aReels[1] = [$iIndex]
+    SkillRoulette_StartSlots($HUD_SLOT_ITEM, $aReels)
 EndFunc
 
 ; Step WAIT_CALL : le livreur est arrive a cote de James.
 Func Livreur_HasReachedJames()
     Return ($g_iLivreurState = $LIVREUR_STATE_DELIVER)
+EndFunc
+
+; Hors classe : il est revenu sur la porte (ou a deja disparu).
+Func Livreur_IsAtExit()
+    Return ($g_iLivreurState = $LIVREUR_STATE_AT_EXIT Or $g_iLivreurState = $LIVREUR_STATE_NONE)
 EndFunc
 
 ; ============================================================================
@@ -434,7 +521,7 @@ Func Livreur_Update()
     EndIf
     ; Changement de scene en pleine livraison : on solde tout (rien de persiste)
     ; sans oublier de crediter l'objet paye.
-    If Not Scene_IsSchool() Then
+    If Int($g_tScene[$SCENE_ACTIVE_TYPE]) <> $g_iLivreurSceneType Then
         Livreur_CreditItems()
         Livreur_Reset()
         Return
@@ -449,7 +536,7 @@ Func Livreur_Update()
             Livreur_UpdateFadeIn()
         Case $LIVREUR_STATE_WALK_IN, $LIVREUR_STATE_WALK_OUT
             Livreur_UpdateRoomWalk()
-        Case $LIVREUR_STATE_DELIVER
+        Case $LIVREUR_STATE_DELIVER, $LIVREUR_STATE_AT_EXIT
             $g_bLivreurWalking = False
         Case $LIVREUR_STATE_FADE_OUT
             Livreur_UpdateFadeOut()
@@ -502,13 +589,17 @@ Func Livreur_UpdateFadeIn()
     If TimerDiff($g_hLivreurPhaseTimer) < $LIVREUR_FADE_MS Then
         Return
     EndIf
-    Livreur_GetDeliverAnchor($g_fLivreurTargetX, $g_fLivreurTargetY)
     $g_iLivreurState = $LIVREUR_STATE_WALK_IN
     Livreur_BeginRoomWalk()
 EndFunc
 
 Func Livreur_UpdateFadeOut()
-    If TimerDiff($g_hLivreurPhaseTimer) < $LIVREUR_FADE_MS Then
+    If TimerDiff($g_hLivreurPhaseTimer) < Livreur_GetFadeOutMs() Then
+        Return
+    EndIf
+    ; Hors classe, le fondu le fait disparaitre (l.destroy()).
+    If Livreur_IsRoomMode() Then
+        Livreur_Reset()
         Return
     EndIf
     ; Il refranchit la porte : elle se referme, et il remonte le couloir.
@@ -520,8 +611,6 @@ Func Livreur_UpdateFadeOut()
 EndFunc
 
 ; Deplacement en salle vers la cible courante (poste de remise a l'aller, porte
-; au retour).
-; Deplacement en salle vers la cible courante (poste de remise a l'aller, porte
 ; au retour), dans la grille de la classe (US #1160) : A* des acteurs (spf) et
 ; deplacement case a case a la vitesse du livreur de l'original (0.3).
 Func Livreur_BeginRoomWalk()
@@ -530,11 +619,19 @@ Func Livreur_BeginRoomWalk()
     EndIf
     Local $fFromX = 0, $fFromY = 0
     NavClass_FeetToCase($g_fLivreurX - $LIVREUR_FEET_TO_ANCHOR_X, $g_fLivreurY - $LIVREUR_FEET_TO_ANCHOR_Y, $fFromX, $fFromY)
-    ; A l'aller : la case a gauche de James, a x 0.6 ; au retour : la porte, a
-    ; x 0.8 (US #1161).
+    ; En classe, a l'aller : la case a gauche de James, a x 0.6 ; au retour : la
+    ; porte, a x 0.8 (US #1161). Hors classe : une case depuis la porte, puis
+    ; retour, a vitesse normale (issue #1211).
     Local $iToX = 0, $iToY = 0
     Local $fMul = $SMR_LIVREUR_EXIT_MUL
-    If $g_iLivreurState = $LIVREUR_STATE_WALK_IN Then
+    If Livreur_IsRoomMode() Then
+        $fMul = 1.0
+        If $g_iLivreurState = $LIVREUR_STATE_WALK_IN Then
+            Livreur_GetRoomDeliverCell($iToX, $iToY)
+        Else
+            Livreur_GetRoomExitCell($iToX, $iToY)
+        EndIf
+    ElseIf $g_iLivreurState = $LIVREUR_STATE_WALK_IN Then
         Local $iTeacherX = 0, $iTeacherY = 0
         NavClass_GetTeacherCell($iTeacherX, $iTeacherY)
         SceneMoveRules_LivreurDeliverCell($iTeacherX, $iTeacherY, $iToX, $iToY)
@@ -566,14 +663,19 @@ Func Livreur_UpdateRoomWalk()
     If NavMover_IsMoving($g_iLivreurMover) Then
         NavMover_Update($g_iLivreurMover, NavClass_GetDeltaMs())
     EndIf
+    Livreur_SyncFromMover()
+    Livreur_ApplyMotion($g_fLivreurX - $fStartX, $g_fLivreurY - $fStartY)
+    If Not NavMover_IsMoving($g_iLivreurMover) Then Livreur_OnRoomWalkArrived()
+EndFunc
+
+; Position du sprite d'apres celle du mover dans la grille de la salle active.
+Func Livreur_SyncFromMover()
     Local $fX = 0, $fY = 0
-    NavMover_GetPos($g_iLivreurMover, $fX, $fY)
+    If Not NavMover_GetPos($g_iLivreurMover, $fX, $fY) Then Return
     Local $fFeetX = 0, $fFeetY = 0
     NavClass_CaseToFeet($fX, $fY, $fFeetX, $fFeetY)
     $g_fLivreurX = $fFeetX + $LIVREUR_FEET_TO_ANCHOR_X
     $g_fLivreurY = $fFeetY + $LIVREUR_FEET_TO_ANCHOR_Y
-    Livreur_ApplyMotion($g_fLivreurX - $fStartX, $g_fLivreurY - $fStartY)
-    If Not NavMover_IsMoving($g_iLivreurMover) Then Livreur_OnRoomWalkArrived()
 EndFunc
 
 Func Livreur_OnRoomWalkArrived()
@@ -583,6 +685,11 @@ Func Livreur_OnRoomWalkArrived()
         $g_bLivreurFacingBack = False
         $g_bLivreurFacingRight = ($g_fLivreurX <= $g_tScene[$SCENE_PROF_X])
         $g_iLivreurState = $LIVREUR_STATE_DELIVER
+        Return
+    EndIf
+    ; Hors classe, il attend sur la porte que la partition le fasse disparaitre.
+    If Livreur_IsRoomMode() Then
+        $g_iLivreurState = $LIVREUR_STATE_AT_EXIT
         Return
     EndIf
     $g_iLivreurState = $LIVREUR_STATE_FADE_OUT
@@ -656,6 +763,7 @@ EndFunc
 ; Dans le couloir : dessine juste apres le decor, donc DERRIERE le mur de la
 ; salle de cours (celui qui porte la porte), quelle que soit la salle active.
 Func Livreur_IsInCorridor()
+    If Livreur_IsRoomMode() Then Return False
     Switch $g_iLivreurState
         Case $LIVREUR_STATE_CORRIDOR_IN, $LIVREUR_STATE_DOOR_WAIT, $LIVREUR_STATE_CORRIDOR_OUT
             Return True
@@ -667,7 +775,7 @@ EndFunc
 Func Livreur_IsInRoom()
     Switch $g_iLivreurState
         Case $LIVREUR_STATE_FADE_IN, $LIVREUR_STATE_WALK_IN, $LIVREUR_STATE_DELIVER, _
-                $LIVREUR_STATE_WALK_OUT, $LIVREUR_STATE_FADE_OUT
+                $LIVREUR_STATE_WALK_OUT, $LIVREUR_STATE_FADE_OUT, $LIVREUR_STATE_AT_EXIT
             Return True
     EndSwitch
     Return False
@@ -689,7 +797,7 @@ Func Livreur_GetAlpha()
     If $g_iLivreurState = $LIVREUR_STATE_FADE_IN Then
         $fAlpha = TimerDiff($g_hLivreurPhaseTimer) / $LIVREUR_FADE_MS
     ElseIf $g_iLivreurState = $LIVREUR_STATE_FADE_OUT Then
-        $fAlpha = 1.0 - (TimerDiff($g_hLivreurPhaseTimer) / $LIVREUR_FADE_MS)
+        $fAlpha = 1.0 - (TimerDiff($g_hLivreurPhaseTimer) / Livreur_GetFadeOutMs())
     EndIf
     If $fAlpha < 0 Then
         $fAlpha = 0
@@ -697,6 +805,10 @@ Func Livreur_GetAlpha()
         $fAlpha = 1
     EndIf
     Return $fAlpha
+EndFunc
+
+Func Livreur_GetFadeOutMs()
+    Return (Livreur_IsRoomMode() ? $LIVREUR_ROOM_HIDE_FADE_MS : $LIVREUR_FADE_MS)
 EndFunc
 
 ; Ligne de la feuille a dessiner : marche ou pose, de dos ou de face, avec ou
@@ -720,10 +832,29 @@ EndFunc
 
 ; Acteur de la passe triee en profondeur (Render_DrawDepthSortedClassroom).
 Func Livreur_Draw()
-    If Not Livreur_IsInRoom() Then
+    If Livreur_IsRoomMode() Or Not Livreur_IsInRoom() Then
         Return
     EndIf
     Livreur_DrawSprite($g_tEngine[$ENGINE_LOGICAL_GFX], Livreur_GetAlpha())
+EndFunc
+
+; Hors classe : dessine avant James ($bFront = False) ou apres lui, selon que
+; James le cache ou non (meme tri au sol que Peggy).
+Func Livreur_DrawInRoom($hGraphics, $bFront)
+    If $hGraphics = 0 Or Not Livreur_IsRoomMode() Or Not Livreur_IsInRoom() Then
+        Return
+    EndIf
+    If Livreur_IsInFrontOfTeacher() <> $bFront Then Return
+    Livreur_DrawSprite($hGraphics, Livreur_GetAlpha())
+EndFunc
+
+Func Livreur_IsInFrontOfTeacher()
+    Render_EnsureTeacherSortCache()
+    Local $fFeetX = 0, $fFeetY = 0
+    Livreur_GetFeetWorld($fFeetX, $fFeetY)
+    Return (Render_CompareGroundSegments( _
+            $g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], _
+            $fFeetX - 5, $fFeetY, $fFeetX + 7, $fFeetY) < 0)
 EndFunc
 
 ; Composite complet a la position courante : ombre, corps, tete, yeux fermes

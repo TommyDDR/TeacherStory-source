@@ -3853,6 +3853,8 @@ Func Skills_HandleMoreChoicesAction()
     ; Roulette uniquement sur les actions supplementaires qui viennent d'apparaitre
     ; (les dernieres roues visibles), les actions deja en place restent affichees.
     SkillRoulette_StartRange(Hud_GetVisibleSkillCount() - $iAddedCount, $iAddedCount)
+    ; James met la main a la poche, sans quitter sa place (issue #1211).
+    SceneScore_StartMoreSlots()
     Return True
 EndFunc
 

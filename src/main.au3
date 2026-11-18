@@ -89,6 +89,9 @@
 ; (#1161) : arrivee, fin de cours, retardataire, echanges, livreur... Sans
 ; dependance au jeu (tests/test_scene_move_rules.au3).
 #include "SceneMoveRules.au3"
+; Replique du livreur et geste d'achat de James (#1211). Sans dependance au jeu
+; (tests/test_livreur_rules.au3).
+#include "LivreurRules.au3"
 #include "ArrivalRules.au3"
 ; Postes, arrivee, sortie et balade des assistants de cours (#1164). Sans
 ; dependance au jeu (tests/test_helper_rules.au3).
@@ -2359,6 +2362,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassroomObject.au3"
 #include "CorridorProf.au3"
 #include "Livreur.au3"
+; Halo de l'objet tout juste livre (issue #1211).
+#include "HudItemHighlight.au3"
 #include "WalkFx.au3"
 #include "StaffRoomLogic.au3"
 #include "SceneZoneDebug.au3"
@@ -6404,6 +6409,8 @@ EndFunc
 Func Render_DrawHomeUiOverlays($hGraphics)
     If $hGraphics = 0 Or Not Scene_IsHome() Then Return
     HomeMedic_DrawOverlays($hGraphics)
+    ; Bulle du livreur (issue #1211).
+    Livreur_DrawOverlays($hGraphics)
     Render_DrawRoomChrono()
     OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
     HomeDecoMenu_Render($hGraphics)
@@ -6558,7 +6565,10 @@ Func Render_DrawScene()
         Render_DrawHomeSdbWallLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], False)
         Perf_End($PERF_SECTION_CLASSROOM)
         Perf_Begin($PERF_SECTION_FOREGROUND)
+        ; Le livreur (issue #1211), trie contre James.
+        Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], False)
         Render_DrawTeacher()
+        Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], True)
         ; L'infirmiere (issue #1151), sur la case de James et devant lui.
         HomeMedic_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawHomeFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -6587,7 +6597,10 @@ Func Render_DrawScene()
     EndIf
     Perf_End($PERF_SECTION_CLASSROOM)
     Perf_Begin($PERF_SECTION_FOREGROUND)
+    ; Le livreur (issue #1211), trie contre James.
+    Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], False)
     Render_DrawTeacher()
+    Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], True)
     Render_DrawStaffRoomOpenDoorToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
     ; Eddy toujours par-dessus le bloc reunion (issue #696) : dessine apres la
@@ -6605,6 +6618,7 @@ Func Render_DrawScene()
     Render_DrawStaffRoomEinsteinSayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomPeggySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomEddySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Livreur_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawRoomChrono()
     Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

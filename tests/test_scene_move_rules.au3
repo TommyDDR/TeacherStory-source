@@ -62,4 +62,13 @@ Func Test_SceneMoveRules()
     _eq($SMR_LIVREUR_DELIVER_MUL & "," & $SMR_LIVREUR_EXIT_MUL, "0.6,0.8", "livreur : x 0.6 a l'aller, x 0.8 au retour")
     _eq($SMR_LIVREUR_CORRIDOR_OUT_CELLS, 6, "livreur : couloir de 6 cases au depart")
     _ok(Abs(_Test_SmrPxPerSec(0.3) - 141) < 0.5, "livreur : 0.3 case/image ~ 141 unites/s")
+
+    ; --- Livreur hors classe (#1211) -----------------------------------------
+    Local $iLx = 0, $iLy = 0
+    SceneMoveRules_LivreurRoomCells(True, 1, 4, $iX, $iY, $iLx, $iLy)
+    _eq($iX & "," & $iY, "3,4", "maison : James en (EXIT.x + 2, EXIT.y)")
+    _eq($iLx & "," & $iLy, "2,4", "maison : le livreur en (EXIT.x + 1, EXIT.y)")
+    SceneMoveRules_LivreurRoomCells(False, 4, 1, $iX, $iY, $iLx, $iLy)
+    _eq($iX & "," & $iY, "4,3", "salle des profs : James en (EXIT.x, EXIT.y + 2)")
+    _eq($iLx & "," & $iLy, "4,2", "salle des profs : le livreur en (EXIT.x, EXIT.y + 1)")
 EndFunc

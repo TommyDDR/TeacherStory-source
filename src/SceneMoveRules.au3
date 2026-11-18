@@ -105,6 +105,25 @@ Func SceneMoveRules_LivreurDeliverCell($iTeacherX, $iTeacherY, ByRef $iX, ByRef 
     $iY = $iTeacherY
 EndFunc
 
+;--- Livreur hors classe (L_Bought, l. 5370 et l. 5400, issue #1211) -----------
+;     Home : teacher.gotoXY(EXIT.x + 2, EXIT.y) ; l.gotoXY(EXIT.x + 1, EXIT.y)
+;     HQ   : teacher.gotoXY(EXIT.x, EXIT.y + 2) ; l.gotoXY(EXIT.x, EXIT.y + 1)
+; Le livreur marche a vitesse normale (goto sans multiplicateur).
+Global Const $SMR_LIVREUR_ROOM_TEACHER_STEPS = 2
+Global Const $SMR_LIVREUR_ROOM_LIVREUR_STEPS = 1
+
+; Cases de James et du livreur pour la remise hors classe : sur l'axe x a la
+; maison, sur l'axe y en salle des profs, depuis la porte (EXIT).
+Func SceneMoveRules_LivreurRoomCells($bHome, $iExitX, $iExitY, ByRef $iTeacherX, ByRef $iTeacherY, _
+        ByRef $iLivreurX, ByRef $iLivreurY)
+    Local $iDx = ($bHome ? 1 : 0)
+    Local $iDy = ($bHome ? 0 : 1)
+    $iTeacherX = $iExitX + ($iDx * $SMR_LIVREUR_ROOM_TEACHER_STEPS)
+    $iTeacherY = $iExitY + ($iDy * $SMR_LIVREUR_ROOM_TEACHER_STEPS)
+    $iLivreurX = $iExitX + ($iDx * $SMR_LIVREUR_ROOM_LIVREUR_STEPS)
+    $iLivreurY = $iExitY + ($iDy * $SMR_LIVREUR_ROOM_LIVREUR_STEPS)
+EndFunc
+
 ; Multiplicateur de la sortie seule d'un eleve (forceCry : il pleure).
 Func SceneMoveRules_GoOutMul($bCrying)
     Return ($bCrying ? $SMR_GO_OUT_CRYING_MUL : $SMR_GO_OUT_MUL)

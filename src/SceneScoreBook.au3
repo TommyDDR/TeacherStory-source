@@ -811,7 +811,7 @@ EndFunc
 ;     400;
 ;     l.ambiant(); l.goto(Const.EXIT, 0.8);
 ;
-; James attend la fin de ses deux gestes differes avant de repartir au tableau.
+; James attend la fin de ses deux gestes differes ; il reste a sa place.
 Func SceneScoreBook_LivreurDeliver($iArg1 = 0, $iArg2 = 0)
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Call($aSteps, "Livreur_CbSay")
@@ -819,7 +819,7 @@ Func SceneScoreBook_LivreurDeliver($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT_COOL)
     SceneScoreBook_Wait($aSteps, 200)
     SceneScoreBook_Call($aSteps, "Livreur_CbDropParcel")
-    SceneScoreBook_Call($aSteps, "Livreur_CbCreditItems")
+    SceneScoreBook_Call($aSteps, "Livreur_CbOnBuy")
     SceneScoreBook_Wait($aSteps, 300)
     SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
     SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POCKET)
@@ -830,6 +830,131 @@ Func SceneScoreBook_LivreurDeliver($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Wait($aSteps, 400)
     SceneScoreBook_Call($aSteps, "Livreur_CbLeave")
     SceneScoreBook_Wait($aSteps, 500)
+    Return $aSteps
+EndFunc
+
+; Plus de choix (TAction.MoreSlots, l. 6257), sur place :
+;
+;     if( start )
+;         t.setDir(1); t.setAnim(TA_Pocket); 500;
+;         t.setAnim(TA_Listen);
+;     else
+;         1000;
+Func SceneScoreBook_MoreSlots($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POCKET)
+    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_LISTEN)
+    SceneScoreBook_Wait($aSteps, 1000)
+    Return $aSteps
+EndFunc
+
+; Geste d'achat de James (TAction.Buy, l. 6344), sur place :
+;
+;     if( at(Class) || at(Home) ) {
+;         t.setDir(3); 300;
+;         if( !t.hasPyjama() ) { t.pull(-0.2, 0); t.setAnim(TA_Point); fx.airWave(t, teacher.getDir()); }
+;     } else {
+;         t.setDir(0); 300;
+;         t.pull(0, -0.2); t.setAnim(TA_Point); fx.airWave(t, teacher.getDir());
+;     }
+;     200;
+;     t.say(Tx.T_Exclamation({_word:odata.name}));
+;     600;
+;     t.pull(0, 0, 200); 100;
+;     t.setAnim();
+;
+; $iPlace : $LIVREUR_PLACE_* ; $iPyjama : James est en pyjama (maison).
+Func SceneScoreBook_Buy($iPlace = 0, $iPyjama = 0)
+    Local $iDir = 0, $fPullX = 0, $fPullY = 0, $bPoint = False
+    LivreurRules_BuyGesture(Int($iPlace), (Int($iPyjama) <> 0), $iDir, $fPullX, $fPullY, $bPoint)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, $iDir)
+    SceneScoreBook_Wait($aSteps, $LIVREUR_BUY_TURN_MS)
+    If $bPoint Then
+        SceneScoreBook_Add($aSteps, $SKS_PULL, $fPullX, $fPullY, 0)
+        SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT)
+        SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_AIRWAVE, $SKS_WHO_TEACHER, String($SKS_DIR_CURRENT), $PAL_SOURCE, 0)
+    EndIf
+    SceneScoreBook_Wait($aSteps, $LIVREUR_BUY_POINT_MS)
+    SceneScoreBook_Call($aSteps, "Livreur_CbSayBuy")
+    SceneScoreBook_Wait($aSteps, $LIVREUR_BUY_SAY_MS)
+    SceneScoreBook_Add($aSteps, $SKS_PULL, 0, 0, $LIVREUR_BUY_PULL_BACK_MS)
+    SceneScoreBook_Wait($aSteps, $LIVREUR_BUY_END_MS)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    Return $aSteps
+EndFunc
+
+; Remise du colis hors classe, commune a la maison et a la salle des profs
+; (L_Bought, l. 5370 et 5400), une fois le livreur parti de la porte :
+;
+;     l.gotoXY(...) > end; 100;
+;     l.sayDelivered(); 800;
+;     teacher.setAnim(TA_PointCool); 300;     (pas en pyjama)
+;     l.setPackage(false);
+;     teacher.setDir(1);
+;     teacher.setAnim(TA_Pocket);              (pas en pyjama)
+;     500 >> _onBuy();
+;     1000;
+Func SceneScoreBook_AddLivreurRoomHandOver(ByRef $aSteps, $bPyjama)
+    SceneScoreBook_Call($aSteps, "Livreur_CbBeginRoom")
+    SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "Livreur_HasReachedJames", $SCS_PART_TIMEOUT_MS, 0, 0, 0, 1)
+    SceneScoreBook_Wait($aSteps, 100)
+    SceneScoreBook_Call($aSteps, "Livreur_CbSay")
+    SceneScoreBook_Wait($aSteps, 800)
+    If Not $bPyjama Then SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT_COOL)
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Call($aSteps, "Livreur_CbDropParcel")
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    If Not $bPyjama Then SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POCKET)
+    SceneScoreBook_After($aSteps, 500)
+    SceneScoreBook_Call($aSteps, "Livreur_CbOnBuy")
+    SceneScoreBook_Wait($aSteps, 1000)
+EndFunc
+
+; Livraison a la maison (L_Bought Home, l. 5370), James sur sa case :
+;
+;     teacher.setDir(3);
+;     l.setPos(Const.EXIT); ... (remise, SceneScoreBook_AddLivreurRoomHandOver)
+;     SBANK.doorOpen().play();
+;     l.ambiant(); l.goto(Const.EXIT) > end;
+;     l.fl_visible = false; 300;
+;     SBANK.doorClose().play(0.5);
+;     l.destroy(); 300;
+Func SceneScoreBook_LivreurHome($iPyjama = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 3)
+    SceneScoreBook_AddLivreurRoomHandOver($aSteps, (Int($iPyjama) <> 0))
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_DOOR_OPEN)
+    SceneScoreBook_Call($aSteps, "Livreur_CbLeave")
+    SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "Livreur_IsAtExit", $SCS_PART_TIMEOUT_MS, 0, 0, 0, 1)
+    SceneScoreBook_Call($aSteps, "Livreur_CbHide")
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_DOOR_CLOSE, $SCS_VOL_DOOR_CLOSE)
+    SceneScoreBook_Wait($aSteps, 300)
+    Return $aSteps
+EndFunc
+
+; Livraison en salle des profs (L_Bought HQ, l. 5400), James sur sa case :
+;
+;     teacher.setDir(0);
+;     openDoor();
+;     l.setPos(Const.EXIT); ... (remise, SceneScoreBook_AddLivreurRoomHandOver)
+;     l.ambiant(); l.goto(Const.EXIT) > end;
+;     l.destroy(); 100;
+;     closeDoor(); 300;
+Func SceneScoreBook_LivreurStaff($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Call($aSteps, "Livreur_CbStaffDoor", 1)
+    SceneScoreBook_AddLivreurRoomHandOver($aSteps, False)
+    SceneScoreBook_Call($aSteps, "Livreur_CbLeave")
+    SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "Livreur_IsAtExit", $SCS_PART_TIMEOUT_MS, 0, 0, 0, 1)
+    SceneScoreBook_Call($aSteps, "Livreur_CbHide")
+    SceneScoreBook_Wait($aSteps, 100)
+    SceneScoreBook_Call($aSteps, "Livreur_CbStaffDoor", 0)
+    SceneScoreBook_Wait($aSteps, 300)
     Return $aSteps
 EndFunc
 

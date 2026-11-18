@@ -155,6 +155,27 @@ Func Test_SceneScore()
             "SceneScoreBook_StudentGoOut(") > 0, "l'eleve qui sort saute avant de partir")
     _ok(StringInStr(_Test_ScsFuncBody("Livreur.au3", "Livreur_BuildSteps"), '"SceneScoreBook_LivreurDeliver"') > 0, _
             "la remise du livreur suit l'original")
+    ; Achats au budget mis en scene (issue #1211).
+    Local $sBuySteps = _Test_ScsFuncBody("Livreur.au3", "Livreur_BuildSteps")
+    _ok(StringInStr($sBuySteps, '"SceneScoreBook_Buy"') > 0, "l'achat commence par le geste de TAction.Buy")
+    _ok(StringInStr($sBuySteps, '"SceneScoreBook_LivreurHome"') > 0, "le livreur livre a la maison")
+    _ok(StringInStr($sBuySteps, '"SceneScoreBook_LivreurStaff"') > 0, "le livreur livre en salle des profs")
+    _ok(StringInStr($sBuySteps, "$NAV_SPOT_ACT_SPOT") = 0, "en classe, James achete sans quitter sa place")
+    _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_StartMoreSlots"), '"SceneScoreBook_MoreSlots"') > 0, _
+            "Plus de choix joue le geste de TAction.MoreSlots")
+    _ok(StringInStr(_Test_ScsFuncBody("SkillsLogic.au3", "Skills_HandleMoreChoicesAction"), "SceneScore_StartMoreSlots()") > 0, _
+            "... a l'achat de Plus de choix")
+    _ok(StringInStr(_Test_ScsFuncBody("StaffRoomLogic.au3", "StaffRoom_BuyAssistantReroll"), "SkillRoulette_StartSlots(") > 0, _
+            "les nouveaux assistants tournent (L_RerollHelpers)")
+    _ok(StringInStr(_Test_ScsFuncBody("Livreur.au3", "Livreur_CreditItems"), "SkillRoulette_StartSlots(") > 0, _
+            "l'objet livre tourne (_onBuy)")
+    _ok(StringInStr(_Test_ScsFuncBody("Livreur.au3", "Livreur_CreditItems"), "HudItemHighlight_Set(") > 0, _
+            "... et reste surligne")
+    Local $sRouletteSrc = _Test_ScsReadSrc("SkillRoulette.au3")
+    _ok(StringRegExp($sRouletteSrc, '(?m)^Global Const \$SKILL_ROULETTE_SPIN_PHASE_MS = 500\b'), _
+            "roulette : 500 ms de rotation (ActionBar.shuffleAnim)")
+    _ok(StringRegExp($sRouletteSrc, '(?m)^Global Const \$SKILL_ROULETTE_STOP_INTERVAL_MS = 300\b'), _
+            "roulette : un arret toutes les 300 ms (stopshuffleAnim)")
     _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_TryThrow"), _
             "SceneScoreBook_PassObjectThrow(") > 0, "le lanceur d'objet joue L_LaunchItem")
     _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_OnTurnAdvance"), _

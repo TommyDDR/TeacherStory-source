@@ -319,6 +319,22 @@ Func SceneScore_OnItemSceneEnd()
     Teacher_StopSpecialAnimation()
 EndFunc
 
+;--- Plus de choix (TAction.MoreSlots, l. 6257, issue #1211) ----------------
+
+; James met la main a la poche, sur place, pendant que les nouvelles actions
+; tournent. Ignore si une cinematique tourne deja.
+Func SceneScore_StartMoreSlots()
+    If TeacherCutscene_IsActive() Then Return False
+    Local $aSteps[8][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_MoreSlots")
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
+    TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
+    Return True
+EndFunc
+
 ;--- Objets (UseObject, l. 7066) --------------------------------------------
 
 ; Eponge lancee sur un eleve.

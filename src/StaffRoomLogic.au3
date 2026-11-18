@@ -200,6 +200,13 @@ Func StaffRoom_BuyAssistantReroll()
     StaffRoom_RerollAssistantOffers()
     $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $BUDGET_COST_REROLL_HELPERS)
     Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ; L_RerollHelpers : for (h in av) mainBar.shuffleAnim(h); (issue #1211). Les
+    ; assistants proposes occupent les premiers slots d'action.
+    Local $aReels[UBound($g_aStaffRoomAssistantSlots)]
+    For $i = 0 To UBound($aReels) - 1
+        $aReels[$i] = $i
+    Next
+    SkillRoulette_StartSlots($HUD_SLOT_ACTION, $aReels)
     Return True
 EndFunc
 
