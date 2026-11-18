@@ -22,8 +22,6 @@ Global Const $STUDENT_TURN_ETAT_ACCELERATED = 4   ; « Accélération » : pas a
 Global Const $STUDENT_HOSTILE_COLOR = 0xFFFF9F11
 ; Nombre d'essais pour trouver un eleve qui a quelque chose a faire.
 Global Const $STUDENT_TURN_MAX_TRIES = 30
-; Seuil de charge retenu pour une ultime qui n'en declare pas.
-Global Const $STUDENT_TURN_DEFAULT_ULTIMA = 50
 
 ;--- Un eleve ---------------------------------------------------------------
 
@@ -98,16 +96,13 @@ Func StudentTurn_ResetForNewCourse()
         $aWeights[$iDrawn] = 0
     Next
 
-    ; Ultime : le plus petit seuil de charge parmi celles que porte la classe.
-    Local $iLowest = 0
+    ; Ultime : armee seulement si un eleve de la classe en porte une.
+    $g_iStudentUltimaCountdown = $STR_COUNTDOWN_NONE
     For $i = 0 To $iCount - 1
-        Local $iUltimaIndex = StudentAttacks_GetUltimaIndex($i)
-        If $iUltimaIndex < 0 Then ContinueLoop
-        Local $iThreshold = Int($g_aStudentAttacks[$iUltimaIndex][$STUDENT_ATTACK_DEF_ULTIMA])
-        If $iThreshold <= 0 Then $iThreshold = $STUDENT_TURN_DEFAULT_ULTIMA
-        If $iLowest = 0 Or $iThreshold < $iLowest Then $iLowest = $iThreshold
+        If StudentAttacks_GetUltimaIndex($i) < 0 Then ContinueLoop
+        $g_iStudentUltimaCountdown = StudentTurnRules_DrawUltimaDelay()
+        ExitLoop
     Next
-    $g_iStudentUltimaCountdown = StudentTurnRules_UltimaCountdown($iLowest)
 
     $g_iStudentPassObjectCountdown = StudentTurnRules_DrawPassObjectDelay()
 EndFunc

@@ -97,9 +97,21 @@ Func Test_StudentTurnRules()
     _eq(StudentTurnRules_AttackWeight(-1, False), 0, "une ultime n'a pas de poids")
 
     ; --- Ultime et comptes a rebours -----------------------------------------
-    _eq(StudentTurnRules_UltimaCountdown(50), 10, "seuil 50 : 10 tours")
-    _eq(StudentTurnRules_UltimaCountdown(35), 7, "seuil 35 : 7 tours")
-    _eq(StudentTurnRules_UltimaCountdown(0), $STR_COUNTDOWN_NONE, "classe sans ultime : pas de compte a rebours")
+    _eq($STR_ULTIMA_DELAY_MIN, 5, "l'ultime part au plus tot au bout de 5 tours")
+    _eq($STR_ULTIMA_DELAY_MAX, 8, "l'ultime part au plus tard au bout de 8 tours")
+    Local $aUltimaSeen[9] = [0, 0, 0, 0, 0, 0, 0, 0, 0]
+    Local $bUltimaInRange = True
+    For $i = 1 To 400
+        Local $iUltimaDelay = StudentTurnRules_DrawUltimaDelay()
+        If $iUltimaDelay < 5 Or $iUltimaDelay > 8 Then
+            $bUltimaInRange = False
+            ExitLoop
+        EndIf
+        $aUltimaSeen[$iUltimaDelay] += 1
+    Next
+    _ok($bUltimaInRange, "le compte a rebours de l'ultime est tire entre 5 et 8 tours")
+    _ok($aUltimaSeen[5] > 0 And $aUltimaSeen[6] > 0 And $aUltimaSeen[7] > 0 And $aUltimaSeen[8] > 0, _
+            "les quatre durees sortent : 5, 6, 7 et 8 tours")
     Local $iCountdown = 2
     _ok(Not StudentTurnRules_TickCountdown($iCountdown), "compte a rebours 2 : rien au premier tour")
     _ok(StudentTurnRules_TickCountdown($iCountdown), "compte a rebours 2 : part au deuxieme tour")
