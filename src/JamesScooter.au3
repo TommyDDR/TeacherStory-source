@@ -44,12 +44,17 @@ Global Const $JAMES_SCOOTER_AXIS_DX = 2
 Global Const $JAMES_SCOOTER_AXIS_DY = -1
 
 ; Depart hors champ haut-droite, distance parcourue avant sortie, vitesse le
-; long de l'axe (unites k / ms). La duree de passage vaut donc distance/vitesse
-; (~2750 ms ici) ; le step TCS_WAIT de la cinematique doit la couvrir.
+; long de l'axe (unites k / ms). Le passage dure 3000 ms comme dans l'original
+; (tw.create(scooter, "x"/"y", ..., TLinear, 3000), issue #1199) : la vitesse en
+; decoule. La cinematique attend sa fin (JamesScooter_IsPassFinished).
 Global Const $JAMES_SCOOTER_K_SPAWN = $STREET_ACTOR_K_SPAWN
 Global Const $JAMES_SCOOTER_TRAVEL_K_DISTANCE = 220
 Global Const $JAMES_SCOOTER_K_DESPAWN = $JAMES_SCOOTER_K_SPAWN - $JAMES_SCOOTER_TRAVEL_K_DISTANCE
-Global Const $JAMES_SCOOTER_SPEED_K = Speed_ToAxisK($SPEED_VEHICLE_FAST)
+Global Const $JAMES_SCOOTER_PASS_MS = 3000
+; Vitesse en px monde / s (echelle unique, issue #992) qui couvre le trajet en
+; $JAMES_SCOOTER_PASS_MS.
+Global Const $JAMES_SCOOTER_PASS_PX_PER_SEC = $JAMES_SCOOTER_TRAVEL_K_DISTANCE * $AXIS_PX_PER_K * 1000 / $JAMES_SCOOTER_PASS_MS
+Global Const $JAMES_SCOOTER_SPEED_K = Speed_ToAxisK($JAMES_SCOOTER_PASS_PX_PER_SEC)
 
 ; --- Secousses du corps (comme le skater / le motard, cf. Moto.au3) : le corps
 ; est affiche $JAMES_SCOOTER_HOP_HEIGHT_PX plus haut pendant HOP_DURATION_MS,

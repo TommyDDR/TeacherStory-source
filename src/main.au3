@@ -165,7 +165,7 @@ Global Const $SPEED_WALK_HURRIED = 45    ; voleur, livreur dans le couloir
 Global Const $SPEED_SKATE = 56           ; le skateboarder
 Global Const $SPEED_VEHICLE_SLOW = 90    ; le bus
 Global Const $SPEED_RUN = 100            ; envol de Tizoc
-Global Const $SPEED_VEHICLE_FAST = 112   ; la moto, le scooter de James
+Global Const $SPEED_VEHICLE_FAST = 112   ; la moto
 ; Longueur d'une unite k, en px monde. Tous les acteurs d'axe partagent l'axe
 ; (dx = 2, dy = -1), donc une unite k vaut sqrt(2^2 + 1^2) = sqrt(5) px, partout
 ; et pour toujours : c'est une propriete de l'axe, pas un reglage.
