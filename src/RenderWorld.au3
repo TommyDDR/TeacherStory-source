@@ -819,9 +819,13 @@ Func Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y)
     Local $iCameraY = Render_GetSnappedCameraY()
     Local $bDoorOpen = Render_IsClassroomDoorOpen(1)
     Local $bArmoireOpen = $g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_1]
+    ; Globe exclu du cache pendant son animation quand la salle 1 n'est pas la
+    ; classe active (dessine alors en dynamique par DecorFx, issue #1258).
+    Local $bGlobeHidden = DecorFx_IsGlobeAnimating()
     If $g_hRoomPlanRoom1CacheBitmap <> 0 And $g_hRoomPlanRoom1CacheGraphics <> 0 And _
             $g_iRoomPlanRoom1CacheCameraX = $iCameraX And $g_iRoomPlanRoom1CacheCameraY = $iCameraY And _
-            $g_bRoomPlanRoom1CacheDoorOpen = $bDoorOpen And $g_bRoomPlanRoom1CacheArmoireOpen = $bArmoireOpen Then
+            $g_bRoomPlanRoom1CacheDoorOpen = $bDoorOpen And $g_bRoomPlanRoom1CacheArmoireOpen = $bArmoireOpen And _
+            $g_bRoomPlanRoom1CacheGlobeHidden = $bGlobeHidden Then
         Return $g_hRoomPlanRoom1CacheBitmap
     EndIf
 
@@ -848,6 +852,7 @@ Func Render_EnsureRoomPlanRoom1Cache($iRoom1X, $iRoom1Y)
     $g_iRoomPlanRoom1CacheCameraY = $iCameraY
     $g_bRoomPlanRoom1CacheDoorOpen = $bDoorOpen
     $g_bRoomPlanRoom1CacheArmoireOpen = $bArmoireOpen
+    $g_bRoomPlanRoom1CacheGlobeHidden = $bGlobeHidden
 
     Return $g_hRoomPlanRoom1CacheBitmap
 EndFunc
@@ -1205,9 +1210,16 @@ Func Render_GetActiveRoomDeskGroupWorldX()
     Return $g_tScene[$SCENE_ACTIVE_ROOM_X] + 106
 EndFunc
 
+; Pendant son animation (issue #1258), le globe vient de la feuille du clip :
+; dans le tri de profondeur de la salle 1 active, il prend la place de l'asset ;
+; dans le plan statique, il est omis (dessine par-dessus par DecorFx).
 Func Render_DrawRoom1GlobeGroupAtToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $bPerFrame = False)
     Render_DrawDecorGroupAsset($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149, $bPerFrame)
-    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141, $bPerFrame)
+    If Not DecorFx_IsGlobeAnimating() Then
+        Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141, $bPerFrame)
+    ElseIf $bPerFrame Then
+        DecorFx_DrawGlobeAt($hGraphics, $iRoom1X, $iRoom1Y)
+    EndIf
     Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150, $bPerFrame)
 EndFunc
 

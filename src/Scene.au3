@@ -1510,7 +1510,7 @@ Func Scene_HandleInterrupteurClick($iMouseX, $iMouseY)
     Return False
 EndFunc
 
-; Globe cliquable (issue #719) : wind.png passe brievement devant le globe.
+; Globe cliquable (issue #719) : le clip « globe » de l'original (issue #1258).
 Func Scene_HandleGlobeClick($iMouseX, $iMouseY)
     If Not Scene_IsSchool() Then
         Return False
@@ -1520,7 +1520,7 @@ Func Scene_HandleGlobeClick($iMouseX, $iMouseY)
     If Not HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
         Return False
     EndIf
-    DecorFx_TriggerGlobeWind()
+    DecorFx_TriggerGlobe()
     Return True
 EndFunc
 

@@ -6,7 +6,7 @@
 ;
 ;   "C:\Program Files (x86)\AutoIt3\AutoIt3_x64.exe" tools\build_decor_anims.au3 [chemin\gfx.fla]
 ;
-; Trois clips du decor de l'original, composes image par image comme le ferait
+; Quatre clips du decor de l'original, composes image par image comme le ferait
 ; Flash (lib\XflReader.au3), puis les images identiques fusionnees :
 ;   - l'aquarium de la salle de maths (lib.Aquarium = « aquarium bac clip ») :
 ;     poisson rouge qui nage et saute, plantes ; le clip imbrique joue sa propre
@@ -15,7 +15,10 @@
 ;     teinte de son instance) : la trotteuse fait un tour en 60 images. Le cadre
 ;     est decoupe dans le rendu de lib.Earth, qui la masque en partie ;
 ;   - la lumiere d'une fenetre de classe (lib.Sun = « soleil ») : faisceau large,
-;     puis 3 images de faisceau etroit et plus rien (stop()) quand on la ferme.
+;     puis 3 images de faisceau etroit et plus rien (stop()) quand on la ferme ;
+;   - le globe de la salle 1 (« globe », _sub de lib.TableGlobe) : 47 images
+;     jouees une fois au clic (issue #1258), globe.png qui tremble et le clip
+;     « globe turn » par-dessus, efface en fondu.
 ;
 ; Produit, pour chaque clip, une feuille (une case par image distincte, de gauche a
 ; droite) et une ligne de src/DecorAnimsData.au3 : taille de case, position de
@@ -34,10 +37,11 @@ Global $g_sDaRoot = @ScriptDir & "\.."
 ;  a l'horloge t ; « frame » : image t du symbole), nb d'images, boucle (1/0),
 ;  decoupe x, y, l, h dans le repere du symbole (l = 0 : boite des pixels opaques),
 ;  feuille produite]
-Global $g_aDaClips[3][10] = [ _
+Global $g_aDaClips[4][10] = [ _
         ["AQUARIUM", "aquarium bac clip", "time", 97, 1, 0, 0, 0, 0, "assets\images\classroom\aquarium_anim.png"], _
         ["CLOCK", "salle prof earth", "time", 60, 1, 59, 88, 27, 37, "assets\images\teachers_room\horloge_anim.png"], _
-        ["WINDOW_SUN", "soleil", "frame", 5, 0, 0, 0, 0, 0, "assets\images\classroom\soleil_anim.png"]]
+        ["WINDOW_SUN", "soleil", "frame", 5, 0, 0, 0, 0, 0, "assets\images\classroom\soleil_anim.png"], _
+        ["GLOBE", "globe", "frame", 47, 0, 0, 0, 0, 0, "assets\images\classroom\globe_anim.png"]]
 
 _DA_Main()
 

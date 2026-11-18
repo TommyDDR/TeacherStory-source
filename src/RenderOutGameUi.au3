@@ -746,7 +746,8 @@ Func RenderOutGameUi_DrawGameView()
     ; Fade-out des popups en scene (attaque, alerte fin de tour, bulle prof) non
     ; redessinees cette frame : compositees dans le bitmap game view (meme z-order
     ; et shake que les popups vivantes) avant son blit vers le buffer logique (#581).
-    PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Popups HUD : apres les tips au curseur, dessines plus bas (issue #1258).
+    PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX], True, False)
     Render_DrawStudentDetailOverlays()
     Perf_End($PERF_SECTION_OVERLAYS)
     If $bPerf Then Perf_Begin($PERF_SECTION_RE_POPUPS)
@@ -787,6 +788,10 @@ Func RenderOutGameUi_DrawGameView()
     ; Bulle du tutoriel (issue #1204) : DP_TUTORIAL, au-dessus de toute
     ; l'interface de la zone de jeu.
     Tutorial_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
+    ; Tips au curseur (DP_TIP, au-dessus de DP_TUTORIAL) : rien ne les couvre.
+    Render_DrawMouseTips($g_tEngine[$ENGINE_LOGICAL_GFX])
+    PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX], False, True)
 
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hFinalGraphics
     $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iFinalWidth

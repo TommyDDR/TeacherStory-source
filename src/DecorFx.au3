@@ -4,14 +4,15 @@
 ;
 ;  - skully / bonaparte : petit saut sur place au clic.
 ;  - hamster            : le clip lib.Hamster de l'original au clic (issue #1179).
-;  - globe              : wind.png passe brievement devant le globe.
+;  - globe              : le clip « globe » de l'original au clic (issue #1258).
 ;
 ; Skully, bonaparte et hamster sont normalement baques dans la scene statique.
 ; Pendant leur animation ils en sont exclus (DecorFx_Is*Animating, teste dans
 ; RenderWorld / le cache de la salle 2) et redessines en dynamique par-dessus
 ; via DecorFx_DrawAnimatedClassDecor. Un rebuild statique est force au debut
-; (exclusion) et a la fin (reintegration au repos) de chaque animation. Le vent
-; du globe est un simple overlay : le globe reste baque, aucun rebuild.
+; (exclusion) et a la fin (reintegration au repos) de chaque animation. Le globe
+; suit la meme regle quand la salle 1 n'est pas la classe active ; sinon il est
+; deja dans le tri de profondeur et y est dessine depuis la feuille du clip.
 ; ============================================================================
 
 Global Const $DECORFX_HOP_HEIGHT_WORLD_PX = 2
@@ -33,16 +34,30 @@ Global Const $DECORFX_HAMSTER_LIGHT = 0xFF7FE021
 Global Const $g_aDecorFxHamsterPixels1[4][3] = [[5, 2, 0], [6, 2, 0], [5, 3, 0], [6, 3, 1]]
 Global Const $g_aDecorFxHamsterPixels3[3][3] = [[4, 2, 0], [4, 3, 0], [6, 3, 1]]
 
-Global Const $DECORFX_WIND_DURATION_MS = 500
-Global Const $DECORFX_WIND_TRAVEL_WORLD_PX = 20
-Global Const $DECORFX_WIND_START_OFFSET_WORLD_PX = 10
+; Globe (lib.TableGlobe, Manager.hx) : au clic, si le cd "earth" (40 images) est
+; libre, son windLong a 0.3, mc._sub.gotoAndPlay(1) et fx.earthAirWave(iso). Le
+; clip « globe » (feuille $DECOR_ANIM_GLOBE) joue ses 47 images puis revient a
+; l'image 0, ou il s'arrete (stop()). Un clic accepte pendant les dernieres
+; images y renvoie le clip : il s'arrete au repos, comme dans l'original.
+Global Const $DECORFX_GLOBE_COOLDOWN_MS = 40 * 1000 / 30
+Global Const $DECORFX_GLOBE_WIND_VOLUME = 0.3
+; Origine du symbole « globe » : globe.png y est a (0, -17), dessine a +182, +141.
+Global Const $DECORFX_GLOBE_ORIGIN_DX = 182
+Global Const $DECORFX_GLOBE_ORIGIN_DY = 158
+; Origine de l'Iso (10, 10), point de depart de earthAirWave. addFurnMc(mc,
+; "earth", 0, -8) passe 0 a flip et -8 a dx : le clip est pose a (-8, +29) de
+; l'Iso (mc.y = 29 + dy, dy = 0), le globe a (6, -3) dans le clip. L'Iso est
+; donc a (+2, -26) de l'origine du globe.
+Global Const $DECORFX_GLOBE_ISO_DX = $DECORFX_GLOBE_ORIGIN_DX + 2
+Global Const $DECORFX_GLOBE_ISO_DY = $DECORFX_GLOBE_ORIGIN_DY - 26
 
 ; Handles de timer (0 = animation inactive).
 Global $g_hDecorFxSkullyHopTimer = 0
 Global $g_hDecorFxBonaparteHopTimer = 0
 Global $g_hDecorFxHamsterShakeTimer = 0
 Global $g_hDecorFxHamsterCooldownTimer = 0
-Global $g_hDecorFxGlobeWindTimer = 0
+Global $g_hDecorFxGlobeTimer = 0
+Global $g_hDecorFxGlobeCooldownTimer = 0
 
 ; --- Etat "en cours d'animation" (utilise pour exclure du bake statique) ------
 
@@ -56,6 +71,15 @@ EndFunc
 
 Func DecorFx_IsHamsterAnimating()
     Return $g_hDecorFxHamsterShakeTimer <> 0
+EndFunc
+
+Func DecorFx_IsGlobeAnimating()
+    Return $g_hDecorFxGlobeTimer <> 0
+EndFunc
+
+; La salle 1 est-elle hors du tri de profondeur (globe cuit dans le statique) ?
+Func DecorFx_IsGlobeInStaticPlan()
+    Return Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) <> 0
 EndFunc
 
 ; --- Declencheurs (appeles depuis les handlers de clic de Scene.au3) ----------
@@ -84,8 +108,38 @@ Func DecorFx_TriggerHamsterShake()
     Render_RebuildStaticScene()
 EndFunc
 
-Func DecorFx_TriggerGlobeWind()
-    $g_hDecorFxGlobeWindTimer = TimerInit()
+Func DecorFx_TriggerGlobe()
+    If $g_hDecorFxGlobeCooldownTimer <> 0 And TimerDiff($g_hDecorFxGlobeCooldownTimer) < $DECORFX_GLOBE_COOLDOWN_MS Then Return
+    $g_hDecorFxGlobeCooldownTimer = TimerInit()
+    Sound_PlaySfxEx("assets/sounds/sfx/93__SFX_windLong.wav", $DECORFX_GLOBE_WIND_VOLUME)
+    Gfx_PlayAtWorld($TCS_GFX_EARTHWAVE, $g_tScene[$SCENE_ROOM_1_X] + $DECORFX_GLOBE_ISO_DX, _
+            $g_tScene[$SCENE_ROOM_1_Y] + $DECORFX_GLOBE_ISO_DY)
+    If $g_hDecorFxGlobeTimer <> 0 Then
+        ; gotoAndPlay(1) depuis une autre image : l'image 0 et son stop().
+        DecorFx_StopGlobe()
+        Return
+    EndIf
+    $g_hDecorFxGlobeTimer = TimerInit()
+    If DecorFx_IsGlobeInStaticPlan() Then Render_RebuildStaticScene()
+EndFunc
+
+Func DecorFx_StopGlobe()
+    $g_hDecorFxGlobeTimer = 0
+    If DecorFx_IsGlobeInStaticPlan() Then Render_RebuildStaticScene()
+EndFunc
+
+; Colonne courante du clip, -1 une fois ses images jouees.
+Func DecorFx_GlobeColumn()
+    If $g_hDecorFxGlobeTimer = 0 Then Return -1
+    Return DecorAnim_OnceColumn($DECOR_ANIM_GLOBE, TimerDiff($g_hDecorFxGlobeTimer))
+EndFunc
+
+; Le globe a l'image courante de son clip, salle 1 posee en ($iRoom1X, $iRoom1Y).
+Func DecorFx_DrawGlobeAt($hGraphics, $iRoom1X, $iRoom1Y)
+    Local $iColumn = DecorFx_GlobeColumn()
+    If $iColumn < 0 Then $iColumn = 0
+    DecorAnim_DrawWorld($hGraphics, $DECOR_ANIM_GLOBE, $iColumn, $iRoom1X + $DECORFX_GLOBE_ORIGIN_DX, _
+            $iRoom1Y + $DECORFX_GLOBE_ORIGIN_DY)
 EndFunc
 
 ; --- Mise a jour par frame (appelee dans le bloc ecole de Game_Update) --------
@@ -106,9 +160,7 @@ Func DecorFx_Update()
         Render_RebuildStaticScene()
     EndIf
 
-    If $g_hDecorFxGlobeWindTimer <> 0 And TimerDiff($g_hDecorFxGlobeWindTimer) >= $DECORFX_WIND_DURATION_MS Then
-        $g_hDecorFxGlobeWindTimer = 0
-    EndIf
+    If $g_hDecorFxGlobeTimer <> 0 And DecorFx_GlobeColumn() < 0 Then DecorFx_StopGlobe()
 EndFunc
 
 ; --- Calcul des offsets courants ----------------------------------------------
@@ -175,36 +227,42 @@ Func DecorFx_DrawAnimatedClassDecor($hGraphics)
 
     If DecorFx_IsHamsterAnimating() Then DecorFx_DrawHamster($hGraphics)
 
-    DecorFx_DrawGlobeWind($hGraphics)
-EndFunc
-
-; Vent qui balaye le globe (bord gauche du sprite a +10px du bord gauche du
-; globe au depart, course de 20px vers la droite en 500ms).
-Func DecorFx_DrawGlobeWind($hGraphics)
-    If $g_hDecorFxGlobeWindTimer = 0 Then
-        Return
+    ; Salle 1 hors du tri de profondeur : globe sorti du statique, redessine ici
+    ; avec la feuille posee devant lui dans le groupe.
+    If DecorFx_IsGlobeAnimating() And DecorFx_IsGlobeInStaticPlan() Then
+        DecorFx_DrawGlobeAt($hGraphics, $g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_1_Y])
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_PAPER_SHEET, $g_tScene[$SCENE_ROOM_1_X] + 175, $g_tScene[$SCENE_ROOM_1_Y] + 150)
     EndIf
-    Local $fProgress = TimerDiff($g_hDecorFxGlobeWindTimer) / $DECORFX_WIND_DURATION_MS
-    If $fProgress >= 1 Then
-        Return
-    EndIf
-
-    Local $iGlobeLeftWorldX = $g_tScene[$SCENE_ROOM_1_X] + 182
-    Local $iGlobeTopWorldY = $g_tScene[$SCENE_ROOM_1_Y] + 141
-    Local $iWorldX = $iGlobeLeftWorldX + $DECORFX_WIND_START_OFFSET_WORLD_PX + Utils_Round($DECORFX_WIND_TRAVEL_WORLD_PX * $fProgress)
-    ; Centrage vertical du vent sur le globe.
-    Local $iWorldY = $iGlobeTopWorldY + Int((Render_GetAssetHeight($ASSET_DECO_GLOBE) - Render_GetAssetHeight($ASSET_WIND)) / 2)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_WIND, $iWorldX, $iWorldY)
 EndFunc
 
 ; ============================================================================
 ; Cartouche generique "popup souris" : bitmap autonome au fond noir qui suit le
-; curseur (centre en X, $MOUSE_TIP_CURSOR_GAP px dessous en Y, borne a la zone
-; logique). Sert au nom de decor (issue #719) et a la popup de l'assistant de
-; cours (US #739). Chaque appelant garde son propre cache texte-keye : ici on ne
-; partage que la fabrication du cartouche et la regle de placement.
+; curseur. Sert au nom de decor (issue #719), a la popup de l'assistant de cours
+; (US #739) et a celle des fenetres. Chaque appelant garde son propre cache
+; texte-keye : ici on ne partage que la fabrication du cartouche et la regle de
+; placement.
+;
+; Dessines en DP_TIP comme le man.tip de l'original, au-dessus de toute
+; l'interface : les tips sont poses apres le HUD et le tutoriel
+; (Render_DrawMouseTips, issue #1258). Placement releve sur l'original en jeu :
+; centre sur le curseur, 24 px dessous (yOffset de l'original, px logiques,
+; sans echelle HUD).
 ; ============================================================================
-Global Const $MOUSE_TIP_CURSOR_GAP = 15
+Global Const $MOUSE_TIP_CURSOR_GAP = 24
+
+; Coin haut-gauche d'un cartouche de $iW x $iH au curseur. Comme Tip.update de
+; l'original, il passe au-dessus du curseur s'il deborde en bas, et reste borne
+; a la zone de jeu (HUD compris).
+Func MouseTip_PlaceAtCursor($iW, $iH, ByRef $iX, ByRef $iY)
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    $iX = $iMouseX - Int($iW / 2)
+    $iY = $iMouseY + $MOUSE_TIP_CURSOR_GAP
+    If $iX + $iW > $g_tEngine[$ENGINE_LOGICAL_WIDTH] Then $iX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iW
+    If $iX < 0 Then $iX = 0
+    If $iY + $iH > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then $iY = $iMouseY - $MOUSE_TIP_CURSOR_GAP - $iH
+    If $iY < 0 Then $iY = 0
+EndFunc
 
 ; Bitmap PARGB de $iW x $iH, contexte GDI+ pret pour du texte "small" et fond
 ; deja rempli. Renvoie False (bitmap 0) en cas d'echec ; sinon l'appelant dessine
@@ -240,16 +298,8 @@ Func MouseTip_BlitAtCursor($hGfx, $sLayerName, $hBmp, $iW, $iH)
         Return
     EndIf
 
-    Local $iX = $g_tEngine[$ENGINE_MOUSE_X] - Int($iW / 2)
-    Local $iY = $g_tEngine[$ENGINE_MOUSE_Y] + Render_HudScaled($MOUSE_TIP_CURSOR_GAP)
-
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $iH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
-
+    Local $iX = 0, $iY = 0
+    MouseTip_PlaceAtCursor($iW, $iH, $iX, $iY)
     PopupAnim_BlitBitmapHud($hGfx, $sLayerName, $hBmp, $iX, $iY)
 EndFunc
 

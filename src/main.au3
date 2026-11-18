@@ -1509,7 +1509,6 @@ Global Enum _
     $ASSET_HOME_TABLEAU_6, _
     $ASSET_HOME_TABLEAU_7, _
     $ASSET_HOME_TABLEAU_8, _
-    $ASSET_WIND, _
     $ASSET_MAX
 
 
@@ -2188,6 +2187,7 @@ Global $g_iRoomPlanRoom1CacheCameraX = -100000
 Global $g_iRoomPlanRoom1CacheCameraY = -100000
 Global $g_bRoomPlanRoom1CacheDoorOpen = False
 Global $g_bRoomPlanRoom1CacheArmoireOpen = False
+Global $g_bRoomPlanRoom1CacheGlobeHidden = False
 Global $g_hRoomPlanOtherCorridor1CacheBitmap = 0
 Global $g_hRoomPlanOtherCorridor1CacheGraphics = 0
 Global $g_iRoomPlanOtherCorridor1CacheCameraX = -100000
@@ -3299,7 +3299,6 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_DECO_GLOBE] = Render_LoadImage("assets/images/classroom/deco_globe.png")
     $g_aAssets[$ASSET_DECO_PAPER_SHEET] = Render_LoadImage("assets/images/classroom/deco_paper-sheet.png")
     $g_aAssets[$ASSET_DECO_DRAWINGS] = Render_LoadImage("assets/images/classroom/deco_drawings.png")
-    $g_aAssets[$ASSET_WIND] = Render_LoadImage("assets/images/gfx/wind.png")
     $g_aAssets[$ASSET_DECO_DISTRIBUTEUR] = Render_LoadImage("assets/images/classroom/deco_distributeur.png")
     $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
     If $g_aAssets[$ASSET_LOCKER_YELLOW] <> 0 Then
@@ -3668,7 +3667,7 @@ Func Render_EnsureOffClassTipCache($sText, $iTextColor = $SKILLS_UI_POPUP_TEXT_C
 EndFunc
 
 ; Popup de survol d'une fenetre de classe : cartouche "Fenetre" qui suit la
-; souris (centre horizontalement, 10px sous le curseur). Meme cartouche cache
+; souris (MouseTip_PlaceAtCursor). Meme cartouche cache
 ; que les tips hors-cours (Render_EnsureOffClassTipCache) ; independant du HUD,
 ; il ferme des que la souris quitte la fenetre ($g_bClassWindowHovered).
 ; Meme cartouche pour l'interrupteur des neons (« Interrupteur », issue #1200).
@@ -3680,18 +3679,8 @@ Func Render_DrawClassWindowTip()
     If $g_hOffClassTipBitmap = 0 Then
         Return
     EndIf
-    Local $iTipX = $g_tEngine[$ENGINE_MOUSE_X] - Int($g_iOffClassTipW / 2)
-    Local $iTipY = $g_tEngine[$ENGINE_MOUSE_Y] + Render_HudScaled(10)
-    Local $iTipMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iOffClassTipW
-    If $iTipX < 0 Then
-        $iTipX = 0
-    ElseIf $iTipX > $iTipMaxX Then
-        $iTipX = $iTipMaxX
-    EndIf
-    Local $iTipMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iOffClassTipH
-    If $iTipY > $iTipMaxY Then
-        $iTipY = $iTipMaxY
-    EndIf
+    Local $iTipX = 0, $iTipY = 0
+    MouseTip_PlaceAtCursor($g_iOffClassTipW, $g_iOffClassTipH, $iTipX, $iTipY)
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hOffClassTipBitmap, $iTipX, $iTipY, $g_iOffClassTipW, $g_iOffClassTipH, 1)
 EndFunc
 
@@ -6495,8 +6484,22 @@ Func Render_DrawHomeUiOverlays($hGraphics)
     ; Bulle du livreur (issue #1211).
     Livreur_DrawOverlays($hGraphics)
     Render_DrawRoomChrono()
-    OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
     HomeDecoMenu_Render($hGraphics)
+EndFunc
+
+; Tips au curseur (man.tip de l'original, couche DP_TIP) : au-dessus de toute
+; l'interface de la zone de jeu, HUD et tutoriel compris, sans le shake de la
+; scene (issue #1258).
+Func Render_DrawMouseTips($hGraphics)
+    If $hGraphics = 0 Then Return
+    If Scene_IsHome() Then
+        OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
+    ElseIf Scene_IsSchool() Then
+        Render_DrawClassWindowTip()
+        Render_DrawDecorNameTip($hGraphics, $g_sClassDecorHoverName)
+        ; Popup nom + description de l'assistant de cours (US #739).
+        AssistVisual_DrawHoverTip($hGraphics)
+    EndIf
 EndFunc
 
 Func Render_DrawScene()
@@ -6608,7 +6611,7 @@ Func Render_DrawScene()
         Moto_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         JamesScooter_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Objets de decor en cours d'animation (skully/bonaparte/hamster exclus du
-        ; bake statique, vent du globe) : dessines par-dessus la scene (issue #719).
+        ; bake statique, globe hors classe active) : dessines par-dessus la scene (issue #719).
         DecorFx_DrawAnimatedClassDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
         If $bPerf Then Perf_End($PERF_SECTION_SC_FG_STREET)
         Perf_End($PERF_SECTION_FOREGROUND)
@@ -6642,10 +6645,7 @@ Func Render_DrawScene()
         Render_DrawGridSelection()
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawClassWindowTip()
-        Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sClassDecorHoverName)
-        ; Popup nom + description de l'assistant de cours (US #739).
-        AssistVisual_DrawHoverTip($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Tips au curseur : poses plus tard, au-dessus du HUD (Render_DrawMouseTips).
         Return
     EndIf
 
