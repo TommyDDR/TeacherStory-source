@@ -35,7 +35,13 @@
 ;                                    coiffe : les memes feuilles, calque « _vrac »
 ;                                    (cheveux en bataille) montre. Il est sous le
 ;                                    masque : coiffe, le chapeau le decoupe ;
-;   src/JamesClipsData.au3           constantes $JAMES_ANIM_*, sequences (colonne,
+;   assets/images/james/james_case.png
+;                                    la mallette en main (issue #1199), a poser
+;                                    par-dessus la feuille portee : meme
+;                                    disposition, seuls le calque « _case » et
+;                                    les calques poses au-dessus de lui (la main
+;                                    qui la tient), chapeau et cheveux exclus ;
+;   src/JamesClipsData.au3          constantes $JAMES_ANIM_*, sequences (colonne,
 ;                                    duree en ms), mode de lecture, case parlante
 ;                                    de chaque colonne ;
 ;   tools/james_sheet/report.txt     calage sur l'ancienne feuille et correspondance
@@ -248,6 +254,18 @@ Func _JS_SetShown($sShown, $bShow)
     EndIf
 EndFunc
 
+; Rendu de la mallette en main (issue #1199) : instance « _case » montree, et
+; seuls son calque et ceux qui la couvrent dessines (cf. $g_sXflOverlayInstance).
+Func _JS_BeginCaseOverlay()
+    MapRemove($g_mXflHiddenInstances, "_case")
+    $g_sXflOverlayInstance = "_case"
+EndFunc
+
+Func _JS_EndCaseOverlay()
+    $g_sXflOverlayInstance = ""
+    $g_mXflHiddenInstances["_case"] = 1
+EndFunc
+
 Func _ArraySort2D(ByRef $a)
     For $i = 1 To UBound($a) - 1
         Local $k0 = $a[$i][0], $k1 = $a[$i][1]
@@ -378,6 +396,17 @@ Func _JS_ComposeClip($sView, $sLabel, $sSymbol, $aM, $sShown = "")
             $aSteps[$n][1] = 1
             If $sMode = "loopFrom" And $f = $iLoopFrame Then $mClip.loopStep = $n
         EndIf
+    Next
+    ; Mallette en main (issue #1199) : cadre de ce que la feuille superposee
+    ; james_case.png montrera sur chaque colonne, pour que la case le contienne.
+    For $c = 0 To UBound($aColumns) - 1
+        Local $mCaseCol = $aColumns[$c]
+        _GDIPlus_GraphicsClear($hG, 0)
+        _JS_BeginCaseOverlay()
+        Xfl_RenderSymbol($hG, $sSymbol, $mCaseCol.frame, $aM)
+        _JS_EndCaseOverlay()
+        $mCaseCol.caseBox = _JS_OpaqueBox(Sheet_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS))
+        $aColumns[$c] = $mCaseCol
     Next
     _JS_SetShown($sShown, False)
     _GDIPlus_GraphicsDispose($hG)
@@ -611,6 +640,8 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
             ; Cheveux en bataille de James fatigue : par le cadre de leur bitmap,
             ; comme un chapeau.
             _JS_ExtendBounds($aBounds, _JS_VracBox($mCol.vrac, $mCol.vracLib), $aView)
+            ; Mallette en main (issue #1199).
+            _JS_ExtendBounds($aBounds, $mCol.caseBox, $aView)
         Next
         If $aBody[0] < 0 Or $aBody[1] < 0 Or $aBody[2] >= $JS_LEGACY_W Or $aBody[3] >= $JS_LEGACY_H Then
             _JS_Log("Debord " & $mClip.const & " : x " & $aBody[0] & ".." & $aBody[2] & ", y " & $aBody[1] & ".." & $aBody[3])
@@ -700,6 +731,8 @@ Func _JS_WriteOutputs($hLegacy, $aCal)
             _JS_WriteSheet($sName & (($iTired = 1) ? "_fatigue" : "") & ".png", $h, $iTired = 1, $hLegacy, $aCal, $aCell, $sSheetDump)
         Next
     Next
+    ; Mallette en main (issue #1199) : feuille superposee, meme disposition.
+    _JS_WriteSheet("james_case.png", -1, False, $hLegacy, $aCal, $aCell, ($sDumpDir <> "") ? $sDumpDir & "\case" : "", True)
 
     ; Retire la virgule de continuation de la derniere ligne de colonnes.
     $sColumns = StringRegExpReplace($sColumns, "\], _\r\n$", "]]" & @CRLF)
@@ -958,8 +991,11 @@ EndFunc
 ; la passe de base ; sinon, chaque colonne est recomposee sur sa 1re image. Les
 ; cases parlantes sont recomposees dans tous les cas, dans l'ordre ou
 ; _JS_ColumnRow leur a reserve leur place. $aCell = [largeur, hauteur, debord x,
-; debord haut, colonnes, rangees, 1re rangee parlante].
-Func _JS_WriteSheet($sFile, $iHat, $bTired, $hLegacy, $aCal, $aCell, $sDumpDir)
+; debord haut, colonnes, rangees, 1re rangee parlante]. $bCase : la feuille
+; superposee de la mallette en main (issue #1199) -- tete nue, en forme, seuls
+; le calque « _case » et ceux poses au-dessus de lui ; les rangees propres au
+; jeu y restent vides.
+Func _JS_WriteSheet($sFile, $iHat, $bTired, $hLegacy, $aCal, $aCell, $sDumpDir, $bCase = False)
     Local $iCellW = $aCell[0], $iCellH = $aCell[1]
     Local $hSheet = _GDIPlus_BitmapCreateFromScan0($aCell[4] * $iCellW, $aCell[5] * $iCellH)
     Local $hG = _GDIPlus_ImageGetGraphicsContext($hSheet)
@@ -990,13 +1026,15 @@ Func _JS_WriteSheet($sFile, $iHat, $bTired, $hLegacy, $aCal, $aCell, $sDumpDir)
             For $iMouth = 0 To $JS_TALK_MOUTHS
                 If $iMouth > 0 And $mCol.mouth = "" Then ExitLoop
                 Local $bBits
-                If $iHat < 0 And $iMouth = 0 And Not $bTired Then
+                If $iHat < 0 And $iMouth = 0 And Not $bTired And Not $bCase Then
                     $bBits = $mCol.bits
                 Else
                     $g_mXflRestFrames["james bouche"] = $iMouth
                     _GDIPlus_GraphicsClear($hCG, 0)
                     Xfl_ResetAnchors()
+                    If $bCase Then _JS_BeginCaseOverlay()
                     Xfl_RenderSymbol($hCG, $mClip.symbol, $mCol.frame, $mClip.m)
+                    If $bCase Then _JS_EndCaseOverlay()
                     $g_mXflRestFrames["james bouche"] = 0
                     $bBits = Sheet_ReadBits($hCanvas, 0, 0, $JS_CANVAS, $JS_CANVAS)
                     If _JS_CanvasOverflows($hCG, $hCanvas, $iCx, $iCy, $iCellW, $iCellH) Then
@@ -1011,8 +1049,9 @@ Func _JS_WriteSheet($sFile, $iHat, $bTired, $hLegacy, $aCal, $aCell, $sDumpDir)
         _JS_SetShown($mClip.shown, False)
     Next
 
-    ; Rangees propres au jeu.
+    ; Rangees propres au jeu (sans mallette : vides dans la feuille superposee).
     For $g = 0 To UBound($JS_GAME_ROWS) - 1
+        If $bCase Then ExitLoop
         Local $iRow = UBound($g_aJsClips) + $g
         Local $aRefView = _JS_ViewCal($JS_GAME_ROWS[$g][2], $aCal)
         Local $iRx = $aRefView[0] - $aCell[2], $iRy = $aRefView[1] - $aCell[3]

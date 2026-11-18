@@ -1303,11 +1303,17 @@ Func Scene_ToggleWallStreetWindow($iWall, $iWindow, $iWallWorldX, $iWallWorldY, 
 EndFunc
 
 ; Fenetres ouvertes ou fermees au hasard a chaque cours (Manager.hx l. 2102 :
-; open = rseed.random(2) == 0).
-Func Scene_RandomizeWallStreetWindows()
+; open = rseed.random(2) == 0), dans la salle du cours seulement : celles des
+; salles non actives sont fermees (issue #1199). Leurs videoprojecteurs aussi
+; sont eteints : seule la salle du cours garde l'etat que James lui laisse.
+Func Scene_PrepareCourseRoomDecor()
+    Local $iActiveWall = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
+    ; Videoprojecteurs : salle 2 (index 1) et salle 3 (index 2).
+    If $iActiveWall <> 1 Then $g_tScene[$SCENE_VIDEOPROJECTEUR_ON] = False
+    If $iActiveWall <> 2 Then $g_tScene[$SCENE_VIDEOPROJECTEUR_ON_2] = False
     For $iWall = 0 To 2
         For $iWindow = 0 To 3
-            $g_aWallStreetWindowSun[$iWall][$iWindow] = Random(0, 1, 1)
+            $g_aWallStreetWindowSun[$iWall][$iWindow] = (($iWall = $iActiveWall) ? Random(0, 1, 1) : 0)
             $g_aWallStreetWindowCloseTimer[$iWall][$iWindow] = 0
         Next
     Next

@@ -57,7 +57,11 @@ Global Const $SWALK_DELAY_MS = 8
 ; Temps de marche depuis le debut du trajet (ms) : l'animation « walk » repart de
 ; sa premiere image a chaque trajet (followPath, US #1162).
 Global Const $SWALK_ANIM_MS = 9
-Global Const $SWALK_MAX = 10
+; 1 = debout DEVANT sa chaise et derriere sa table, comme l'original a l'arrivee
+; en classe (issue #1199) : la chaise est retiree du groupe de sa table et
+; dessinee juste avant l'eleve (Render_DrawWalkingStudent).
+Global Const $SWALK_CHAIR_FRONT = 10
+Global Const $SWALK_MAX = 11
 Global $g_aStudentWalkers[0][$SWALK_MAX]
 
 Global Enum _
@@ -287,6 +291,7 @@ Func StudentWalk_EnsureWalker($iStudent)
     $g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE] = 0
     $g_aStudentWalkers[$iWalker][$SWALK_TO_SEAT] = 0
     $g_aStudentWalkers[$iWalker][$SWALK_DELAY_MS] = 0
+    $g_aStudentWalkers[$iWalker][$SWALK_CHAIR_FRONT] = 0
     $g_aStudents[$iStudent][$STUDENT_SEATED] = False
     Return $iWalker
 EndFunc
@@ -445,7 +450,7 @@ EndFunc
 ; anime : l'eleve sort directement du composite de sa table (mode STANDING,
 ; jamais rassis automatiquement). No-op si l'eleve n'est pas assis (deja
 ; debout/marcheur).
-Func StudentWalk_StandBeside($iStudent, $iOffsetX, $iOffsetY)
+Func StudentWalk_StandBeside($iStudent, $iOffsetX, $iOffsetY, $bChairFront = False)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
     EndIf
@@ -461,6 +466,16 @@ Func StudentWalk_StandBeside($iStudent, $iOffsetX, $iOffsetY)
     ; Profondeur de tri = celle de la place assise (avant $iOffsetY), pas de la
     ; position visuelle debout : garde l'eleve derriere sa propre table.
     $g_aStudentWalkers[$iWalker][$SWALK_STAND_ANCHOR_Y] = $fSeatY
+    $g_aStudentWalkers[$iWalker][$SWALK_CHAIR_FRONT] = ($bChairFront ? 1 : 0)
+EndFunc
+
+; True si l'eleve se tient debout devant sa chaise (StandBeside avec
+; $bChairFront, issue #1199) : sa chaise lui est dessinee, pas a sa table.
+Func StudentWalk_IsStandingInFrontOfChair($iStudent)
+    Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
+    If $iWalker < 0 Then Return False
+    If Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) <> $STUDENT_EXIT_MODE_STANDING Then Return False
+    Return (Int($g_aStudentWalkers[$iWalker][$SWALK_CHAIR_FRONT]) = 1)
 EndFunc
 
 ; True tant qu'un deplacement reste a derouler : depart differe en file, trajet

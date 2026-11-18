@@ -81,3 +81,4 @@ Feuille james_renne.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 c
 Feuille james_renne_fatigue.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
 Feuille james_bonhomme_neige.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
 Feuille james_bonhomme_neige_fatigue.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes
+Feuille james_case.png : 2046x3816, 72 rangees dont 16 de cases parlantes, 33 colonnes

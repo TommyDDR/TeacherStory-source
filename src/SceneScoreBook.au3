@@ -1081,3 +1081,47 @@ Func SceneScoreBook_MedicVisit($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_DOOR_CLOSE, $MEDIC_VOL_DOOR_CLOSE)
     Return $aSteps
 EndFunc
+
+;--- Arrivee en classe (Manager.hx l. 1085, issue #1199) ---------------------
+
+; Les « N >> x » de l'arrivee, joues pendant que James continue
+; (School_BuildArrivalCutscene, RoomCutscenes.au3).
+
+; James vient de passer la porte : 800 >> closeDoor(); 400 >> centerScroll(1000);
+Func SceneScoreBook_ArrivalInside($iCameraX = 0, $iCameraY = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_After($aSteps, 400)
+    SceneScoreBook_Call($aSteps, "School_ArrivalCenterCamera", $iCameraX, $iCameraY)
+    SceneScoreBook_After($aSteps, 800)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbDoor", 0)
+    Return $aSteps
+EndFunc
+
+; Reponse des eleves au « Bonjour » :
+;     for(s in students) { s.setAnim(SA_Talk); 700 >> s.setAnim(); }
+Func SceneScoreBook_ArrivalHello($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_EACH, "SceneScoreBook_ArrivalHelloEach", 0, $SKS_EACH_CLASS)
+    Return $aSteps
+EndFunc
+
+Func SceneScoreBook_ArrivalHelloEach($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_TALK)
+    SceneScoreBook_After($aSteps, 700)
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
+    Return $aSteps
+EndFunc
+
+; « Fight » : 200 >> fx.flashBang(0.5, 1700); 200 >> shake(0.6, 500);
+; 200 >> SBANK.explosion02().play();
+Func SceneScoreBook_ArrivalFight($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_After($aSteps, $ARRIVAL_FIGHT_DELAY_MS)
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, $ARRIVAL_FIGHT_FLASH_ALPHA, $ARRIVAL_FIGHT_FLASH_MS)
+    SceneScoreBook_After($aSteps, $ARRIVAL_FIGHT_DELAY_MS)
+    SceneScoreBook_Add($aSteps, $SKS_SHAKE, $SCHOOL_FIGHT_SHAKE_POW, $SCHOOL_FIGHT_SHAKE_MS)
+    SceneScoreBook_After($aSteps, $ARRIVAL_FIGHT_DELAY_MS)
+    SceneScoreBook_Sfx($aSteps, $ARRIVAL_SFX_FIGHT_BLAST)
+    Return $aSteps
+EndFunc

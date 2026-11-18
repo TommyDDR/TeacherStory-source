@@ -716,6 +716,8 @@ Func RenderOutGameUi_DrawGameView()
     ; Maison : lumiere eteinte et halo de l'ordinateur (issue #1177), sous le
     ; voile des cinematiques.
     HomeLight_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Classe : teinte orangee du cours de l'apres-midi (issue #1199).
+    AfternoonTint_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
     TeacherCutscene_DrawUnderHudOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
     If $bPerf Then Perf_End($PERF_SECTION_RE_UNDER_HUD)
 

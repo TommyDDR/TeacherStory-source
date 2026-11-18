@@ -3,9 +3,9 @@
 
 ; ============================================================================
 ; JamesScooter.au3 -- Arrivee de James en scooter a l'intro de cours (issue
-; #701). Variante de la cinematique d'arrivee (School_BuildArrivalCutscene,
-; RoomCutscenes.au3) : une fois sur deux (cible ; force a 100% pour l'instant),
-; James debarque en scooter au lieu de l'entree classique.
+; #701). Arrivee du matin de la cinematique d'arrivee (School_BuildArrivalCutscene,
+; RoomCutscenes.au3) : comme dans l'original, James arrive en scooter au premier
+; cours de la journee, jamais l'apres-midi (issue #1199).
 ;
 ; Reprend la trajectoire lineaire iso-axe et le systeme de fumee du motard
 ; d'ambiance (Moto.au3, issue #676), avec deux differences : la teinte de la
@@ -19,14 +19,17 @@
 ; l'intro classique une fois le scooter reparti (JamesScooter_End).
 ; ============================================================================
 
-; --- Probabilite d'arriver en scooter (0-100). Lue par School_BuildArrivalCutscene.
-Global Const $JAMES_SCOOTER_ARRIVAL_CHANCE = 50
-
-; SFX du scooter (moteur) + jingle d'arrivee joue par-dessus (issue #707). Le
-; jingle est coupe des que le SFX moteur se termine (JamesScooter_Reset, appele
-; par JamesScooter_End une fois JamesScooter_IsSfxFinished vrai).
+; SFX du scooter (moteur) et radio de l'arrivee du matin (issue #707). L'original
+; lance la radio des le debut de la cinematique (radio.playOnChannel, volume 1)
+; et le moteur au depart du scooter (engine.play(0.35, 1)) ; la radio s'eteint en
+; fondu apres le passage (radio.tweenVolume(0, 2000), issue #1199). Le
+; panoramique glisse de l'original (tweenPanning(-0.2, 3000)) n'est pas porte :
+; le moteur garde son panoramique de depart.
 Global Const $JAMES_SCOOTER_SFX = "assets/sounds/sfx/62__SFX_scooter.wav"
 Global Const $JAMES_SCOOTER_ARRIVAL_MUSIC_SFX = "assets/sounds/sfx/48__SFX_music_arrival.wav"
+Global Const $JAMES_SCOOTER_ENGINE_VOLUME = 0.35
+Global Const $JAMES_SCOOTER_ENGINE_PAN = 1
+Global Const $JAMES_SCOOTER_RADIO_FADE_MS = 2000
 
 ; --- Reference de la ligne de trajet (point ou k = 0), relative a l'origine de
 ; la salle active (cf. StreetActor_GetLineOrigin) : meme calibrage que le
@@ -41,12 +44,17 @@ Global Const $JAMES_SCOOTER_AXIS_DX = 2
 Global Const $JAMES_SCOOTER_AXIS_DY = -1
 
 ; Depart hors champ haut-droite, distance parcourue avant sortie, vitesse le
-; long de l'axe (unites k / ms). La duree de passage vaut donc distance/vitesse
-; (~2750 ms ici) ; le step TCS_WAIT de la cinematique doit la couvrir.
+; long de l'axe (unites k / ms). Le passage dure 3000 ms comme dans l'original
+; (tw.create(scooter, "x"/"y", ..., TLinear, 3000), issue #1199) : la vitesse en
+; decoule. La cinematique attend sa fin (JamesScooter_IsPassFinished).
 Global Const $JAMES_SCOOTER_K_SPAWN = $STREET_ACTOR_K_SPAWN
 Global Const $JAMES_SCOOTER_TRAVEL_K_DISTANCE = 220
 Global Const $JAMES_SCOOTER_K_DESPAWN = $JAMES_SCOOTER_K_SPAWN - $JAMES_SCOOTER_TRAVEL_K_DISTANCE
-Global Const $JAMES_SCOOTER_SPEED_K = Speed_ToAxisK($SPEED_VEHICLE_FAST)
+Global Const $JAMES_SCOOTER_PASS_MS = 3000
+; Vitesse en px monde / s (echelle unique, issue #992) qui couvre le trajet en
+; $JAMES_SCOOTER_PASS_MS.
+Global Const $JAMES_SCOOTER_PASS_PX_PER_SEC = $JAMES_SCOOTER_TRAVEL_K_DISTANCE * $AXIS_PX_PER_K * 1000 / $JAMES_SCOOTER_PASS_MS
+Global Const $JAMES_SCOOTER_SPEED_K = Speed_ToAxisK($JAMES_SCOOTER_PASS_PX_PER_SEC)
 
 ; --- Secousses du corps (comme le skater / le motard, cf. Moto.au3) : le corps
 ; est affiche $JAMES_SCOOTER_HOP_HEIGHT_PX plus haut pendant HOP_DURATION_MS,
@@ -98,9 +106,14 @@ Global $g_hJamesScooterHopActiveTimer = 0
 ; ============================================================================
 
 Func JamesScooter_Reset()
-    ; Coupe le jingle d'arrivee des la fin du passage (issue #707). Idempotent
-    ; (no-op s'il ne joue pas), donc sans effet hors variante scooter.
+    ; Coupe la radio d'arrivee (filet de securite : normalement eteinte en fondu
+    ; par la cinematique). Idempotent (no-op si elle ne joue pas).
     Sound_StopSfx($JAMES_SCOOTER_ARRIVAL_MUSIC_SFX)
+    JamesScooter_StopRide()
+EndFunc
+
+; Le scooter quitte la scene (scooter.parent.removeChild) ; la radio continue.
+Func JamesScooter_StopRide()
     $g_iJamesScooterState = $JAMES_SCOOTER_STATE_HIDDEN
     $g_fJamesScooterK = $JAMES_SCOOTER_K_SPAWN
     $g_bJamesScooterHideTeacher = False
@@ -121,6 +134,16 @@ EndFunc
 
 ; --- Steps TCS de la cinematique d'arrivee ----------------------------------
 
+; radio.playOnChannel(MUSIC_CHANNEL, 1, 1) : au tout debut de l'arrivee du matin.
+Func JamesScooter_StartRadio($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Sound_PlaySfx($JAMES_SCOOTER_ARRIVAL_MUSIC_SFX)
+EndFunc
+
+; radio.tweenVolume(0, 2000) : la radio s'eteint (puis s'arrete) en fondu.
+Func JamesScooter_FadeOutRadio($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Sound_FadeSfx($JAMES_SCOOTER_ARRIVAL_MUSIC_SFX, 0, $JAMES_SCOOTER_RADIO_FADE_MS)
+EndFunc
+
 ; Demarre le passage du scooter + masque James + SFX. Appelee via TCS_CALL.
 Func JamesScooter_ArrivalBegin($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iJamesScooterState = $JAMES_SCOOTER_STATE_RIDING
@@ -130,24 +153,22 @@ Func JamesScooter_ArrivalBegin($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     JamesScooter_ArmNextHop()
     StreetSmoke_Clear($STREET_SMOKE_JAMES_SCOOTER)
     StreetSmoke_ArmNextEmit($STREET_SMOKE_JAMES_SCOOTER)
-    Sound_PlaySfx($JAMES_SCOOTER_SFX)
-    ; Jingle d'arrivee par-dessus le moteur (issue #707), coupe a la fin du SFX
-    ; moteur (JamesScooter_Reset).
-    Sound_PlaySfx($JAMES_SCOOTER_ARRIVAL_MUSIC_SFX)
+    Sound_PlaySfxEx($JAMES_SCOOTER_SFX, $JAMES_SCOOTER_ENGINE_VOLUME, $JAMES_SCOOTER_ENGINE_PAN)
 EndFunc
 
-; Le SFX du scooter est-il termine ? Condition d'un step TCS_WAIT_CALL : la
-; cinematique attend la fin du son avant de re-afficher James dans le couloir.
-Func JamesScooter_IsSfxFinished()
+; Le scooter est-il sorti du champ ? Condition d'un step TCS_WAIT_CALL : la fin
+; de son trajet (« end » du tween de l'original).
+Func JamesScooter_IsPassFinished()
     ; Animations coupees (US #1075) : le passage du scooter n'est pas attendu.
     If Anim_IsDisabled() Then Return True
-    Return Not Sound_IsSfxPlaying($JAMES_SCOOTER_SFX)
+    Return ($g_iJamesScooterState <> $JAMES_SCOOTER_STATE_RIDING)
 EndFunc
 
-; Fin du passage : arrete le scooter et re-affiche James (il rejoint la porte
-; comme dans l'intro classique). Appelee via TCS_CALL apres le WAIT.
+; Fin du passage : retire le scooter et re-affiche James (il rejoint la porte
+; comme dans l'intro classique). La radio, elle, joue encore. Appelee via
+; TCS_CALL apres le passage.
 Func JamesScooter_End($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    JamesScooter_Reset()
+    JamesScooter_StopRide()
 EndFunc
 
 ; ============================================================================

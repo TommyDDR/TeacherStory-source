@@ -1160,12 +1160,41 @@ EndFunc
 
 Func Render_DrawActiveRoomDeskGroup()
     Render_DrawClassroomDeskGroupAtToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ACTIVE_ROOM_X], $g_tScene[$SCENE_ACTIVE_ROOM_Y], True)
+    ; La mallette de James, quand il ne l'a pas en main (issue #1199).
+    TeacherSuitcase_DrawOnDesk($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ACTIVE_ROOM_X], $g_tScene[$SCENE_ACTIVE_ROOM_Y])
 EndFunc
 
 ; Cle de profondeur du groupe bureau : ligne au sol de la table (meme patron
 ; que les tables d'eleves : y - 1 + hauteur).
 Func Render_GetActiveRoomDeskGroupDepthY()
     Return $g_tScene[$SCENE_ACTIVE_ROOM_Y] + 103 + Render_GetAssetHeight($ASSET_DESK) - 1
+EndFunc
+
+; Cle de profondeur de James dans la salle active, face au bureau (issue #1199).
+; L'original trie par case (Iso.calcDepth : cx + cy) : le bureau est l'Iso
+; (DESK.x, DESK.y - 1) au centre de sa case, et James passe devant lui des que
+; sa position en cases depasse la sienne. La cle du bureau est calee sur
+; l'espace des marcheurs (ancre + 28 = pieds + 11), celle de James sur ses pieds
+; + 4 : arrivant au bureau par la gauche, James (case 14 a 14,9 en cx + cy)
+; restait derriere quelques images alors qu'il est devant. Des que ses pieds
+; sont devant ceux d'un James pose au centre de la case du bureau (meme hauteur
+; au sol : 7 unites par case), sa cle passe juste devant celle du bureau. Seul
+; un James dont le sprite peut chevaucher le bureau est concerne : ailleurs, sa
+; cle reste la sienne face aux tables.
+Func Render_GetTeacherClassroomDepthY()
+    Local $fDepth = Render_GetTeacherDepthY()
+    Local $fDeskLeft = Render_GetActiveRoomDeskGroupWorldX()
+    Local $fHalfJames = $JAMES_FRAME_WIDTH / 2
+    If $g_tScene[$SCENE_PROF_X] < $fDeskLeft - $fHalfJames Then Return $fDepth
+    If $g_tScene[$SCENE_PROF_X] > $fDeskLeft + Render_GetAssetWidth($ASSET_DESK) + $fHalfJames Then Return $fDepth
+    Local $iDeskX = 0, $iDeskY = 0
+    NavGrid_GetPoint($NAV_POINT_DESK, $iDeskX, $iDeskY)
+    Local $fDeskFeetX = 0, $fDeskFeetY = 0
+    NavClass_CaseToFeet($iDeskX, $iDeskY - 1, $fDeskFeetX, $fDeskFeetY)
+    If $g_tScene[$SCENE_PROF_Y] < $fDeskFeetY Then Return $fDepth
+    Local $fDeskDepth = Render_GetActiveRoomDeskGroupDepthY()
+    If $fDepth <= $fDeskDepth Then Return $fDeskDepth + 0.5
+    Return $fDepth
 EndFunc
 
 Func Render_GetActiveRoomDeskGroupWorldX()
