@@ -352,10 +352,14 @@ EndFunc
 ; cette frame : HUD -> disparition immediate ; non-HUD -> fade-out sans montee.
 ; A appeler une fois par cible et par frame, apres tous les dessins de popups de
 ; cette cible. Ne fait PAS avancer le compteur de frame (cf. PopupAnim_EndFrame).
-Func PopupAnim_DrawExpiring($hGfx)
+; $bScene / $bHud : familles traitees. Une cible dont des popups HUD sont
+; dessinees apres le fondu des autres (tips au curseur, issue #1258) fait deux
+; passes : non-HUD a leur place, HUD apres leur dernier dessin.
+Func PopupAnim_DrawExpiring($hGfx, $bScene = True, $bHud = True)
     Local $i = 0
     While $i < UBound($g_aPopupAnim)
-        If $g_aPopupAnim[$i][$PA_TARGET] <> $hGfx Or $g_aPopupAnim[$i][$PA_LAST_FRAME] = $g_iPopupAnimFrame Then
+        If $g_aPopupAnim[$i][$PA_TARGET] <> $hGfx Or $g_aPopupAnim[$i][$PA_LAST_FRAME] = $g_iPopupAnimFrame Or _
+                ($g_aPopupAnim[$i][$PA_IS_HUD] ? Not $bHud : Not $bScene) Then
             $i += 1
             ContinueLoop
         EndIf

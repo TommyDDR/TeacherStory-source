@@ -245,9 +245,10 @@ EndFunc
 ; Dessines en DP_TIP comme le man.tip de l'original, au-dessus de toute
 ; l'interface : les tips sont poses apres le HUD et le tutoriel
 ; (Render_DrawMouseTips, issue #1258). Placement releve sur l'original en jeu :
-; centre sur le curseur, ~15 px dessous (px logiques, sans echelle HUD).
+; centre sur le curseur, 24 px dessous (yOffset de l'original, px logiques,
+; sans echelle HUD).
 ; ============================================================================
-Global Const $MOUSE_TIP_CURSOR_GAP = 15
+Global Const $MOUSE_TIP_CURSOR_GAP = 24
 
 ; Coin haut-gauche d'un cartouche de $iW x $iH au curseur. Comme Tip.update de
 ; l'original, il passe au-dessus du curseur s'il deborde en bas, et reste borne
