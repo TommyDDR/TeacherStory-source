@@ -53,6 +53,7 @@
 #include "test_off_class_ambience.au3"
 #include "test_teacher_speech.au3"
 #include "test_teacher_tired.au3"
+#include "test_light_rules.au3"
 #include "test_orb_confine.au3"
 #include "test_state_fx_timing.au3"
 #include "test_street_actors.au3"
@@ -138,6 +139,7 @@ Test_DecorAnims()
 Test_OffClassAmbience()
 Test_TeacherSpeech()
 Test_TeacherTired()
+Test_LightRules()
 Test_OrbConfine()
 Test_StateFxTiming()
 Test_StreetActors()
