@@ -129,6 +129,10 @@
 ; Etat fatigue de James (#1153) : seuil, vitesse de marche, feuille. Sans
 ; dependance au jeu (tests/test_teacher_tired.au3), lu par TeacherTired.au3.
 #include "TeacherTiredRules.au3"
+; Lumiere et cadrage de l'original (#1200) : luminosite de la salle, fusions,
+; decor de Noel, Eddy ou Peggy en salle des profs. Sans dependance au jeu
+; (tests/test_light_rules.au3).
+#include "LightRules.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -1122,6 +1126,8 @@ Global Enum _
     $ASSET_PAPER_1_FLIP, _
     $ASSET_PAPER_2, _
     $ASSET_PAPER_2_FLIP, _
+    $ASSET_XMAS_TREE_1, _
+    $ASSET_XMAS_TREE_2, _
     $ASSET_DECO_VIDEOPROJECTEUR, _
     $ASSET_DECO_VIDEOPROJECTEUR_ON, _
     $ASSET_COFFRE_FORT, _
@@ -2027,6 +2033,8 @@ Global $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
 ; cours : pilote la popup "Fenetre" ancree sur la souris. Fermee des que la
 ; souris quitte la fenetre.
 Global $g_bClassWindowHovered = False
+; Survol de l'interrupteur des neons de la classe (issue #1200).
+Global $g_bClassLightSwitchHovered = False
 ; Nom (cle L10n) de l'objet de decor interactif survole en classe / en chambre,
 ; ou "" : pilote la popup "nom" ancree sur la souris (issue #719).
 Global $g_sClassDecorHoverName = ""
@@ -2410,6 +2418,17 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ClassRevive.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
+; Lumiere et cadrage de l'original (issue #1200) : cuisson des calques, lumiere
+; de la classe (neons, obscurite, alentours, interrupteur).
+#include "LightLayers.au3"
+#include "ClassLight.au3"
+; Voile du focus sur l'acteur, et blocage des actions qui le retire (issue #1200).
+#include "FocusVeil.au3"
+#include "ActionLock.au3"
+; Bandes cinema tant que les actions sont bloquees (issue #1200).
+#include "CineBands.au3"
+; Decor de Noel du 1er au 31 decembre, touche N (issue #1200).
+#include "XmasDecor.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
 ; l'etat (scene, mission, son, saisie).
 #include "BugReportUi.au3"
@@ -3229,6 +3248,9 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_PAPER_2] <> 0 Then
         $g_aAssets[$ASSET_PAPER_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PAPER_2], Render_GetAssetWidth($ASSET_PAPER_2), Render_GetAssetHeight($ASSET_PAPER_2))
     EndIf
+    ; Sapins de Noel (lib.Sapin de gfx.fla, images 1 et 2, issue #1200).
+    $g_aAssets[$ASSET_XMAS_TREE_1] = Render_LoadImage("assets/images/xmas/sapin1.png")
+    $g_aAssets[$ASSET_XMAS_TREE_2] = Render_LoadImage("assets/images/xmas/sapin2.png")
     $g_aAssets[$ASSET_DECO_VIDEOPROJECTEUR] = Render_LoadImage("assets/images/classroom/deco_videoprojecteur.png")
     $g_aAssets[$ASSET_DECO_VIDEOPROJECTEUR_ON] = Render_LoadImage("assets/images/classroom/deco_videoprojecteurON.png")
     $g_aAssets[$ASSET_COFFRE_FORT] = Render_LoadImage("assets/images/classroom/deco_coffre-fort.png")
@@ -3627,11 +3649,12 @@ EndFunc
 ; souris (centre horizontalement, 10px sous le curseur). Meme cartouche cache
 ; que les tips hors-cours (Render_EnsureOffClassTipCache) ; independant du HUD,
 ; il ferme des que la souris quitte la fenetre ($g_bClassWindowHovered).
+; Meme cartouche pour l'interrupteur des neons (« Interrupteur », issue #1200).
 Func Render_DrawClassWindowTip()
-    If Not $g_bClassWindowHovered Then
+    If Not $g_bClassWindowHovered And Not $g_bClassLightSwitchHovered Then
         Return
     EndIf
-    Render_EnsureOffClassTipCache(L10n_Get("Window"))
+    Render_EnsureOffClassTipCache(L10n_Get($g_bClassWindowHovered ? "Window" : "LightSwitch"))
     If $g_hOffClassTipBitmap = 0 Then
         Return
     EndIf
@@ -5089,6 +5112,7 @@ Func Input_HandleDevKeyboard()
     Static $bTDown = False
     Static $bGDown = False
     Static $bADown = False
+    Static $bNDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
 
@@ -5116,6 +5140,7 @@ Func Input_HandleDevKeyboard()
     Local $bTNow = Input_IsKeyDown(0x54)
     Local $bGNow = Input_IsKeyDown(0x47)
     Local $bANow = Input_IsKeyDown(0x41)
+    Local $bNNow = Input_IsKeyDown(0x4E)
     Local $bCtrlNow =(Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
@@ -5249,6 +5274,10 @@ Func Input_HandleDevKeyboard()
     If $bANow And Not $bADown Then
         Anim_Toggle()
     EndIf
+    ; N = force le decor de Noel allume / eteint (issue #1200, cf. XmasDecor.au3).
+    If $bNNow And Not $bNDown Then
+        Xmas_ToggleDebug()
+    EndIf
 
     If $bCtrlNow Then
         Local $bCameraChanged = false
@@ -5381,6 +5410,7 @@ Func Input_HandleDevKeyboard()
     $bTDown = $bTNow
     $bGDown = $bGNow
     $bADown = $bANow
+    $bNDown = $bNNow
 EndFunc
 
 ; Solde tous les survols de scene en cours (US #752). Les branches modales de
@@ -5397,6 +5427,7 @@ Func Input_ResetSceneHover()
     $g_iRestRoomHoveredActionSkillId = -1
     $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
     $g_bClassWindowHovered = False
+    $g_bClassLightSwitchHovered = False
     $g_sClassDecorHoverName = ""
     $g_sHomeDecorHoverName = ""
     $g_iStaffRoomHoverKind = -1
@@ -5681,13 +5712,17 @@ Func Input_HandleMouse()
                     ; L'assistant (deja resolu au-dessus) est dessine DEVANT le
                     ; mur : il masque la popup de fenetre de rue et le decor.
                     $g_bClassWindowHovered = (Not $g_bAssistVisualHovered And Scene_IsPointOnWallStreetWindow($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]))
+                    ; Interrupteur des neons (issue #1200), meme regime.
+                    $g_bClassLightSwitchHovered = (Not $g_bAssistVisualHovered And Not $g_bClassWindowHovered And _
+                            ClassLight_IsPointOnSwitch($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]))
                 Else
                     $g_bClassWindowHovered = False
+                    $g_bClassLightSwitchHovered = False
                 EndIf
                 ; Nom de l'objet de decor survole (issue #719) : les popups
                 ; assistant et fenetre de classe sont prioritaires, on ne calcule
                 ; le decor que sinon.
-                If Scene_IsSchool() And Not $g_bClassWindowHovered And Not $g_bAssistVisualHovered Then
+                If Scene_IsSchool() And Not $g_bClassWindowHovered And Not $g_bClassLightSwitchHovered And Not $g_bAssistVisualHovered Then
                     $g_sClassDecorHoverName = Scene_GetClassDecorHoverName($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
                 Else
                     $g_sClassDecorHoverName = ""
@@ -5710,6 +5745,7 @@ Func Input_HandleMouse()
                 $g_iRestRoomHoveredActionSkillId = -1
                 $g_iHomeHoveredValeurId = -1
                 $g_bClassWindowHovered = False
+                $g_bClassLightSwitchHovered = False
                 $g_sClassDecorHoverName = ""
                 $g_sHomeDecorHoverName = ""
                 RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
@@ -6042,6 +6078,13 @@ Func Game_Update()
         EndIf
         If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_TURN)
     EndIf
+
+    ; Blocage des actions et voile du focus (issue #1200) : apres tout ce qui
+    ; peut lancer ou solder une mise en scene dans la frame.
+    ActionLock_Update()
+    FocusVeil_Update()
+    CineBands_Update()
+    Xmas_Update()
 
     ; Animations coupees (US #1075) : en dernier, pour que rien de ce qui a ete
     ; lance dans la frame ne soit rendu.
@@ -6449,6 +6492,8 @@ Func Render_DrawScene()
     If $bPerf Then Perf_Begin($PERF_SECTION_SC_LIVE_DECOR)
     If Scene_IsSchool() Then
         Render_DrawActiveRoomLiveDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Neons de la salle active (issue #1200) : sur le sol, sous les acteurs.
+        ClassLight_DrawNeons($g_tEngine[$ENGINE_LOGICAL_GFX])
     ElseIf Scene_IsStaffRoom() Then
         DecorAnim_DrawStaffRoomClock($g_tEngine[$ENGINE_LOGICAL_GFX])
     EndIf
@@ -6533,6 +6578,14 @@ Func Render_DrawScene()
         ; Avion en papier en vol (US #1009) : meme regime, par-dessus la scene.
         StudentPaperPlane_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
+        ; Focus sur l'acteur (issue #1200) : voile troue, par-dessus la scene et
+        ; ses effets (DP_FOCUS de l'original).
+        FocusVeil_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Lumiere de la classe (issue #1200), par-dessus le focus (DP_MASK de
+        ; l'original) : voile clair autour de la salle active, puis obscurite de
+        ; la salle.
+        ClassLight_DrawSurround($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ClassLight_DrawDarkness($g_tEngine[$ENGINE_LOGICAL_GFX])
         HeadTraits_Draw()
         Render_DrawTeacherHpChanges()
         ; Les textes "tap" de la classe sont dessines plus tard, dans
@@ -6567,7 +6620,10 @@ Func Render_DrawScene()
         Perf_Begin($PERF_SECTION_FOREGROUND)
         ; Le livreur (issue #1211), trie contre James.
         Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], False)
+        ; Sapin de Noel (issue #1200), trie contre James.
+        Xmas_DrawHomeTree($g_tEngine[$ENGINE_LOGICAL_GFX], False)
         Render_DrawTeacher()
+        Xmas_DrawHomeTree($g_tEngine[$ENGINE_LOGICAL_GFX], True)
         Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], True)
         ; L'infirmiere (issue #1151), sur la case de James et devant lui.
         HomeMedic_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])

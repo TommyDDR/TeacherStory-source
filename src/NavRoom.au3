@@ -142,11 +142,14 @@ EndFunc
 Func NavRoom_Build($iSceneType)
     If $iSceneType = $SCENE_TYPE_HOME Then
         NavGrid_BuildHome()
+        ; Sapin de Noel : collides = true (issue #1200).
+        If Xmas_IsActive() Then NavGrid_SetBlocked($XMAS_HOME_TREE_CX, $XMAS_HOME_TREE_CY, True)
         Return
     EndIf
     NavGrid_BuildStaffRoom()
     NavGrid_SetBlocked($NAV_STAFF_EINSTEIN_X, $NAV_STAFF_EINSTEIN_Y, True)
-    NavGrid_SetBlocked($NAV_STAFF_PEGGY_X, $NAV_STAFF_PEGGY_Y, True)
+    ; Peggy n'est pas toujours la (issue #1200).
+    If StaffRoom_IsPeggyPresent() Then NavGrid_SetBlocked($NAV_STAFF_PEGGY_X, $NAV_STAFF_PEGGY_Y, True)
 EndFunc
 
 ; Coin de rendu de la piece, en monde.

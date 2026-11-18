@@ -1468,6 +1468,8 @@ Func School_BeginCourseArrival()
     ; Fenetres ouvertes ou fermees au hasard pour ce cours (issue #1177) ; celles
     ; et les videoprojecteurs des autres salles fermes (issue #1199).
     Scene_PrepareCourseRoomDecor()
+    ; Neons allumes pour le cours (setNeon(true) de la fin d'init, issue #1200).
+    ClassLight_OnCourseStart()
     ; Cours de l'apres-midi : scene teintee jusqu'a la fin du cours (issue #1199).
     AfternoonTint_Set(Not Mission_IsMorningCourse())
     ; Coupe toute roulette encore en cours (et son SFX) avant l'entree : sinon
@@ -1582,13 +1584,14 @@ EndFunc
 ;   - teacher.goto(Const.EXIT, 0.6) ; end("teacher") ; teacher.fl_visible =
 ;     false ; 200 ; teacher.setPos(cx - 2, cy) (le couloir) ; visible ; 200 ;
 ;     closeDoor() ; 200 ; teacher.gotoXY(cx, cy + 8) (il descend le couloir).
-; La salle n'a pas de neon : l'extinction de l'original n'a pas d'equivalent.
+; James sorti, il eteint les neons s'ils sont allumes : « if(
+; lightSources.get("neon") ) { setNeon(false); 300; } » (issue #1200).
 Func School_BuildCourseEndCutscene($iCause)
     Local $iWin = ($iCause = $MISSION_END_CAUSE_VICTORY_PERFECT) ? 1 : 0
     Local $iOutsideX = NavClass_SpotFeetX($NAV_SPOT_DOOR_OUTSIDE)
     Local $iOutsideY = NavClass_SpotFeetY($NAV_SPOT_DOOR_OUTSIDE)
 
-    Local $aSteps[24][$TCS_COLS]
+    Local $aSteps[26][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingStart", $iWin)
@@ -1597,6 +1600,10 @@ Func School_BuildCourseEndCutscene($iCause)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_EXIT, 0, $SMR_COURSE_END_EXIT_MUL)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    If ClassLight_IsNeonOn() Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "ClassLight_CbExitSwitchOff")
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $LIGHT_EXIT_SWITCH_WAIT_MS)
+    EndIf
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iOutsideX, $iOutsideY)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_IN, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)

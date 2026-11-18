@@ -71,6 +71,8 @@ Func SceneScoreBook_RingStart($iWin, $iArg2 = 0)
     Local $bWin = (Int($iWin) <> 0)
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Call($aSteps, "SceneScore_CbRingClearStates")
+    ; setFocus() : le voile du focus s'en va avec la cloche (issue #1200).
+    SceneScoreBook_Call($aSteps, "FocusVeil_CbClear")
     SceneScoreBook_Add($aSteps, $SKS_VEIL, SceneScoreRules_RingVeilRgb($bWin), SceneScoreRules_RingVeilAlpha($bWin), _
             $SCS_RING_VEIL_MS)
     SceneScoreBook_Add($aSteps, $SKS_SHAKE, 0.5, 1000)

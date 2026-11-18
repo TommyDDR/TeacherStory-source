@@ -1937,7 +1937,7 @@ Global Const $CFG_SEAT_LIFE_MAX    = 20
 ; -------------------------------------------------------------------------------------
 Global Const $CFG_STREETSNOW_COUNT       = 3    ; for(i in 0...3)
 Global Const $CFG_STREETSNOW_ENTRY_CELLS = 6    ; irnd(0,6) cases au-dela du bord droit
-Global Const $CFG_STREETSNOW_ROOM_DEPTH  = 6    ; rnd(0, Const.RHEI) - RHEI inconnu, cf. ci-dessus
+Global Const $CFG_STREETSNOW_ROOM_DEPTH  = 12   ; rnd(0, Const.RHEI) - RHEI = 12 en classe (updateConstants, issue #1200)
 ; Pas d'une case en pixels ecran, tire de isoToScreenStatic (§10.2) :
 ;   +1 en cx -> (+14, +7)   |   +1 en cy -> (-14, +7)
 Global Const $CFG_STREETSNOW_STEP_X      = 14

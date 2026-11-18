@@ -1224,14 +1224,28 @@ EndFunc
 ; la salle ACTIVE, chacun est trie par profondeur avec James, les assistants et
 ; les eleves qui marchent (l'original les trie tous par case, Iso.calcDepth) ;
 ; ailleurs, il reste dans le plan statique. Une ligne = salle (0..2), asset,
-; decalage monde depuis le coin de la salle.
-Global Enum $FLOOR_DECOR_ROOM = 0, $FLOOR_DECOR_ASSET, $FLOOR_DECOR_DX, $FLOOR_DECOR_DY, $FLOOR_DECOR_COLS
-Global Const $g_aFloorDecor[5][$FLOOR_DECOR_COLS] = [ _
-        [1, $ASSET_PAPER_1, 94, 93], _
-        [1, $ASSET_PAPER_2, 164, 136], _
-        [1, $ASSET_DECO_VIDEOPROJECTEUR, 174, 132], _
-        [2, $ASSET_DECO_VIDEOPROJECTEUR, 76, 94], _
-        [2, $ASSET_TABLE_3, 136, 121]]
+; decalage monde depuis le coin de la salle, saison : toujours, hors Noel, ou a
+; Noel seulement (le sapin des maths remplace sa pile de papiers, issue #1200).
+Global Enum $FLOOR_DECOR_ROOM = 0, $FLOOR_DECOR_ASSET, $FLOOR_DECOR_DX, $FLOOR_DECOR_DY, $FLOOR_DECOR_SEASON, $FLOOR_DECOR_COLS
+Global Enum $FLOOR_DECOR_ALWAYS = 0, $FLOOR_DECOR_NOT_XMAS, $FLOOR_DECOR_XMAS
+Global Const $g_aFloorDecor[6][$FLOOR_DECOR_COLS] = [ _
+        [1, $ASSET_PAPER_1, 94, 93, $FLOOR_DECOR_NOT_XMAS], _
+        [1, $ASSET_PAPER_2, 164, 136, $FLOOR_DECOR_ALWAYS], _
+        [1, $ASSET_DECO_VIDEOPROJECTEUR, 174, 132, $FLOOR_DECOR_ALWAYS], _
+        [2, $ASSET_DECO_VIDEOPROJECTEUR, 76, 94, $FLOOR_DECOR_ALWAYS], _
+        [2, $ASSET_TABLE_3, 136, 121, $FLOOR_DECOR_ALWAYS], _
+        [1, $ASSET_XMAS_TREE_1, $XMAS_CLASS_FLOOR_TREE_X, $XMAS_CLASS_FLOOR_TREE_Y, $FLOOR_DECOR_XMAS]]
+
+; Vrai si l'element $iItem est pose en cette saison.
+Func Render_IsFloorDecorItemShown($iItem)
+    Switch $g_aFloorDecor[$iItem][$FLOOR_DECOR_SEASON]
+        Case $FLOOR_DECOR_NOT_XMAS
+            Return Not Xmas_IsActive()
+        Case $FLOOR_DECOR_XMAS
+            Return Xmas_IsActive()
+    EndSwitch
+    Return True
+EndFunc
 
 ; Vrai si le decor au sol de la salle $iRoom passe par le tri de profondeur.
 Func Render_IsFloorDecorDepthSorted($iRoom)
@@ -1244,12 +1258,14 @@ Func Render_GetFloorDecorCount()
 EndFunc
 
 Func Render_IsFloorDecorItemDepthSorted($iItem)
+    If Not Render_IsFloorDecorItemShown($iItem) Then Return False
     Return Render_IsFloorDecorDepthSorted($g_aFloorDecor[$iItem][$FLOOR_DECOR_ROOM])
 EndFunc
 
 ; Dessine l'element $iItem de $g_aFloorDecor dans le plan statique de sa salle,
 ; sauf s'il passe par le tri de profondeur (salle active).
 Func Render_DrawFloorDecorInPlan($hGraphics, $iItem, $iRoomX, $iRoomY)
+    If Not Render_IsFloorDecorItemShown($iItem) Then Return
     If Render_IsFloorDecorDepthSorted($g_aFloorDecor[$iItem][$FLOOR_DECOR_ROOM]) Then Return
     Render_DrawAssetWorldToGraphics($hGraphics, $g_aFloorDecor[$iItem][$FLOOR_DECOR_ASSET], _
             $iRoomX + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DX], $iRoomY + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DY])
@@ -1284,6 +1300,8 @@ Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DRAWINGS, $iRoom1X + 295, $iRoom1Y + 67)
     Render_DrawAssetWorldToGraphics($hGraphics, ($g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_1] ? $ASSET_ARMOIRE_DOUBLE_OPEN_FLIP : $ASSET_ARMOIRE_DOUBLE_FLIP), $iRoom1X + 317, $iRoom1Y + 78)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_COFFRE_FORT, $iRoom1X + 114, $iRoom1Y + 29)
+    ; Sapin de Noel (0, 6), pose avant l'armoire de la meme case (issue #1200).
+    Xmas_DrawClassWallTree($hGraphics, $iRoom1X, $iRoom1Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ARMOIRE_SIMPLE, $iRoom1X + 86, $iRoom1Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI_FLIP, $iRoom1X + 28, $iRoom1Y + 78)
     ; Bureau et table du globe : dessines ici seulement si la salle 1 n'est pas
@@ -1321,6 +1339,8 @@ Func Render_DrawRoomPlanRoom2FixedToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
     ; Piles de papiers et projecteur : via le tri de profondeur quand la salle 2
     ; est active (issue #1177).
     Render_DrawFloorDecorInPlan($hGraphics, 0, $iRoom2X, $iRoom2Y)
+    ; Sapin de Noel (4, 9), a la place de la pile de papiers (issue #1200).
+    Render_DrawFloorDecorInPlan($hGraphics, 5, $iRoom2X, $iRoom2Y)
     ; Bureau : via le tri de profondeur quand la salle 2 est active (issue #615).
     If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) <> 1 Then
         Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoom2X, $iRoom2Y)
@@ -1341,7 +1361,12 @@ Func Render_DrawRoomPlanRoom3FixedToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LAVABO_3, $iRoom3X + 281, $iRoom3Y + 64)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EXTINCTEUR, $iRoom3X + 309, $iRoom3Y + 83)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE_FLIP, $iRoom3X + 319, $iRoom3Y + 81)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE, $iRoom3X + 86, $iRoom3Y + 44)
+    ; Potions (0, 6) : remplacees par le sapin a Noel (issue #1200).
+    If Xmas_IsActive() Then
+        Xmas_DrawClassWallTree($hGraphics, $iRoom3X, $iRoom3Y)
+    Else
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ETAGERES_SCIENCE, $iRoom3X + 86, $iRoom3Y + 44)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, ($g_tScene[$SCENE_ARMOIRE_DOUBLE_OPEN_3] ? $ASSET_ARMOIRE_DOUBLE_OPEN : $ASSET_ARMOIRE_DOUBLE), $iRoom3X + 30, $iRoom3Y + 71)
     ; Projecteur et table d'appoint : via le tri de profondeur quand la salle 3
     ; est active (issue #1177).

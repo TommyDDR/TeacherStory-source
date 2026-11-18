@@ -312,6 +312,9 @@ Func Scene_SetActiveScene($iSceneType)
     $g_iRestRoomHoveredActionSkillId = -1
     $g_iHomeHoveredValeurId = -1
     $g_bClassWindowHovered = False
+    $g_bClassLightSwitchHovered = False
+    ; Le voile du focus ne suit pas James hors de la classe (issue #1200).
+    FocusVeil_Reset()
     ; Changement de scene : masquer toutes les popups (issue #577). Survols de
     ; l'UI hors-jeu + popups d'evenement temporisees (leur minuteur ne tourne
     ; qu'en classe : sans reset elles ressurgissent au retour en cours).
@@ -409,6 +412,8 @@ Func Scene_SetActiveScene($iSceneType)
             ; (ci-dessus). Le chargement d'une partie deja en repos passe par
             ; Game_FinalizeLoadedState et ne re-tire pas.
             StaffRoom_RollAssistantOffers()
+            ; Eddy ou Peggy, d'apres les assistants proposes (issue #1200).
+            StaffRoom_RollResident()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case $SCENE_TYPE_HOME
             ; Lumiere allumee a chaque arrivee (setHomeLight(true), issue #1177).
@@ -1176,6 +1181,11 @@ Func Scene_HandleDecorClick($iMouseX, $iMouseY)
 
     ; Fenetre de rue : priorite propre, avant le decor (comme au survol).
     If Scene_HandleWallStreetWindowClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
+
+    ; Interrupteur des neons (issue #1200), meme regime.
+    If ClassLight_HandleSwitchClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
 

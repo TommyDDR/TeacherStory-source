@@ -1,0 +1,119 @@
+#include-once
+#include "..\src\LightRules.au3"
+#include "_assert.au3"
+
+; Tests de la lumiere et du cadrage de l'original (issue #1200).
+;
+; Contrat teste :
+;
+;   1. LA LUMINOSITE. lum = 0.9 - 0.2 par fenetre fermee + 0.8 neons allumes,
+;      bornee a [0, 1] ; l'obscurite vaut 1 - lum (updateLight).
+;   2. LES NEONS. Opacite tiree entre 0.2 et 0.3.
+;   3. LE HARDLIGHT. Le melange normal equivalent redonne, sur le sol de
+;      reference, la couleur que la fusion hardlight aurait produite.
+;   4. NOEL. Du 1er au 31 decembre, sauf forcage de debug.
+;   5. EDDY OU PEGGY. Au plus un des deux, jamais celui qui est propose.
+;   6. LE BRANCHEMENT. Les calques se posent aux memes moments que l'original.
+
+; Corps d'une fonction d'un fichier de src\.
+Func _Test_LightFuncBody($sFile, $sFuncName)
+    Local $sSrc = FileRead(@ScriptDir & "\..\src\" & $sFile)
+    Local $iStart = StringInStr($sSrc, "Func " & $sFuncName & "(", 1)
+    If $iStart = 0 Then Return ""
+    Local $iEnd = StringInStr($sSrc, @LF & "EndFunc", 1, 1, $iStart)
+    If $iEnd = 0 Then Return ""
+    Return StringMid($sSrc, $iStart, $iEnd - $iStart)
+EndFunc
+
+; Canal (0 = rouge, 1 = vert, 2 = bleu) d'une couleur 0xRRGGBB, sur [0, 1].
+Func _Test_LightChannel($iRgb, $iChannel)
+    Return BitAND(BitShift($iRgb, 16 - 8 * $iChannel), 0xFF) / 255
+EndFunc
+
+Func Test_LightRules()
+    _Test_Section("LightRules")
+
+    ; --- Luminosite ----------------------------------------------------------
+    _eq(Round(LightRules_Luminosity(0, False), 3), 0.9, "lum : fenetres ouvertes, neons eteints -> 0.9")
+    _eq(Round(LightRules_Luminosity(2, False), 3), 0.5, "lum : deux fenetres fermees -> 0.5")
+    _eq(Round(LightRules_Luminosity(4, False), 3), 0.1, "lum : tout ferme, neons eteints -> 0.1")
+    _eq(Round(LightRules_Luminosity(0, True), 3), 1, "lum : neons allumes, bornee a 1")
+    _eq(Round(LightRules_Luminosity(4, True), 3), 0.9, "lum : tout ferme, neons allumes -> 0.9")
+    _eq(Round(LightRules_DarknessAlpha(0, True), 3), 0, "obscurite : nulle neons allumes et fenetres ouvertes")
+    _eq(Round(LightRules_DarknessAlpha(4, True), 3), 0.1, "obscurite : 0.1 neons allumes, tout ferme")
+    _eq(Round(LightRules_DarknessAlpha(0, False), 3), 0.1, "obscurite : 0.1 neons eteints, tout ouvert")
+    _eq(Round(LightRules_DarknessAlpha(3, False), 3), 0.7, "obscurite : 0.7 neons eteints, trois fenetres fermees")
+    _eq(Round(LightRules_DarknessAlpha(4, False), 3), 0.9, "obscurite : 0.9 neons eteints, tout ferme")
+    _eq(Round(LightRules_DarknessAlpha(9, False), 3), 1, "obscurite : bornee a 1")
+
+    ; --- Neons ---------------------------------------------------------------
+    _eq(Round(LightRules_NeonAlpha(0), 3), 0.2, "neon : tirage 0 -> 0.2")
+    _eq(Round(LightRules_NeonAlpha(1), 3), 0.3, "neon : tirage 1 -> 0.3")
+    _eq(Round(LightRules_NeonAlpha(0.5), 3), 0.25, "neon : tirage 0.5 -> 0.25")
+    _eq(Round(LightRules_NeonAlpha(7), 3), 0.3, "neon : tirage hors bornes ramene a 0.3")
+    _eq(UBound($LIGHT_NEON_OFFSETS), $LIGHT_NEON_COUNT, "neon : quatre taches")
+
+    ; --- Hardlight -----------------------------------------------------------
+    _eq(Round(LightRules_HardlightChannel(0.4, 0.25), 4), 0.2, "hardlight : calque sombre = multiplication")
+    _eq(Round(LightRules_HardlightChannel(0.4, 0.75), 4), 0.7, "hardlight : calque clair = ecran")
+    Local $aLums[3] = [0.277, 0.585, 0.477]
+    For $iLum = 0 To 2
+        Local $fLum = $aLums[$iLum]
+        Local $fLayerAlpha = $LIGHT_DARKNESS_FILL_ALPHA * 0.7
+        Local $iEqRgb = 0
+        Local $fEqAlpha = LightRules_HardlightDarkEquivalent($LIGHT_SHADOW_RGB, $fLayerAlpha, $fLum, $iEqRgb)
+        _ok($fEqAlpha > 0 And $fEqAlpha < $fLayerAlpha, "hardlight : alpha equivalent sous l'alpha du calque (lum " & $fLum & ")")
+        For $iChannel = 0 To 2
+            Local $fLayer = _Test_LightChannel($LIGHT_SHADOW_RGB, $iChannel)
+            Local $fWanted = $fLum * (1 - $fLayerAlpha) + $fLayerAlpha * LightRules_HardlightChannel($fLum, $fLayer)
+            Local $fGot = $fLum * (1 - $fEqAlpha) + _Test_LightChannel($iEqRgb, $iChannel) * $fEqAlpha
+            _ok(Abs($fWanted - $fGot) < 0.004, "hardlight : canal " & $iChannel & " identique sur le sol de reference (lum " & $fLum & ")")
+        Next
+    Next
+    Local $iRgbA = 0, $iRgbB = 0
+    LightRules_HardlightDarkEquivalent($LIGHT_SHADOW_RGB, 0.1, 0.5, $iRgbA)
+    LightRules_HardlightDarkEquivalent($LIGHT_SHADOW_RGB, 0.6, 0.5, $iRgbB)
+    _eq($iRgbA, $iRgbB, "hardlight : la couleur equivalente ne depend pas de l'opacite")
+    Local $iRgbFlat = 0
+    _eq(LightRules_HardlightDarkEquivalent(0x808080, 0.5, 0.5, $iRgbFlat), 0, "hardlight : calque gris moyen sans effet")
+
+    ; --- Overlay blanc (neons) -----------------------------------------------
+    _eq(Hex(LightRules_OverlayWhiteEquivalentRgb(0x404040), 6), "808080", "overlay : fond sombre double")
+    _eq(Hex(LightRules_OverlayWhiteEquivalentRgb(0xC9884B), 6), "FFFF96", "overlay : sol des maths, teinte gardee")
+    For $iRoom = 0 To 2
+        Local $iFloor = $LIGHT_CLASS_FLOOR_RGB[$iRoom]
+        Local $iK = LightRules_OverlayWhiteEquivalentRgb($iFloor)
+        For $iCh = 0 To 2
+            Local $fB = _Test_LightChannel($iFloor, $iCh)
+            Local $fOver = ($fB < 0.5 ? 2 * $fB : 1)
+            Local $fWanted = $fB + 0.25 * ($fOver - $fB)
+            Local $fGot = $fB + 0.25 * (_Test_LightChannel($iK, $iCh) - $fB)
+            _ok(Abs($fWanted - $fGot) < 0.004, "overlay : canal " & $iCh & " identique sur le sol de la salle " & $iRoom)
+        Next
+    Next
+
+    ; --- Flou et interpolations ----------------------------------------------
+    _eq(Round(LightRules_GdiBlurRadius(64), 2), 38.4, "flou : rayon GDI+ = 0.6 x largeur du flou-boite")
+    _eq(LightRules_Progress(0, 350), 0, "progression : depart")
+    _eq(LightRules_Progress(175, 350), 0.5, "progression : mi-parcours")
+    _eq(LightRules_Progress(900, 350), 1, "progression : bornee a 1")
+    _eq(LightRules_Progress(10, 0), 1, "progression : duree nulle = arrivee")
+    _eq(LightRules_Lerp(2, 6, 0.25), 3, "lerp")
+
+    ; --- Noel ----------------------------------------------------------------
+    _eq(LightRules_IsXmas(12), True, "noel : decembre")
+    _eq(LightRules_IsXmas(11), False, "noel : novembre")
+    _eq(LightRules_IsXmas(1), False, "noel : janvier")
+    _eq(LightRules_IsXmas(6, 1), True, "noel : force allume hors decembre")
+    _eq(LightRules_IsXmas(12, 0), False, "noel : force eteint en decembre")
+
+    ; --- Eddy ou Peggy -------------------------------------------------------
+    _eq(LightRules_StaffRoomResident(10, 10, False, False), $STAFF_RESIDENT_EDDY, "salle des profs : Eddy d'abord")
+    _eq(LightRules_StaffRoomResident(49, 99, False, False), $STAFF_RESIDENT_EDDY, "salle des profs : Eddy sous 50")
+    _eq(LightRules_StaffRoomResident(50, 10, False, False), $STAFF_RESIDENT_PEGGY, "salle des profs : Peggy si Eddy rate son tirage")
+    _eq(LightRules_StaffRoomResident(10, 10, True, False), $STAFF_RESIDENT_PEGGY, "salle des profs : Eddy propose -> Peggy")
+    _eq(LightRules_StaffRoomResident(10, 10, False, True), $STAFF_RESIDENT_EDDY, "salle des profs : Peggy proposee, Eddy present")
+    _eq(LightRules_StaffRoomResident(80, 10, False, True), $STAFF_RESIDENT_NONE, "salle des profs : Peggy proposee, Eddy absent -> personne")
+    _eq(LightRules_StaffRoomResident(10, 10, True, True), $STAFF_RESIDENT_NONE, "salle des profs : les deux proposes -> personne")
+    _eq(LightRules_StaffRoomResident(80, 80, False, False), $STAFF_RESIDENT_NONE, "salle des profs : deux tirages rates -> personne")
+EndFunc

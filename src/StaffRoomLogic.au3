@@ -5,6 +5,47 @@
 ; modification ; distinctes du rendu (RenderStaffRoom). Globals/constantes
 ; restent declares dans main.au3 et sont vus au runtime.
 
+; === Eddy ou Peggy (issue #1200) ===========================================
+; Manager.hx l. 2358 : a l'arrivee, 50 % Eddy s'il n'est pas propose comme
+; assistant, sinon 50 % Peggy si elle ne l'est pas (LightRules_StaffRoomResident).
+; Au plus l'un des deux, parfois aucun. Tire une fois par passage, d'apres les
+; assistants proposes a l'arrivee : changer les assistants ne le refait pas.
+
+; Index du roster (StaffRoom_GetAssistantNameByRosterIndex).
+Global Const $STAFF_ROOM_ROSTER_EDDY = 1
+Global Const $STAFF_ROOM_ROSTER_PEGGY = 4
+; $STAFF_RESIDENT_*, -1 = pas encore tire (partie rechargee en salle des profs).
+Global $g_iStaffRoomResident = -1
+
+; Vrai si l'assistant $iRosterIndex est propose.
+Func StaffRoom_IsAssistantOffered($iRosterIndex)
+    For $i = 0 To UBound($g_aStaffRoomAssistantSlots) - 1
+        If Int($g_aStaffRoomAssistantSlots[$i]) = Int($iRosterIndex) Then Return True
+    Next
+    Return False
+EndFunc
+
+; Tirage de l'arrivee, apres celui des assistants proposes.
+Func StaffRoom_RollResident()
+    $g_iStaffRoomResident = LightRules_StaffRoomResident(Random(0, 99, 1), Random(0, 99, 1), _
+            StaffRoom_IsAssistantOffered($STAFF_ROOM_ROSTER_EDDY), StaffRoom_IsAssistantOffered($STAFF_ROOM_ROSTER_PEGGY))
+    ; La case de Peggy ne bloque que si elle est la (NavRoom_Build).
+    NavClass_Invalidate()
+EndFunc
+
+Func StaffRoom_GetResident()
+    If $g_iStaffRoomResident < 0 Then StaffRoom_RollResident()
+    Return $g_iStaffRoomResident
+EndFunc
+
+Func StaffRoom_IsEddyPresent()
+    Return (StaffRoom_GetResident() = $STAFF_RESIDENT_EDDY)
+EndFunc
+
+Func StaffRoom_IsPeggyPresent()
+    Return (StaffRoom_GetResident() = $STAFF_RESIDENT_PEGGY)
+EndFunc
+
 Func StaffRoom_StartChrono()
     $g_sStaffRoomDeadline = _DateAdd("h", $STAFF_ROOM_CHRONO_DURATION_HOURS, _NowCalc())
 EndFunc

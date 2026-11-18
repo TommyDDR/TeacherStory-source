@@ -1,0 +1,61 @@
+#include-once
+
+; ============================================================================
+; Actions bloquees (issue #1200) : le lockActions de l'original
+; ----------------------------------------------------------------------------
+; Dans Manager.hx, lockActions passe a vrai a l'envoi d'une action (sendAction)
+; et pendant les arrivees, et revient a faux au debut du tour suivant
+; (onBeginTurn), une fois jouee toute la reponse du serveur : l'action de James,
+; le tour des eleves, celui des etats. Deux mises en scene le suivent :
+;   - les bandes cinema (setLockActions appelle setCine) ;
+;   - le voile du focus, retire par onBeginTurn (setFocus()).
+;
+; Ici, les actions sont bloquees tant que le HUD l'est
+; (Hud_AreInteractionsLocked) ou qu'un eleve joue son tour. Entre deux mises en
+; scene enchainees, le blocage tombe parfois le temps d'une frame : il n'est
+; leve qu'apres $LIGHT_UNLOCK_DEBOUNCE_MS sans blocage.
+; ============================================================================
+
+Global $g_bActionLockOn = False
+Global $g_fActionLockFreeMs = 0
+
+Func ActionLock_IsOn()
+    Return $g_bActionLockOn
+EndFunc
+
+; Blocage du moment, sans le delai de levee. Memes causes que
+; Hud_AreInteractionsLocked, moins la roulette de la main : dans l'original, les
+; actions du nouveau tour s'affichent une fois le blocage leve (onBeginTurn).
+Func ActionLock_IsRawLocked()
+    If Teacher_HasSpecialAnimation() Then Return True
+    If $g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0 Then Return True
+    If $g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE Then Return True
+    If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then Return True
+    If Not Scene_IsSchool() Then Return False
+    If $g_iScenePendingTurnDelta > 0 Then Return True
+    If StudentAttackAnim_IsActive() Or StudentAttacks_IsTurnPending() Then Return True
+    ; Main du tour pas encore tiree : le tour des eleves et des etats est en
+    ; cours. Tirage differe par l'arrivee en classe : la cinematique bloque deja.
+    Return Skills_IsAwaitingNextTurnHand()
+EndFunc
+
+; Chaque image (Game_Update).
+Func ActionLock_Update()
+    If ActionLock_IsRawLocked() Then
+        $g_fActionLockFreeMs = 0
+        If Not $g_bActionLockOn Then ActionLock_Set(True)
+        Return
+    EndIf
+    If Not $g_bActionLockOn Then Return
+    $g_fActionLockFreeMs += $g_tEngine[$ENGINE_DELTA_MS]
+    If $g_fActionLockFreeMs >= $LIGHT_UNLOCK_DEBOUNCE_MS Then ActionLock_Set(False)
+EndFunc
+
+Func ActionLock_Set($bOn)
+    $g_bActionLockOn = ($bOn ? True : False)
+    $g_fActionLockFreeMs = 0
+    ; onBeginTurn : setFocus().
+    If Not $g_bActionLockOn Then FocusVeil_Clear()
+    ; setLockActions : setCine(b).
+    CineBands_Set($g_bActionLockOn)
+EndFunc
