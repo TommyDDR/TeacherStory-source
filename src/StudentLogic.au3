@@ -285,15 +285,6 @@ Func Student_GetStateMask($iStudent)
     Return State_GetStudentStateMask($iStudent)
 EndFunc
 
-Func Student_ProcessDamageStateTimings($iStudent, $iEventValue)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iEventValue <= 0 Then
-        Return
-    EndIf
-
-    Local $tDamageContext = State_CreateContext(-1, $iEventValue)
-    State_ProcessStudentTiming($iStudent, "on_damage_taken", $tDamageContext)
-EndFunc
-
 Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -1)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
@@ -817,16 +808,12 @@ Func Student_AnimateBoredomLoss($iStudent, $iAmount, $iTotalBeforeLoss, $iOldHp,
     Student_AnimateLossIcons($iStudent, $STUDENT_LOSS_ICON_TYPE_BOREDOM, $iAmount, $iTotalBeforeLoss, $iOldHp, $iOldBoredom, $iOldStateMask, 0, $iHorizontalShiftSteps)
 EndFunc
 
-Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "", $iAnimationDelayMs = 0)
+; Points de vie poses tels quels, sans coup : debug et etats qui reecrivent
+; l'eleve (State_CommitStudentEntity). Un gain est plafonne au maximum de
+; l'eleve, sauf $bAllowAboveMax (Largué, issue #1213).
+Func Student_ApplyHpDelta($iStudent, $iDelta, $bAllowAboveMax = False)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return
-    EndIf
-
-    If Not $bBypassStateModifiers Then
-        $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
-        If $iDelta = 0 Then
-            Return
-        EndIf
     EndIf
 
     Local $iOldHp = $g_aStudents[$iStudent][$STUDENT_HP]
@@ -839,35 +826,30 @@ Func Student_ApplyHpDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $s
     $g_aStudents[$iStudent][$STUDENT_HP] += $iDelta
     If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
         $g_aStudents[$iStudent][$STUDENT_HP] = 0
-    ElseIf $g_aStudents[$iStudent][$STUDENT_HP] > $g_aStudents[$iStudent][$STUDENT_HP_MAX] Then
+    ElseIf Not $bAllowAboveMax And $g_aStudents[$iStudent][$STUDENT_HP] > $g_aStudents[$iStudent][$STUDENT_HP_MAX] Then
         $g_aStudents[$iStudent][$STUDENT_HP] = $g_aStudents[$iStudent][$STUDENT_HP_MAX]
     EndIf
 
     Local $iDamageTaken = 0
     If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
         $iDamageTaken = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
-        Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iAnimationDelayMs)
+        Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
         If $iOldBoredom > 0 And Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) > 0 Then
             Student_AnimateBoredomShift($iStudent, Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]), $iOldHp, Int($g_aStudents[$iStudent][$STUDENT_HP]), $iOldBoredom, $iOldStateMask)
         EndIf
-        Student_ProcessDamageStateTimings($iStudent, $iDamageTaken)
         If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
-            Student_HandleDefeat($iStudent, $iDamageTaken, $sDefeatFlags, $iOldStateMask)
+            Student_HandleDefeat($iStudent, $iDamageTaken, "", $iOldStateMask)
         EndIf
     EndIf
     GameFeedback_EndStudentHit($iStudent, $iDamageTaken, 0)
 EndFunc
 
-Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $iFollowupHpLoss = 0)
+; Ennui ajoute ou retire. Aucun etat ne le modifie, comme dans l'original
+; (issue #1213) : Coup de coude retire 1 a un eleve Débile, et un retrait
+; d'ennui ne devient pas un gain sur un eleve Largué.
+Func Student_ApplyBoredomDelta($iStudent, $iDelta, $iFollowupHpLoss = 0)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
         Return
-    EndIf
-
-    If Not $bBypassStateModifiers Then
-        $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
-        If $iDelta = 0 Then
-            Return
-        EndIf
     EndIf
 
     Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
@@ -881,223 +863,149 @@ Func Student_ApplyBoredomDelta($iStudent, $iDelta, $bBypassStateModifiers = Fals
 
     ; L_SetBoredom (issue #1137) : un coup d'eleve au hasard quand l'ennui baisse,
     ; debuff03 quand il monte, 350 ms. Teste sur la valeur REELLEMENT posee, et non
-    ; sur le delta demande : un modificateur d'etat a pu le ramener a rien.
+    ; sur le delta demande : le plancher a 0 a pu le ramener a rien.
     GameFeedback_PlayBoredomChange($iStudent, $iOldBoredom, Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]))
     If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < $iOldBoredom Then
         Local $iDamageTaken = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
         Student_AnimateBoredomLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iFollowupHpLoss)
-        Student_ProcessDamageStateTimings($iStudent, $iDamageTaken)
     EndIf
 EndFunc
 
-Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "")
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
+; Soin : des points de vie rendus a l'eleve, plafonnes a son maximum. Rend le
+; gain reellement pose. Ce n'est pas un coup : aucun etat n'y joue.
+Func Student_ApplyLifeDelta($iStudent, $iDelta)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or Int($iDelta) <= 0 Then
         Return 0
     EndIf
-
-    If $iDelta < 0 And Not $bBypassStateModifiers And State_StudentHasFlag($iStudent, "insensible") Then
-        Return 0
-    EndIf
-
-    If Not $bBypassStateModifiers And $iDelta > 0 Then
-        $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
-        If $iDelta = 0 Then
-            Return 0
-        EndIf
-    EndIf
-
-    If $iDelta < 0 And Not $bBypassStateModifiers Then
-        Local $iKnowledgeDamage = Abs(Int($iDelta))
-        Local $tNextGainContext = State_CreateContext(-1, $iKnowledgeDamage, "|knowledge_gain_resolution|")
-        State_ProcessStudentTiming($iStudent, "next_knowledge_gain", $tNextGainContext)
-        $iKnowledgeDamage = Int(Number($tNextGainContext[$STATE_CONTEXT_EVENT_VALUE]))
-        If $iKnowledgeDamage <= 0 Or Not State_IsStudentActive($iStudent) Then
-            Return 0
-        EndIf
-
-        Local $iKnowledgeResist = State_GetStudentKnowledgeResistFactor($iStudent)
-        If $iKnowledgeResist > 1 Then
-            $iKnowledgeDamage = Int(Number($iKnowledgeDamage) / $iKnowledgeResist)
-            If $iKnowledgeDamage <= 0 Then
-                ; Coup entierement resiste : « Resiste » (issue #1137).
-                GameFeedback_PlayStudentResist($iStudent)
-                Return 0
-            EndIf
-        EndIf
-
-        State_ApplyPassiveScalarEffects($iStudent, "damage_taken", $iKnowledgeDamage)
-        If $iKnowledgeDamage <= 0 Then
-            Return 0
-        EndIf
-        $iDelta = -Int($iKnowledgeDamage)
-    EndIf
-
     Local $iOldHp = Int($g_aStudents[$iStudent][$STUDENT_HP])
-    Local $iOldBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
-
-    If $iDelta < 0 Then
-        ; Le coup est un lot de retours de jeu (issue #1137) : ce qu'il declenche
-        ; (defaite, XP, etats) se joue apres lui.
-        GameFeedback_BeginStudentHit()
-        Local $iRemainingDamage = Abs(Int($iDelta))
-        Local $iBoredomDamage = 0
-        Local $iHpDamage = 0
-        Local $bKnowledgeGainProcessed = False
-        Local $iOldTotal = $iOldHp + $iOldBoredom
-        Local $iOldStateMask = Student_GetStateMask($iStudent)
-        ; Etat « qui renvoie » (Dissipé, issue #1196), lu AVANT le coup : l'eleve
-        ; que le coup abat perd ses etats, et renvoie quand meme.
-        Local $iReflectRule = $bBypassStateModifiers ? -1 : StateTurn_FindReflectRule($iStudent)
-
-        If $iRemainingDamage > 0 And $iOldBoredom > 0 Then
-            $iBoredomDamage = $iRemainingDamage
-            If $iBoredomDamage > $iOldBoredom Then
-                $iBoredomDamage = $iOldBoredom
-            EndIf
-            $iRemainingDamage -= $iBoredomDamage
-        EndIf
-
-        If $iRemainingDamage > 0 And $iOldHp > 0 Then
-            $iHpDamage = $iRemainingDamage
-            If $iHpDamage > $iOldHp Then
-                $iHpDamage = $iOldHp
-            EndIf
-            If Not $bBypassStateModifiers Then
-                Local $tGainContext = State_CreateContext(-1, $iBoredomDamage + $iHpDamage, "|knowledge_gain_resolution|")
-                State_ProcessStudentTiming($iStudent, "on_knowledge_gain", $tGainContext)
-                $bKnowledgeGainProcessed = True
-            EndIf
-        EndIf
-
-        Local $iAppliedDamage = $iBoredomDamage + $iHpDamage
-        If $iAppliedDamage > 0 And Not $bBypassStateModifiers And Not $bKnowledgeGainProcessed Then
-            Local $tPostGainContext = State_CreateContext(-1, $iAppliedDamage, "|knowledge_gain_resolution|")
-            State_ProcessStudentTiming($iStudent, "on_knowledge_gain", $tPostGainContext)
-        EndIf
-
-        If $iBoredomDamage > 0 Then
-            $g_aStudents[$iStudent][$STUDENT_BOREDOM] -= $iBoredomDamage
-            If $g_aStudents[$iStudent][$STUDENT_BOREDOM] < 0 Then
-                $g_aStudents[$iStudent][$STUDENT_BOREDOM] = 0
-            EndIf
-            Student_AnimateBoredomLoss($iStudent, $iBoredomDamage, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iHpDamage)
-        EndIf
-
-        If $iHpDamage > 0 Then
-            $g_aStudents[$iStudent][$STUDENT_HP] -= $iHpDamage
-            If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
-                $g_aStudents[$iStudent][$STUDENT_HP] = 0
-            EndIf
-            Local $iHpAnimationDelayMs = 0
-            If $iBoredomDamage > 0 Then
-                $iHpAnimationDelayMs = Int(($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 5)
-            EndIf
-            Student_AnimateHpLoss($iStudent, $iHpDamage, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iHpAnimationDelayMs)
-            If $iOldBoredom > 0 And Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) > 0 Then
-                Student_AnimateBoredomShift($iStudent, Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]), $iOldHp, Int($g_aStudents[$iStudent][$STUDENT_HP]), $iOldBoredom, $iOldStateMask)
-            EndIf
-        EndIf
-
-        If $iAppliedDamage > 0 Then
-            Student_ProcessDamageStateTimings($iStudent, $iAppliedDamage)
-            If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
-                Student_HandleDefeat($iStudent, $iAppliedDamage, $sDefeatFlags, $iOldStateMask)
-            EndIf
-            Student_InvalidateStatusVisuals($iStudent)
-            ; Dans le lot du coup : le retour du coup sur James suit celui de l'eleve.
-            StateTurn_OnStudentLoss($iStudent, $iReflectRule, $iAppliedDamage)
-        EndIf
-        GameFeedback_EndStudentHit($iStudent, $iHpDamage, $iBoredomDamage)
-
-        Return -$iAppliedDamage
-    EndIf
-
-    Student_ApplyHpDelta($iStudent, $iDelta, True)
+    Student_ApplyHpDelta($iStudent, Int($iDelta))
     Return Int($g_aStudents[$iStudent][$STUDENT_HP]) - $iOldHp
 EndFunc
 
-Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False, $sDefeatFlags = "")
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return 0
+; Coup recu par un eleve (issue #1213 ; original : St, methodes 4824 et 4836).
+; SEUL point d'entree de tout ce qui lui retire des points : skills de James,
+; reponse a une main levee, ticks d'Exercice et de Travail personnel, Bombe et
+; son souffle.
+;
+;   $iBase       degats de base du coup (bonus Twinoide et Nuke compris) ;
+;   $iCritPct    chance de critique du coup (celle de James, 0 pour la Bombe) ;
+;                Tippex y ajoute la sienne ici, sur tous les coups ;
+;   $iResistPct  resistance de base (0 : un eleve n'en a pas) ;
+;   $bNoResist   le coup ne peut pas etre resiste (Exercice) ;
+;   $bThroughBoredom  le coup traverse l'ennui (« a travers l'ennui ») ;
+;   $sDefeatFlags     drapeaux passes a la defaite (Bombe).
+;
+; Deroule : etats de l'eleve dans l'ordre de pose (HitRules_ApplyTargetStates),
+; jet unique (critique x 2, ou coup annule par la resistance), puis perte -- ou,
+; Largué, gain sans plafond, sans critique, sans toucher a l'ennui ni renvoi de
+; Dissipé. Mal au crane tombe a tout coup, meme resiste.
+;
+; Rend le changement de points de vie de l'eleve, ennui compris : negatif pour
+; une perte, positif pour le gain de Largué, 0 si rien n'a porte.
+Func Student_TakeHit($iStudent, $iBase, $iCritPct, $iResistPct, $bNoResist = False, $bThroughBoredom = False, $sDefeatFlags = "")
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return 0
+    If Not State_IsStudentActive($iStudent) Then Return 0
+    If State_StudentHasFlag($iStudent, "insensible") Then Return 0
+
+    $iBase = Int($iBase)
+    Local $iDamage = $iBase
+    $iCritPct = Int($iCritPct) + CourseAssistant_GetCritBonusForStudent($iStudent)
+    $iResistPct = Int($iResistPct)
+    Local $aConsumed[0]
+    HitRules_ApplyTargetStates(State_GetStudentEtatsInOrder($iStudent), $iBase, State_IsLoverNear($iStudent), _
+            $iDamage, $iCritPct, $iResistPct, $aConsumed)
+    For $i = 0 To UBound($aConsumed) - 1
+        State_RemoveActiveState($iStudent, Int($aConsumed[$i]))
+    Next
+
+    Local $iType = HitRules_ResolveStudentHit(HitRules_Roll(), $iDamage, $iCritPct, $iResistPct, $bNoResist)
+    $iDamage = HitRules_TeacherDamage($iDamage, $iType)
+    If $iType = $GFB_HIT_CRITIC Then
+        ; Le mot « Critique » est joue par le retour du coup (issue #1137, L_StudentHit
+        ; de type Critic : fx.wordEvent(s, Tx.Critic, 0x0AD2F5)).
+        GameFeedback_SetNextHitType($iStudent, $GFB_HIT_CRITIC)
+    ElseIf $iType = $GFB_HIT_RESIST Then
+        GameFeedback_PlayStudentResist($iStudent)
     EndIf
 
-    $iDelta = Int($iDelta)
-    If $iDelta = 0 Then
-        Return 0
+    Local $iResult = 0
+    If $iDamage > 0 Then
+        $iResult = Student_ApplyKnowledgeLoss($iStudent, $iDamage, $bThroughBoredom, $sDefeatFlags)
+    ElseIf $iDamage < 0 Then
+        Local $iOldHp = Int($g_aStudents[$iStudent][$STUDENT_HP])
+        Student_ApplyHpDelta($iStudent, -$iDamage, True)
+        $iResult = Int($g_aStudents[$iStudent][$STUDENT_HP]) - $iOldHp
     EndIf
 
-    If $iDelta < 0 And Not $bBypassStateModifiers And State_StudentHasFlag($iStudent, "insensible") Then
-        Return 0
+    If State_StudentHasEtat($iStudent, $STUDENT_ETAT_ID_HEADACHE) Then
+        State_RemoveActiveState($iStudent, $STUDENT_ETAT_ID_HEADACHE)
     EndIf
+    Return $iResult
+EndFunc
 
-    If Not $bBypassStateModifiers And $iDelta > 0 Then
-        $iDelta = State_ModifyStudentIncomingDelta($iStudent, $iDelta)
-        If $iDelta = 0 Then
-            Return 0
-        EndIf
-    EndIf
-
-    If $iDelta < 0 And Not $bBypassStateModifiers Then
-        Local $iKnowledgeDamage = Abs(Int($iDelta))
-        Local $tNextGainContext = State_CreateContext(-1, $iKnowledgeDamage, "|knowledge_gain_resolution|")
-        State_ProcessStudentTiming($iStudent, "next_knowledge_gain", $tNextGainContext)
-        $iKnowledgeDamage = Int(Number($tNextGainContext[$STATE_CONTEXT_EVENT_VALUE]))
-        If $iKnowledgeDamage <= 0 Or Not State_IsStudentActive($iStudent) Then
-            Return 0
-        EndIf
-
-        Local $iKnowledgeResist = State_GetStudentKnowledgeResistFactor($iStudent)
-        If $iKnowledgeResist > 1 Then
-            $iKnowledgeDamage = Int(Number($iKnowledgeDamage) / $iKnowledgeResist)
-            If $iKnowledgeDamage <= 0 Then
-                Return 0
-            EndIf
-        EndIf
-
-        State_ApplyPassiveScalarEffects($iStudent, "damage_taken", $iKnowledgeDamage)
-        If $iKnowledgeDamage <= 0 Then
-            Return 0
-        EndIf
-        $iDelta = -Int($iKnowledgeDamage)
-    EndIf
-
+; Perte de $iDamage points sous un coup deja tire (Student_TakeHit) : l'ennui
+; absorbe d'abord, sauf $bThroughBoredom ; puis les points de vie. Un eleve
+; Dissipé renvoie sur James tout ce qu'il vient de perdre. Rend -(points perdus).
+Func Student_ApplyKnowledgeLoss($iStudent, $iDamage, $bThroughBoredom = False, $sDefeatFlags = "")
     Local $iOldHp = Int($g_aStudents[$iStudent][$STUDENT_HP])
-    Local $iOldTotal = $iOldHp + Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
     Local $iOldBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+    Local $iOldTotal = $iOldHp + $iOldBoredom
     Local $iOldStateMask = Student_GetStateMask($iStudent)
-    ; Etat « qui renvoie » (Dissipé, issue #1196), lu AVANT le coup.
-    Local $iReflectRule = $bBypassStateModifiers ? -1 : StateTurn_FindReflectRule($iStudent)
+    ; Etat « qui renvoie » (Dissipé, issue #1196), lu AVANT le coup : l'eleve
+    ; que le coup abat perd ses etats, et renvoie quand meme.
+    Local $iReflectRule = StateTurn_FindReflectRule($iStudent)
 
     ; Le coup est un lot de retours de jeu (issue #1137) : ce qu'il declenche
     ; (defaite, XP, etats) se joue apres lui.
     GameFeedback_BeginStudentHit()
-    $g_aStudents[$iStudent][$STUDENT_HP] += $iDelta
-    If $g_aStudents[$iStudent][$STUDENT_HP] < 0 Then
-        $g_aStudents[$iStudent][$STUDENT_HP] = 0
-    ElseIf $g_aStudents[$iStudent][$STUDENT_HP] > $g_aStudents[$iStudent][$STUDENT_HP_MAX] Then
-        $g_aStudents[$iStudent][$STUDENT_HP] = $g_aStudents[$iStudent][$STUDENT_HP_MAX]
+    Local $iRemainingDamage = Int($iDamage)
+    Local $iBoredomDamage = 0
+    Local $iHpDamage = 0
+
+    If Not $bThroughBoredom And $iRemainingDamage > 0 And $iOldBoredom > 0 Then
+        $iBoredomDamage = $iRemainingDamage
+        If $iBoredomDamage > $iOldBoredom Then
+            $iBoredomDamage = $iOldBoredom
+        EndIf
+        $iRemainingDamage -= $iBoredomDamage
     EndIf
 
-    Local $iDamageTaken = 0
-    If $g_aStudents[$iStudent][$STUDENT_HP] < $iOldHp Then
-        $iDamageTaken = $iOldHp - $g_aStudents[$iStudent][$STUDENT_HP]
-        If Not $bBypassStateModifiers Then
-            Local $tGainContext = State_CreateContext(-1, $iDamageTaken, "|knowledge_gain_resolution|")
-            State_ProcessStudentTiming($iStudent, "on_knowledge_gain", $tGainContext)
+    If $iRemainingDamage > 0 And $iOldHp > 0 Then
+        $iHpDamage = $iRemainingDamage
+        If $iHpDamage > $iOldHp Then
+            $iHpDamage = $iOldHp
         EndIf
-        Student_AnimateHpLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask)
+    EndIf
+
+    If $iBoredomDamage > 0 Then
+        $g_aStudents[$iStudent][$STUDENT_BOREDOM] -= $iBoredomDamage
+        Student_AnimateBoredomLoss($iStudent, $iBoredomDamage, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iHpDamage)
+    EndIf
+
+    If $iHpDamage > 0 Then
+        $g_aStudents[$iStudent][$STUDENT_HP] -= $iHpDamage
+        Local $iHpAnimationDelayMs = 0
+        If $iBoredomDamage > 0 Then
+            $iHpAnimationDelayMs = Int(($STUDENT_LOSS_ICON_MOVE_MS + $STUDENT_LOSS_ICON_FADE_MS) / 5)
+        EndIf
+        Student_AnimateHpLoss($iStudent, $iHpDamage, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iHpAnimationDelayMs)
         If $iOldBoredom > 0 And Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) > 0 Then
             Student_AnimateBoredomShift($iStudent, Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]), $iOldHp, Int($g_aStudents[$iStudent][$STUDENT_HP]), $iOldBoredom, $iOldStateMask)
         EndIf
-        Student_ProcessDamageStateTimings($iStudent, $iDamageTaken)
-        If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
-            Student_HandleDefeat($iStudent, $iDamageTaken, $sDefeatFlags, $iOldStateMask)
-        EndIf
-        StateTurn_OnStudentLoss($iStudent, $iReflectRule, $iDamageTaken)
     EndIf
-    GameFeedback_EndStudentHit($iStudent, $iDamageTaken, 0)
 
-    Return Int($g_aStudents[$iStudent][$STUDENT_HP]) - $iOldHp
+    Local $iAppliedDamage = $iBoredomDamage + $iHpDamage
+    If $iAppliedDamage > 0 Then
+        If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
+            Student_HandleDefeat($iStudent, $iAppliedDamage, $sDefeatFlags, $iOldStateMask)
+        EndIf
+        Student_InvalidateStatusVisuals($iStudent)
+        ; Dans le lot du coup : le retour du coup sur James suit celui de l'eleve.
+        StateTurn_OnStudentLoss($iStudent, $iReflectRule, $iAppliedDamage)
+    EndIf
+    GameFeedback_EndStudentHit($iStudent, $iHpDamage, $iBoredomDamage)
+
+    Return -$iAppliedDamage
 EndFunc
 
 Func Student_ApplySpongeEffect($iStudent)

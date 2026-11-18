@@ -246,16 +246,16 @@ Func StateTurn_PlayTurnAttack($iStudent, $iRule)
 EndFunc
 
 ; Coup d'un eleve sur James du fait d'un etat. Les etats de l'eleve qui pesent
-; sur ses degats (Inoffensif, Ramollo, Enervé) s'y appliquent, comme ils
-; s'appliquaient au retrait fixe d'avant ; un coup ramene a rien n'a pas lieu.
+; sur ses degats (Enervé, Ramollo, Inoffensif) s'y appliquent comme sur ses
+; attaques (St, methode 4850) ; un coup ramene a rien n'a pas lieu.
 Func StateTurn_HitTeacher($iStudent, $iDamage, $sWordKey = "")
     If $iDamage <= 0 Then Return
-    State_ApplyPassiveScalarEffects($iStudent, "damage_dealt", $iDamage)
-    $iDamage = Int($iDamage)
+    Local $iCritPct = $HIT_STUDENT_CRIT_PCT
+    StudentAttacks_ApplyAttackerStates($iStudent, $iDamage, $iCritPct)
     If $iDamage <= 0 Then Return
 
     GameFeedback_PlayStudentWord($iStudent, $sWordKey)
-    StudentAttacks_DealTeacherDamage($iStudent, $iDamage)
+    StudentAttacks_DealTeacherDamage($iStudent, $iDamage, $iCritPct)
 EndFunc
 
 ; Un eleve vient de perdre $iLost points (ennui et betise confondus) sous un coup.
@@ -335,5 +335,5 @@ Func StateTurn_PlayDemotivate($iStudent)
         $aPool[UBound($aPool) - 1] = $i
     Next
     If UBound($aPool) = 0 Then Return
-    Student_ApplyBoredomDelta($aPool[Random(0, UBound($aPool) - 1, 1)], 1, True)
+    Student_ApplyBoredomDelta($aPool[Random(0, UBound($aPool) - 1, 1)], 1)
 EndFunc

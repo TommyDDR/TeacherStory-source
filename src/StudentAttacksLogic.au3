@@ -153,7 +153,7 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex, $iVictim = -1)
     Local $bTargetTeacher = False
     StudentAttacks_ResolveTargets($iAttacker, $sTarget, $aTargetStudents, $bTargetTeacher, $iVictim)
 
-    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+    StudentAttacks_HitTeacher($iAttacker, $iDamages)
 
     For $j = 0 To UBound($aTargetStudents) - 1
         Local $iTarget = $aTargetStudents[$j]
@@ -169,14 +169,35 @@ Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex, $iVictim = -1)
     Next
 EndFunc
 
-; Inflige les degats de l'attaque (damages_formula/damages_value) au self-control
-; de James : ces degats visent toujours le prof, jamais la betise d'un eleve,
-; quel que soit le point d'entree (cible simple ou gestionnaire scripte).
+; Coup d'une attaque de l'eleve sur James : ses degats (StudentAttacks_ResolveDamages),
+; puis ses etats (StudentAttacks_ApplyAttackerStates), puis le jet. Ces degats
+; visent toujours le prof, jamais la betise d'un eleve, quel que soit le point
+; d'entree (cible simple ou gestionnaire scripte). Toute attaque y passe, meme a
+; 0 degat : un eleve Enervé frappe alors pour 1 (issue #1213).
+Func StudentAttacks_HitTeacher($iAttacker, $iDamages)
+    Local $iCritPct = $HIT_STUDENT_CRIT_PCT
+    StudentAttacks_ApplyAttackerStates($iAttacker, $iDamages, $iCritPct)
+    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages, $iCritPct)
+EndFunc
+
+; Etats de l'attaquant sur ses degats et sa chance de critique (St, methode 4850) :
+; Enervé +1 et +3 %, Ramollo -1, Inoffensif 0. Sur toutes ses attaques, coups
+; portes par un etat et renvoi de Dissipé compris -- pas sur la Bombe.
+Func StudentAttacks_ApplyAttackerStates($iAttacker, ByRef $iDamages, ByRef $iCritPct)
+    HitRules_ApplyAttackerStates($iDamages, $iCritPct, _
+            State_StudentHasEtat($iAttacker, $STUDENT_ETAT_ID_ANGRY), _
+            State_StudentHasEtat($iAttacker, $STUDENT_ETAT_ID_SOFTENED), _
+            State_StudentHasEtat($iAttacker, $STUDENT_ETAT_ID_HARMLESS))
+EndFunc
+
+; Inflige $iDamages, deja passes par les etats de l'attaquant, au self-control de
+; James. Rien si le coup est nul, comme dans l'original.
 ;
 ; Le coup est tire UNE fois (HitRules.au3, issue #1197) : le meme jet decide du
-; critique de l'eleve (degats x 1,5) et de la resistance de James -- sa base, ses
-; niveaux de « Résistance améliorée » et le bonus d'Eddy. Jamais les deux.
-Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+; critique de l'eleve (degats x 1,5, $iCritPct) et de la resistance de James --
+; sa base, ses niveaux de « Résistance améliorée » et le bonus d'Eddy. Jamais les
+; deux.
+Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages, $iCritPct = $HIT_STUDENT_CRIT_PCT)
     If $iDamages <= 0 Then Return
 
     ; L'assistant etranger encaisse AVANT le jet : le coup arrive nul sur James,
@@ -189,7 +210,7 @@ Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
     Local $bEddy = (Scene_IsSchool() And CourseAssistant_IsActive($COURSE_ASSISTANT_EDDY))
     Local $iResistChance = HitRules_TeacherResistChance(SkillChoice_GetPassiveTotal("damage_resist_pct"), _
             ($bEddy ? $COURSE_ASSISTANT_EDDY_RESIST_BONUS : 0))
-    Local $iType = HitRules_Resolve(HitRules_Roll(), $iDamages, $HIT_STUDENT_CRIT_PCT, $iResistChance, True)
+    Local $iType = HitRules_Resolve(HitRules_Roll(), $iDamages, $iCritPct, $iResistChance, True)
 
     If $iType = $GFB_HIT_RESIST Then
         ; Eddy present : sa replique, James clignote en blanc (L_TriggerHelper(Eddy)
@@ -219,7 +240,9 @@ Func StudentAttacks_ResolveDamages($iAttackIndex)
     Local $sFormula = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_DAMAGES_FORMULA])
     Switch StringLower($sFormula)
         Case "x"
-            Return Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LEVEL]) + 1
+            ; Niveau + 1, grandi par le niveau de James (issue #1213).
+            Return HitRules_StudentAttackDamage(Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LEVEL]) + 1, _
+                    Int($g_tScene[$SCENE_PROF_LEVEL]))
         Case "fixed"
             Return Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_DAMAGES_VALUE])
         Case "half_hp"
@@ -398,7 +421,7 @@ Func StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
     Local $aTargets[0]
     AttackTargetRoll_Pick($aCandidates, $STUDENT_ATTACK_TARGET_ROLL_PCT, $aTargets)
 
-    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+    StudentAttacks_HitTeacher($iAttacker, $iDamages)
     StudentAttacks_EnqueueStaggeredEffects($aTargets, $iEtat, $iBoredom)
 EndFunc
 
@@ -436,7 +459,7 @@ Func StudentAttacks_HandleCalomnie($iAttacker, $iAttackIndex)
     Local $aTargets[0]
     AttackTablePick_Pick($aSeats, $aSeatTables, $iAttacker, $aTargets)
 
-    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+    StudentAttacks_HitTeacher($iAttacker, $iDamages)
     StudentAttacks_EnqueueStaggeredEffects($aTargets, $iEtat, $iBoredom)
 EndFunc
 
@@ -479,7 +502,7 @@ EndFunc
 ; l'autre. Les tirages, eux, sont faits ici, à l'enfilage.
 Func StudentAttacks_HandleMalaiseVagal($iAttacker, $iAttackIndex)
     Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+    StudentAttacks_HitTeacher($iAttacker, $iDamages)
 
     Local $aCandidates[0]
     StudentAttacks_AppendAllOthers($aCandidates, $iAttacker)
@@ -497,6 +520,7 @@ EndFunc
 Func StudentAttacks_HandleRupture($iAttacker, $iAttackIndex)
     Local $iLoved = StudentAttacks_FindStudentWithEtat($STUDENT_ATTACK_ETAT_IN_LOVE)
     If $iLoved < 0 Then Return
+    StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
     State_AddActiveState($iLoved, 14, $iAttacker)
 EndFunc
 
@@ -505,7 +529,7 @@ Func StudentAttacks_HandleSaleChouchou($iAttacker, $iAttackIndex)
     Local $iChouchou = StudentAttacks_FindStudentWithEtat($STUDENT_ETAT_ID_FAVORITE)
     If $iChouchou < 0 Then Return
     Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    StudentAttacks_DealTeacherDamage($iAttacker, $iDamages)
+    StudentAttacks_HitTeacher($iAttacker, $iDamages)
     Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
     If $iEtat >= 0 Then State_AddActiveState($iChouchou, $iEtat, $iAttacker)
 EndFunc
@@ -520,6 +544,7 @@ Func StudentAttacks_HandleTornado($iAttacker, $iAttackIndex)
     Next
     If UBound($aActive) < 2 Then Return
 
+    StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
     For $iLoop = UBound($aActive) - 1 To 1 Step -1
         Local $iSwap = Random(0, $iLoop, 1)
         If $iSwap = $iLoop Then ContinueLoop
@@ -529,11 +554,13 @@ EndFunc
 
 ; Clonage : applique l'état Clone (id 11) à l'attaquant.
 Func StudentAttacks_HandleClone($iAttacker, $iAttackIndex)
+    StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
     State_AddActiveState($iAttacker, 11, $iAttacker)
 EndFunc
 
 ; Supersonique : applique l'état Accélération (id 4) à l'attaquant.
 Func StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
+    StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
     State_AddActiveState($iAttacker, 4, $iAttacker)
 EndFunc
 

@@ -67,6 +67,11 @@ Global Const $STATE_BOMB_LOSS_TO_STATE_MS = 500
 ; entre le voisin servi tout de suite et ceux qui partent en file (#964).
 Global Const $STATE_BOMB_BLAST_DAMAGE = 2
 
+; Points du tick de la bombe. Tick et souffle sont des coups ordinaires sur
+; l'eleve (issue #1213, Solver 4753) : sans critique ni resistance de base, mais
+; ses etats y jouent (Attentif +1, Débile -1, resistance d'etat).
+Global Const $STATE_BOMB_TICK_DAMAGE = 1
+
 ; Le cran suivant du chapelet, arme par le tick puis resolu par la file
 ; sequencee : l'etat porte tombe et le suivant prend sa place. Apres « Bombe 1 »
 ; il ne reste plus rien. C'est le chapelet, et non le decompte de fin de tour, qui
@@ -157,22 +162,12 @@ Func State_ScriptAmoureux(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
         Return
     EndIf
 
-    ; « A cote de son amoureux » = MEME TABLE, tables collees (US #962) : le
-    ; voisinage des 8 tables autour ne concerne pas cet etat.
-    Local $bAdjacent = State_AreStudentsAtSameTable($iStudentId, $iSourceId)
-    Switch $sTiming
-        Case "turn_start"
-            If Not $bAdjacent Then
-                $tEntity[$STATE_ENTITY_BOREDOM] += 1
-            ElseIf StringInStr($tEntity[$STATE_ENTITY_FLAGS], "|insensible|") = 0 Then
-                $tEntity[$STATE_ENTITY_FLAGS] &= "|insensible|"
-            EndIf
-
-        Case "next_knowledge_gain"
-            If $bAdjacent And IsArray($tContext) Then
-                $tContext[$STATE_CONTEXT_EVENT_VALUE] = 0
-            EndIf
-    EndSwitch
+    ; Loin de son amoureux -- hors des 8 cases autour, comme dans l'original
+    ; (issue #1213) --, l'eleve s'ennuie. Tout pres, il resiste aux coups : c'est
+    ; le coup recu qui le lit (HitRules_ApplyTargetStates, State_IsLoverNear).
+    If $sTiming = "turn_start" And Not State_IsLoverNear($iStudentId) Then
+        $tEntity[$STATE_ENTITY_BOREDOM] += 1
+    EndIf
 EndFunc
 
 ; Cle de propagation du souffle : rangee (premier rang vers le fond), puis
@@ -211,7 +206,7 @@ Func State_ScriptBombe(ByRef $tEntity, $sTiming, ByRef $tContext)
             If IsArray($tContext) Then
                 $sFlags = String($tContext[$STATE_CONTEXT_FLAGS]) & "|defeated_by_bomb|"
             EndIf
-            Student_ApplyLifeDelta($iStudentId, -1, False, $sFlags)
+            Student_TakeHit($iStudentId, $STATE_BOMB_TICK_DAMAGE, 0, 0, False, False, $sFlags)
             State_RefreshStudentEntity($tEntity)
             ; La meche descend d'un cran, mais seulement une fois la perte de
             ; point de vie encaissee : « Bombe 3 » devient « Bombe 2 », puis

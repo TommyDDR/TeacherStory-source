@@ -90,6 +90,122 @@ Func HitRules_TeacherResistChance($iPassivePct, $iHelperBonusPct = 0)
     Return $HIT_TEACHER_RESIST_PCT + Int($iPassivePct) + Int($iHelperBonusPct)
 EndFunc
 
+;--- Degats d'une attaque d'eleve (issue #1213) ----------------------------
+;
+; Original : St, methode 4850. Une attaque « par niveau » vaut niveau + 1, puis
+; grandit avec le niveau de James ; les attaques a degats fixes (Démotivation,
+; coups portes par un etat, renvoi de Dissipé) n'ont pas ce multiplicateur. Les
+; etats de l'attaquant jouent ensuite sur TOUTES ses attaques, y compris celles a
+; 0 degat -- seuls le tick de la Bombe et son souffle y echappent, et ils ne
+; passent pas par ici.
+
+; Pente du multiplicateur : + 3 % par niveau de James au-dela du premier
+; (constante Data de l'original).
+Global Const $HIT_STUDENT_LEVEL_DAMAGE_STEP = 0.03
+; Enervé : +1 degat et +3 % de critique.
+Global Const $HIT_ANGRY_DAMAGE_BONUS = 1
+Global Const $HIT_ANGRY_CRIT_BONUS = 3
+
+; Degats d'une attaque « par niveau » de base $iBase pour un James de niveau
+; $iTeacherLevel : base x (1 + 0,03 x (niveau - 1)), arrondie au plus proche. Le
+; calcul suit l'ordre de l'original et arrondit comme Math.round (la moitie
+; monte) : Floor(x + 0,5).
+Func HitRules_StudentAttackDamage($iBase, $iTeacherLevel)
+    Local $fFactor = 1.0 + ((Int($iTeacherLevel) - 1) * $HIT_STUDENT_LEVEL_DAMAGE_STEP)
+    Return Int(Floor(Int($iBase) * $fFactor + 0.5))
+EndFunc
+
+; Etats de l'attaquant, dans l'ordre de l'original : Enervé (+1, +3 % de
+; critique), puis Ramollo (-1, jamais sous 0), puis Inoffensif (0).
+Func HitRules_ApplyAttackerStates(ByRef $iDamage, ByRef $iCritPct, $bAngry, $bSoftened, $bHarmless)
+    If $bAngry Then
+        $iDamage = Int($iDamage) + $HIT_ANGRY_DAMAGE_BONUS
+        $iCritPct = Int($iCritPct) + $HIT_ANGRY_CRIT_BONUS
+    EndIf
+    If $bSoftened Then
+        $iDamage = Int($iDamage) - 1
+        If $iDamage < 0 Then $iDamage = 0
+    EndIf
+    If $bHarmless Then $iDamage = 0
+EndFunc
+
+;--- Coup recu par un eleve (issue #1213) ------------------------------------
+;
+; Original : St, methodes 4824 (etats de l'eleve) et 4836 (coup recu). Les etats
+; de l'eleve sont lus DANS L'ORDRE OU IL LES A RECUS, et cet ordre compte :
+; Débile puis Largué rend -(d - 1), Largué puis Débile rend 0. Ils s'appliquent
+; AVANT le jet : le critique double le resultat.
+
+; Les etats lus par le coup (index de l'enum SState, = etats.id).
+Global Const $HIT_ETAT_DUMB = 3             ; « Débile » : -1, jamais sous 0
+Global Const $HIT_ETAT_IN_LOVE = 13         ; « Amoureux » : +200 % de resistance, amoureux tout pres
+Global Const $HIT_ETAT_BROKEN_HEART = 14    ; « Coeur brisé » : +80 % de resistance
+Global Const $HIT_ETAT_LOST = 18            ; « Largué » : signe inverse
+Global Const $HIT_ETAT_ILLUMINATION = 20    ; « Illumination » : critique force, resistance annulee
+Global Const $HIT_ETAT_CHAT = 21            ; « Discute » : +30 % de resistance
+Global Const $HIT_ETAT_ATTENTIVE = 22       ; « Attentif » : +1 si le coup porte
+Global Const $HIT_ETAT_VERY_ATTENTIVE = 23  ; « Très attentif » : +2 si le coup porte
+
+Global Const $HIT_IN_LOVE_RESIST_BONUS = 200
+Global Const $HIT_BROKEN_HEART_RESIST_BONUS = 80
+Global Const $HIT_CHAT_RESIST_BONUS = 30
+; Illumination : une chance de critique hors de portee du jet, et le coup ne
+; peut plus etre resiste -- sauf si un etat lu APRES elle en remet.
+Global Const $HIT_ILLUMINATION_CRIT_PCT = 200
+
+; Applique les etats de l'eleve touche ($aEtats : ses etats, dans l'ordre de
+; pose) a un coup de base $iBase. $iDamage, $iCritPct et $iResistPct arrivent
+; avec les valeurs du coup (degats = base) et repartent modifies. $bLoverNear :
+; son amoureux est dans les 8 cases autour. $aConsumed rend les etats que le coup
+; consomme (Illumination, Attentif, Très attentif), a retirer par l'appelant.
+Func HitRules_ApplyTargetStates($aEtats, $iBase, $bLoverNear, ByRef $iDamage, ByRef $iCritPct, ByRef $iResistPct, ByRef $aConsumed)
+    Local $aOut[0]
+    For $i = 0 To UBound($aEtats) - 1
+        Switch Int($aEtats[$i])
+            Case $HIT_ETAT_BROKEN_HEART
+                $iResistPct += $HIT_BROKEN_HEART_RESIST_BONUS
+            Case $HIT_ETAT_IN_LOVE
+                If $bLoverNear Then $iResistPct += $HIT_IN_LOVE_RESIST_BONUS
+            Case $HIT_ETAT_DUMB
+                $iDamage -= 1
+                If $iDamage < 0 Then $iDamage = 0
+            Case $HIT_ETAT_CHAT
+                $iResistPct += $HIT_CHAT_RESIST_BONUS
+            Case $HIT_ETAT_ILLUMINATION
+                $iCritPct = $HIT_ILLUMINATION_CRIT_PCT
+                $iResistPct = 0
+                __HitRules_Append($aOut, $HIT_ETAT_ILLUMINATION)
+            Case $HIT_ETAT_LOST
+                $iDamage = -$iDamage
+            ; Attentif et Très attentif testent la BASE du coup, pas les degats
+            ; deja modifies : ils ne jouent (et ne tombent) que si le coup porte.
+            Case $HIT_ETAT_ATTENTIVE
+                If Int($iBase) > 0 Then
+                    $iDamage += 1
+                    __HitRules_Append($aOut, $HIT_ETAT_ATTENTIVE)
+                EndIf
+            Case $HIT_ETAT_VERY_ATTENTIVE
+                If Int($iBase) > 0 Then
+                    $iDamage += 2
+                    __HitRules_Append($aOut, $HIT_ETAT_VERY_ATTENTIVE)
+                EndIf
+        EndSwitch
+    Next
+    $aConsumed = $aOut
+EndFunc
+
+Func __HitRules_Append(ByRef $aArr, $vValue)
+    ReDim $aArr[UBound($aArr) + 1]
+    $aArr[UBound($aArr) - 1] = $vValue
+EndFunc
+
+; Nature d'un coup sur un eleve : le jet unique, la resistance ignoree si le coup
+; ne l'admet pas ($bNoResist : Exercice). Un coup nul ou negatif (Largué) n'est
+; jamais critique, mais une resistance peut encore l'annuler.
+Func HitRules_ResolveStudentHit($iRoll, $iDamage, $iCritPct, $iResistPct, $bNoResist = False)
+    Return HitRules_Resolve($iRoll, $iDamage, $iCritPct, ($bNoResist ? 0 : $iResistPct))
+EndFunc
+
 ; Soin d'un objet : sa valeur de base majoree de $iBoostPct pour cent (les niveaux
 ; de « Fin gourmet »), arrondie au plus proche -- la moitie monte : 15 a +10 %
 ; rend 17, pas 16.
