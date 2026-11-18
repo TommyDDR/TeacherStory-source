@@ -50,6 +50,7 @@
 ; actions, mains levees ignorees. Sans dependance au jeu
 ; (tests/test_student_turn_rules.au3).
 #include "StudentTurnRules.au3"
+#include "HandDrawRules.au3"
 ; Reponses a une question d'eleve (issue #1215). Meme raison : sans dependance
 ; au jeu (tests/test_question_answer_rules.au3).
 #include "QuestionAnswerRules.au3"

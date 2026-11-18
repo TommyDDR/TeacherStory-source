@@ -63,6 +63,7 @@
 #include "test_pet_skill_rules.au3"
 #include "test_neighborhood.au3"
 #include "test_student_turn_rules.au3"
+#include "test_hand_draw_rules.au3"
 #include "test_question_answer_rules.au3"
 #include "test_question_answer_rules.au3"
 #include "test_state_decay_rules.au3"
@@ -146,6 +147,7 @@ Test_ArrivalRules()
 Test_PetSkillRules()
 Test_Neighborhood()
 Test_StudentTurnRules()
+Test_HandDrawRules()
 Test_QuestionAnswerRules()
 Test_StateDecayRules()
 Test_StateLinks()
