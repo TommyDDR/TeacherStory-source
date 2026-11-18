@@ -1074,8 +1074,10 @@ EndFunc
 ; par la position, la derniere action d'un caractere etant sa rarete
 ; (PetSkillRules.au3). Changer l'ordre change donc les chances.
 ;
-; Le skill 69 "Au coin !" n'est cite par aucun caractere : c'est voulu, il reste
-; non attribue.
+; Le skill 69 "Au coin !" n'est donne par aucun caractere dans l'original
+; (Data, methode 4725) : il y etait inatteignable. Ecart voulu (issue #1228) :
+; l'Applique, l'Intello et le Tres serieux le portent, en derniere position
+; -- la plus rare.
 Func Save_EnsureCharacterPetSkills()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS character_pet_skills (" & _
             "character_id INTEGER NOT NULL, " & _
@@ -1086,7 +1088,7 @@ Func Save_EnsureCharacterPetSkills()
 
     Local $aSql[43] = [ _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (0, 0, 50), (0, 1, 52), (0, 2, 61);", _
-        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (1, 0, 68);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (1, 0, 68), (1, 1, 69);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (2, 0, 63), (2, 1, 49);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (3, 0, 56), (3, 1, 51);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (4, 0, 59);", _
@@ -1108,7 +1110,7 @@ Func Save_EnsureCharacterPetSkills()
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (20, 0, 65);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (21, 0, 53);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (22, 0, 65), (22, 1, 54);", _
-        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (23, 0, 51);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (23, 0, 51), (23, 1, 69);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (24, 0, 68), (24, 1, 55), (24, 2, 57);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (25, 0, 59), (25, 1, 67), (25, 2, 48);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (26, 0, 50), (26, 1, 53), (26, 2, 66);", _
@@ -1126,7 +1128,7 @@ Func Save_EnsureCharacterPetSkills()
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (38, 0, 50);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (39, 0, 50), (39, 1, 52);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (40, 0, 49);", _
-        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (41, 0, 67);", _
+        "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (41, 0, 67), (41, 1, 69);", _
         "INSERT INTO character_pet_skills (character_id, position, skill_id) VALUES (42, 0, 63);" _
     ]
 

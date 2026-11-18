@@ -114,7 +114,7 @@ Func Test_SeedDb()
     ; Pool des skills de chouchou par caractere (US #822). Chaque caractere doit
     ; avoir au moins un skill possible (sinon la designation d'un chouchou n'a rien
     ; a tirer), et tous les skills du pool doivent etre des skills de chouchou.
-    _eq(_Test_Count("character_pet_skills"), 75, "character_pet_skills = 75 couples")
+    _eq(_Test_Count("character_pet_skills"), 78, "character_pet_skills = 78 couples")
     ; Liste ORDONNEE (issue #1197) : le tirage est pondere par la position, la
     ; derniere action d'un caractere etant sa rarete. Un trou ou un doublon de
     ; position fausserait les poids sans rien casser de visible.
@@ -126,6 +126,11 @@ Func Test_SeedDb()
     _eq(_Test_PetSkillList(16), "Chut !,Sonnerie", "chouchou : Gros fan gagne Chut !, en premier")
     _eq(_Test_PetSkillList(39), "Méditation,Valium", "chouchou : Tout mou n'a plus Sonnerie")
     _eq(_Test_PetSkillList(27), "Explications,Volonté de fer,Réconfort", "chouchou : ordre de la liste de Loquace")
+    ; « Au coin ! » (issue #1228) : absent des listes de l'original, donne en
+    ; dernier (le plus rare) a trois caracteres -- ecart voulu.
+    _eq(_Test_ScalarText("SELECT group_concat(character_id, ',') FROM (SELECT character_id FROM character_pet_skills WHERE skill_id = 69 ORDER BY character_id)"), _
+            "1,23,41", "chouchou : Applique, Intello et Tres serieux donnent Au coin !")
+    _eq(_Test_PetSkillList(1), "Chut !,Au coin !", "chouchou : Applique gagne Au coin !, en dernier")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE id NOT IN (SELECT character_id FROM character_pet_skills)"), 0, "character_pet_skills : tout caractere a un pool")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM character_pet_skills WHERE skill_id NOT IN (SELECT id FROM skills WHERE asset_path LIKE 'images/skills/chouchou/%')"), 0, "character_pet_skills : uniquement des skills de chouchou")
 
