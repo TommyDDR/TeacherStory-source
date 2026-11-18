@@ -80,7 +80,7 @@ Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
         Case "attack_raise_hand_question", "attack_raise_hand_out", "attack_raise_hand_heal", "attack_raise_hand_note"
             ; Lève la main (US #735) : l'élève réclame l'attention du prof, la
             ; demande est mise en scène par le module RaiseHand. Sans effet si
-            ; une main est déjà levée (une seule à la fois).
+            ; l'élève a déjà la main levée (une par élève, issue #1215).
             ;
             ; Elle garde SA mise en scène : elle n'a pas d'effet à différer, tout
             ; se joue dans l'échange qui suit le clic du joueur.

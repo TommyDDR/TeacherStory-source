@@ -176,9 +176,12 @@ EndFunc
 ; tirage au lieu de consommer le tour pour rien.
 Func StudentAttacks_IsAttackFeasible($iStudent, $iAttackIndex)
     Local $sLogicKey = StringLower(String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LOGIC_KEY]))
-    ; Une seule main levee a la fois dans la classe.
+    ; Une main levee par eleve, sans limite dans la classe (issue #1215). La
+    ; demande « note » n'est pas tirable si l'eleve porte deja son « Note +1 ».
     If StringLeft($sLogicKey, StringLen($STUDENT_ATTACK_RAISE_HAND_PREFIX)) = $STUDENT_ATTACK_RAISE_HAND_PREFIX Then
-        Return Not RaiseHand_IsBusy()
+        If RaiseHand_HasHandUp($iStudent) Then Return False
+        If $sLogicKey = "attack_raise_hand_note" And RaiseHand_HasNoteBonus($iStudent) Then Return False
+        Return True
     EndIf
     Switch $sLogicKey
         Case "attack_pass_object"
