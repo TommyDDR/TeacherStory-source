@@ -92,6 +92,11 @@ Func Test_LightRules()
         Next
     Next
 
+    _eq(Hex(LightRules_ClassFloorOverlayRgb(1), 6), "FFFF96", "overlay : couleur de la salle des maths")
+    _eq(Hex(LightRules_ClassFloorOverlayRgb(0), 6), "E2742E", "overlay : couleur de la salle d'histoire-geo")
+    _eq(Hex(LightRules_ClassFloorOverlayRgb(2), 6), "9CFFFF", "overlay : couleur de la salle de sciences")
+    _eq(Hex(LightRules_ClassFloorOverlayRgb(7), 6), "FFFFFF", "overlay : hors des salles, gris moyen")
+
     ; --- Flou et interpolations ----------------------------------------------
     _eq(Round(LightRules_GdiBlurRadius(64), 2), 38.4, "flou : rayon GDI+ = 0.6 x largeur du flou-boite")
     _eq(LightRules_Progress(0, 350), 0, "progression : depart")

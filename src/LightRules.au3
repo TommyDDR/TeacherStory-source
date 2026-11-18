@@ -197,6 +197,13 @@ Func LightRules_OverlayWhiteEquivalentRgb($iBaseRgb)
     Return $iOut
 EndFunc
 
+; Couleur d'un calque blanc en overlay sur le sol de la salle $iRoom (0..2) :
+; neons et lumiere des fenetres. Gris moyen hors des trois salles.
+Func LightRules_ClassFloorOverlayRgb($iRoom)
+    If $iRoom < 0 Or $iRoom >= UBound($LIGHT_CLASS_FLOOR_RGB) Then Return LightRules_OverlayWhiteEquivalentRgb(0x808080)
+    Return LightRules_OverlayWhiteEquivalentRgb($LIGHT_CLASS_FLOOR_RGB[$iRoom])
+EndFunc
+
 ;--- Interpolations ------------------------------------------------------------------
 
 ; Progression (0..1) d'une interpolation de $fDurationMs commencee depuis

@@ -25,6 +25,9 @@
 Global $g_ahDecorAnimSheets[$DECOR_ANIM_COUNT]
 Global $g_aDecorAnimSteps[$DECOR_ANIM_COUNT]
 Global $g_bDecorAnimLoaded = False
+; Lumiere des fenetres, une feuille par salle : teinte de l'overlay sur son sol
+; et opacite de l'original, cuite a l'echelle de l'ecran (issue #1246).
+Global $g_ahDecorWindowSunSheets[3]
 ; Horloge des animations en boucle (aquarium, horloge) : elles tournent en
 ; continu, sans etat propre.
 Global $g_hDecorAnimClock = 0
@@ -45,6 +48,10 @@ Func DecorAnim_EnsureLoaded()
 EndFunc
 
 Func DecorAnim_Dispose()
+    For $i = 0 To UBound($g_ahDecorWindowSunSheets) - 1
+        If $g_ahDecorWindowSunSheets[$i] <> 0 Then _GDIPlus_BitmapDispose($g_ahDecorWindowSunSheets[$i])
+        $g_ahDecorWindowSunSheets[$i] = 0
+    Next
     For $i = 0 To $DECOR_ANIM_COUNT - 1
         If $g_ahDecorAnimSheets[$i] <> 0 Then
             ; Copies precuites d'abord : l'adresse de la feuille va etre rendue.
@@ -161,11 +168,47 @@ Global Const $DECOR_WINDOW_SUN_ORIGIN_DY = -1
 
 ; Lumiere d'une fenetre a la colonne $iColumn (-1 = rien).
 Func DecorAnim_DrawWindowSun($hGraphics, $iRoom, $iWallWorldX, $iWallWorldY, $iWindow, $iColumn)
-    If $iColumn < 0 Then Return
-    DecorAnim_DrawWorld($hGraphics, $DECOR_ANIM_WINDOW_SUN, $iColumn, _
-            $iWallWorldX + $g_aWallStreetWindowX[$iWindow] + $DECOR_WINDOW_SUN_ORIGIN_DX, _
-            $iWallWorldY + $g_aWallStreetWindowY[$iWindow] + $DECOR_WINDOW_SUN_ORIGIN_DY, _
-            DecorAnimRules_WindowSunAlpha($iRoom))
+    If $hGraphics = 0 Or $iColumn < 0 Then Return
+    Local $fWorldX = $iWallWorldX + $g_aWallStreetWindowX[$iWindow] + $DECOR_WINDOW_SUN_ORIGIN_DX
+    Local $fWorldY = $iWallWorldY + $g_aWallStreetWindowY[$iWindow] + $DECOR_WINDOW_SUN_ORIGIN_DY
+    Local $hSheet = DecorAnim_GetWindowSunSheet($iRoom)
+    If $hSheet = 0 Then
+        DecorAnim_DrawWorld($hGraphics, $DECOR_ANIM_WINDOW_SUN, $iColumn, $fWorldX, $fWorldY, $DECOR_WINDOW_SUN_ALPHA)
+        Return
+    EndIf
+    Local $iAnim = $DECOR_ANIM_WINDOW_SUN
+    Local $iCellW = $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_CELL_W] * $WORLD_RENDER_SCALE
+    Local $iCellH = $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_CELL_H] * $WORLD_RENDER_SCALE
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iColumn * $iCellW, 0, $iCellW, $iCellH, _
+            Render_WorldToScreenX(Int($fWorldX) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_X]), _
+            Render_WorldToScreenY(Int($fWorldY) - $g_aDecorAnimDefs[$iAnim][$DECOR_ANIM_ORIGIN_Y]), $iCellW, $iCellH)
+EndFunc
+
+; Feuille de la lumiere des fenetres pour la salle $iRoom : le faisceau blanc de
+; l'original, chaque pixel a la couleur que l'overlay blanc donne au sol de la
+; salle (LightRules_ClassFloorOverlayRgb), son alpha a 0.85. Cuite une fois,
+; agrandie a l'echelle de l'ecran au plus proche voisin, puis blittee en 1:1.
+Func DecorAnim_GetWindowSunSheet($iRoom)
+    If $iRoom < 0 Or $iRoom >= UBound($g_ahDecorWindowSunSheets) Then Return 0
+    If $g_ahDecorWindowSunSheets[$iRoom] <> 0 Then Return $g_ahDecorWindowSunSheets[$iRoom]
+    DecorAnim_EnsureLoaded()
+    Local $hSource = $g_ahDecorAnimSheets[$DECOR_ANIM_WINDOW_SUN]
+    If $hSource = 0 Then Return 0
+    Local $iW = _GDIPlus_ImageGetWidth($hSource)
+    Local $iH = _GDIPlus_ImageGetHeight($hSource)
+    Local $hSheet = _GDIPlus_BitmapCreateFromScan0($iW * $WORLD_RENDER_SCALE, $iH * $WORLD_RENDER_SCALE, $GDIP_PXF32PARGB)
+    If $hSheet = 0 Then Return 0
+    Local $hGraphics = _GDIPlus_ImageGetGraphicsContext($hSheet)
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    _GDIPlus_GraphicsSetInterpolationMode($hGraphics, 5)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGraphics, 2)
+    Local $hAttributes = LightLayers_CreateTintAttributes(LightRules_ClassFloorOverlayRgb($iRoom), $DECOR_WINDOW_SUN_ALPHA)
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSource, 0, 0, $iW, $iH, 0, 0, _
+            $iW * $WORLD_RENDER_SCALE, $iH * $WORLD_RENDER_SCALE, $hAttributes)
+    If $hAttributes <> 0 Then _GDIPlus_ImageAttributesDispose($hAttributes)
+    _GDIPlus_GraphicsDispose($hGraphics)
+    $g_ahDecorWindowSunSheets[$iRoom] = $hSheet
+    Return $hSheet
 EndFunc
 
 ; Colonne courante de la lumiere d'une fenetre.

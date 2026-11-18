@@ -193,17 +193,11 @@ Func ClassLight_EnsureNeons()
     Local $iW = 0, $iH = 0
     ; Taches blanches en overlay : la couleur equivalente sur le sol de la salle,
     ; a l'opacite des taches (LightRules_OverlayWhiteEquivalentRgb).
-    $g_hClassLightNeons = LightLayers_End(LightRules_OverlayWhiteEquivalentRgb(ClassLight_GetFloorRgb($iRoom)), 1, $iW, $iH)
+    $g_hClassLightNeons = LightLayers_End(LightRules_ClassFloorOverlayRgb($iRoom), 1, $iW, $iH)
     Render_RegisterDisposer("ClassLight_Dispose")
 EndFunc
 
 ; Luminance moyenne du sol de la salle (mesuree sur bg_classroom1..3.png).
-; Couleur moyenne du sol de la salle.
-Func ClassLight_GetFloorRgb($iRoom)
-    If $iRoom < 0 Or $iRoom >= UBound($LIGHT_CLASS_FLOOR_RGB) Then Return 0x808080
-    Return $LIGHT_CLASS_FLOOR_RGB[$iRoom]
-EndFunc
-
 Func ClassLight_GetFloorLum($iRoom)
     If $iRoom < 0 Or $iRoom >= UBound($DECOR_WINDOW_FLOOR_LUM) Then Return 0.5
     Return $DECOR_WINDOW_FLOOR_LUM[$iRoom]
