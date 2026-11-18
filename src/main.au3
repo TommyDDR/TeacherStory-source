@@ -229,6 +229,7 @@ Global Const $COLOR_BONUS_FAILED = 0xFFB04040
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_TARGETING_TITLE = 0xFFFFE864   ; titre qui suit le curseur pendant un ciblage
+Global Const $COLOR_DECOR_TIP_TEXT = 0xFF86A4B5    ; texte des bulles de decor (<font color='#86A4B5'> de setClick, Iso.hx)
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
 Global Const $COLOR_BLACK = 0xFF000000             ; noir opaque (contours de texte, ombres portees)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
@@ -3596,8 +3597,11 @@ EndFunc
 ; prend que 2 valeurs (SkipChrono / HealChrono) : on rend le cartouche une seule
 ; fois dans un bitmap cache (fond + texte), reblitee telle quelle chaque frame a
 ; la position de la souris. Meme cartouche que Render_DrawHudTipPopupToGraphics.
-Func Render_EnsureOffClassTipCache($sText)
-    If $sText = $g_sOffClassTipCacheKey And $g_hOffClassTipBitmap <> 0 Then
+; $iTextColor : blanc pour les bulles d'aide du HUD, $COLOR_DECOR_TIP_TEXT pour
+; celles du decor (fenetre, interrupteur).
+Func Render_EnsureOffClassTipCache($sText, $iTextColor = $SKILLS_UI_POPUP_TEXT_COLOR)
+    Local $sCacheKey = $sText & "|" & Int($iTextColor)
+    If $sCacheKey = $g_sOffClassTipCacheKey And $g_hOffClassTipBitmap <> 0 Then
         Return
     EndIf
 
@@ -3638,13 +3642,13 @@ Func Render_EnsureOffClassTipCache($sText)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $iPanelWidth, $iPanelHeight, $hBrush)
     _GDIPlus_BrushDispose($hBrush)
 
-    SkillsUi_DrawTokenizedSmallText($hGraphics, $sText, 0, 0, 1, $SKILLS_UI_POPUP_TEXT_COLOR, $iTextWidth)
+    SkillsUi_DrawTokenizedSmallText($hGraphics, $sText, 0, 0, 1, $iTextColor, $iTextWidth)
 
     _GDIPlus_GraphicsDispose($hGraphics)
     $g_hOffClassTipBitmap = $hBitmap
     $g_iOffClassTipW = $iPanelWidth
     $g_iOffClassTipH = $iPanelHeight
-    $g_sOffClassTipCacheKey = $sText
+    $g_sOffClassTipCacheKey = $sCacheKey
 EndFunc
 
 ; Popup de survol d'une fenetre de classe : cartouche "Fenetre" qui suit la
@@ -3656,7 +3660,7 @@ Func Render_DrawClassWindowTip()
     If Not $g_bClassWindowHovered And Not $g_bClassLightSwitchHovered Then
         Return
     EndIf
-    Render_EnsureOffClassTipCache(L10n_Get($g_bClassWindowHovered ? "Window" : "LightSwitch"))
+    Render_EnsureOffClassTipCache(L10n_Get($g_bClassWindowHovered ? "Window" : "LightSwitch"), $COLOR_DECOR_TIP_TEXT)
     If $g_hOffClassTipBitmap = 0 Then
         Return
     EndIf

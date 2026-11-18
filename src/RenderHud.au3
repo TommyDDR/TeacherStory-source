@@ -2256,6 +2256,12 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
     If $iType = $HUD_SLOT_SKILL And Not Scene_IsRestRoom() Then
         Return (Not Hud_IsSlotUsableCached($iType, $iIndex))
     EndIf
+    ; Hors classe, seules les conditions d'usage de canDo grisent une action
+    ; (arret-maladie au-dessus de la moitie du self-control, issue #1201).
+    If $iType = $HUD_SLOT_SKILL Then
+        Local $iSkillId = Skills_GetHudSlotSkillId($iIndex)
+        Return ($iSkillId >= 0 And Not Skills_IsUseConditionMet($iSkillId))
+    EndIf
     If $iType = $HUD_SLOT_ACTION Then
         If Scene_IsRestRoom() Then
             ; Tous les assistants grises une fois un choix effectue.

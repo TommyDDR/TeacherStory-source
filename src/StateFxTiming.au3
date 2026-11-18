@@ -39,8 +39,9 @@ Global Const $STATE_FX_LAUGH_CYCLE_MS = 200
 Global Const $STATE_FX_LAUGH_BOB_PX = 1
 
 ; --- Criterium : bruit repete ------------------------------------------------
-Global Const $STATE_FX_CRITERIUM_MIN_MS = 100
-Global Const $STATE_FX_CRITERIUM_MAX_MS = 500
+; Student.hx l. 940 : cd.set("criterium", Lib.rnd(2, 25)), en frames a 30 fps.
+Global Const $STATE_FX_CRITERIUM_MIN_MS = 67   ; 2 frames
+Global Const $STATE_FX_CRITERIUM_MAX_MS = 833  ; 25 frames
 
 ; --- Chantonne : notes qui s'envolent (issue #1201) ---------------------------
 ; Student.hx l. 950 : (uid + man.time) % 30 == 0, soit une gerbe par seconde a

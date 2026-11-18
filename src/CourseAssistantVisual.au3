@@ -1306,8 +1306,6 @@ EndFunc
 Global Const $ASSIST_VISUAL_HOTSPOT_X = 7
 Global Const $ASSIST_VISUAL_HOTSPOT_Y = 10
 Global Const $ASSIST_VISUAL_HOTSPOT_RADIUS = 11
-; <font color='#86A4B5'> de setClick (Iso.hx l. 255).
-Global Const $ASSIST_VISUAL_TIP_DESC_COLOR = 0xFF86A4B5
 
 ; Point ecran sur un pixel opaque du sprite de l'assistant. La geometrie doit
 ; rester identique a AssistVisual_Draw, sinon le masque alpha est decale.
@@ -1411,7 +1409,7 @@ Func AssistVisual_EnsureTipCache($hMeasureGfx, $sText)
         ; Meme rapprochement titre/corps que les popups d'objet.
         $iBodyY = $iTitleH - Render_HudScaled(2)
     EndIf
-    SkillsUi_DrawTokenizedSmallText($hG, $sBody, 0, $iBodyY, $FONT_SMALL, $ASSIST_VISUAL_TIP_DESC_COLOR, $iContentW)
+    SkillsUi_DrawTokenizedSmallText($hG, $sBody, 0, $iBodyY, $FONT_SMALL, $COLOR_DECOR_TIP_TEXT, $iContentW)
 
     _GDIPlus_GraphicsDispose($hG)
 
