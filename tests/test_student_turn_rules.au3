@@ -115,11 +115,13 @@ Func Test_StudentTurnRules()
     _ok($bDelayInRange, "« Passe un truc » part entre 2 et 6 tours")
 
     ; --- Mains levees --------------------------------------------------------
-    _ok(StudentTurnRules_IsHandHostile($STR_HAND_QUESTION, 0) And Not StudentTurnRules_IsHandHostile($STR_HAND_QUESTION, 1), _
-            "question : hostile une fois sur deux")
-    _eq(StudentTurnRules_HandHostileSides($STR_HAND_QUESTION), 2, "question : de a deux faces")
-    _ok(Not StudentTurnRules_IsHandHostile($STR_HAND_OUT, 0) And StudentTurnRules_IsHandHostile($STR_HAND_OUT, 1) And _
-            StudentTurnRules_IsHandHostile($STR_HAND_OUT, 2), "sortie : hostile deux fois sur trois")
+    ; Original (issue #1215) : n° 63 = sortir (random(2) = 0), n° 64 = question (random(3) > 0).
+    _ok(StudentTurnRules_IsHandHostile($STR_HAND_OUT, 0) And Not StudentTurnRules_IsHandHostile($STR_HAND_OUT, 1), _
+            "sortie : hostile une fois sur deux")
+    _eq(StudentTurnRules_HandHostileSides($STR_HAND_OUT), 2, "sortie : de a deux faces")
+    _ok(Not StudentTurnRules_IsHandHostile($STR_HAND_QUESTION, 0) And StudentTurnRules_IsHandHostile($STR_HAND_QUESTION, 1) And _
+            StudentTurnRules_IsHandHostile($STR_HAND_QUESTION, 2), "question : hostile deux fois sur trois")
+    _eq(StudentTurnRules_HandHostileSides($STR_HAND_QUESTION), 3, "question : de a trois faces")
     _ok(StudentTurnRules_IsHandHostile($STR_HAND_HEAL, 0) And Not StudentTurnRules_IsHandHostile($STR_HAND_HEAL, 1) And _
             Not StudentTurnRules_IsHandHostile($STR_HAND_HEAL, 2), "soin : hostile une fois sur trois")
     _ok(StudentTurnRules_IsHandHostile($STR_HAND_NOTE, 0) And Not StudentTurnRules_IsHandHostile($STR_HAND_NOTE, 2), _
@@ -146,9 +148,9 @@ Func Test_StudentTurnRules()
             "character_attacks : le poids -1 designe les attaques a seuil de charge, et elles seules")
     _eq(_Test_ScalarText("SELECT group_concat(label, ',') FROM (SELECT a.name || '(' || c.weight || ')' AS label FROM common_attacks c " & _
             "JOIN student_attacks a ON a.id = c.attack_id ORDER BY a.id)"), _
-            "Ennui(8),Rupture(1),Lève la main(3),Lève la main(1)", "table commune : Ennui, Rupture, sortir, note")
+            "Ennui(8),Rupture(1),Lève la main(3),Lève la main(1)", "table commune : Ennui, Rupture, question, note")
     _eq(_Test_ScalarText("SELECT group_concat(logic_key, ',') FROM (SELECT a.logic_key FROM common_attacks c JOIN student_attacks a ON a.id = c.attack_id " & _
-            "WHERE a.name = 'Lève la main' ORDER BY c.rowid)"), "attack_raise_hand_out,attack_raise_hand_note", "table commune : sortir puis note")
+            "WHERE a.name = 'Lève la main' ORDER BY c.rowid)"), "attack_raise_hand_question,attack_raise_hand_note", "table commune : question (poids 3) puis note")
     _eq(_Test_Orphans("common_attacks", "attack_id", "student_attacks"), 0, "common_attacks.attack_id -> student_attacks (0 orphelin)")
     ; Paires recalees sur l'original.
     _eq(_Test_StrCharacterTable(15), "Endormi(14),Berceuse(12),Bâillement(10),Morphée(-1)", "Gros dormeur : Berceuse et Morphée ajoutees")
@@ -160,7 +162,8 @@ Func Test_StudentTurnRules()
     _eq(_Test_ScalarText("SELECT group_concat(id, ',') FROM (SELECT id FROM student_attacks WHERE calm = 1 ORDER BY id)"), "33,45,83,84,85", _
             "actions calmes : Ennui et les quatre mains levees")
     _eq(_Test_ScalarText("SELECT group_concat(logic_key, ',') FROM (SELECT logic_key FROM student_attacks WHERE name = 'Lève la main' ORDER BY id)"), _
-            "attack_raise_hand_question,attack_raise_hand_out,attack_raise_hand_heal,attack_raise_hand_note", "une attaque « Lève la main » par demande")
+            "attack_raise_hand_out,attack_raise_hand_question,attack_raise_hand_heal,attack_raise_hand_note", _
+            "une attaque « Lève la main » par demande, rangees comme l'original (63 sortir, 64 question, 65 soin, 67 note)")
     ; Tout eleve calme a de quoi agir : la table commune porte Ennui.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM common_attacks c JOIN student_attacks a ON a.id = c.attack_id WHERE a.calm = 1 AND a.logic_key IS NULL"), 1, _
             "la table commune donne a chacun une action calme toujours jouable")

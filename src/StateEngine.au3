@@ -394,6 +394,10 @@ Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOver
         $iDurationOverride = $STATE_DURATION_INFINITE
     EndIf
 
+    ; Endormi, KO, Travail personnel, Exercice : la main levee retombe, comme si
+    ; on avait repondu (issue #1215).
+    RaiseHand_OnStudentStateAdded($iStudentId, $iEtatId)
+
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID] = $iEtatId Then
             $g_aStudentActiveStates[$i][$STATE_ACTIVE_STACKS] += $iStacks

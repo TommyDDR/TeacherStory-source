@@ -50,6 +50,9 @@
 ; actions, mains levees ignorees. Sans dependance au jeu
 ; (tests/test_student_turn_rules.au3).
 #include "StudentTurnRules.au3"
+; Reponses a une question d'eleve (issue #1215). Meme raison : sans dependance
+; au jeu (tests/test_question_answer_rules.au3).
+#include "QuestionAnswerRules.au3"
 ; Eparpillement des rafales de textes "tap" (#1121). Meme raison : sans
 ; dependance au jeu, lu par TeacherLogic.au3 et les animations de competence.
 #include "TapScatter.au3"
@@ -424,7 +427,7 @@ Global Const $STUDENT_ETAT_ID_SOFTENED = 36
 ; Etat « Inoffensif » de la table `etats` (US #938), pose entre autres par le
 ; skill « Valium » : declare ici pour la meme raison -- il porte lui aussi un
 ; visuel decrit dans $STATE_VFX_TABLE. Doublon assume de
-; $RAISE_HAND_STATE_INOFFENSIF (RaiseHand.au3), comme 35 et 36 avant lui.
+; $QAR_ETAT_INOFFENSIF (QuestionAnswerRules.au3), comme 35 et 36 avant lui.
 Global Const $STUDENT_ETAT_ID_HARMLESS = 17
 ; Etats « Mort de rire », « Enerve » et « Criterium » de la table `etats`
 ; (US #1000) : declares ici pour la meme raison. Les deux premiers portent un

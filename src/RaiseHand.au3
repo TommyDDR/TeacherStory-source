@@ -17,30 +17,39 @@
 ;   hasard) -> popup de choix eventuelle (meme UI que la popup d'achat) ->
 ;   application de l'effet + repliques -> retour au tableau.
 ;
-; Demandes possibles :
-;   m_out       : sortir (popup Yes/No). Yes -> l'eleve s'absente 2 a 4 tours,
-;                 sa place reste INDISPONIBLE (contrairement au retardataire) et
-;                 il revient avec l'etat « Attentif ». No -> il boude ou s'enrage.
-;   HW_Note     : etat « Note +1 ».
-;   HW_Heal     : +3 a 6 points de self-control.
-;   m_hat       : +3 a 6 points de self-control.
-;   S_Question  : popup de 2 a 5 reponses ; chaque reponse (sauf « aucun effet »
-;                 et le soin) coute du self-control, affiche a droite de la ligne.
+; Demandes possibles (regles de l'original, issue #1215) :
+;   m_out       : sortir (popup Yes/No). Yes -> l'eleve perd « Discute »,
+;                 s'absente 2 a 4 tours, sa place reste INDISPONIBLE
+;                 (contrairement au retardataire) et il revient avec l'etat
+;                 « Attentif ». No -> comme une main ignoree : il s'enrage.
+;   HW_Note     : etat 16 « Note +1 », distinct de celui d'Antiseche (15) :
+;                 les deux se cumulent.
+;   HW_Heal     : +3 (40 %), +4 (40 %), +5 (10 %) ou +6 (10 %) de self-control.
+;   m_hat       : idem.
+;   S_Question  : popup de reponses (QuestionAnswerRules.au3) ; chaque reponse
+;                 payante affiche son cout a droite de la ligne.
 ;
 ; L'absence « toilettes » s'appuie sur la colonne $STUDENT_TOILET_TURNS : comme
 ; le retard, elle sort l'eleve de State_IsStudentActive (ni ciblable, ni
 ; attaquant) mais, elle, ne libere PAS sa table. Le retour reutilise l'acteur
 ; d'entree du retardataire (LateStudent_BeginFadeIn / _BeginWalkToSeat).
 ;
-; MAIN IGNOREE (issue #1195) : la bulle ne reste pas indefiniment. Chaque demande
-; est tiree avec un nombre de tours ; passe ce delai sans reponse, le bras
-; retombe, l'eleve s'enrage -- et devient hostile si sa demande l'etait
-; (RaiseHand_TickTurn, regles dans StudentTurnRules.au3).
+; PLUSIEURS MAINS (issue #1215) : comme dans l'original, chaque eleve peut lever
+; la sienne, sans limite dans la classe ($g_aRaiseHands, une ligne par main). Un
+; seul echange se joue a la fois : c'est une cinematique de James.
 ;
-; PERSISTANCE (US #770) : une demande en attente survit a la fermeture du jeu,
-; sous deux formes exclusives (colonne teacher.raise_hand, cf. _Serialize) :
-;   - bulle pas encore cliquee : seul l'index de l'eleve est stocke, la bulle
-;     est reposee telle quelle au chargement ;
+; MAIN QUI RETOMBE :
+;   - ignoree (issue #1195) : chaque demande est tiree avec un nombre de tours ;
+;     passe ce delai sans reponse, le bras retombe, l'eleve s'enrage -- et
+;     devient hostile si sa demande l'etait (RaiseHand_TickTurn, regles dans
+;     StudentTurnRules.au3) ;
+;   - l'eleve s'endort, tombe KO, part en travail personnel ou en exercice : le
+;     bras retombe sans penalite, comme si on lui avait repondu
+;     (RaiseHand_OnStudentStateAdded).
+;
+; PERSISTANCE (US #770) : les demandes en attente survivent a la fermeture du
+; jeu (colonne teacher.raise_hand, cf. _Serialize) :
+;   - bulles pas encore cliquees : eleve, nature, hostilite, tours restants ;
 ;   - popup de choix ouverte : le joueur DOIT repondre, l'echange est donc mis
 ;     de cote a la fermeture (RaiseHand_FreezeForShutdown, avant le fast-forward
 ;     des cinematiques) puis REJOUE au chargement a partir de la demande de
@@ -82,7 +91,6 @@ Global Const $RAISE_HAND_CHOICE_HOVER_COLOR = $BUY_POPUP_HOVER_COLOR
 Global Const $RAISE_HAND_CHOICE_TEXT_COLOR = $BUY_POPUP_TEXT_COLOR
 Global Const $RAISE_HAND_CHOICE_BORDER_COLOR = $BUY_POPUP_BORDER_COLOR
 Global Const $RAISE_HAND_COST_TEXT_COLOR = 0xFFFFE423   ; libelle de cout, a droite
-Global Const $RAISE_HAND_CHOICE_MAX_ROWS = 5
 
 ;--- Rythme de la mise en scene ---------------------------------------------
 
@@ -104,15 +112,16 @@ Global Const $RAISE_HAND_TOILET_MAX_TURNS = 4
 
 ;--- Etats (ids de la table etats) ------------------------------------------
 
-Global Const $RAISE_HAND_STATE_NOTE_PLUS_1 = 15
-Global Const $RAISE_HAND_STATE_INOFFENSIF = 17
-Global Const $RAISE_HAND_STATE_ILLUMINATION = 20
+; « Note +1 » de la main levee : l'etat 16, pas le 15 d'Antiseche (issue #1215).
+Global Const $RAISE_HAND_STATE_NOTE_PLUS_1 = 16
 Global Const $RAISE_HAND_STATE_ATTENTIF = 22
-Global Const $RAISE_HAND_STATE_TRES_ATTENTIF = 23
-Global Const $RAISE_HAND_STATE_BOUDE = 8
+Global Const $RAISE_HAND_STATE_CHAT = 21
 Global Const $RAISE_HAND_STATE_ENRAGE = 34
-Global Const $RAISE_HAND_STATE_MAL_AU_CRANE = 35
-Global Const $RAISE_HAND_STATE_RAMOLLO = 36
+; Etats dont la pose fait retomber la main sans penalite.
+Global Const $RAISE_HAND_STATE_ENDORMI = 0
+Global Const $RAISE_HAND_STATE_KO = 6
+Global Const $RAISE_HAND_STATE_TRAVAIL_PERSO = 25
+Global Const $RAISE_HAND_STATE_EXERCICE = 38
 
 ; Demande formulee par l'eleve.
 Global Enum _
@@ -151,22 +160,27 @@ Global Enum _
 
 ;--- Etat --------------------------------------------------------------------
 
-; Bulle « leve la main » en attente de clic (-1 = aucune).
-Global $g_iRaiseHandStudent = -1
-Global $g_bRaiseHandHovered = False
+; Mains levees en attente de clic (issue #1215 : une par eleve, sans limite).
+; Une ligne par main ; la ligne d'une main qui retombe vit le temps de son fondu.
+Global Enum _
+        $RH_HAND_STUDENT = 0, _
+        $RH_HAND_REQUEST, _   ; nature ($STR_HAND_*, -1 = tiree a l'echange)
+        $RH_HAND_HOSTILE, _   ; l'eleve devient hostile si la main est ignoree
+        $RH_HAND_TURNS, _     ; tours restants pour y repondre
+        $RH_HAND_FADE_MS, _   ; > 0 = fondu de disparition en cours
+        $RH_HAND_COLS
+Global $g_aRaiseHands[0][$RH_HAND_COLS]
+; Eleve dont la bulle est survolee (-1 = aucune).
+Global $g_iRaiseHandHoverStudent = -1
+; Horloge de l'oscillation, commune a toutes les bulles.
 Global $g_fRaiseHandBobMs = 0
-Global $g_fRaiseHandFadeMs = 0       ; > 0 = fondu de disparition en cours
-; Demande portee par la bulle en attente (issue #1195) : sa nature ($STR_HAND_*,
-; -1 = tiree au hasard a l'echange), si elle rend l'eleve hostile quand on
-; l'ignore, et le nombre de tours qu'il reste pour y repondre.
-Global $g_iRaiseHandPendingRequest = -1
-Global $g_bRaiseHandPendingHostile = False
-Global $g_iRaiseHandPendingTurns = 0
 
 ; Echange en cours (cinematique).
 Global $g_bRaiseHandActive = False
 Global $g_iRaiseHandTalker = -1
 Global $g_iRaiseHandRequest = $RH_REQ_OUT
+; La demande de l'echange rend-elle l'eleve hostile si elle est refusee ?
+Global $g_bRaiseHandTalkerHostile = False
 
 ; La bulle de replique de l'eleve vit desormais dans StudentSay.au3 (US #893) :
 ; elle sert aussi aux mises en scene d'attaque, et son fond suit le sexe du
@@ -195,36 +209,55 @@ Global $g_iRaiseHandReturningStudent = -1
 Global $g_bRaiseHandRestorePending = False
 Global $g_iRaiseHandRestoreTalker = -1
 Global $g_iRaiseHandRestoreRequest = $RH_REQ_OUT
+Global $g_bRaiseHandRestoreHostile = False
 Global $g_aRaiseHandRestoreChoices[0][$RH_ROW_MAX]
 
 ;--- API : declenchement -----------------------------------------------------
 
-; Vrai tant qu'une bulle attend le clic ou qu'un echange est en cours : sert de
-; garde d'unicite (une seule main levee a la fois).
-Func RaiseHand_IsBusy()
-    Return ($g_iRaiseHandStudent >= 0 Or $g_bRaiseHandActive Or $g_bRaiseHandRestorePending)
+; Ligne de la main levee de cet eleve dans $g_aRaiseHands, -1 s'il n'en a pas.
+Func RaiseHand_FindHand($iStudent)
+    For $i = 0 To UBound($g_aRaiseHands) - 1
+        If Int($g_aRaiseHands[$i][$RH_HAND_STUDENT]) = $iStudent Then Return $i
+    Next
+    Return -1
+EndFunc
+
+; L'eleve a-t-il une demande en cours : main levee (hors fondu de sortie),
+; echange en train de se jouer, ou echange sauvegarde a rejouer ? L'original
+; refuse une seconde main levee au meme eleve (« already hand up »).
+Func RaiseHand_HasHandUp($iStudent)
+    If $iStudent < 0 Then Return False
+    If $g_bRaiseHandActive And $iStudent = $g_iRaiseHandTalker Then Return True
+    If $g_bRaiseHandRestorePending And $iStudent = $g_iRaiseHandRestoreTalker Then Return True
+    Return RaiseHand_IsStudentRaising($iStudent)
+EndFunc
+
+; L'eleve porte-t-il deja le « Note +1 » de la main levee ? La demande « note »
+; n'est alors pas tirable (St methode 4814).
+Func RaiseHand_HasNoteBonus($iStudent)
+    Return State_StudentHasEtat($iStudent, $RAISE_HAND_STATE_NOTE_PLUS_1)
 EndFunc
 
 ; Point d'entree de l'attaque « Leve la main ». Retourne False si la demande ne
 ; peut pas etre mise en scene (hors ecole, eleve inactif, main deja levee) :
-; l'attaque est alors sans effet, comme avant l'US.
+; l'attaque est alors sans effet.
 ; $iRequest : nature de la demande ($STR_HAND_*), -1 pour la tirer au hasard au
 ; moment de l'echange.
 Func RaiseHand_TryStart($iStudent, $iRequest = -1)
     If Not Scene_IsSchool() Then Return False
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
     If Not State_IsStudentActive($iStudent) Then Return False
-    If RaiseHand_IsBusy() Then Return False
+    If RaiseHand_HasHandUp($iStudent) Then Return False
 
-    $g_iRaiseHandStudent = $iStudent
-    $g_iRaiseHandPendingRequest = Int($iRequest)
+    ; Une main qui finit son fondu de sortie laisse la place a la nouvelle.
+    Local $iOld = RaiseHand_FindHand($iStudent)
+    If $iOld >= 0 Then RaiseHand_RemoveHandRow($iOld)
+
     ; Une demande sans nature se regle comme une question.
     Local $iRuleRequest = ($iRequest < 0) ? $STR_HAND_QUESTION : Int($iRequest)
-    $g_bRaiseHandPendingHostile = StudentTurnRules_DrawHandHostile($iRuleRequest)
-    $g_iRaiseHandPendingTurns = StudentTurnRules_DrawHandTurns($iRuleRequest)
-    $g_bRaiseHandHovered = False
-    $g_fRaiseHandBobMs = 0
-    $g_fRaiseHandFadeMs = 0
+    RaiseHand_AddHand($iStudent, Int($iRequest), StudentTurnRules_DrawHandHostile($iRuleRequest), _
+            StudentTurnRules_DrawHandTurns($iRuleRequest))
+
     ; L_HandUpStart (issue #1137) : saut, son de main levee, souffle vertical, puis
     ; la replique 400 ms plus tard. Joue UNE fois : c'est le lever de bras qu'il
     ; ponctue, pas l'attente du clic (la bulle, elle, oscille jusqu'a la reponse).
@@ -236,10 +269,33 @@ Func RaiseHand_TryStart($iStudent, $iRequest = -1)
     Return True
 EndFunc
 
+Func RaiseHand_AddHand($iStudent, $iRequest, $bHostile, $iTurns)
+    Local $iRow = UBound($g_aRaiseHands)
+    ReDim $g_aRaiseHands[$iRow + 1][$RH_HAND_COLS]
+    $g_aRaiseHands[$iRow][$RH_HAND_STUDENT] = Int($iStudent)
+    $g_aRaiseHands[$iRow][$RH_HAND_REQUEST] = Int($iRequest)
+    $g_aRaiseHands[$iRow][$RH_HAND_HOSTILE] = ($bHostile ? True : False)
+    $g_aRaiseHands[$iRow][$RH_HAND_TURNS] = Int($iTurns)
+    $g_aRaiseHands[$iRow][$RH_HAND_FADE_MS] = 0
+EndFunc
+
+Func RaiseHand_RemoveHandRow($iRow)
+    Local $iCount = UBound($g_aRaiseHands)
+    If $iRow < 0 Or $iRow >= $iCount Then Return
+    If Int($g_aRaiseHands[$iRow][$RH_HAND_STUDENT]) = $g_iRaiseHandHoverStudent Then $g_iRaiseHandHoverStudent = -1
+    For $i = $iRow To $iCount - 2
+        For $c = 0 To $RH_HAND_COLS - 1
+            $g_aRaiseHands[$i][$c] = $g_aRaiseHands[$i + 1][$c]
+        Next
+    Next
+    ReDim $g_aRaiseHands[$iCount - 1][$RH_HAND_COLS]
+EndFunc
+
 ; Step CALL de la partition du lever de main : « s.say( tg.m_mister() ) ».
-Func RaiseHand_CbSayMister($iDelayMs = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    If $g_iRaiseHandStudent < 0 Then Return
-    RaiseHand_ShowStudentSay(L10n_Random("m_mister"), Int($iDelayMs))
+; L'eleve est passe par la partition (4e argument des steps CALL).
+Func RaiseHand_CbSayMister($iDelayMs = 0, $iArg2 = 0, $iArg3 = 0, $iStudent = -1)
+    If Not RaiseHand_IsStudentRaising($iStudent) Then Return
+    StudentSay_Show($iStudent, L10n_Random("m_mister"), Int($iDelayMs))
 EndFunc
 
 ; Vrai tant que l'eleve tient la main levee : la pose de bras en est deduite
@@ -247,27 +303,48 @@ EndFunc
 ; bulle, c'est-a-dire des que le prof repond ou que la demande tombe -- attendre
 ; la fin du fondu laisserait le bras leve alors que James est deja en marche.
 Func RaiseHand_IsStudentRaising($iStudent)
-    If $iStudent < 0 Or $g_fRaiseHandFadeMs > 0 Then Return False
-    Return ($iStudent = $g_iRaiseHandStudent)
+    If $iStudent < 0 Then Return False
+    Local $iRow = RaiseHand_FindHand($iStudent)
+    If $iRow < 0 Then Return False
+    Return ($g_aRaiseHands[$iRow][$RH_HAND_FADE_MS] <= 0)
 EndFunc
 
-; James a agi ailleurs (skill joue) au lieu de repondre : la demande de prise de
-; parole tombe. On reutilise le fondu de sortie du clic (la bulle s'efface, le
-; survol / clic sont deja neutralises pendant le fondu et $g_iRaiseHandStudent
-; repasse a -1 a la fin dans RaiseHand_UpdatePendingBubble), ce qui libere aussi
-; la garde d'unicite pour une prochaine main levee.
-Func RaiseHand_CancelPendingRequest()
-    ; Echange en cours : c'est la reponse a la demande, rien a annuler.
-    If $g_iRaiseHandStudent < 0 Or $g_bRaiseHandActive Then Return
-    If $g_fRaiseHandFadeMs > 0 Then Return
+; La main de l'eleve retombe : la bulle part en fondu (elle est retiree a la fin
+; dans RaiseHand_UpdatePendingBubbles), ce qui libere la place pour une autre.
+; $bAnswered (argument de l'original, St methode 4819) : faux pour une main
+; ignoree, qui fait s'enrager l'eleve et le rend hostile si sa demande l'etait.
+Func RaiseHand_DropHand($iStudent, $bAnswered)
+    Local $iRow = RaiseHand_FindHand($iStudent)
+    If $iRow < 0 Then Return
+    If $g_aRaiseHands[$iRow][$RH_HAND_FADE_MS] > 0 Then Return
 
-    $g_bRaiseHandHovered = False
-    $g_fRaiseHandFadeMs = $RAISE_HAND_FADE_OUT_MS
+    Local $bHostile = $g_aRaiseHands[$iRow][$RH_HAND_HOSTILE]
+    $g_aRaiseHands[$iRow][$RH_HAND_FADE_MS] = $RAISE_HAND_FADE_OUT_MS
+    If $iStudent = $g_iRaiseHandHoverStudent Then $g_iRaiseHandHoverStudent = -1
     ; L_HandUpEnd (issue #1137) : le bras retombe, 350 ms.
-    GameFeedback_PlayHandUpEnd($g_iRaiseHandStudent)
+    GameFeedback_PlayHandUpEnd($iStudent)
+    If Not $bAnswered Then RaiseHand_ApplyRefusal($iStudent, $bHostile)
 EndFunc
 
-; Remise a zero de l'etat de SCENE (bulle, echange, retour en cours). La file
+; Main ignoree ou sortie refusee : toujours « Enrage » (le tirage de l'original
+; est random(1) : ses trois autres issues ne sortent jamais), et l'eleve devient
+; hostile si sa demande l'etait.
+Func RaiseHand_ApplyRefusal($iStudent, $bHostile)
+    If Not State_IsStudentActive($iStudent) Then Return
+    If $bHostile Then StudentTurn_SetHostile($iStudent, True)
+    State_AddActiveState($iStudent, $RAISE_HAND_STATE_ENRAGE, $iStudent)
+EndFunc
+
+; Appele a chaque pose d'etat sur un eleve (State_AddActiveState) : endormi, KO,
+; en travail personnel ou en exercice, il baisse la main, sans penalite.
+Func RaiseHand_OnStudentStateAdded($iStudent, $iEtatId)
+    Switch Int($iEtatId)
+        Case $RAISE_HAND_STATE_ENDORMI, $RAISE_HAND_STATE_KO, $RAISE_HAND_STATE_TRAVAIL_PERSO, $RAISE_HAND_STATE_EXERCICE
+            RaiseHand_DropHand($iStudent, True)
+    EndSwitch
+EndFunc
+
+; Remise a zero de l'etat de SCENE (bulles, echange, retour en cours). La file
 ; des retours et les compteurs d'absence appartiennent au COURS : ils survivent
 ; a un aller-retour salle des profs / classe et ne sont vides que par
 ; RaiseHand_ResetForNewCourse.
@@ -277,13 +354,10 @@ Func RaiseHand_Reset()
     If $g_iRaiseHandReturningStudent >= 0 Then RaiseHand_CbReturnSeated()
     $g_iRaiseHandReturningStudent = -1
 
-    $g_iRaiseHandStudent = -1
-    RaiseHand_ClearPendingRequest()
-    $g_bRaiseHandHovered = False
-    $g_fRaiseHandBobMs = 0
-    $g_fRaiseHandFadeMs = 0
+    RaiseHand_ClearHands()
     $g_bRaiseHandActive = False
     $g_iRaiseHandTalker = -1
+    $g_bRaiseHandTalkerHostile = False
     StudentSay_Reset()
     ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
     $g_iRaiseHandChoiceHover = -1
@@ -295,37 +369,34 @@ Func RaiseHand_Reset()
     RaiseHand_ClearRestore()
 EndFunc
 
+Func RaiseHand_ClearHands()
+    ReDim $g_aRaiseHands[0][$RH_HAND_COLS]
+    $g_iRaiseHandHoverStudent = -1
+    $g_fRaiseHandBobMs = 0
+EndFunc
+
+; Un tour de James passe (issue #1195) : chaque main levee qui attend encore le
+; clic perd un tour. A zero, elle est ignoree : le bras retombe, l'eleve
+; s'enrage, et devient hostile si sa demande l'etait.
+Func RaiseHand_TickTurn()
+    If $g_bRaiseHandRestorePending Then Return
+    ; RaiseHand_DropHand ne retire pas la ligne (elle part en fondu) : les
+    ; indices restent valides pendant le parcours.
+    For $i = 0 To UBound($g_aRaiseHands) - 1
+        If $g_aRaiseHands[$i][$RH_HAND_FADE_MS] > 0 Then ContinueLoop
+        $g_aRaiseHands[$i][$RH_HAND_TURNS] -= 1
+        If $g_aRaiseHands[$i][$RH_HAND_TURNS] > 0 Then ContinueLoop
+        RaiseHand_DropHand(Int($g_aRaiseHands[$i][$RH_HAND_STUDENT]), False)
+    Next
+EndFunc
+
 ; Echange sauvegarde abandonne : il ne survit pas plus qu'une main levee a un
 ; changement de scene ni a un nouveau cours.
-; Oublie la demande portee par la bulle (nature, hostilite, delai).
-Func RaiseHand_ClearPendingRequest()
-    $g_iRaiseHandPendingRequest = -1
-    $g_bRaiseHandPendingHostile = False
-    $g_iRaiseHandPendingTurns = 0
-EndFunc
-
-; Un tour de James passe (issue #1195) : la main levee qui attend encore le clic
-; perd un tour. A zero, elle est ignoree : le bras retombe, l'eleve s'enrage, et
-; devient hostile si sa demande l'etait. Sans effet pendant un echange.
-Func RaiseHand_TickTurn()
-    If $g_iRaiseHandStudent < 0 Or $g_bRaiseHandActive Then Return
-    If $g_fRaiseHandFadeMs > 0 Or $g_bRaiseHandRestorePending Then Return
-
-    $g_iRaiseHandPendingTurns -= 1
-    If $g_iRaiseHandPendingTurns > 0 Then Return
-
-    Local $iStudent = $g_iRaiseHandStudent
-    Local $bHostile = $g_bRaiseHandPendingHostile
-    RaiseHand_CancelPendingRequest()
-    If Not State_IsStudentActive($iStudent) Then Return
-    State_AddActiveState($iStudent, $RAISE_HAND_STATE_ENRAGE, $iStudent)
-    If $bHostile Then StudentTurn_SetHostile($iStudent, True)
-EndFunc
-
 Func RaiseHand_ClearRestore()
     $g_bRaiseHandRestorePending = False
     $g_iRaiseHandRestoreTalker = -1
     $g_iRaiseHandRestoreRequest = $RH_REQ_OUT
+    $g_bRaiseHandRestoreHostile = False
     ReDim $g_aRaiseHandRestoreChoices[0][$RH_ROW_MAX]
 EndFunc
 
@@ -340,17 +411,10 @@ EndFunc
 
 ;--- Bulle de replique de l'eleve (facades StudentSay) ----------------------
 
-; L'eleve qui parle pendant une main levee : celui dont la bulle attend le clic
-; tant qu'elle est la, celui de l'echange en cours ensuite. StudentSay veut un
-; locuteur EXPLICITE, cette resolution etait auparavant faite au moment du rendu.
-Func RaiseHand_GetSayStudent()
-    Return ($g_iRaiseHandStudent >= 0) ? $g_iRaiseHandStudent : $g_iRaiseHandTalker
-EndFunc
-
-; $iDelayMs > 0 : la bulle n'apparait qu'apres ce delai (le temps que la popup
-; du nom de l'attaque, ancree au meme endroit, ait disparu).
+; Replique de l'eleve de l'echange en cours. $iDelayMs > 0 : la bulle
+; n'apparait qu'apres ce delai.
 Func RaiseHand_ShowStudentSay($sText, $iDelayMs = 0)
-    StudentSay_Show(RaiseHand_GetSayStudent(), $sText, $iDelayMs)
+    StudentSay_Show($g_iRaiseHandTalker, $sText, $iDelayMs)
 EndFunc
 
 ; Gardee sous ce nom : elle est referencee par CHAINE dans le $TCS_WAIT_CALL de
@@ -375,7 +439,7 @@ Func RaiseHand_Update()
     ; endroit ou un eleve parle.
     StudentSay_Update($fDeltaMs)
 
-    RaiseHand_UpdatePendingBubble($fDeltaMs)
+    RaiseHand_UpdatePendingBubbles($fDeltaMs)
     RaiseHand_UpdatePhase($fDeltaMs)
     RaiseHand_UpdateReturns()
     RaiseHand_UpdateRestore()
@@ -391,33 +455,28 @@ Func RaiseHand_UpdateRestore()
 
     Local $iStudent = $g_iRaiseHandRestoreTalker
     Local $iRequest = $g_iRaiseHandRestoreRequest
+    Local $bHostile = $g_bRaiseHandRestoreHostile
     Local $aChoices = $g_aRaiseHandRestoreChoices
     RaiseHand_ClearRestore()
 
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
     If Not State_IsStudentActive($iStudent) Then Return
-    RaiseHand_StartRestoredExchange($iStudent, $iRequest, $aChoices)
+    RaiseHand_StartRestoredExchange($iStudent, $iRequest, $bHostile, $aChoices)
 EndFunc
 
-; Oscillation + fondu de disparition de la bulle en attente de clic.
-Func RaiseHand_UpdatePendingBubble($fDeltaMs)
-    If $g_fRaiseHandFadeMs > 0 Then
-        $g_fRaiseHandFadeMs -= $fDeltaMs
-        If $g_fRaiseHandFadeMs <= 0 Then
-            $g_fRaiseHandFadeMs = 0
-            $g_iRaiseHandStudent = -1
+; Oscillation + fondu de disparition des bulles en attente de clic.
+Func RaiseHand_UpdatePendingBubbles($fDeltaMs)
+    If UBound($g_aRaiseHands) = 0 Then Return
+
+    For $i = UBound($g_aRaiseHands) - 1 To 0 Step -1
+        If $g_aRaiseHands[$i][$RH_HAND_FADE_MS] > 0 Then
+            $g_aRaiseHands[$i][$RH_HAND_FADE_MS] -= $fDeltaMs
+            If $g_aRaiseHands[$i][$RH_HAND_FADE_MS] <= 0 Then RaiseHand_RemoveHandRow($i)
+            ContinueLoop
         EndIf
-        Return
-    EndIf
-
-    If $g_iRaiseHandStudent < 0 Then Return
-
-    ; L'eleve n'est plus la (battu, exclu, sorti) : la demande tombe.
-    If Not State_IsStudentActive($g_iRaiseHandStudent) Then
-        $g_iRaiseHandStudent = -1
-        $g_bRaiseHandHovered = False
-        Return
-    EndIf
+        ; L'eleve n'est plus la (battu, exclu, sorti) : la demande tombe.
+        If Not State_IsStudentActive(Int($g_aRaiseHands[$i][$RH_HAND_STUDENT])) Then RaiseHand_RemoveHandRow($i)
+    Next
 
     $g_fRaiseHandBobMs += $fDeltaMs
     If $g_fRaiseHandBobMs >= $RAISE_HAND_BOB_PERIOD_MS Then
@@ -454,9 +513,8 @@ Func RaiseHand_UpdatePhase($fDeltaMs)
             $g_iRaiseHandPhase = $RH_PHASE_REFUSE_SILENCE
 
         Case $RH_PHASE_REFUSE_SILENCE
-            ; 50 % « Boude », 50 % « Enrage ».
-            Local $iEtat = (Random(0, 1, 1) = 0) ? $RAISE_HAND_STATE_BOUDE : $RAISE_HAND_STATE_ENRAGE
-            State_AddActiveState($g_iRaiseHandTalker, $iEtat, $g_iRaiseHandTalker)
+            ; Sortie refusee : comme une main ignoree (St methode 4819).
+            RaiseHand_ApplyRefusal($g_iRaiseHandTalker, $g_bRaiseHandTalkerHostile)
             $g_iRaiseHandPhase = $RH_PHASE_IDLE
 
         Case Else ; $RH_PHASE_SIMPLE_WAIT
@@ -464,12 +522,12 @@ Func RaiseHand_UpdatePhase($fDeltaMs)
     EndSwitch
 EndFunc
 
-;--- Geometrie / rendu de la bulle en attente -------------------------------
+;--- Geometrie / rendu des bulles en attente --------------------------------
 
-; Rectangle ecran de la bulle (False si rien a dessiner). Geometrie partagee par
-; le rendu, le survol et le clic.
-Func RaiseHand_GetBubbleRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
-    If $g_iRaiseHandStudent < 0 Or $g_iRaiseHandStudent >= UBound($g_aStudents) Then Return False
+; Rectangle ecran de la bulle de cet eleve (False si rien a dessiner). Geometrie
+; partagee par le rendu, le survol et le clic.
+Func RaiseHand_GetBubbleRect($iStudent, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
     If $g_aAssets[$ASSET_MOUSE] = 0 Then Return False
 
     Local $iFrameW = Int(Render_GetAssetWidth($ASSET_MOUSE) / 5)
@@ -480,44 +538,73 @@ Func RaiseHand_GetBubbleRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
     $iW = $iFrameW + ($iPad * 2)
     $iH = $iFrameH + ($iPad * 2)
 
-    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$g_iRaiseHandStudent][$STUDENT_WORLD_X])
-    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$g_iRaiseHandStudent][$STUDENT_WORLD_Y])
+    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
     $iX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT) - Render_ScaledOffset($RAISE_HAND_POPUP_GAP) - $iW
     $iY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) + RaiseHand_GetBobOffset()
     Return True
 EndFunc
 
-; Decalage vertical courant de l'oscillation (fige pendant le fondu de sortie).
+; Decalage vertical courant de l'oscillation.
 Func RaiseHand_GetBobOffset()
     Local $fPhase = ($g_fRaiseHandBobMs / $RAISE_HAND_BOB_PERIOD_MS) * 2 * $ANIM_PI
     Return Int(Sin($fPhase) * Render_ScaledOffset($RAISE_HAND_BOB_AMPLITUDE))
 EndFunc
 
-Func RaiseHand_UpdateHover($iMouseX, $iMouseY)
-    $g_bRaiseHandHovered = False
-    If $g_iRaiseHandStudent < 0 Or $g_fRaiseHandFadeMs > 0 Then Return
-    If Hud_AreInteractionsLocked() Then Return
-
-    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
-    If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return
-    $g_bRaiseHandHovered = HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iW, $iH)
+; Candidats de hit-test (module HitTest, issue #721) : une boite par bulle
+; cliquable, dans l'ordre de dessin. [$HT_COL_ID] = index de l'eleve.
+Func RaiseHand_BuildHitCandidates()
+    Local $aCandidates[0][$HT_COL_USER0]
+    For $i = 0 To UBound($g_aRaiseHands) - 1
+        If $g_aRaiseHands[$i][$RH_HAND_FADE_MS] > 0 Then ContinueLoop
+        Local $iStudent = Int($g_aRaiseHands[$i][$RH_HAND_STUDENT])
+        Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+        If Not RaiseHand_GetBubbleRect($iStudent, $iX, $iY, $iW, $iH) Then ContinueLoop
+        Local $iRow = UBound($aCandidates)
+        ReDim $aCandidates[$iRow + 1][$HT_COL_USER0]
+        $aCandidates[$iRow][$HT_COL_TESTER] = ""
+        $aCandidates[$iRow][$HT_COL_L] = $iX
+        $aCandidates[$iRow][$HT_COL_T] = $iY
+        ; Bornes inclusives : la boite couvre [x, x + w - 1].
+        $aCandidates[$iRow][$HT_COL_R] = $iX + $iW - 1
+        $aCandidates[$iRow][$HT_COL_B] = $iY + $iH - 1
+        $aCandidates[$iRow][$HT_COL_ID] = $iStudent
+    Next
+    Return $aCandidates
 EndFunc
 
-; Clic gauche sur la bulle : True si consomme (l'echange demarre).
+; Eleve dont la bulle est sous le curseur (-1 = aucune).
+Func RaiseHand_GetBubbleStudentAt($iMouseX, $iMouseY)
+    If UBound($g_aRaiseHands) = 0 Then Return -1
+    Return HitTest_ResolveTopmostId(RaiseHand_BuildHitCandidates(), $iMouseX, $iMouseY, -1)
+EndFunc
+
+Func RaiseHand_UpdateHover($iMouseX, $iMouseY)
+    $g_iRaiseHandHoverStudent = -1
+    If UBound($g_aRaiseHands) = 0 Then Return
+    If Hud_AreInteractionsLocked() Then Return
+    $g_iRaiseHandHoverStudent = RaiseHand_GetBubbleStudentAt($iMouseX, $iMouseY)
+EndFunc
+
+; Clic gauche sur une bulle : True si consomme (l'echange demarre).
 Func RaiseHand_HandleClick($iMouseX, $iMouseY)
-    If $g_iRaiseHandStudent < 0 Or $g_fRaiseHandFadeMs > 0 Then Return False
+    If UBound($g_aRaiseHands) = 0 Then Return False
     If Hud_AreInteractionsLocked() Then Return False
+    ; Un seul echange a la fois : c'est une cinematique de James.
+    If $g_bRaiseHandActive Or TeacherCutscene_IsActive() Then Return False
 
-    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
-    If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return False
-    If Not HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iW, $iH) Then Return False
+    Local $iStudent = RaiseHand_GetBubbleStudentAt($iMouseX, $iMouseY)
+    If $iStudent < 0 Then Return False
+    Local $iRow = RaiseHand_FindHand($iStudent)
+    If $iRow < 0 Then Return False
 
-    Local $iStudent = $g_iRaiseHandStudent
     Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    Local $iRequest = Int($g_aRaiseHands[$iRow][$RH_HAND_REQUEST])
+    Local $bHostile = $g_aRaiseHands[$iRow][$RH_HAND_HOSTILE]
     ; La bulle part en fondu pendant que James se met en marche.
-    $g_bRaiseHandHovered = False
-    $g_fRaiseHandFadeMs = $RAISE_HAND_FADE_OUT_MS
-    RaiseHand_StartExchange($iStudent)
+    $g_aRaiseHands[$iRow][$RH_HAND_FADE_MS] = $RAISE_HAND_FADE_OUT_MS
+    $g_iRaiseHandHoverStudent = -1
+    RaiseHand_StartExchange($iStudent, $iRequest, $bHostile)
     Return True
 EndFunc
 
@@ -528,20 +615,26 @@ Func RaiseHand_DrawBubbleOverlay($hGraphics)
     StudentSay_Draw($hGraphics)
 EndFunc
 
-; Bulle souris en attente de clic. Dessinee AVANT l'overlay de detail (issue
+; Bulles souris en attente de clic. Dessinees AVANT l'overlay de detail (issue
 ; #826) : elle appartient a la classe, elle doit donc passer sous le voile et le
 ; panneau de detail, pas par-dessus.
 Func RaiseHand_DrawPendingBubbleOverlay($hGraphics)
     If $hGraphics = 0 Then Return
-    If $g_iRaiseHandStudent < 0 Then Return
-    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
-    If Not RaiseHand_GetBubbleRect($iX, $iY, $iW, $iH) Then Return
+    For $i = 0 To UBound($g_aRaiseHands) - 1
+        Local $fAlpha = 1.0
+        Local $fFadeMs = $g_aRaiseHands[$i][$RH_HAND_FADE_MS]
+        If $fFadeMs > 0 Then
+            $fAlpha = $fFadeMs / $RAISE_HAND_FADE_OUT_MS
+            If $fAlpha < 0 Then $fAlpha = 0
+        EndIf
+        Local $iStudent = Int($g_aRaiseHands[$i][$RH_HAND_STUDENT])
+        RaiseHand_DrawOneBubble($hGraphics, $iStudent, $fAlpha, ($iStudent = $g_iRaiseHandHoverStudent))
+    Next
+EndFunc
 
-    Local $fAlpha = 1.0
-    If $g_fRaiseHandFadeMs > 0 Then
-        $fAlpha = $g_fRaiseHandFadeMs / $RAISE_HAND_FADE_OUT_MS
-        If $fAlpha < 0 Then $fAlpha = 0
-    EndIf
+Func RaiseHand_DrawOneBubble($hGraphics, $iStudent, $fAlpha, $bHovered)
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RaiseHand_GetBubbleRect($iStudent, $iX, $iY, $iW, $iH) Then Return
 
     ; Les arcs des coins ont besoin de l'antialiasing : le moteur travaille en
     ; mode 0 (pixel art) partout ailleurs, on le retablit en sortie.
@@ -550,7 +643,7 @@ Func RaiseHand_DrawPendingBubbleOverlay($hGraphics)
 
     ; Glow de survol : anneaux jaunes concentriques derriere la bulle. Le rayon
     ; croit avec l'anneau pour que chaque contour reste parallele a la bulle.
-    If $g_bRaiseHandHovered And $fAlpha >= 1.0 Then
+    If $bHovered And $fAlpha >= 1.0 Then
         For $iRing = $RAISE_HAND_GLOW_RING_COUNT To 1 Step -1
             Local $iGrow = Render_ScaledOffset($iRing)
             Local $hGlow = Render_CreateSolidBrush(BitOR(BitShift($RAISE_HAND_GLOW_RING_ALPHA, -24), $RAISE_HAND_GLOW_COLOR_RGB))
@@ -593,9 +686,12 @@ EndFunc
 
 ;--- Cinematique de l'echange ------------------------------------------------
 
-Func RaiseHand_StartExchange($iStudent)
+; $iHandRequest : nature portee par la main ($STR_HAND_*, -1 = au hasard).
+Func RaiseHand_StartExchange($iStudent, $iHandRequest, $bHostile)
     $g_bRaiseHandActive = True
     $g_iRaiseHandTalker = $iStudent
+    $g_iRaiseHandRequest = RaiseHand_ResolveRequest($iHandRequest)
+    $g_bRaiseHandTalkerHostile = ($bHostile ? True : False)
     $g_iRaiseHandChosenRow = -1
     $g_bRaiseHandChoiceOpen = False
     $g_iRaiseHandPhase = $RH_PHASE_IDLE
@@ -633,10 +729,11 @@ EndFunc
 ; (US #770). Le debut de l'echange (« Oui <nom> ? ») n'est pas rejoue : James
 ; repart au repere ACT_SPOT et l'eleve REFORMULE sa demande, pour que le joueur
 ; retrouve le contexte avant que la popup ne se repose a l'identique.
-Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, ByRef $aChoices)
+Func RaiseHand_StartRestoredExchange($iStudent, $iRequest, $bHostile, ByRef $aChoices)
     $g_bRaiseHandActive = True
     $g_iRaiseHandTalker = $iStudent
     $g_iRaiseHandRequest = $iRequest
+    $g_bRaiseHandTalkerHostile = ($bHostile ? True : False)
     $g_iRaiseHandChosenRow = -1
     $g_bRaiseHandChoiceOpen = False
     $g_iRaiseHandChoiceHover = -1
@@ -685,9 +782,8 @@ Func RaiseHand_IsTeacherSayDone()
     Return (Not TeacherCutscene_IsSaying())
 EndFunc
 
-; Step CALL : l'eleve formule sa demande (tiree au hasard).
+; Step CALL : l'eleve formule sa demande (fixee au clic, RaiseHand_StartExchange).
 Func RaiseHand_CbStudentRequest($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_iRaiseHandRequest = RaiseHand_ResolveRequest($g_iRaiseHandPendingRequest)
     RaiseHand_SayRequestLine()
 EndFunc
 
@@ -824,131 +920,39 @@ Func RaiseHand_BuildYesNoChoices()
     RaiseHand_AppendChoice($RH_ANS_NO, 0, 0)
 EndFunc
 
-; Popup de reponse a une question : « aucun effet » (toujours) + 1 a 4 reponses
-; tirees au hasard, soit 2 a 5 lignes.
+; Popup de reponse a une question : les lignes de l'original (regles et ordre
+; dans QuestionAnswerRules.au3, issue #1215) -- ne pas repondre, reponse
+; gratuite (1 fois sur 4), reponse courte, reponse complete.
 Func RaiseHand_BuildQuestionChoices()
     ReDim $g_aRaiseHandChoices[0][$RH_ROW_MAX]
-    RaiseHand_AppendChoice($RH_ANS_NO_EFFECT, 0, 0)
 
     Local $iStudent = $g_iRaiseHandTalker
-    Local $aPool[0][$RH_ROW_MAX]
+    Local $iCost = QuestionAnswerRules_DrawCost()
+    Local $iDamage = QuestionAnswerRules_DrawDamage($iCost)
+    ; Orateur : -1 sur les couts quel que soit son niveau (TComp de l'original).
+    Local $bOrator = (SkillChoice_GetPassiveTotal("answer_cost_reduction") > 0)
+    Local $aRows[0][$QAR_COLS]
+    QuestionAnswerRules_Build($aRows, $iCost, $iDamage, $bOrator, StudentTurn_IsAggressive($iStudent))
 
-    ; 0-1 soin du prof (aucun cout : la reponse RAPPORTE du self-control).
-    If Random(0, 1, 1) = 1 Then
-        RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HEAL, Random(2, 4, 1), 0)
-    EndIf
-
-    ; 0-1 retrait d'un etat negatif / critique (seulement s'il y en a un).
-    If Skills_StudentHasNegativeState($iStudent) And Random(0, 1, 1) = 1 Then
-        RaiseHand_AppendPoolEntry($aPool, $RH_ANS_CLEAN, 0, RaiseHand_ResolveCost(Random(1, 5, 1)))
-    EndIf
-
-    ; 0-2 degats, capes par l'ennui + la betise restants de l'eleve.
-    Local $iMaxDamage = RaiseHand_GetMaxDamage($iStudent)
-    If $iMaxDamage > 0 Then
-        For $i = 1 To Random(0, 2, 1)
-            Local $iDamage = Random(1, 6, 1)
-            If $iDamage > $iMaxDamage Then $iDamage = $iMaxDamage
-            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HIT, $iDamage, RaiseHand_ResolveCost($iDamage - 1))
-        Next
-    EndIf
-
-    ; 0-2 etats positifs (distincts, et absents de l'eleve).
-    For $i = 1 To Random(0, 2, 1)
-        Local $iEtat = 0, $iCost = 0
-        If RaiseHand_PickPositiveState($iStudent, $aPool, $iEtat, $iCost) Then
-            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_STATE, $iEtat, $iCost)
-        EndIf
-    Next
-
-    ; Au moins une vraie reponse (la popup ne doit jamais se resumer a « aucun
-    ; effet ») : repli sur un coup a 1 point quand tous les tirages sont vides.
-    If UBound($aPool) = 0 Then
-        If $iMaxDamage > 0 Then
-            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HIT, 1, RaiseHand_ResolveCost(0))
-        Else
-            RaiseHand_AppendPoolEntry($aPool, $RH_ANS_HEAL, Random(2, 4, 1), 0)
-        EndIf
-    EndIf
-
-    RaiseHand_ShufflePool($aPool)
-    Local $iKeep = UBound($aPool)
-    If $iKeep > $RAISE_HAND_CHOICE_MAX_ROWS - 1 Then $iKeep = $RAISE_HAND_CHOICE_MAX_ROWS - 1
-    For $i = 0 To $iKeep - 1
-        RaiseHand_AppendChoice($aPool[$i][$RH_ROW_KIND], $aPool[$i][$RH_ROW_VALUE], $aPool[$i][$RH_ROW_COST])
+    For $i = 0 To UBound($aRows) - 1
+        Local $iValue = Int($aRows[$i][$QAR_COL_VALUE])
+        RaiseHand_AppendChoice(RaiseHand_AnswerKindFromEffect(Int($aRows[$i][$QAR_COL_EFFECT]), $iValue), $iValue, _
+                Int($aRows[$i][$QAR_COL_COST]))
     Next
 EndFunc
 
-Func RaiseHand_AppendPoolEntry(ByRef $aPool, $iKind, $iValue, $iCost)
-    Local $iRow = UBound($aPool)
-    ReDim $aPool[$iRow + 1][$RH_ROW_MAX]
-    $aPool[$iRow][$RH_ROW_KIND] = $iKind
-    $aPool[$iRow][$RH_ROW_VALUE] = $iValue
-    $aPool[$iRow][$RH_ROW_COST] = $iCost
-    $aPool[$iRow][$RH_ROW_TEXT] = RaiseHand_BuildRowText($iKind, $iValue)
-EndFunc
-
-Func RaiseHand_ShufflePool(ByRef $aPool)
-    For $i = UBound($aPool) - 1 To 1 Step -1
-        Local $iSwap = Random(0, $i, 1)
-        If $iSwap = $i Then ContinueLoop
-        For $c = 0 To $RH_ROW_MAX - 1
-            Local $vTmp = $aPool[$i][$c]
-            $aPool[$i][$c] = $aPool[$iSwap][$c]
-            $aPool[$iSwap][$c] = $vTmp
-        Next
-    Next
-EndFunc
-
-; Degats maximum utiles : au-dela, l'eleve serait deja battu (les degats
-; consomment l'ennui puis la betise, cf. Student_ApplyLifeDelta).
-Func RaiseHand_GetMaxDamage($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return 0
-    Return Int($g_aStudents[$iStudent][$STUDENT_HP]) + Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
-EndFunc
-
-; Cout final d'une reponse : le passif « answer_cost_reduction » l'allege, sans
-; jamais descendre sous 1 point (un cout nul reste nul).
-Func RaiseHand_ResolveCost($iCost)
-    $iCost = Int($iCost)
-    If $iCost <= 0 Then Return 0
-    $iCost -= SkillChoice_GetPassiveTotal("answer_cost_reduction")
-    If $iCost < 1 Then $iCost = 1
-    Return $iCost
-EndFunc
-
-; Tire un etat positif absent de l'eleve et pas deja propose, avec son cout.
-Func RaiseHand_PickPositiveState($iStudent, ByRef $aPool, ByRef $iEtat, ByRef $iCost)
-    Local $aStates[6][3] = [ _
-            [$RAISE_HAND_STATE_ATTENTIF, 2, 5], _
-            [$RAISE_HAND_STATE_ILLUMINATION, 1, 4], _
-            [$RAISE_HAND_STATE_INOFFENSIF, 3, 5], _
-            [$RAISE_HAND_STATE_MAL_AU_CRANE, 2, 4], _
-            [$RAISE_HAND_STATE_RAMOLLO, 1, 4], _
-            [$RAISE_HAND_STATE_TRES_ATTENTIF, 4, 4] _
-            ]
-
-    Local $aCandidates[0]
-    For $i = 0 To UBound($aStates) - 1
-        Local $iId = Int($aStates[$i][0])
-        If State_StudentHasEtat($iStudent, $iId) Then ContinueLoop
-        If RaiseHand_PoolHasState($aPool, $iId) Then ContinueLoop
-        ReDim $aCandidates[UBound($aCandidates) + 1]
-        $aCandidates[UBound($aCandidates) - 1] = $i
-    Next
-    If UBound($aCandidates) = 0 Then Return False
-
-    Local $iPick = $aCandidates[Random(0, UBound($aCandidates) - 1, 1)]
-    $iEtat = Int($aStates[$iPick][0])
-    $iCost = RaiseHand_ResolveCost(Random(Int($aStates[$iPick][1]), Int($aStates[$iPick][2]), 1))
-    Return True
-EndFunc
-
-Func RaiseHand_PoolHasState(ByRef $aPool, $iEtat)
-    For $i = 0 To UBound($aPool) - 1
-        If Int($aPool[$i][$RH_ROW_KIND]) = $RH_ANS_STATE And Int($aPool[$i][$RH_ROW_VALUE]) = $iEtat Then Return True
-    Next
-    Return False
+; Nature de ligne ($RH_ANS_*) pour un effet de QuestionAnswerRules. Un coup a 0
+; degat est « ne pas repondre ».
+Func RaiseHand_AnswerKindFromEffect($iEffect, $iValue)
+    Switch $iEffect
+        Case $QAR_EFFECT_STATE
+            Return $RH_ANS_STATE
+        Case $QAR_EFFECT_CLEAN
+            Return $RH_ANS_CLEAN
+        Case $QAR_EFFECT_HEAL
+            Return $RH_ANS_HEAL
+    EndSwitch
+    Return ($iValue > 0) ? $RH_ANS_HIT : $RH_ANS_NO_EFFECT
 EndFunc
 
 ;--- Popup de choix : geometrie, survol, clic -------------------------------
@@ -1154,7 +1158,7 @@ Func RaiseHand_CbApplyOutcome($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
         Case $RH_REQ_HEAL, $RH_REQ_HAT
             GameFeedback_PlayRequestHeal($iStudent)
-            Scene_AdjustProfHp(Random(3, 6, 1))
+            Scene_AdjustProfHp(QuestionAnswerRules_DrawHealRequest())
             $g_iRaiseHandPhase = $RH_PHASE_IDLE
             Return
     EndSwitch
@@ -1172,7 +1176,9 @@ Func RaiseHand_CbApplyOutcome($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Switch $iKind
         Case $RH_ANS_YES
             ; « t.say(Tx.T_Accept); 700; s.setAnim(SA_Happy); laugh03 » (cf.
-            ; RaiseHand_UpdatePhase), puis l'eleve sort.
+            ; RaiseHand_UpdatePhase), puis l'eleve sort. Il cesse de discuter
+            ; des l'accord (Solver methode 4779).
+            RaiseHand_StopChat($iStudent)
             TeacherCutscene_ShowSayBubble(L10n_Get("T_Accept"), 0)
             $g_fRaiseHandPhaseMs = $RAISE_HAND_ANSWER_SAY_MS
             $g_iRaiseHandPhase = $RH_PHASE_ACCEPT_SAY
@@ -1218,10 +1224,24 @@ Func RaiseHand_ApplyAnswerEffect($iKind, $iValue, $iCost, $iStudent)
         Case $RH_ANS_CLEAN
             RaiseHand_RemoveOneNegativeState($iStudent)
         Case $RH_ANS_HIT
-            Student_ApplyLifeDelta($iStudent, -$iValue)
+            ; Le coup de l'original sans critique ni resistance de base, ni bonus
+            ; de James (Twinoide, assistants) : seuls les etats de l'eleve jouent,
+            ; l'ennui absorbe d'abord (Student_ApplyLifeDelta).
+            If $iValue > 0 Then Student_ApplyLifeDelta($iStudent, -$iValue)
         Case $RH_ANS_STATE
+            ; Un etat deja present est retire puis repose (St, l. 2545).
+            If State_StudentHasEtat($iStudent, $iValue) Then State_RemoveActiveState($iStudent, $iValue)
             State_AddActiveState($iStudent, $iValue, $iStudent)
     EndSwitch
+EndFunc
+
+; L'eleve qui sort cesse de discuter, et son partenaire avec lui (l'original
+; retire « Discute » au second quand il n'a plus personne a qui parler).
+Func RaiseHand_StopChat($iStudent)
+    If Not State_StudentHasEtat($iStudent, $RAISE_HAND_STATE_CHAT) Then Return
+    Local $iPartner = StateTurn_FindChatPartner($iStudent)
+    State_RemoveActiveState($iStudent, $RAISE_HAND_STATE_CHAT)
+    If $iPartner >= 0 Then State_RemoveActiveState($iPartner, $RAISE_HAND_STATE_CHAT)
 EndFunc
 
 ; Retire UN etat negatif / critique de l'eleve, tire au hasard parmi les siens.
@@ -1391,37 +1411,45 @@ Func RaiseHand_OnReturnCutsceneEnd()
 EndFunc
 
 ;--- Persistance (US #770) ---------------------------------------------------
-; Champs : eleve dont la bulle attend le clic | eleve d'un echange a rejouer |
-; sa demande | lignes de choix « nature,valeur,cout » separees par des « ; ».
-; Les deux cas sont exclusifs (une seule main levee a la fois). Le LIBELLE des
-; lignes n'est pas stocke : il se rederive de la nature et de la valeur
-; (RaiseHand_BuildRowText), ce qui evite tout probleme de separateur.
+; Format (issue #1215) : « H2 » | mains en attente | eleve d'un echange a rejouer
+; | sa demande | lignes de choix | hostilite de l'echange.
+;   - mains : « eleve,nature,hostile,tours » separees par des « ; » ;
+;   - lignes : « nature,valeur,cout » separees par des « ; ».
+; Le LIBELLE des lignes n'est pas stocke : il se rederive de la nature et de la
+; valeur (RaiseHand_BuildRowText), ce qui evite tout probleme de separateur.
+; L'ancien format (une seule main, champs « attente|eleve|demande|lignes|nature|
+; hostile|tours ») est encore relu.
 ; La file des retours de toilettes n'est pas stockee : elle se reconstruit au
 ; tour suivant depuis $STUDENT_TOILET_TURNS, lui persiste.
 
+Global Const $RAISE_HAND_SAVE_FORMAT = "H2"
+
 Func RaiseHand_Serialize()
-    ; Bulle en attente : abandonnee des que le fondu de sortie est lance (le clic
-    ; a deja ete pris en compte) ou qu'un echange est en cours.
-    Local $iPending = -1
-    If $g_iRaiseHandStudent >= 0 And $g_fRaiseHandFadeMs <= 0 And Not $g_bRaiseHandActive Then
-        $iPending = $g_iRaiseHandStudent
-    EndIf
+    ; Mains en attente : celles dont le fondu de sortie est lance sont soldees (le
+    ; clic ou la retombee ont deja ete pris en compte).
+    Local $sHands = ""
+    For $i = 0 To UBound($g_aRaiseHands) - 1
+        If $g_aRaiseHands[$i][$RH_HAND_FADE_MS] > 0 Then ContinueLoop
+        If $sHands <> "" Then $sHands &= ";"
+        $sHands &= Int($g_aRaiseHands[$i][$RH_HAND_STUDENT]) & "," & Int($g_aRaiseHands[$i][$RH_HAND_REQUEST]) & "," & _
+                ($g_aRaiseHands[$i][$RH_HAND_HOSTILE] ? 1 : 0) & "," & Int($g_aRaiseHands[$i][$RH_HAND_TURNS])
+    Next
 
     ; Echange : seul celui mis de cote par RaiseHand_FreezeForShutdown (popup de
     ; choix ouverte) est stocke ; les autres sont soldes avant la sauvegarde.
     Local $iTalker = -1
     Local $iRequest = $RH_REQ_OUT
     Local $sRows = ""
+    Local $bHostile = False
     If $g_bRaiseHandRestorePending Then
         $iTalker = $g_iRaiseHandRestoreTalker
         $iRequest = $g_iRaiseHandRestoreRequest
         $sRows = RaiseHand_SerializeChoices($g_aRaiseHandRestoreChoices)
+        $bHostile = $g_bRaiseHandRestoreHostile
     EndIf
 
-    ; Demande de la bulle en attente (issue #1195), en fin de ligne : nature,
-    ; hostilite, tours restants.
-    Return Int($iPending) & "|" & Int($iTalker) & "|" & Int($iRequest) & "|" & $sRows & "|" & _
-            Int($g_iRaiseHandPendingRequest) & "|" & ($g_bRaiseHandPendingHostile ? 1 : 0) & "|" & Int($g_iRaiseHandPendingTurns)
+    Return $RAISE_HAND_SAVE_FORMAT & "|" & $sHands & "|" & Int($iTalker) & "|" & Int($iRequest) & "|" & $sRows & "|" & _
+            ($bHostile ? 1 : 0)
 EndFunc
 
 Func RaiseHand_SerializeChoices(ByRef $aChoices)
@@ -1435,46 +1463,67 @@ Func RaiseHand_SerializeChoices(ByRef $aChoices)
 EndFunc
 
 ; La validite des eleves n'est PAS verifiee ici : l'etat du prof est relu avant
-; la classe et avant les etats actifs. La bulle est lachee au premier update si
-; l'eleve n'est plus actif (RaiseHand_UpdatePendingBubble), et le rejeu verifie
+; la classe et avant les etats actifs. Une bulle est lachee au premier update si
+; l'eleve n'est plus actif (RaiseHand_UpdatePendingBubbles), et le rejeu verifie
 ; son eleve au declenchement (RaiseHand_UpdateRestore).
 Func RaiseHand_Deserialize($sData)
     RaiseHand_ClearRestore()
-    $g_iRaiseHandStudent = -1
-    $g_bRaiseHandHovered = False
-    $g_fRaiseHandBobMs = 0
-    $g_fRaiseHandFadeMs = 0
+    RaiseHand_ClearHands()
 
     Local $aFields = StringSplit(String($sData), "|", $STR_NOCOUNT)
-    If UBound($aFields) < 4 Then Return False
+    Local $iTalker = -1, $iRequest = $RH_REQ_OUT, $sRows = "", $bHostile = False
 
-    Local $iPending = Int($aFields[0])
-    If $iPending >= 0 Then $g_iRaiseHandStudent = $iPending
-    RaiseHand_ClearPendingRequest()
-    If $iPending >= 0 And UBound($aFields) >= 7 Then
-        $g_iRaiseHandPendingRequest = Int($aFields[4])
-        $g_bRaiseHandPendingHostile = (Int($aFields[5]) <> 0)
-        $g_iRaiseHandPendingTurns = Int($aFields[6])
+    If UBound($aFields) >= 6 And $aFields[0] = $RAISE_HAND_SAVE_FORMAT Then
+        If $aFields[1] <> "" Then
+            Local $aHands = StringSplit($aFields[1], ";", $STR_NOCOUNT)
+            For $i = 0 To UBound($aHands) - 1
+                Local $aCells = StringSplit($aHands[$i], ",", $STR_NOCOUNT)
+                If UBound($aCells) < 4 Then ContinueLoop
+                RaiseHand_AddLoadedHand(Int($aCells[0]), Int($aCells[1]), (Int($aCells[2]) <> 0), Int($aCells[3]))
+            Next
+        EndIf
+        $iTalker = Int($aFields[2])
+        $iRequest = Int($aFields[3])
+        $sRows = $aFields[4]
+        $bHostile = (Int($aFields[5]) <> 0)
+    Else
+        ; Ancien format : une seule main levee.
+        If UBound($aFields) < 4 Then Return False
+        Local $iPending = Int($aFields[0])
+        If $iPending >= 0 Then
+            If UBound($aFields) >= 7 Then
+                RaiseHand_AddLoadedHand($iPending, Int($aFields[4]), (Int($aFields[5]) <> 0), Int($aFields[6]))
+            Else
+                RaiseHand_AddLoadedHand($iPending, -1, False, 0)
+            EndIf
+        EndIf
+        $iTalker = Int($aFields[1])
+        $iRequest = Int($aFields[2])
+        $sRows = $aFields[3]
     EndIf
-    ; Bulle relue sans delai : un tour pour y repondre.
-    If $iPending >= 0 And $g_iRaiseHandPendingTurns < 1 Then $g_iRaiseHandPendingTurns = 1
 
-    Local $iTalker = Int($aFields[1])
     If $iTalker < 0 Then Return True
 
     ; Un echange rejoue sans ligne de choix appliquerait son effet tout seul :
     ; une donnee tronquee est donc traitee comme « pas d'echange ».
     Local $aChoices[0][$RH_ROW_MAX]
-    If RaiseHand_DeserializeChoices($aFields[3], $aChoices) = 0 Then Return False
+    If RaiseHand_DeserializeChoices($sRows, $aChoices) = 0 Then Return False
 
-    Local $iRequest = Int($aFields[2])
     If $iRequest < $RH_REQ_OUT Or $iRequest > $RH_REQ_QUESTION Then $iRequest = $RH_REQ_OUT
 
     $g_iRaiseHandRestoreTalker = $iTalker
     $g_iRaiseHandRestoreRequest = $iRequest
+    $g_bRaiseHandRestoreHostile = $bHostile
     $g_aRaiseHandRestoreChoices = $aChoices
     $g_bRaiseHandRestorePending = True
     Return True
+EndFunc
+
+; Main relue : un tour au moins pour y repondre, et une seule par eleve.
+Func RaiseHand_AddLoadedHand($iStudent, $iRequest, $bHostile, $iTurns)
+    If $iStudent < 0 Or RaiseHand_FindHand($iStudent) >= 0 Then Return
+    If $iTurns < 1 Then $iTurns = 1
+    RaiseHand_AddHand($iStudent, $iRequest, $bHostile, $iTurns)
 EndFunc
 
 ; Retourne le nombre de lignes relues.
@@ -1510,6 +1559,7 @@ Func RaiseHand_FreezeForShutdown()
 
     $g_iRaiseHandRestoreTalker = $g_iRaiseHandTalker
     $g_iRaiseHandRestoreRequest = $g_iRaiseHandRequest
+    $g_bRaiseHandRestoreHostile = $g_bRaiseHandTalkerHostile
     $g_aRaiseHandRestoreChoices = $g_aRaiseHandChoices
     $g_bRaiseHandRestorePending = True
 
@@ -1523,11 +1573,10 @@ Func RaiseHand_FreezeForShutdown()
     StudentSay_Reset()
 EndFunc
 
-; Scene active definitive apres le chargement : hors classe, une main levee ou un
-; echange relus sont abandonnes, comme a un changement de scene (RaiseHand_Reset).
+; Scene active definitive apres le chargement : hors classe, les mains levees ou
+; l'echange relus sont abandonnes, comme a un changement de scene (RaiseHand_Reset).
 Func RaiseHand_FinalizeLoadedState()
     If Scene_IsSchool() Then Return
-    $g_iRaiseHandStudent = -1
-    $g_bRaiseHandHovered = False
+    RaiseHand_ClearHands()
     RaiseHand_ClearRestore()
 EndFunc

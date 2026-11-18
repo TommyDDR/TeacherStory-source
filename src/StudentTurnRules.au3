@@ -190,19 +190,21 @@ Global Enum _
 ; Une main levee qu'on laisse sans reponse retombe au bout de quelques tours :
 ; l'eleve s'enrage, et devient hostile si sa demande l'etait. Faces du de qui
 ; decide si la demande est hostile, par nature de demande.
-Global Const $STR_HAND_HOSTILE_SIDES_QUESTION = 2
+; (Original, St methode 4814 : n° 63 = sortir, random(2) ; n° 64 = question,
+; random(3) > 0 ; issue #1215 -- #1195 les avait lues dans l'autre sens.)
+Global Const $STR_HAND_HOSTILE_SIDES_OUT = 2
 Global Const $STR_HAND_HOSTILE_SIDES_OTHER = 3
 
 ; Nombre de faces du de pour cette demande : le jet va de 0 a faces - 1.
 Func StudentTurnRules_HandHostileSides($iRequest)
-    Return ($iRequest = $STR_HAND_QUESTION) ? $STR_HAND_HOSTILE_SIDES_QUESTION : $STR_HAND_HOSTILE_SIDES_OTHER
+    Return ($iRequest = $STR_HAND_OUT) ? $STR_HAND_HOSTILE_SIDES_OUT : $STR_HAND_HOSTILE_SIDES_OTHER
 EndFunc
 
-; La demande est-elle hostile pour ce jet ? Une question l'est une fois sur deux,
-; une sortie deux fois sur trois, un soin ou une note une fois sur trois.
+; La demande est-elle hostile pour ce jet ? Une sortie l'est une fois sur deux,
+; une question deux fois sur trois, un soin ou une note une fois sur trois.
 Func StudentTurnRules_IsHandHostile($iRequest, $iRoll)
     Switch $iRequest
-        Case $STR_HAND_OUT
+        Case $STR_HAND_QUESTION
             Return ($iRoll > 0)
     EndSwitch
     Return ($iRoll = 0)
