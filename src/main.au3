@@ -51,6 +51,9 @@
 ; (tests/test_student_turn_rules.au3).
 #include "StudentTurnRules.au3"
 #include "HandDrawRules.au3"
+; Betise d'un eleve d'un cours a l'autre (issue #1260). Sans dependance au jeu
+; (tests/test_life_bar_rules.au3).
+#include "LifeBarRules.au3"
 ; Reponses a une question d'eleve (issue #1215). Meme raison : sans dependance
 ; au jeu (tests/test_question_answer_rules.au3).
 #include "QuestionAnswerRules.au3"
@@ -1615,6 +1618,8 @@ Global Enum _
     $CHARACTER_DEF_HOSTILITY, _
     $CHARACTER_DEF_RARE, _
     $CHARACTER_DEF_UNIQUE, _
+    $CHARACTER_DEF_MOD_KNOW, _
+    $CHARACTER_DEF_MOD_IQ, _
     $CHARACTER_DEF_MAX
 Global $g_aCharacters[0][$CHARACTER_DEF_MAX]
 ; Map id -> index pour Data_GetCharacterIndexById (issue #488) : evite le scan
