@@ -913,7 +913,8 @@ Func Save_EnsureSkills()
             "logic_key TEXT NULL, " & _
             "asset_path TEXT NULL, " & _
             "target_rule TEXT NOT NULL DEFAULT 'active', " & _
-            "area_rule TEXT NOT NULL DEFAULT 'active'" & _
+            "area_rule TEXT NOT NULL DEFAULT 'active', " & _
+            "hand_group TEXT NULL" & _
             ")")
 
     ; Les UPDATE de fin de tableau disent qui chaque skill peut viser et qui
@@ -926,7 +927,12 @@ Func Save_EnsureSkills()
     ; ciblables. Gros cerveau et
     ; Electrochoc n'ont aucune condition sur l'eleve. Demenageur vise une place
     ; ('seat'), occupee ou non.
-    Local $aSql[90] = [ _
+    ; `hand_group` classe les actions de la main aleatoire pour le tirage au poids
+    ; (issue #1218, Teacher methode 4894) : 'base' pour les actions de depart et
+    ; leurs variantes, 'learned' pour les skills choisis au passage de niveau.
+    ; Le poids de chacune depend du nombre de skills 'learned' de James (cf.
+    ; HandDrawRules.au3). NULL = hors tirage au poids.
+    Local $aSql[92] = [ _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (0, 'Enseigner',                      1, 0, 0, 'table',           'direct',   NULL,                           'images/skills/active/1.png',               'Tous les élèves de la table perdent 2 {life}.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (1, 'Donner la parole',               0, 0, 1, 'student',         'scripted', 'event_hand_raise',             NULL,                                       'Donne la parole à l''élève ciblé qui lève le doigt.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (2, 'Répondre',                       0, 0, 1, 'student',         'scripted', 'event_answer',                 NULL,                                       'Répondre à l''élève.');", _
@@ -1016,7 +1022,9 @@ Func Save_EnsureSkills()
         "UPDATE skills SET target_rule = 'targetable' WHERE id IN (8, 20, 21);", _
         "UPDATE skills SET target_rule = 'present' WHERE id IN (5, 18, 19, 33, 35, 38, 39, 42, 57, 58, 63, 67, 68);", _
         "UPDATE skills SET area_rule = 'targetable' WHERE id IN (21, 47, 66, 67, 68);", _
-        "UPDATE skills SET area_rule = 'present' WHERE id IN (33, 42);" _
+        "UPDATE skills SET area_rule = 'present' WHERE id IN (33, 42);", _
+        "UPDATE skills SET hand_group = 'base' WHERE id IN (0, 3, 4, 5, 8, 9, 14, 15, 16, 17, 18, 19, 20, 21);", _
+        "UPDATE skills SET hand_group = 'learned' WHERE id BETWEEN 22 AND 47;" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion skills")

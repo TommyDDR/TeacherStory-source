@@ -406,35 +406,25 @@ Func Skills_RollTurnHand()
     ; nouvelle main. La main fraiche repart a la taille de base.
     $g_iProfSkillTempBonus = 0
 
-    Local $aAvailableSkillIds[0]
-    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aAvailableSkillIds, True)
+    ; Tirage au poids de l'original (issue #1218) : la main encore en place est
+    ; celle du tour precedent, lue par Skills_DrawHandSlots avant d'etre videe.
+    Local $aPicked[0]
+    Skills_DrawHandSlots(Skills_GetCurrentHandSize(), $aPicked, False)
 
     For $i = 0 To UBound($g_aProfTurnSkills) - 1
         $g_aProfTurnSkills[$i] = -1
     Next
 
-    If UBound($aAvailableSkillIds) = 0 Then
+    If UBound($aPicked) = 0 Then
         $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
         Skills_InvalidateVisibilityCache()
         Hud_ValidateSelection()
         Return
     EndIf
 
-    Local $iHandSize = Skills_GetCurrentHandSize()
-
-    Local $aPool = $aAvailableSkillIds
-    For $i = 0 To $iHandSize - 1
-        If UBound($aPool) = 0 Then
-            ExitLoop
-        EndIf
-
-        Local $iPick = Random(0, UBound($aPool) - 1, 1)
-        $g_aProfTurnSkills[$i] = $aPool[$iPick]
-
-        For $j = $iPick To UBound($aPool) - 2
-            $aPool[$j] = $aPool[$j + 1]
-        Next
-        ReDim $aPool[UBound($aPool) - 1]
+    For $i = 0 To UBound($aPicked) - 1
+        If $i >= UBound($g_aProfTurnSkills) Then ExitLoop
+        $g_aProfTurnSkills[$i] = $aPicked[$i]
     Next
 
     $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
@@ -3909,21 +3899,14 @@ Func Skills_AddTemporaryTurnHandSkills($iRequestedCount)
         Return 0
     EndIf
 
-    ; Le « + » (Plus de choix) tire parmi tous les skills debloques non deja en
-    ; main, sans filtre d'utilisabilite ($bUsableOnly = False) : le cooldown et le
-    ; cout-en-tours de fin de cours ne doivent pas reduire le pool, sinon sur une
-    ; partie neuve (peu de skills debloques) le tirage de 2 n'en sort qu'1 voire 0.
-    Local $aPool[0]
-    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aPool, False)
-    If UBound($aPool) = 0 Then
+    ; Le « + » (Plus de choix) tire comme la main du tour, parmi les actions qui
+    ; n'y sont pas deja (Teacher, methode 4894 ; issue #1218). Une action en
+    ; recharge ne sort qu'en repli, recharge alors remise a 0.
+    Local $aPicked[0]
+    Skills_DrawHandSlots($iTargetCount, $aPicked, True)
+    If UBound($aPicked) = 0 Then
         Return 0
     EndIf
-
-    For $i = UBound($aPool) - 1 To 0 Step -1
-        If Skills_ContainsSkillId($g_aProfTurnSkills, $aPool[$i]) Then
-            Skills_RemoveIntArrayIndex($aPool, $i)
-        EndIf
-    Next
 
     Local $iStartSlot = Skills_GetCurrentHandSize()
     Local $iRequiredSize = $iStartSlot + $iTargetCount
@@ -3937,17 +3920,11 @@ Func Skills_AddTemporaryTurnHandSkills($iRequestedCount)
 
     Local $iAddedCount = 0
     For $iSlot = $iStartSlot To UBound($g_aProfTurnSkills) - 1
-        If $iAddedCount >= $iTargetCount Or UBound($aPool) = 0 Then
+        If $iAddedCount >= $iTargetCount Or $iAddedCount >= UBound($aPicked) Then
             ExitLoop
         EndIf
 
-        Local $iPick = Random(0, UBound($aPool) - 1, 1)
-        Local $iPickedSkillId = $aPool[$iPick]
-        $g_aProfTurnSkills[$iSlot] = $iPickedSkillId
-        ; Le « + » peut tirer un skill en cooldown : on remet son cooldown a 0 pour
-        ; qu'il soit immediatement jouable (sinon il s'afficherait grise/inutilisable).
-        Skills_SetCooldownRemaining($iPickedSkillId, 0)
-        Skills_RemoveIntArrayIndex($aPool, $iPick)
+        $g_aProfTurnSkills[$iSlot] = $aPicked[$iAddedCount]
         $iAddedCount += 1
     Next
 
@@ -3979,19 +3956,10 @@ Func Skills_FillUnlockedPurchaseSlot($iOldHandSize)
         Return False
     EndIf
 
-    Local $aPool[0]
-    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aPool, True)
-    If UBound($aPool) = 0 Then
-        $g_sSkillsLastError = "Aucun skill disponible."
-        Return False
-    EndIf
-
-    For $i = UBound($aPool) - 1 To 0 Step -1
-        If Skills_ContainsSkillId($g_aProfTurnSkills, $aPool[$i]) Then
-            Skills_RemoveIntArrayIndex($aPool, $i)
-        EndIf
-    Next
-    If UBound($aPool) = 0 Then
+    ; Meme tirage que le « + » : au poids, hors actions deja en main (#1218).
+    Local $aPicked[0]
+    Skills_DrawHandSlots(1, $aPicked, True)
+    If UBound($aPicked) = 0 Then
         $g_sSkillsLastError = "Aucun nouveau skill disponible."
         Return False
     EndIf
@@ -4004,9 +3972,61 @@ Func Skills_FillUnlockedPurchaseSlot($iOldHandSize)
         $g_aProfTurnSkills[$i] = $g_aProfTurnSkills[$i - 1]
     Next
 
-    Local $iPick = Random(0, UBound($aPool) - 1, 1)
-    $g_aProfTurnSkills[0] = $aPool[$iPick]
+    $g_aProfTurnSkills[0] = $aPicked[0]
     Return True
+EndFunc
+
+; Tirage de $iSlots actions de la main aleatoire, regle de l'original (Teacher,
+; methode 4894 ; issue #1218). Pool = actions debloquees de la main aleatoire dont
+; la logique existe, recharge comprise ; le cout en tours n'entre pas en compte.
+; $bExcludeHand : les actions deja en main sont exclues (« Plus de choix »,
+; emplacement achete) ; sinon elles forment la main du tour precedent et pesent
+; 1 de moins. Les actions prises en repli (aucune hors recharge) voient leur
+; recharge remise a 0. $aPicked recoit les ids dans l'ordre du tirage.
+Func Skills_DrawHandSlots($iSlots, ByRef $aPicked, $bExcludeHand)
+    ReDim $aPicked[0]
+    Local $aPool[0]
+    Skills_CollectSkillIdsByAvailability($SKILL_CONTEXT_IN_CLASS, $SKILL_MODE_RANDOM_HAND, $SKILL_SLOT_GROUP_COURSE_SKILLS, $aPool, False)
+
+    Local $iLearnedCount = Skills_CountLearnedSkills()
+    Local $aIds[0], $aWeights[0], $aCooldowns[0]
+    For $i = 0 To UBound($aPool) - 1
+        Local $iSkillId = Int($aPool[$i])
+        Local $iIndex = Skills_GetIndexById($iSkillId)
+        If Not Skills_IsRuntimeImplementedByIndex($iIndex) Then ContinueLoop
+        Local $bInHand = Skills_ContainsSkillId($g_aProfTurnSkills, $iSkillId)
+        If $bExcludeHand And $bInHand Then ContinueLoop
+
+        Local $iCount = UBound($aIds)
+        ReDim $aIds[$iCount + 1]
+        ReDim $aWeights[$iCount + 1]
+        ReDim $aCooldowns[$iCount + 1]
+        $aIds[$iCount] = $iSkillId
+        $aWeights[$iCount] = HandDrawRules_Weight( _
+                ($g_aSkillCache[$iIndex][$SKILL_DEF_HAND_GROUP] = $SKILL_HAND_GROUP_LEARNED), _
+                $iLearnedCount, $bInHand)
+        $aCooldowns[$iCount] = Skills_GetCooldownRemaining($iSkillId)
+    Next
+
+    Local $aResetIds[0]
+    HandDrawRules_DrawSlots($aIds, $aWeights, $aCooldowns, $iSlots, $aPicked, $aResetIds)
+    For $i = 0 To UBound($aResetIds) - 1
+        Skills_SetCooldownRemaining($aResetIds[$i], 0)
+    Next
+    Return UBound($aPicked)
+EndFunc
+
+; Skills appris de James au sens du tirage (Teacher, methode 4894) : actions
+; 'learned' debloquees, hors actions rapides. Fixe les paliers de poids.
+Func Skills_CountLearnedSkills()
+    Local $iCount = 0
+    For $i = 0 To UBound($g_aSkillCache) - 1
+        If $g_aSkillCache[$i][$SKILL_DEF_HAND_GROUP] <> $SKILL_HAND_GROUP_LEARNED Then ContinueLoop
+        If Int($g_aSkillCache[$i][$SKILL_DEF_QUICK]) <> 0 Then ContinueLoop
+        If Not Skills_IsUnlocked($g_aSkillCache[$i][$SKILL_DEF_ID]) Then ContinueLoop
+        $iCount += 1
+    Next
+    Return $iCount
 EndFunc
 
 Func Skills_GetBaseHandSize()
@@ -4664,14 +4684,3 @@ Func Skills_ContainsSkillId(ByRef $aSkillIds, $iSkillId)
     Return False
 EndFunc
 
-Func Skills_RemoveIntArrayIndex(ByRef $aValues, $iRemoveIndex)
-    If $iRemoveIndex < 0 Or $iRemoveIndex >= UBound($aValues) Then
-        Return False
-    EndIf
-
-    For $i = $iRemoveIndex To UBound($aValues) - 2
-        $aValues[$i] = $aValues[$i + 1]
-    Next
-    ReDim $aValues[UBound($aValues) - 1]
-    Return True
-EndFunc

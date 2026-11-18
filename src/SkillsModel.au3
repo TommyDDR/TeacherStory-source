@@ -14,6 +14,7 @@ Global Enum _
     $SKILL_DEF_ASSET_ID, _
     $SKILL_DEF_TARGET_RULE, _
     $SKILL_DEF_AREA_RULE, _
+    $SKILL_DEF_HAND_GROUP, _
     $SKILL_DEF_MAX
 
 Global Enum _
@@ -94,6 +95,11 @@ Global Const $SKILL_TARGET_SEAT = "seat"
 Global Const $SKILL_RULE_ACTIVE = "active"
 Global Const $SKILL_RULE_TARGETABLE = "targetable"
 Global Const $SKILL_RULE_PRESENT = "present"
+
+; Colonne `hand_group` de la table `skills` (issue #1218) : famille d'une action
+; de la main aleatoire pour le poids du tirage (HandDrawRules.au3).
+Global Const $SKILL_HAND_GROUP_BASE = "base"
+Global Const $SKILL_HAND_GROUP_LEARNED = "learned"
 
 Global Const $SKILL_EFFECT_MODE_DIRECT = "direct"
 Global Const $SKILL_EFFECT_MODE_SCRIPTED = "scripted"

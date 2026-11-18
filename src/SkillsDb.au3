@@ -13,7 +13,7 @@ Func SkillsDb_LoadDefinitions(ByRef $aRows)
     Local $aRow
     Local $iCount = 0
 
-    If _SQLite_Query($g_hSaveDb, "SELECT id, name, desc, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, target_rule, area_rule FROM skills ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, name, desc, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, target_rule, area_rule, hand_group FROM skills ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
 
@@ -32,6 +32,7 @@ Func SkillsDb_LoadDefinitions(ByRef $aRows)
         $aRows[$iCount][$SKILL_DEF_ASSET_ID] = SkillsModel_GetAssetIdFromPath($aRows[$iCount][$SKILL_DEF_ASSET_PATH])
         $aRows[$iCount][$SKILL_DEF_TARGET_RULE] = SkillsDb_NormalizeNullableText($aRow[10], $SKILL_RULE_ACTIVE)
         $aRows[$iCount][$SKILL_DEF_AREA_RULE] = SkillsDb_NormalizeNullableText($aRow[11], $SKILL_RULE_ACTIVE)
+        $aRows[$iCount][$SKILL_DEF_HAND_GROUP] = SkillsDb_NormalizeNullableText($aRow[12], "")
         $iCount += 1
     WEnd
 
