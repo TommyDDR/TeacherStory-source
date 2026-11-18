@@ -30,11 +30,6 @@ Global Const $COLLECTION_ITEM_RARITY_MAX = 5
 Global Const $COLLECTION_ITEM_EVENT_NONE = ""
 Global Const $COLLECTION_ITEM_EVENT_XMAS = "xmas"
 
-; Poids de tirage d'une rarete au ramassage d'un objet en classe (US #745),
-; indices 0..$COLLECTION_ITEM_RARITY_MAX, exprimes en pourcents (total 100).
-Global Const $COLLECTION_ITEM_RARITY_WEIGHT_TOTAL = 100
-Global $g_aCollectionItemRarityWeights[$COLLECTION_ITEM_RARITY_MAX + 1] = [50, 25, 13, 7, 4, 1]
-
 Global $g_aCollectionItemDefs[0][$COLLECTION_ITEM_DEF_MAX]
 ; Index id -> ligne de $g_aCollectionItemDefs (-1 si id inconnu).
 Global $g_aCollectionItemIdToIndex[0]
@@ -245,19 +240,6 @@ Func CollectionItems_Unlock($iItemId)
     Return True
 EndFunc
 
-; Tire une rarete selon les poids du catalogue (50/25/13/7/4/1 %).
-Func CollectionItems_RollRarity()
-    Local $iRoll = Random(1, $COLLECTION_ITEM_RARITY_WEIGHT_TOTAL, 1)
-    Local $iCumul = 0
-    For $iRarity = 0 To UBound($g_aCollectionItemRarityWeights) - 1
-        $iCumul += Int($g_aCollectionItemRarityWeights[$iRarity])
-        If $iRoll <= $iCumul Then
-            Return $iRarity
-        EndIf
-    Next
-    Return 0
-EndFunc
-
 ; Id d'un objet au hasard dans la rarete demandee, -1 si aucun ne convient.
 ; $bLockedOnly : ne retenir que les objets pas encore debloques.
 ; Les objets saisonniers (event <> '') sont exclus du tirage en cours : ils sont
@@ -276,27 +258,4 @@ Func CollectionItems_PickRandomInRarity($iRarity, $bLockedOnly)
         Return -1
     EndIf
     Return $aPool[Random(0, UBound($aPool) - 1, 1)]
-EndFunc
-
-; Objet obtenu en ramassant un objet lance en classe (US #745) : rarete tiree
-; aux poids, puis un objet non debloque de cette rarete. Si elle est epuisee, on
-; redescend de rarete en rarete ; en dernier recours (tout debloque), on renvoie
-; un objet quelconque de la rarete d'origine (doublon). -1 si le catalogue ne
-; fournit rien.
-Func CollectionItems_RollRewardItemId()
-    Local $iRarity = CollectionItems_RollRarity()
-
-    Local $iItemId = CollectionItems_PickRandomInRarity($iRarity, True)
-    If $iItemId >= 0 Then
-        Return $iItemId
-    EndIf
-
-    For $iLower = $iRarity - 1 To 0 Step -1
-        $iItemId = CollectionItems_PickRandomInRarity($iLower, True)
-        If $iItemId >= 0 Then
-            Return $iItemId
-        EndIf
-    Next
-
-    Return CollectionItems_PickRandomInRarity($iRarity, False)
 EndFunc

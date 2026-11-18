@@ -52,12 +52,17 @@ Global Const $SKILLS_LEADER_WALK_STAGGER_MS = 500
 ;              tire le coup sur le voisin (Student_TakeHit) avec ses etats ET
 ;              le flag « defeated_by_bomb », sans lequel un voisin mine abattu
 ;              par le souffle n'exploserait pas a son tour.
+; CALL         effet d'une attaque d'eleve deja tire (issue #1214) : la
+;              colonne $sStat porte le nom de la fonction, appelee a la
+;              resolution avec (eleve, charge utile) -- {life} rendus, KO, gaz
+;              hilarant.
 Global Const $SEQUENCED_KIND_EFFECT_ROW = 0
 Global Const $SEQUENCED_KIND_ADD_STATE = 1
 Global Const $SEQUENCED_KIND_BOMB_ADVANCE = 2
 Global Const $SEQUENCED_KIND_LIFE_LOSS = 3
 Global Const $SEQUENCED_KIND_STAT_EFFECT = 4
 Global Const $SEQUENCED_KIND_BOMB_BLAST = 5
+Global Const $SEQUENCED_KIND_CALL = 6
 Global $g_sSkillsVisibilityCacheKey = ""
 ; Frame du dernier refresh : evite de reconstruire la cle de visibilite (O(skills
 ; debloques)) a chaque appel. Le hit-test du HUD et le rendu appellent
@@ -2814,6 +2819,13 @@ Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, 
         If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
             Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iPayload)
         EndIf
+        Return
+    EndIf
+
+    ; Effet d'une attaque d'eleve (issue #1214) : la fonction nommee relit
+    ; elle-meme l'eleve, qui a pu quitter la classe entre-temps.
+    If $iKind = $SEQUENCED_KIND_CALL Then
+        Call($sStat, $iStudent, $iPayload)
         Return
     EndIf
 

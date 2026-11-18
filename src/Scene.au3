@@ -1783,6 +1783,27 @@ Func Scene_AdjustTurnElapsed($iDelta, $bForceNow = False)
     EndIf
 EndFunc
 
+; Le cours perd $iTurns tours sans qu'aucun ne soit joue (« Morphée », Solver
+; 4779 l. 4609 : le temps restant baisse de min(2, temps restant)). Ni effets de
+; tour ni tour des eleves : seul le sablier descend. A zero, le cours se termine
+; comme a la sonnerie.
+Func Scene_LoseCourseTurns($iTurns)
+    Local $iLeft = Int($g_tScene[$SCENE_TURN_MAX]) - Int($g_tScene[$SCENE_TURN_ELAPSED])
+    If $iTurns > $iLeft Then $iTurns = $iLeft
+    If $iTurns <= 0 Then Return
+
+    If Scene_IsSchool() And Mission_HasActive() And Not MissionEnd_IsActive() Then
+        Local $iCause = Mission_ResolveEndOfCourse($iTurns)
+        If $iCause = $MISSION_END_CAUSE_VICTORY_TIMEOUT Then
+            $g_tScene[$SCENE_TURN_ELAPSED] = $g_tScene[$SCENE_TURN_MAX]
+            $g_iProfSkillHandTurnMarker = $g_tScene[$SCENE_TURN_ELAPSED]
+            $g_iMissionPendingEndCause = $iCause
+            Return
+        EndIf
+    EndIf
+    $g_tScene[$SCENE_TURN_ELAPSED] += $iTurns
+EndFunc
+
 ; Solde le changement de tour mis en attente par Scene_AdjustTurnElapsed (issue
 ; #810), une fois toutes les animations de degats retombees : la verification de
 ; fin de cours se fait alors sur l'etat final de la classe.

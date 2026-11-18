@@ -164,7 +164,7 @@ Func Test_StateDecayRules()
             "plus de retrait fixe de self-control par etat : ce sont des coups")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM etat_effets WHERE stat IN ('hidden_move', 'violent_attack')"), 0, _
             "deplacement de l'invisible et attaque de l'enrage : regles du tour des etats")
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE name IN ('Rage', 'Tic tic tic') AND condition_etat <> -1"), 0, _
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM etat_attacks WHERE attack_id IN (SELECT id FROM student_attacks WHERE name IN ('Rage', 'Tic tic tic'))"), 0, _
             "Rage et Tic tic tic ne sont plus tirees au poids par l'eleve")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE name = 'Rage' AND target = 'teacher' AND damages_formula = 'x'"), 1, _
             "Rage reste une attaque jouable, lancee par l'etat")
@@ -181,8 +181,10 @@ Func Test_StateDecayRules()
     _ok(StringInStr($sTurn, "StudentAttacks_ShowPopup") = 0, "un coup d'etat n'a pas de bulle de nom")
     _ok(StringRegExp($sTurn, "(?s)Func StateTurn_PlayDemotivate\(.*?UBound\(\$g_aStudents\).*?EndFunc") = 1, "Démotivant tire dans toute la classe")
     Local $sLogic = _Test_SdrReadSrc("StudentAttacksLogic.au3")
-    _ok(StringRegExp($sLogic, "(?s)Func StudentAttacks_DispatchPendingTurn\(\).*?StudentAttacks_PopForcedAttack\(.*?StudentAttacks_ProcessTurn\(\).*?EndFunc") = 1, _
+    _ok(StringRegExp($sLogic, "(?s)Func StudentAttacks_DispatchPendingTurn\(\).*?StudentAttacks_PopQueuedAction\(.*?StudentAttacks_ProcessTurn\(\).*?EndFunc") = 1, _
             "l'attaque imposee par un etat part avant l'action du tour")
+    _ok(StringRegExp($sLogic, "(?s)Func StudentAttacks_PopQueuedAction\(.*?StudentAttacks_PopForcedAttack\(.*?StudentAttacks_PopExtraAction\(.*?EndFunc") = 1, _
+            "les attaques imposees passent avant les actions en plus (Supersonique)")
     _ok(StringRegExp(_Test_SdrReadSrc("StudentLogic.au3"), "(?s)Func Student_ApplyLifeDelta\(.*?StateTurn_FindReflectRule\(.*?StateTurn_OnStudentLoss\(.*?EndFunc") = 1, _
             "la betise perdue par un eleve Dissipé revient sur James")
     Local $sSave = _Test_SdrReadSrc("SavePersistence.au3")

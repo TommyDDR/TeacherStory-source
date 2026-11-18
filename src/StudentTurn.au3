@@ -24,14 +24,21 @@ Global Const $STUDENT_HOSTILE_COLOR = 0xFFFF9F11
 Global Const $STUDENT_TURN_MAX_TRIES = 30
 ; Seuil de charge retenu pour une ultime qui n'en declare pas.
 Global Const $STUDENT_TURN_DEFAULT_ULTIMA = 50
+; Etats qui empechent l'eleve d'etre choisi pour agir (St, methode 4865) :
+; Tetanise, KO, Mal au crane -- et, propres au jeu, Au coin, Exercice et
+; Reflexion. Endormi n'en est pas : l'eleve endormi agit encore, avec les seules
+; attaques que l'etat lui donne (issue #1214).
+Global $g_aStudentTurnBlockingEtats[6] = [5, 6, 35, 37, 38, 39]
 
 ;--- Un eleve ---------------------------------------------------------------
 
-; Eleve qui entre dans la classe (creation, eleve recu) : ni hostile ni presse.
+; Eleve qui entre dans la classe (creation, eleve recu) : ni hostile ni presse,
+; et sa recharge d'attaque a zero.
 Func StudentTurn_InitStudent($iStudent)
     $g_aStudents[$iStudent][$STUDENT_HOSTILE] = False
     $g_aStudents[$iStudent][$STUDENT_INITIATIVE] = $STR_INITIATIVE_START
     $g_aStudents[$iStudent][$STUDENT_LAST_ATTACK] = -1
+    $g_aStudents[$iStudent][$STUDENT_ATTACK_COOLDOWN] = 0
 EndFunc
 
 Func StudentTurn_IsHostile($iStudent)
@@ -114,19 +121,25 @@ EndFunc
 
 ;--- Initiative -------------------------------------------------------------
 
-; L'eleve peut-il agir ce tour-ci ? Present, pas empeche par un etat, et pas en
-; train d'attendre, main levee, que James lui reponde.
+; L'eleve peut-il etre choisi pour agir ce tour-ci ? (St, methode 4865.) Present,
+; pas en train d'attendre, main levee, que James lui reponde, et sans etat qui
+; l'en empeche. Un eleve endormi le peut : ses seules attaques possibles sont
+; alors celles que l'etat lui donne (StudentAttacks_IsAttackFeasible).
 Func StudentTurn_CanAct($iStudent)
     If Not State_IsStudentActive($iStudent) Then Return False
-    If State_StudentHasFlag($iStudent, "cannot_act") Then Return False
-    Return Not RaiseHand_IsStudentRaising($iStudent)
+    If RaiseHand_IsStudentRaising($iStudent) Then Return False
+    For $i = 0 To UBound($g_aStudentTurnBlockingEtats) - 1
+        If State_StudentHasEtat($iStudent, $g_aStudentTurnBlockingEtats[$i]) Then Return False
+    Next
+    Return True
 EndFunc
 
-; Fait descendre le compteur de chaque eleve present, sauf $iExcept.
+; Fait descendre le compteur de chaque eleve actif, sauf $iExcept (St, methode
+; 4823) : celui d'un eleve endormi ou invisible ne bouge pas.
 Func StudentTurn_TickInitiatives($iExcept = -1)
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iExcept Then ContinueLoop
-        If Not State_IsStudentActive($i) Then ContinueLoop
+        If Not StudentAttacks_IsActive($i, True) Then ContinueLoop
         Local $iStep = StudentTurnRules_InitiativeStep(Random($STR_INITIATIVE_STEP_MIN, $STR_INITIATIVE_STEP_MAX, 1), _
                 StudentTurn_IsAggressive($i), _
                 State_StudentHasEtat($i, $STUDENT_TURN_ETAT_ACCELERATED), _
@@ -167,58 +180,126 @@ Func StudentTurn_PickActor()
     Return $aGroup[$iDrawn]
 EndFunc
 
-; Tire l'eleve qui agit et son action. Un eleve qui n'a rien a faire laisse sa
-; place : les autres avancent d'un pas et l'on retire. False si personne n'agit.
-Func StudentTurn_PickAction(ByRef $iAttacker, ByRef $iAttackIndex)
+; L'attaque que joue l'eleve, tiree dans sa liste (St, methode 4852) : une
+; attaque tiree mais impossible (StudentAttacks_IsAttackFeasible) est ecartee et
+; l'on retire parmi les autres. Puis elle est engagee : derniere attaque,
+; recharge, cible (StudentAttacks_CommitChoice). False si rien ne sort, ou si
+; l'attaque n'a pas de cible -- l'eleve ne fait alors rien.
+Func StudentTurn_ChooseFromPool($iStudent, ByRef $iAttackIndex, ByRef $iVictim)
     Local $aAttackIndexes[0]
     Local $aWeights[0]
+    StudentAttacks_BuildWeightedPool($iStudent, $aAttackIndexes, $aWeights)
+    While UBound($aAttackIndexes) > 0
+        Local $iDrawn = StudentTurnRules_DrawWeighted($aWeights)
+        If $iDrawn < 0 Then Return False
+        If StudentAttacks_IsAttackFeasible($iStudent, $aAttackIndexes[$iDrawn]) Then
+            $iAttackIndex = $aAttackIndexes[$iDrawn]
+            Return StudentAttacks_CommitChoice($iStudent, $iAttackIndex, $iVictim)
+        EndIf
+        StudentTurn_RemoveAt($aAttackIndexes, $iDrawn)
+        StudentTurn_RemoveAt($aWeights, $iDrawn)
+    WEnd
+    Return False
+EndFunc
+
+Func StudentTurn_RemoveAt(ByRef $aList, $iIndex)
+    For $i = $iIndex To UBound($aList) - 2
+        $aList[$i] = $aList[$i + 1]
+    Next
+    ReDim $aList[UBound($aList) - 1]
+EndFunc
+
+; Tire l'eleve qui agit et son action (Solver, methode 4779). Un eleve qui n'a
+; rien a faire laisse sa place : les autres avancent d'un pas et l'on retire.
+; False si personne n'agit.
+Func StudentTurn_PickAction(ByRef $iAttacker, ByRef $iAttackIndex, ByRef $iVictim)
     For $iTry = 1 To $STUDENT_TURN_MAX_TRIES
         Local $iActor = StudentTurn_PickActor()
         If $iActor < 0 Then Return False
-
-        If StudentAttacks_BuildWeightedPool($iActor, $aAttackIndexes, $aWeights) > 0 Then
-            Local $iDrawn = StudentTurnRules_DrawWeighted($aWeights)
-            If $iDrawn >= 0 Then
-                $iAttacker = $iActor
-                $iAttackIndex = $aAttackIndexes[$iDrawn]
-                Return True
-            EndIf
+        If StudentTurn_ChooseFromPool($iActor, $iAttackIndex, $iVictim) Then
+            $iAttacker = $iActor
+            Return True
         EndIf
         StudentTurn_TickInitiatives($iActor)
     Next
     Return False
 EndFunc
 
+; Action EN PLUS d'un eleve donne (Supersonique : effet « .4 » de l'original,
+; Solver 4779 avec un eleve impose). Memes essais que ci-dessus, l'eleve restant
+; le meme.
+Func StudentTurn_PickActionFor($iStudent, ByRef $iAttackIndex, ByRef $iVictim)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    For $iTry = 1 To $STUDENT_TURN_MAX_TRIES
+        If StudentTurn_ChooseFromPool($iStudent, $iAttackIndex, $iVictim) Then Return True
+        StudentTurn_TickInitiatives($iStudent)
+    Next
+    Return False
+EndFunc
+
 ;--- Ultime du cours --------------------------------------------------------
 
+; L'eleve compte-t-il parmi les porteurs d'ultime ? Actif (main levee admise) et
+; une ultime au moins (Solver 4779, l. 148). Ecart voulu (#1214) : le Gros
+; dormeur endormi en est, pour Morphee seulement.
+Func StudentTurn_IsUltimaHolder($iStudent)
+    Local $aUltimas[0]
+    If StudentAttacks_GetUltimaIndexes($iStudent, $aUltimas) = 0 Then Return False
+    If StudentAttacks_IsActive($iStudent, True) Then Return True
+    Return StudentTurn_CanCastMorpheeAsleep($iStudent)
+EndFunc
+
+Func StudentTurn_CanCastMorpheeAsleep($iStudent)
+    If Not State_IsStudentActive($iStudent) Then Return False
+    If Int($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID]) <> $SATK_CHARACTER_BIG_SLEEPER Then Return False
+    Return State_StudentHasEtat($iStudent, $SATK_ETAT_ASLEEP)
+EndFunc
+
 ; Fait descendre le compte a rebours de l'ultime -- seulement les tours ou un
-; eleve disponible en porte une. A zero, l'un d'eux la lance : c'est la seule du
-; cours. Vrai si elle part ce tour-ci.
-Func StudentTurn_TryUltima(ByRef $iAttacker, ByRef $iAttackIndex)
+; porteur est la. A zero, l'un d'eux, tire au hasard, lance une de ses ultimes
+; si elle est possible ; sinon on passe au suivant. C'est la seule du cours, meme
+; si elle n'a finalement pas de cible. Vrai si elle part ce tour-ci.
+Func StudentTurn_TryUltima(ByRef $iAttacker, ByRef $iAttackIndex, ByRef $iVictim)
     If $g_iStudentUltimaCountdown = $STR_COUNTDOWN_NONE Then Return False
 
     Local $aHolders[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Not StudentTurn_CanAct($i) Then ContinueLoop
-        If StudentAttacks_GetUltimaIndex($i) < 0 Then ContinueLoop
+        If Not StudentTurn_IsUltimaHolder($i) Then ContinueLoop
         ReDim $aHolders[UBound($aHolders) + 1]
         $aHolders[UBound($aHolders) - 1] = $i
     Next
     If UBound($aHolders) = 0 Then Return False
     If Not StudentTurnRules_TickCountdown($g_iStudentUltimaCountdown) Then Return False
 
-    $iAttacker = $aHolders[Random(0, UBound($aHolders) - 1, 1)]
-    $iAttackIndex = StudentAttacks_GetUltimaIndex($iAttacker)
+    Local $iChosen = -1
+    Local $iChosenIndex = -1
+    While UBound($aHolders) > 0 And $iChosen < 0
+        Local $iPick = Random(0, UBound($aHolders) - 1, 1)
+        Local $iHolder = $aHolders[$iPick]
+        StudentTurn_RemoveAt($aHolders, $iPick)
+        Local $aUltimas[0]
+        StudentAttacks_GetUltimaIndexes($iHolder, $aUltimas)
+        Local $iUltima = $aUltimas[Random(0, UBound($aUltimas) - 1, 1)]
+        If StudentAttacks_IsAttackFeasible($iHolder, $iUltima) Then
+            $iChosen = $iHolder
+            $iChosenIndex = $iUltima
+        EndIf
+    WEnd
+    If $iChosen < 0 Then Return False
+
     $g_iStudentUltimaCountdown = $STR_COUNTDOWN_NONE
+    If Not StudentAttacks_CommitChoice($iChosen, $iChosenIndex, $iVictim) Then Return False
+    $iAttacker = $iChosen
+    $iAttackIndex = $iChosenIndex
     Return True
 EndFunc
 
 ;--- « Passe un truc » ------------------------------------------------------
 
-; Fait descendre le compte a rebours de l'objet. A zero, un eleve disponible tire
-; au hasard le lance a un camarade ; si personne ne peut, on reessaie au tour
-; suivant. Vrai si l'objet part ce tour-ci.
-Func StudentTurn_TryPassObject(ByRef $iAttacker, ByRef $iAttackIndex)
+; Fait descendre le compte a rebours de l'objet. A zero, un eleve actif tire au
+; hasard le lance, s'il reste un autre eleve actif (Solver 4779, l. 498) ; sinon
+; on reessaie au tour suivant. Vrai si l'objet part ce tour-ci.
+Func StudentTurn_TryPassObject(ByRef $iAttacker, ByRef $iAttackIndex, ByRef $iVictim)
     If $g_iStudentPassObjectCountdown = $STR_COUNTDOWN_NONE Then Return False
     If ClassroomObject_IsAttackUsedThisCourse() Then
         $g_iStudentPassObjectCountdown = $STR_COUNTDOWN_NONE
@@ -230,16 +311,18 @@ Func StudentTurn_TryPassObject(ByRef $iAttacker, ByRef $iAttackIndex)
     If $iPassIndex < 0 Then Return False
     Local $aThrowers[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Not StudentTurn_CanAct($i) Then ContinueLoop
-        If Not ClassroomObject_HasEligibleTarget($i) Then ContinueLoop
+        If Not StudentAttacks_IsActive($i, True) Then ContinueLoop
         ReDim $aThrowers[UBound($aThrowers) + 1]
         $aThrowers[UBound($aThrowers) - 1] = $i
     Next
-    If UBound($aThrowers) = 0 Then Return False
+    If UBound($aThrowers) < 2 Then Return False
 
-    $iAttacker = $aThrowers[Random(0, UBound($aThrowers) - 1, 1)]
-    $iAttackIndex = $iPassIndex
+    Local $iThrower = $aThrowers[Random(0, UBound($aThrowers) - 1, 1)]
     $g_iStudentPassObjectCountdown = $STR_COUNTDOWN_NONE
+    If Not StudentAttacks_IsAttackFeasible($iThrower, $iPassIndex) Then Return False
+    If Not StudentAttacks_CommitChoice($iThrower, $iPassIndex, $iVictim) Then Return False
+    $iAttacker = $iThrower
+    $iAttackIndex = $iPassIndex
     Return True
 EndFunc
 

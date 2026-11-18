@@ -23,7 +23,7 @@
 ; Repartition attendue, triee par nom. Ajouter une table = la declarer ici
 ; aussi : son placement est une decision, pas un detail.
 Global Const $TEST_SAVEDB_REFERENCE_TABLES = "assistant_unlocks,assistants,character_attacks,character_pet_skills," & _
-        "characters,collection_items,common_attacks,course_types,etat_effets,etat_turn_rules,etats,items,mission_base_grade_weights," & _
+        "characters,collection_items,common_attacks,course_types,etat_attacks,etat_effets,etat_turn_rules,etats,items,mission_base_grade_weights," & _
         "mission_class_size_rules,noms,passive_skills,prenoms,skill_availability,skill_effects,skill_unlocks," & _
         "skills,student_attacks,teacher_progression,valeurs"
 Global Const $TEST_SAVEDB_PLAYER_TABLES = "app_settings,character_pet_draws,classroom_student_states," & _

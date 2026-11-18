@@ -256,37 +256,44 @@ Func Test_SeedDb()
     _eq(_Test_Scalar("SELECT COUNT(*) FROM characters WHERE id NOT IN (SELECT character_id FROM character_attacks)"), 0, "characters : tout caractere a au moins une attaque")
 
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE name = ''"), 0, "student_attacks : nom non vide")
-    ; Cibles resolues par StudentAttacks_ResolveTargets : une valeur hors de cet
-    ; ensemble ne matche aucun Case, donc l'attaque ne touche personne. La regle
-    ; ne vaut que pour les attaques SANS logic_key : StudentAttacks_ApplyAttack
-    ; dispatche d'abord sur logic_key et sort avant de lire `target`.
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE (logic_key IS NULL OR logic_key = '')" & _
-            " AND target NOT IN ('', 'teacher', 'self', 'other', 'others', 'neighbour', 'neighbours', 'table', 'all'," & _
-            " 'self+other', 'self+others', 'self+neighbour', 'self/other', 'loved', 'chouchou')"), 0, _
-            "student_attacks : target resolue par StudentAttacks_ResolveTargets")
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE level < 0 OR ultima < 0 OR boredom < 0"), 0, "student_attacks : niveau, ultima et ennui positifs")
-    ; Etats infliges / conditions : -1 = aucun, sinon la ligne doit exister.
+    ; Cibles tirees par StudentAttacks_PickTarget (issue #1214) : une valeur hors
+    ; de cet ensemble ne vise personne. '' = attaque jamais jouee par un eleve.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE target NOT IN ('', 'teacher', 'self', 'any_active', 'any_active_calm', 'any'," & _
+            " 'closest', 'closest_other_sex', 'pass_object', 'neighbour', 'neighbour_any', 'lover')"), 0, _
+            "student_attacks : target tiree par StudentAttacks_PickTarget")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE cast_condition NOT IN ('', 'asleep', 'no_love', 'pet_other', 'several_active')"), 0, _
+            "student_attacks : cast_condition lue par StudentAttacks_IsAttackFeasible")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE level < 0 OR ultima < 0 OR boredom < 0 OR cooldown < -1"), 0, _
+            "student_attacks : niveau, ultima, ennui positifs ; recharge -1 (aucune) ou positive")
+    ; Etats infliges / interdits sur la cible : -1 = aucun, sinon la ligne doit exister.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE etat <> -1 AND etat NOT IN (SELECT id FROM etats)"), 0, "student_attacks : etat inflige connu")
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE condition_etat <> -1 AND condition_etat NOT IN (SELECT id FROM etats)"), 0, "student_attacks : etat de condition connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE target_not_etat <> -1 AND target_not_etat NOT IN (SELECT id FROM etats)"), 0, _
+            "student_attacks : etat interdit sur la cible connu")
+    _eq(_Test_Orphans("etat_attacks", "attack_id", "student_attacks"), 0, "etat_attacks.attack_id -> student_attacks (0 orphelin)")
+    _eq(_Test_Orphans("etat_attacks", "etat_id", "etats"), 0, "etat_attacks.etat_id -> etats (0 orphelin)")
     ; Cles dispatchees par StudentAttacks_ApplyAttack et StudentAttacks_ResolveEffects :
-    ; hors de cet ensemble, aucun Case ne matche et l'attaque retombe sur sa cible
-    ; `target`, que la regle ci-dessus ne verifie pas pour elle.
+    ; hors de cet ensemble, aucun Case ne matche et l'attaque retombe sur l'effet
+    ; simple (etat et ennui sur sa cible).
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE logic_key IS NOT NULL AND logic_key <> ''" & _
-            " AND logic_key NOT IN ('attack_raise_hand_question', 'attack_raise_hand_out', 'attack_raise_hand_heal', 'attack_raise_hand_note', 'attack_pass_object', 'self_or_others_random', 'malaise_vagal'," & _
-            " 'attack_rupture', 'attack_sale_chouchou', 'attack_tornado', 'attack_clone', 'attack_supersonic', 'attack_calomnie')"), 0, _
+            " AND logic_key NOT IN ('attack_raise_hand_question', 'attack_raise_hand_out', 'attack_raise_hand_heal', 'attack_raise_hand_note', 'attack_pass_object', 'malaise_vagal'," & _
+            " 'attack_rupture', 'attack_sale_chouchou', 'attack_tornado', 'attack_clone', 'attack_supersonic', 'attack_calomnie', 'attack_aura_debilite'," & _
+            " 'attack_concert', 'attack_coup_de_foudre', 'attack_gaz_hilarant', 'attack_ko', 'attack_morphee', 'attack_nuage_gazeux', 'attack_odeur_deplaisante'," & _
+            " 'attack_odeurs_cantine', 'attack_papote', 'attack_prendre_exemple', 'attack_punaises', 'attack_redoublants', 'attack_tu_m_expliques')"), 0, _
             "student_attacks : logic_key geree par StudentAttacksLogic")
-    ; Calomnie (#1061) vise une autre table que celle du lanceur : la cible 'table'
-    ; (la sienne, lanceur compris) le mettait lui-meme en colere.
-    _eq(_Test_ScalarText("SELECT logic_key FROM student_attacks WHERE id = 12"), "attack_calomnie", "student_attacks : Calomnie dispatchee sur attack_calomnie")
+    ; Calomnie (#1214) vise un eleve non hostile, puis sa table.
+    _eq(_Test_ScalarText("SELECT logic_key || ':' || target FROM student_attacks WHERE id = 12"), "attack_calomnie:any_active_calm", _
+            "student_attacks : Calomnie vise un eleve non hostile")
     ; Une attaque scriptee sans logic_key ne fait rien.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE type = 'scripted' AND (logic_key IS NULL OR logic_key = '')"), 0, "student_attacks : attaque scriptee avec logic_key")
     ; Formules de degats resolues par StudentAttacks_ResolveDamages : hors de cet
     ; ensemble, aucun Case ne matche et l'attaque n'inflige rien au prof.
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE damages_formula NOT IN ('', 'x', 'fixed', 'half_hp')"), 0, "student_attacks : damages_formula dans l'ensemble connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE damages_formula NOT IN ('', 'x', 'fixed')"), 0, "student_attacks : damages_formula dans l'ensemble connu")
     ; 'fixed' lit damages_value : a 0 l'attaque ne ferait aucun degat.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM student_attacks WHERE damages_formula = 'fixed' AND damages_value <= 0"), 0, "student_attacks : formule fixed avec une valeur > 0")
-    ; Redoublants tourmenteurs (US #838) : moitie des HP courants de James.
-    _eq(_Test_ScalarText("SELECT damages_formula FROM student_attacks WHERE id = 69"), "half_hp", "student_attacks : Redoublants tourmenteurs en half_hp")
+    ; Redoublants tourmenteurs (#1214) : la moitie du self-control est un effet a
+    ; part, le coup de l'attaque vaut 0.
+    _eq(_Test_ScalarText("SELECT logic_key || ':' || damages_formula FROM student_attacks WHERE id = 69"), "attack_redoublants:", _
+            "student_attacks : Redoublants tourmenteurs, moitie du self-control a part")
 
     ; Etats : le type pilote l'affichage (critique = -1), le mode la resolution.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM etats WHERE name = '' OR desc = ''"), 0, "etats : nom et description non vides")

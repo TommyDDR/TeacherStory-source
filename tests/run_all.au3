@@ -56,11 +56,10 @@
 #include "test_state_fx_timing.au3"
 #include "test_street_actors.au3"
 #include "test_boredom_share.au3"
-#include "test_attack_target_roll.au3"
+#include "test_student_attack_rules.au3"
 #include "test_hit_rules.au3"
 #include "test_arrival_rules.au3"
 #include "test_pet_skill_rules.au3"
-#include "test_attack_table_pick.au3"
 #include "test_neighborhood.au3"
 #include "test_student_turn_rules.au3"
 #include "test_question_answer_rules.au3"
@@ -138,11 +137,10 @@ Test_StateFxTiming()
 Test_StreetActors()
 Test_SpeedScale()
 Test_BoredomShare()
-Test_AttackTargetRoll()
+Test_StudentAttackRules()
 Test_HitRules()
 Test_ArrivalRules()
 Test_PetSkillRules()
-Test_AttackTablePick()
 Test_Neighborhood()
 Test_StudentTurnRules()
 Test_QuestionAnswerRules()

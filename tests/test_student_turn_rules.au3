@@ -155,7 +155,11 @@ Func Test_StudentTurnRules()
     ; Paires recalees sur l'original.
     _eq(_Test_StrCharacterTable(15), "Endormi(14),Berceuse(12),Bâillement(10),Morphée(-1)", "Gros dormeur : Berceuse et Morphée ajoutees")
     _eq(_Test_StrCharacterTable(13), "Ouin !(15)", "Fragile : une seule action")
-    _eq(_Test_StrCharacterTable(39), "Débile(20),Grimace(6),Démotivation(4),Aura de débilité(-1)", "Tout mou : les deux « Débile » reunies")
+    ; Les deux « Débile » de l'original sont separees (issue #1214) : sur un autre
+    ; (n° 60) et sur soi (n° 49), poids 10 chacune.
+    _eq(_Test_StrCharacterTable(39), "Débile(10),Débile(10),Grimace(6),Démotivation(4),Aura de débilité(-1)", "Tout mou : Débile sur un autre et sur soi")
+    _eq(_Test_StrCharacterTable(5), "Coup de foudre(14),Papote(8),Boulette en papier(7),Dans la lune(2),Lève la main(4)", _
+            "Coeur tendre : Dans la lune sur soi (n° 53)")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM character_attacks WHERE attack_id IN (SELECT id FROM student_attacks WHERE name IN ('Question de l''enfer', 'Passe un truc', 'Rage'))"), 0, _
             "Question de l'enfer, Passe un truc et Rage ne sont dans aucune table de caractere")
     ; Actions calmes : celles qu'un eleve non hostile peut faire.

@@ -339,8 +339,8 @@ Func Render_DrawDepthSortedClassroom()
         $aActorStudent[$iActorCount] = LateStudent_GetEntranceStudent()
         $iActorCount += 1
     EndIf
-    ; Objet lance reste au sol (US #745) : trie sur son bord bas, donc juste
-    ; devant la table a laquelle il est colle.
+    ; Objet lance reste au sol (US #745) : trie comme un acteur debout sur sa
+    ; case (issue #1214).
     If ClassroomObject_IsOnGround() Then
         $aActorDepthY[$iActorCount] = ClassroomObject_GetDepthY()
         $aActorWorldX[$iActorCount] = ClassroomObject_GetWorldX()

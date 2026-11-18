@@ -1,13 +1,9 @@
 #include-once
 #include "StudentAttacksDb.au3"
-#include "AttackTargetRoll.au3"
-#include "AttackTablePick.au3"
+#include "StudentAttackRules.au3"
 #include "StudentTurn.au3"
 
 Global Const $STUDENT_ATTACK_POPUP_DURATION_MS = 2000
-; Chance de chaque élève d'être touché par « Gaz hilarant », « Concert privé » et
-; « Malaise vagal » (US #1059). Tirée élève par élève par AttackTargetRoll_Pick.
-Global Const $STUDENT_ATTACK_TARGET_ROLL_PCT = 20
 ; Quand la popup d'attaque part en dessous du point d'ancrage, on la descend
 ; de ce decalage supplementaire pour que l'eleve reste visible au-dessus.
 Global Const $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y = 40
@@ -19,10 +15,28 @@ Global $g_iAttackPopupRemainingMs = 0
 Global Const $STUDENT_ATTACK_POPUP_BG = 0xFF871A00
 Global $g_iAttackPopupBgColor = $STUDENT_ATTACK_POPUP_BG
 Global $g_iPendingStudentTurns = 0
-; Attaques qu'un etat impose a un eleve (issue #1196 : « Enragé » lance Rage au
-; tour suivant), en plus de l'action normale du tour et AVANT elle. Une ligne =
-; (eleve, id d'attaque). Servies une par une comme les tours en file.
+; Attaques imposees a un eleve, jouees AVANT l'action normale du tour. Une ligne
+; = (eleve, id d'attaque). Servies une par une comme les tours en file :
+;   - « Enragé » lance Rage au tour suivant (issue #1196) ;
+;   - un Clone rejoue l'attaque de l'eleve qu'il copie, juste apres lui (issue
+;     #1214 ; Solver 4779, l. 4739).
 Global $g_aForcedStudentAttacks[0][2]
+; Actions EN PLUS que joue un eleve dans le tour (Supersonique : deux de plus,
+; effet « .4 » de l'original). Une case = un eleve, servies apres les attaques
+; imposees.
+Global $g_aStudentExtraActions[0]
+
+; Cible d'une attaque qui ne vise aucun eleve (James, ou personne).
+Global Const $SATK_NO_VICTIM = -1
+; Victime a tirer au lancement : outil de debug, qui lance une attaque sans
+; passer par le tirage (DebugAttackPicker).
+Global Const $SATK_VICTIM_DRAW = -2
+; Portee de « le plus proche » : on elargit l'anneau de 1 a 5 (St 4852).
+Global Const $SATK_CLOSEST_MAX_RING = 5
+; Portee des « autour de » de l'Aura de débilité et du Gaz hilarant.
+Global Const $SATK_AREA_DISTANCE = 2
+; « Passe un truc » vise un eleve quelconque une fois sur trois.
+Global Const $SATK_PASS_OBJECT_ANY_SIDES = 3
 
 ; Joue le tour des élèves (issue #1195).
 ;
@@ -37,15 +51,172 @@ Func StudentAttacks_ProcessTurn()
 
     Local $iAttacker = -1
     Local $iAttackIndex = -1
-    If Not StudentTurn_TryUltima($iAttacker, $iAttackIndex) Then
-        If Not StudentTurn_TryPassObject($iAttacker, $iAttackIndex) Then
-            If Not StudentTurn_PickAction($iAttacker, $iAttackIndex) Then Return
+    Local $iVictim = $SATK_NO_VICTIM
+    If Not StudentTurn_TryUltima($iAttacker, $iAttackIndex, $iVictim) Then
+        If Not StudentTurn_TryPassObject($iAttacker, $iAttackIndex, $iVictim) Then
+            If Not StudentTurn_PickAction($iAttacker, $iAttackIndex, $iVictim) Then Return
         EndIf
     EndIf
+    StudentAttacks_Launch($iAttacker, $iAttackIndex, $iVictim)
+EndFunc
 
+;--- Choix de l'attaque et de sa cible (St, methode 4852) ---------------------
+
+; Engage l'attaque choisie : elle devient la derniere jouee, l'eleve prend sa
+; recharge, puis sa cible est tiree. False si elle n'a pas de cible : l'eleve ne
+; fait alors rien, mais garde la recharge -- comme l'original, qui la pose
+; avant de chercher la cible.
+Func StudentAttacks_CommitChoice($iStudent, $iAttackIndex, ByRef $iVictim)
+    $g_aStudents[$iStudent][$STUDENT_LAST_ATTACK] = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ID])
+    $g_aStudents[$iStudent][$STUDENT_ATTACK_COOLDOWN] = StudentAttackRules_NextCooldown( _
+            $g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_COOLDOWN], $g_aStudents[$iStudent][$STUDENT_ATTACK_COOLDOWN])
+    Return StudentAttacks_PickTarget($iStudent, $iAttackIndex, $iVictim)
+EndFunc
+
+; La cible de l'attaque, selon sa colonne `target` :
+;   teacher            aucun eleve ;
+;   self               le lanceur ;
+;   any_active         un autre eleve actif ;
+;   any_active_calm    un autre eleve actif et non hostile (Calomnie) ;
+;   any                un autre eleve present, actif ou non ;
+;   closest            le plus proche des autres eleves actifs : anneau de
+;                      distance 1, puis 2... jusqu'a 5 ;
+;   closest_other_sex  idem, main levee admise et de l'autre sexe ;
+;   pass_object        une fois sur trois un eleve actif quelconque, sinon le
+;                      plus proche (main levee admise) ;
+;   neighbour          un voisin actif ;
+;   neighbour_any      un voisin present, actif ou non ;
+;   lover              l'amoureux du lanceur.
+; Parmi les candidats, on tire au hasard un eleve qui n'a pas deja l'etat de la
+; colonne `target_not_etat` (Data, methode 4721). False si aucun ne convient.
+Func StudentAttacks_PickTarget($iStudent, $iAttackIndex, ByRef $iVictim)
+    $iVictim = $SATK_NO_VICTIM
+    Local $aCandidates[0]
+    Switch StringLower(StringStripWS(String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_TARGET]), 3))
+        Case "teacher"
+            Return True
+        Case "self"
+            StudentAttacks_AppendTarget($aCandidates, $iStudent)
+        Case "any_active"
+            StudentAttacks_CollectOthers($iStudent, $aCandidates, "active")
+        Case "any_active_calm"
+            StudentAttacks_CollectOthers($iStudent, $aCandidates, "active_calm")
+        Case "any"
+            StudentAttacks_CollectOthers($iStudent, $aCandidates, "present")
+        Case "closest"
+            StudentAttacks_CollectClosest($iStudent, $aCandidates, "active")
+        Case "closest_other_sex"
+            StudentAttacks_CollectClosest($iStudent, $aCandidates, "other_sex")
+        Case "pass_object"
+            If Random(0, $SATK_PASS_OBJECT_ANY_SIDES - 1, 1) = 0 Then
+                StudentAttacks_CollectOthers($iStudent, $aCandidates, "active_hand")
+            Else
+                StudentAttacks_CollectClosest($iStudent, $aCandidates, "active_hand")
+            EndIf
+        Case "neighbour"
+            StudentAttacks_CollectWithin($iStudent, 1, $aCandidates, "active")
+        Case "neighbour_any"
+            StudentAttacks_CollectWithin($iStudent, 1, $aCandidates, "present")
+        Case "lover"
+            Local $iLover = StudentAttacks_GetLover($iStudent)
+            If $iLover >= 0 Then StudentAttacks_AppendTarget($aCandidates, $iLover)
+        Case Else
+            Return True
+    EndSwitch
+
+    Local $iForbiddenEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_TARGET_NOT_ETAT])
+    While UBound($aCandidates) > 0
+        Local $iPick = Random(0, UBound($aCandidates) - 1, 1)
+        Local $iCandidate = $aCandidates[$iPick]
+        If $iForbiddenEtat < 0 Or Not State_StudentHasEtat($iCandidate, $iForbiddenEtat) Then
+            $iVictim = $iCandidate
+            Return True
+        EndIf
+        StudentTurn_RemoveAt($aCandidates, $iPick)
+    WEnd
+    Return False
+EndFunc
+
+; L'eleve passe-t-il le filtre de cible ?
+;   present      present et pas battu, actif ou non ;
+;   active       actif, main levee exclue ;
+;   active_hand  actif, main levee admise ;
+;   active_calm  actif et non hostile ;
+;   other_sex    actif, main levee admise, de l'autre sexe que $iFrom.
+Func StudentAttacks_MatchesFilter($iCandidate, $sFilter, $iFrom)
+    Switch $sFilter
+        Case "present"
+            Return State_IsStudentActive($iCandidate)
+        Case "active"
+            Return StudentAttacks_IsActive($iCandidate)
+        Case "active_hand"
+            Return StudentAttacks_IsActive($iCandidate, True)
+        Case "active_calm"
+            Return StudentAttacks_IsActive($iCandidate) And Not StudentTurn_IsHostile($iCandidate)
+        Case "other_sex"
+            If Not StudentAttacks_IsActive($iCandidate, True) Then Return False
+            Return (Int($g_aStudents[$iCandidate][$STUDENT_SEX]) <> Int($g_aStudents[$iFrom][$STUDENT_SEX]))
+    EndSwitch
+    Return False
+EndFunc
+
+; Tous les autres eleves qui passent le filtre.
+Func StudentAttacks_CollectOthers($iStudent, ByRef $aOut, $sFilter)
+    ReDim $aOut[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iStudent Then ContinueLoop
+        If Not StudentAttacks_MatchesFilter($i, $sFilter, $iStudent) Then ContinueLoop
+        StudentAttacks_AppendTarget($aOut, $i)
+    Next
+EndFunc
+
+; Les autres eleves a $iDist au plus (rangs et colonnes ordinaux) qui passent le
+; filtre.
+Func StudentAttacks_CollectWithin($iStudent, $iDist, ByRef $aOut, $sFilter)
+    ReDim $aOut[0]
+    Local $aNear = State_GetStudentsWithinDistance($iStudent, $iDist)
+    For $i = 0 To UBound($aNear) - 1
+        If Not StudentAttacks_MatchesFilter($aNear[$i], $sFilter, $iStudent) Then ContinueLoop
+        StudentAttacks_AppendTarget($aOut, $aNear[$i])
+    Next
+EndFunc
+
+; Le premier anneau de voisinage, de distance 1 a 5, ou un eleve passe le filtre.
+Func StudentAttacks_CollectClosest($iStudent, ByRef $aOut, $sFilter)
+    For $iRing = 1 To $SATK_CLOSEST_MAX_RING
+        StudentAttacks_CollectWithin($iStudent, $iRing, $aOut, $sFilter)
+        If UBound($aOut) > 0 Then Return
+    Next
+EndFunc
+
+Func StudentAttacks_AppendTarget(ByRef $aArr, $iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    For $i = 0 To UBound($aArr) - 1
+        If $aArr[$i] = $iStudent Then Return
+    Next
+    ReDim $aArr[UBound($aArr) + 1]
+    $aArr[UBound($aArr) - 1] = $iStudent
+EndFunc
+
+;--- Lancement ----------------------------------------------------------------
+
+; L'eleve lance l'attaque engagee : son compteur d'initiative repart du debut, et
+; chacun de ses clones actifs rejouera la meme attaque juste apres lui (Solver
+; 4779, fin de la methode), avec sa propre cible.
+Func StudentAttacks_Launch($iAttacker, $iAttackIndex, $iVictim)
     $g_aStudents[$iAttacker][$STUDENT_INITIATIVE] = $STR_INITIATIVE_START
-    $g_aStudents[$iAttacker][$STUDENT_LAST_ATTACK] = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ID])
-    StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+    StudentAttacks_QueueCloneReplays($iAttacker, Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ID]))
+    StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex, $iVictim)
+EndFunc
+
+; Les clones de $iSource : les eleves dont l'etat Clone a $iSource pour source.
+Func StudentAttacks_QueueCloneReplays($iSource, $iAttackId)
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iSource Then ContinueLoop
+        If Not State_StudentHasEtat($i, $SATK_ETAT_CLONE) Then ContinueLoop
+        If State_GetActiveStateSourceId($i, $SATK_ETAT_CLONE) <> $iSource Then ContinueLoop
+        StudentAttacks_QueueForcedAttack($i, $iAttackId)
+    Next
 EndFunc
 
 ; Demande ($STR_HAND_*) portée par la clé logique d'une attaque « Lève la main ».
@@ -69,8 +240,12 @@ EndFunc
 ; scène générique, à l'impact du projectile pour les attaques qui en lancent un.
 ; C'est la seule façon que le prof perde sa vie QUAND l'avion en papier le
 ; touche, et non quand l'élève le lance.
-Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+;
+; $iVictim : la cible tiree au choix de l'attaque (StudentAttacks_PickTarget).
+; $SATK_VICTIM_DRAW : la tirer ici, sans condition (outil de debug).
+Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex, $iVictim = $SATK_VICTIM_DRAW)
     If $iAttackIndex < 0 Or $iAttackIndex >= UBound($g_aStudentAttacks) Then Return
+    If $iVictim = $SATK_VICTIM_DRAW Then StudentAttacks_PickTarget($iAttacker, $iAttackIndex, $iVictim)
 
     Local $sName = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_NAME])
     StudentAttacks_ShowPopup($iAttacker, $sName)
@@ -90,84 +265,394 @@ Func StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
             Return
         Case "attack_pass_object"
             ; Passe un truc (US #745) : l'élève envoie un objet en parabole vers
-            ; un camarade bordant un couloir. Sans effet si un objet a déjà été
-            ; lancé pendant ce cours ou si aucune cible ne borde un couloir.
+            ; sa cible, tirée au choix de l'attaque.
             ;
             ; Même raison : sa mise en scène est déjà complète, projectile compris.
-            ClassroomObject_TryThrow($iAttacker)
+            ; Comme toute attaque a 0 degat, elle frappe James pour 1 si l'eleve est
+            ; Enervé (Solver 4779, l. 2850).
+            ClassroomObject_TryThrow($iAttacker, $iVictim)
+            StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
             Return
     EndSwitch
 
-    StudentAttackAnim_Start($iAttacker, $iAttackIndex, $sLogicKey)
+    StudentAttackAnim_Start($iAttacker, $iAttackIndex, $sLogicKey, $iVictim)
 EndFunc
 
+;--- Effets (Solver, methode 4779) --------------------------------------------
+
 ; Applique les conséquences de l'attaque : dégâts, ennui, états. Appelée par le
-; verbe $SATK_RESOLVE de la partition, jamais directement par le tour des élèves.
+; verbe $SKS_RESOLVE de la partition, jamais directement par le tour des élèves.
 ;
 ; La clé logique est rejouée ici et non à l'armement : les gestionnaires scriptés
 ; ci-dessous posent eux aussi des effets, ils doivent donc tomber au même moment
 ; que les effets simples -- après la mise en scène, pas avant.
 ;
-; $iVictim : victime d'une cible 'other' déjà tirée par la mise en scène (#1049),
-; pour que l'état tombe sur l'élève que l'effet a désigné. -1 = tirage ici.
-Func StudentAttacks_ResolveEffects($iAttacker, $iAttackIndex, $sLogicKey, $iVictim = -1)
+; $iVictim : la cible tiree au choix de l'attaque. Elle a pu quitter la classe
+; pendant la mise en scene : l'effet qui la vise est alors perdu.
+Func StudentAttacks_ResolveEffects($iAttacker, $iAttackIndex, $sLogicKey, $iVictim = $SATK_NO_VICTIM)
     If $iAttackIndex < 0 Or $iAttackIndex >= UBound($g_aStudentAttacks) Then Return
+    If $iVictim >= 0 And Not State_IsStudentActive($iVictim) Then $iVictim = $SATK_NO_VICTIM
 
+    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
     Switch $sLogicKey
-        Case "self_or_others_random"
-            StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
-            Return
-        Case "malaise_vagal"
-            StudentAttacks_HandleMalaiseVagal($iAttacker, $iAttackIndex)
+        Case "attack_punaises"
+            StudentAttacks_HandlePunaises($iAttacker, $iAttackIndex, $iVictim)
+        Case "attack_odeur_deplaisante"
+            StudentAttacks_HandleOdeurDeplaisante($iAttacker)
+        Case "attack_tu_m_expliques"
+            StudentAttacks_HandleTuMExpliques($iAttacker, $iAttackIndex, $iVictim)
+        Case "attack_redoublants"
+            StudentAttacks_HandleRedoublants()
+            ; Le coup de l'attaque, lui, vaut 0 (Enervé : 1) : il n'est pas joue
+            ; dans l'original (Solver 4779, l. 1381).
             Return
         Case "attack_rupture"
-            StudentAttacks_HandleRupture($iAttacker, $iAttackIndex)
-            Return
-        Case "attack_sale_chouchou"
-            StudentAttacks_HandleSaleChouchou($iAttacker, $iAttackIndex)
-            Return
-        Case "attack_tornado"
-            StudentAttacks_HandleTornado($iAttacker, $iAttackIndex)
-            Return
+            StudentAttacks_HandleRupture($iAttacker, $iVictim)
+        Case "attack_coup_de_foudre"
+            StudentAttacks_HandleCoupDeFoudre($iAttacker, $iVictim)
         Case "attack_clone"
-            StudentAttacks_HandleClone($iAttacker, $iAttackIndex)
-            Return
+            If $iVictim >= 0 Then State_AddActiveState($iAttacker, $SATK_ETAT_CLONE, $iVictim)
+        Case "attack_prendre_exemple"
+            StudentAttacks_HandlePrendreExemple($iAttacker, $iVictim)
+        Case "attack_papote"
+            StudentAttacks_HandlePapote($iAttacker, $iVictim)
+        Case "attack_nuage_gazeux"
+            StudentAttacks_HandleNuageGazeux($iAttacker)
+        Case "attack_concert"
+            StudentAttacks_HandleConcert()
+        Case "attack_aura_debilite"
+            StudentAttacks_HandleAuraDebilite($iAttacker)
+        Case "attack_sale_chouchou"
+            Local $iPet = StudentAttacks_FindPet()
+            If $iPet >= 0 Then StudentAttacks_KnockOut($iPet)
+        Case "attack_tornado"
+            StudentAttacks_HandleTornado()
         Case "attack_supersonic"
-            StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
+            ; Deux actions en plus dans le tour, et pas de coup : l'original
+            ; n'en joue pas pour cette attaque (Solver 4779, l. 4348).
+            StudentAttacks_QueueExtraAction($iAttacker)
+            StudentAttacks_QueueExtraAction($iAttacker)
             Return
+        Case "attack_odeurs_cantine"
+            StudentAttacks_HandleOdeursCantine()
         Case "attack_calomnie"
-            StudentAttacks_HandleCalomnie($iAttacker, $iAttackIndex)
+            StudentAttacks_HandleCalomnie($iVictim)
+        Case "attack_morphee"
+            Scene_LoseCourseTurns(2)
+        Case "attack_ko"
+            ; Lancé de voisin : le coup, puis le KO du voisin (l. 4667).
+            StudentAttacks_HitTeacher($iAttacker, $iDamages)
+            If $iVictim >= 0 Then StudentAttacks_KnockOut($iVictim)
             Return
+        Case "malaise_vagal"
+            StudentAttacks_HandleMalaiseVagal($iAttacker)
+        Case "attack_gaz_hilarant"
+            StudentAttacks_HandleGazHilarant($iVictim)
+        Case Else
+            StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex, $iVictim)
     EndSwitch
 
-    StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex, $iVictim)
+    StudentAttacks_HitTeacher($iAttacker, $iDamages)
 EndFunc
 
-Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex, $iVictim = -1)
-    Local $sTarget = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_TARGET])
-    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
+; Attaque simple : l'etat de l'attaque, puis son ennui, sur sa cible (le lanceur
+; pour une attaque « sur soi »). Le coup sur James suit (ResolveEffects).
+Func StudentAttacks_ApplySimpleEffects($iAttacker, $iAttackIndex, $iVictim)
+    If $iVictim < 0 Then Return
     Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
+    Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
+    If $iEtat = $SATK_ETAT_KO Then
+        StudentAttacks_KnockOut($iVictim)
+    ElseIf $iEtat >= 0 Then
+        State_AddActiveState($iVictim, $iEtat, $iAttacker)
+    EndIf
+    If $iBoredom > 0 Then Student_ApplyBoredomDelta($iVictim, $iBoredom)
+EndFunc
 
-    Local $aTargetStudents[0]
-    Local $bTargetTeacher = False
-    StudentAttacks_ResolveTargets($iAttacker, $sTarget, $aTargetStudents, $bTargetTeacher, $iVictim)
+; KO pose par une attaque (St, methode 4812) : rien s'il l'est deja ; sinon il
+; perd aussi Endormi, Mort de rire, Tétanisé et Discute.
+Func StudentAttacks_KnockOut($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If Not State_IsStudentActive($iStudent) Then Return
+    If State_StudentHasEtat($iStudent, $SATK_ETAT_KO) Then Return
+    State_AddActiveState($iStudent, $SATK_ETAT_KO)
+    Local $aCleared[4] = [$SATK_ETAT_ASLEEP, $SATK_ETAT_LAUGHING, $SATK_ETAT_TETANIZED, $SATK_ETAT_CHATTING]
+    For $i = 0 To UBound($aCleared) - 1
+        If State_StudentHasEtat($iStudent, $aCleared[$i]) Then State_RemoveActiveState($iStudent, $aCleared[$i])
+    Next
+EndFunc
 
-    StudentAttacks_HitTeacher($iAttacker, $iDamages)
+; {life} donnes a un eleve par une attaque (St, methode 4810). $iAmount suit la
+; convention de l'original : negatif, l'eleve REGAGNE des {life} ; positif, il en
+; perd. Ses etats y jouent dans l'ordre ou il les porte (Débile, Largué). Une
+; perte passe d'abord par l'ennui ; un gain n'est pas plafonne.
+Func StudentAttacks_GiveLife($iStudent, $iAmount)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If Not State_IsStudentActive($iStudent) Then Return
 
-    For $j = 0 To UBound($aTargetStudents) - 1
-        Local $iTarget = $aTargetStudents[$j]
-        If $iTarget < 0 Or $iTarget >= UBound($g_aStudents) Then ContinueLoop
-        If Int($g_aStudents[$iTarget][$STUDENT_HP]) <= 0 Then ContinueLoop
+    Local $aEtats[0]
+    For $i = 0 To UBound($g_aStudentActiveStates) - 1
+        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) <> $iStudent Then ContinueLoop
+        ReDim $aEtats[UBound($aEtats) + 1]
+        $aEtats[UBound($aEtats) - 1] = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
+    Next
+    $iAmount = StudentAttackRules_ApplyReceiverStates(Int($iAmount), $aEtats)
 
-        If $iBoredom > 0 Then
-            Student_ApplyBoredomDelta($iTarget, $iBoredom)
-        EndIf
-        If $iEtat >= 0 Then
-            State_AddActiveState($iTarget, $iEtat, $iAttacker)
+    If $iAmount > 0 Then
+        Local $iBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
+        Local $iFromBoredom = ($iAmount > $iBoredom) ? $iBoredom : $iAmount
+        Local $iFromLife = $iAmount - $iFromBoredom
+        If $iFromBoredom > 0 Then Student_ApplyBoredomDelta($iStudent, -$iFromBoredom, $iFromLife)
+        If $iFromLife > 0 Then Student_ApplyHpDelta($iStudent, -$iFromLife)
+    ElseIf $iAmount < 0 Then
+        Student_ApplyHpDelta($iStudent, -$iAmount, True)
+    EndIf
+EndFunc
+
+; Punaises : l'autre eleve regagne des {life} selon le niveau de l'attaque.
+Func StudentAttacks_HandlePunaises($iAttacker, $iAttackIndex, $iVictim)
+    If $iVictim < 0 Then Return
+    StudentAttacks_GiveLife($iVictim, StudentAttackRules_LifeGivenByLevel($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LEVEL]))
+EndFunc
+
+; Odeur déplaisante : chaque voisin actif, une chance sur deux, regagne 1 {life}
+; (St 4849 : 1 point pour cette attaque).
+Func StudentAttacks_HandleOdeurDeplaisante($iAttacker)
+    Local $aNear = State_GetStudentsWithinDistance($iAttacker, 1)
+    Local $aTargets[0]
+    For $i = 0 To UBound($aNear) - 1
+        If Not StudentAttacks_IsActive($aNear[$i], True) Then ContinueLoop
+        If Random(0, 1, 1) <> 0 Then ContinueLoop
+        StudentAttacks_AppendTarget($aTargets, $aNear[$i])
+    Next
+    StudentAttacks_EnqueueStaggeredCall($aTargets, "StudentAttacks_SeqGiveLife", -1)
+EndFunc
+
+; Tu m'expliques ? : le voisin regagne des {life} selon le niveau de l'attaque
+; (3), le lanceur en perd le tiers (1).
+Func StudentAttacks_HandleTuMExpliques($iAttacker, $iAttackIndex, $iVictim)
+    If $iVictim < 0 Then Return
+    Local $iGiven = StudentAttackRules_LifeGivenByLevel($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_LEVEL])
+    StudentAttacks_GiveLife($iVictim, $iGiven)
+    StudentAttacks_GiveLife($iAttacker, -Int($iGiven / 3))
+EndFunc
+
+; Redoublants tourmenteurs : James perd la moitie de son self-control, arrondie
+; en dessous, sans jet ni assistant etranger (Solver 4779, l. 1400).
+Func StudentAttacks_HandleRedoublants()
+    Local $iLoss = Floor(Int($g_tScene[$SCENE_PROF_HP]) / 2)
+    If $iLoss <= 0 Then Return
+    Scene_AdjustProfHp(-$iLoss, False, True)
+EndFunc
+
+; Rupture : si la cible est bien son amoureux, le lanceur perd Amoureux ; la
+; cible le perd aussi et devient Coeur brisé.
+Func StudentAttacks_HandleRupture($iAttacker, $iVictim)
+    If $iVictim < 0 Then Return
+    If StudentAttacks_GetLover($iAttacker) = $iVictim Then State_RemoveActiveState($iAttacker, $SATK_ETAT_IN_LOVE)
+    State_RemoveActiveState($iVictim, $SATK_ETAT_IN_LOVE)
+    State_AddActiveState($iVictim, $SATK_ETAT_HEARTBROKEN, $iAttacker)
+EndFunc
+
+; Coup de foudre : le lanceur et sa cible tombent amoureux l'un de l'autre (St,
+; methode 4811 : chacun perd Coeur brisé, la cible perd l'amour qu'elle avait).
+Func StudentAttacks_HandleCoupDeFoudre($iAttacker, $iVictim)
+    If $iVictim < 0 Then Return
+    StudentAttacks_FallInLove($iAttacker, $iVictim)
+    If State_StudentHasEtat($iVictim, $SATK_ETAT_IN_LOVE) Then State_RemoveActiveState($iVictim, $SATK_ETAT_IN_LOVE)
+    StudentAttacks_FallInLove($iVictim, $iAttacker)
+EndFunc
+
+Func StudentAttacks_FallInLove($iStudent, $iLover)
+    If State_StudentHasEtat($iStudent, $SATK_ETAT_HEARTBROKEN) Then State_RemoveActiveState($iStudent, $SATK_ETAT_HEARTBROKEN)
+    If State_StudentHasEtat($iStudent, $SATK_ETAT_IN_LOVE) Then
+        State_SetActiveStateSourceId($iStudent, $SATK_ETAT_IN_LOVE, $iLover)
+        Return
+    EndIf
+    State_AddActiveState($iStudent, $SATK_ETAT_IN_LOVE, $iLover)
+EndFunc
+
+; Prendre exemple (St, methode 4858) : le lanceur perd sa copie en cours, puis
+; copie la cible si elle a un autre caractere que le sien -- sa table s'ajoute
+; alors a la sienne tant que Copiage tient (StudentAttacks_GetStudentWeight).
+Func StudentAttacks_HandlePrendreExemple($iAttacker, $iVictim)
+    If State_StudentHasEtat($iAttacker, $SATK_ETAT_COPYING) Then State_RemoveActiveState($iAttacker, $SATK_ETAT_COPYING)
+    If $iVictim < 0 Then Return
+    If Int($g_aStudents[$iVictim][$STUDENT_CHARACTER_ID]) = Int($g_aStudents[$iAttacker][$STUDENT_CHARACTER_ID]) Then Return
+    State_AddActiveState($iAttacker, $SATK_ETAT_COPYING, $iVictim)
+EndFunc
+
+; Papote : le lanceur (s'il ne discute pas deja) et son voisin discutent ensemble.
+Func StudentAttacks_HandlePapote($iAttacker, $iVictim)
+    If $iVictim < 0 Then Return
+    If Not State_StudentHasEtat($iAttacker, $SATK_ETAT_CHATTING) Then State_AddActiveState($iAttacker, $SATK_ETAT_CHATTING, $iVictim)
+    State_AddActiveState($iVictim, $SATK_ETAT_CHATTING, $iAttacker)
+EndFunc
+
+; Nuage gazeux : chaque voisin actif tombe KO.
+Func StudentAttacks_HandleNuageGazeux($iAttacker)
+    Local $aNear = State_GetStudentsWithinDistance($iAttacker, 1)
+    Local $aTargets[0]
+    For $i = 0 To UBound($aNear) - 1
+        If StudentAttacks_IsActive($aNear[$i], True) Then StudentAttacks_AppendTarget($aTargets, $aNear[$i])
+    Next
+    StudentAttacks_EnqueueStaggeredCall($aTargets, "StudentAttacks_SeqKnockOut", 0)
+EndFunc
+
+; Concert privé : chaque eleve actif, lanceur compris, une chance sur deux,
+; devient Dissipé s'il ne l'est pas deja.
+Func StudentAttacks_HandleConcert()
+    Local $aTargets[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Random(0, 1, 1) <> 0 Then ContinueLoop
+        If State_StudentHasEtat($i, $SATK_ETAT_DISSIPATED) Then ContinueLoop
+        If Not StudentAttacks_IsActive($i, True) Then ContinueLoop
+        StudentAttacks_AppendTarget($aTargets, $i)
+    Next
+    StudentAttacks_EnqueueStaggeredStates($aTargets, $SATK_ETAT_DISSIPATED)
+EndFunc
+
+; Aura de débilité : 2 ou 3 eleves a distance 2 au plus deviennent Débiles.
+Func StudentAttacks_HandleAuraDebilite($iAttacker)
+    Local $iCount = 2 + Random(0, 1, 1)
+    Local $aNear = State_GetStudentsWithinDistance($iAttacker, $SATK_AREA_DISTANCE)
+    Local $aPool[0]
+    For $i = 0 To UBound($aNear) - 1
+        If State_IsStudentActive($aNear[$i]) Then StudentAttacks_AppendTarget($aPool, $aNear[$i])
+    Next
+    StudentAttackRules_TrimToCount($aPool, $iCount)
+    Local $aTargets[0]
+    For $i = 0 To UBound($aPool) - 1
+        If Not StudentAttacks_IsActive($aPool[$i], True) Then ContinueLoop
+        If State_StudentHasEtat($aPool[$i], $SATK_ETAT_DUMB) Then ContinueLoop
+        StudentAttacks_AppendTarget($aTargets, $aPool[$i])
+    Next
+    StudentAttacks_EnqueueStaggeredStates($aTargets, $SATK_ETAT_DUMB)
+EndFunc
+
+; Tornade : chaque eleve actif part sur une place libre tiree au hasard ; celle
+; qu'il quitte se libere. Plus de place libre : les suivants restent ou ils sont.
+Func StudentAttacks_HandleTornado()
+    Local $aFree[0]
+    For $t = 0 To UBound($g_aTables) - 1
+        If Int($g_aTables[$t][$TABLE_OCCUPANT]) >= 0 Then ContinueLoop
+        ReDim $aFree[UBound($aFree) + 1]
+        $aFree[UBound($aFree) - 1] = $t
+    Next
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not StudentAttacks_IsActive($i, True) Then ContinueLoop
+        If UBound($aFree) = 0 Then ExitLoop
+        Local $iOld = Scene_FindTableIndex($g_aStudents[$i][$STUDENT_ROW], $g_aStudents[$i][$STUDENT_COL])
+        Local $iPick = Random(0, UBound($aFree) - 1, 1)
+        Local $iTable = $aFree[$iPick]
+        StudentTurn_RemoveAt($aFree, $iPick)
+        If Scene_MoveStudentToTable($i, $iTable) And $iOld >= 0 Then
+            ReDim $aFree[UBound($aFree) + 1]
+            $aFree[UBound($aFree) - 1] = $iOld
         EndIf
     Next
 EndFunc
+
+; Odeurs de cantine : chaque eleve actif, lanceur compris, gagne 1 point d'ennui.
+Func StudentAttacks_HandleOdeursCantine()
+    Skills_BeginSequencedBatch()
+    Local $iQueued = 0
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Not StudentAttacks_IsActive($i, True) Then ContinueLoop
+        Skills_EnqueueSequencedBoredomGain($i, 1, Skills_GetSequencedBatchCadence($iQueued))
+        $iQueued += 1
+    Next
+EndFunc
+
+; Calomnie : la cible et ses voisins de table deviennent hostiles, et Enervés
+; s'ils ne le sont pas deja.
+Func StudentAttacks_HandleCalomnie($iVictim)
+    If $iVictim < 0 Then Return
+    Local $aTable[0]
+    Skills_GetContiguousTableStudents($iVictim, $aTable)
+    StudentAttacks_AppendTarget($aTable, $iVictim)
+    Local $aTargets[0]
+    For $i = 0 To UBound($aTable) - 1
+        If Not State_IsStudentActive($aTable[$i]) Then ContinueLoop
+        StudentTurn_SetHostile($aTable[$i], True)
+        If Not State_StudentHasEtat($aTable[$i], $SATK_ETAT_ANGRY) Then StudentAttacks_AppendTarget($aTargets, $aTable[$i])
+    Next
+    StudentAttacks_EnqueueStaggeredStates($aTargets, $SATK_ETAT_ANGRY)
+EndFunc
+
+; Malaise vagal : le lanceur tombe KO ; puis 2 ou 3 tirages parmi les autres
+; eleves actifs, un meme eleve pouvant sortir deux fois : chacun prend Dissipé
+; ou Mort de rire, a pile ou face, s'il ne l'a pas deja.
+Func StudentAttacks_HandleMalaiseVagal($iAttacker)
+    Local $iDraws = 2 + Random(0, 1, 1)
+    Local $aPool[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If $i = $iAttacker Then ContinueLoop
+        If StudentAttacks_IsActive($i, True) Then StudentAttacks_AppendTarget($aPool, $i)
+    Next
+
+    Skills_BeginSequencedBatch()
+    Skills_EnqueueSequencedEntry($SEQUENCED_KIND_CALL, 0, $iAttacker, 0, Skills_GetSequencedBatchCadence(0), -2, -1, "StudentAttacks_SeqKnockOut")
+    If UBound($aPool) = 0 Then Return
+    For $n = 1 To $iDraws
+        Local $iStudent = $aPool[Random(0, UBound($aPool) - 1, 1)]
+        Local $iEtat = (Random(0, 1, 1) = 0) ? $SATK_ETAT_DISSIPATED : $SATK_ETAT_LAUGHING
+        If State_StudentHasEtat($iStudent, $iEtat) Then ContinueLoop
+        Skills_EnqueueSequencedState($iEtat, $iStudent, Skills_GetSequencedBatchCadence($n))
+    Next
+EndFunc
+
+; Gaz hilarant : autour de la cible, 3 ou 4 eleves actifs a distance 2 au plus
+; perdent Boude, Endormi, Mort de rire et Tétanisé, puis prennent Mort de rire.
+Func StudentAttacks_HandleGazHilarant($iVictim)
+    If $iVictim < 0 Then Return
+    Local $iCount = 3 + Random(0, 1, 1)
+    Local $aPool[0]
+    StudentAttacks_CollectWithin($iVictim, $SATK_AREA_DISTANCE, $aPool, "active_hand")
+    StudentAttackRules_TrimToCount($aPool, $iCount)
+    StudentAttacks_EnqueueStaggeredCall($aPool, "StudentAttacks_SeqLaughingGas", 0)
+EndFunc
+
+;--- Etalement eleve par eleve ------------------------------------------------
+; Plusieurs eleves touches : un a la fois, $SEQUENCED_STEP_MS d'ecart, dans
+; l'ordre de $aTargets (regle generale #878, file unique depuis #972). Le tirage
+; et le coup sur James, eux, restent synchrones.
+
+Func StudentAttacks_EnqueueStaggeredStates(ByRef $aTargets, $iEtat)
+    Skills_BeginSequencedBatch()
+    For $j = 0 To UBound($aTargets) - 1
+        Skills_EnqueueSequencedState($iEtat, $aTargets[$j], Skills_GetSequencedBatchCadence($j))
+    Next
+EndFunc
+
+Func StudentAttacks_EnqueueStaggeredCall(ByRef $aTargets, $sFunc, $iPayload)
+    Skills_BeginSequencedBatch()
+    For $j = 0 To UBound($aTargets) - 1
+        Skills_EnqueueSequencedEntry($SEQUENCED_KIND_CALL, $iPayload, $aTargets[$j], 0, Skills_GetSequencedBatchCadence($j), -2, -1, $sFunc)
+    Next
+EndFunc
+
+; Entrees de la file ($SEQUENCED_KIND_CALL), appelees par nom.
+Func StudentAttacks_SeqGiveLife($iStudent, $iAmount)
+    StudentAttacks_GiveLife($iStudent, $iAmount)
+EndFunc
+
+Func StudentAttacks_SeqKnockOut($iStudent, $iUnused = 0)
+    #forceref $iUnused
+    StudentAttacks_KnockOut($iStudent)
+EndFunc
+
+Func StudentAttacks_SeqLaughingGas($iStudent, $iUnused = 0)
+    #forceref $iUnused
+    If Not State_IsStudentActive($iStudent) Then Return
+    Local $aCleared[4] = [$SATK_ETAT_SULKING, $SATK_ETAT_ASLEEP, $SATK_ETAT_LAUGHING, $SATK_ETAT_TETANIZED]
+    For $i = 0 To UBound($aCleared) - 1
+        If State_StudentHasEtat($iStudent, $aCleared[$i]) Then State_RemoveActiveState($iStudent, $aCleared[$i])
+    Next
+    State_AddActiveState($iStudent, $SATK_ETAT_LAUGHING)
+EndFunc
+
+;--- Coup sur James -----------------------------------------------------------
 
 ; Coup d'une attaque de l'eleve sur James : ses degats (StudentAttacks_ResolveDamages),
 ; puis ses etats (StudentAttacks_ApplyAttackerStates), puis le jet. Ces degats
@@ -236,6 +721,8 @@ Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages, $iCritPct = $HIT_ST
     EndIf
 EndFunc
 
+; Degats de base de l'attaque sur James (St, methode 4850) : « x » = niveau + 1,
+; grandi par le niveau de James ; « fixed » = sa valeur ; sinon 0.
 Func StudentAttacks_ResolveDamages($iAttackIndex)
     Local $sFormula = String($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_DAMAGES_FORMULA])
     Switch StringLower($sFormula)
@@ -245,323 +732,8 @@ Func StudentAttacks_ResolveDamages($iAttackIndex)
                     Int($g_tScene[$SCENE_PROF_LEVEL]))
         Case "fixed"
             Return Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_DAMAGES_VALUE])
-        Case "half_hp"
-            ; Moitie des HP courants de James (pas des HP max), arrondie au
-            ; superieur : a 1 HP l'attaque inflige 1 degat et peut donc
-            ; declencher la crise de nerfs.
-            Local $iProfHp = Int($g_tScene[$SCENE_PROF_HP])
-            If $iProfHp <= 0 Then Return 0
-            Return Int(Ceiling($iProfHp / 2))
     EndSwitch
     Return 0
-EndFunc
-
-; $iVictim : victime 'other' tiree d'avance (#1049). Reprise telle quelle tant
-; qu'elle peut encore etre visee, retiree sinon -- elle a pu quitter la classe
-; pendant la mise en scene. Les autres cibles l'ignorent.
-Func StudentAttacks_ResolveTargets($iAttacker, $sTarget, ByRef $aTargetStudents, ByRef $bTargetTeacher, $iVictim = -1)
-    ReDim $aTargetStudents[0]
-    $bTargetTeacher = False
-
-    Local $sNorm = StringLower(StringStripWS($sTarget, 3))
-    Switch $sNorm
-        Case "teacher"
-            $bTargetTeacher = True
-        Case "self"
-            StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
-        Case "other"
-            Local $iOther = $iVictim
-            If Not StudentAttacks_IsValidOther($iAttacker, $iOther) Then $iOther = StudentAttacks_PickRandomOther($iAttacker)
-            If $iOther >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iOther)
-        Case "others"
-            StudentAttacks_AppendAllOthers($aTargetStudents, $iAttacker)
-        Case "neighbour"
-            Local $iNeighbour = StudentAttacks_PickRandomNeighbour($iAttacker)
-            If $iNeighbour >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iNeighbour)
-        Case "neighbours"
-            StudentAttacks_AppendAllNeighbours($aTargetStudents, $iAttacker)
-        Case "table"
-            Local $aTable[0]
-            Skills_GetContiguousTableStudents($iAttacker, $aTable)
-            For $i = 0 To UBound($aTable) - 1
-                StudentAttacks_AppendTarget($aTargetStudents, $aTable[$i])
-            Next
-        Case "all"
-            For $i = 0 To UBound($g_aStudents) - 1
-                If Not State_IsStudentActive($i) Then ContinueLoop
-                StudentAttacks_AppendTarget($aTargetStudents, $i)
-            Next
-        Case "self+other"
-            StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
-            Local $iOther2 = StudentAttacks_PickRandomOther($iAttacker)
-            If $iOther2 >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iOther2)
-        Case "self+others"
-            StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
-            StudentAttacks_AppendAllOthers($aTargetStudents, $iAttacker)
-        Case "self+neighbour"
-            StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
-            Local $iN = StudentAttacks_PickRandomNeighbour($iAttacker)
-            If $iN >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iN)
-        Case "self/other"
-            If Random(0, 1, 1) = 0 Then
-                StudentAttacks_AppendTarget($aTargetStudents, $iAttacker)
-            Else
-                Local $iOther3 = StudentAttacks_PickRandomOther($iAttacker)
-                If $iOther3 >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iOther3)
-            EndIf
-        Case "loved"
-            Local $iLoved = StudentAttacks_FindStudentWithEtat(13)
-            If $iLoved >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iLoved)
-        Case "chouchou"
-            Local $iChouchou = StudentAttacks_FindStudentWithEtat($STUDENT_ETAT_ID_FAVORITE)
-            If $iChouchou >= 0 Then StudentAttacks_AppendTarget($aTargetStudents, $iChouchou)
-    EndSwitch
-EndFunc
-
-Func StudentAttacks_AppendTarget(ByRef $aArr, $iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
-    For $i = 0 To UBound($aArr) - 1
-        If $aArr[$i] = $iStudent Then Return
-    Next
-    ReDim $aArr[UBound($aArr) + 1]
-    $aArr[UBound($aArr) - 1] = $iStudent
-EndFunc
-
-Func StudentAttacks_PickRandomOther($iAttacker)
-    Local $aPool[0]
-    For $i = 0 To UBound($g_aStudents) - 1
-        If $i = $iAttacker Then ContinueLoop
-        If Not State_IsStudentActive($i) Then ContinueLoop
-        ReDim $aPool[UBound($aPool) + 1]
-        $aPool[UBound($aPool) - 1] = $i
-    Next
-    If UBound($aPool) = 0 Then Return -1
-    Return $aPool[Random(0, UBound($aPool) - 1, 1)]
-EndFunc
-
-; Vrai si $iStudent fait partie du tirage de StudentAttacks_PickRandomOther : un
-; autre eleve que le lanceur, encore actif. Memes criteres, a garder alignes.
-Func StudentAttacks_IsValidOther($iAttacker, $iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
-    If $iStudent = $iAttacker Then Return False
-    Return State_IsStudentActive($iStudent)
-EndFunc
-
-Func StudentAttacks_AppendAllOthers(ByRef $aArr, $iAttacker)
-    For $i = 0 To UBound($g_aStudents) - 1
-        If $i = $iAttacker Then ContinueLoop
-        If Not State_IsStudentActive($i) Then ContinueLoop
-        StudentAttacks_AppendTarget($aArr, $i)
-    Next
-EndFunc
-
-Func StudentAttacks_GetNeighbours($iAttacker, ByRef $aOut)
-    ReDim $aOut[0]
-    If $iAttacker < 0 Or $iAttacker >= UBound($g_aStudents) Then Return
-
-    Local $iRow = Int($g_aStudents[$iAttacker][$STUDENT_ROW])
-    Local $iCol = Int($g_aStudents[$iAttacker][$STUDENT_COL])
-
-    For $i = 0 To UBound($g_aStudents) - 1
-        If $i = $iAttacker Then ContinueLoop
-        If Not State_IsStudentActive($i) Then ContinueLoop
-        Local $dRow = Abs(Int($g_aStudents[$i][$STUDENT_ROW]) - $iRow)
-        Local $dCol = Abs(Int($g_aStudents[$i][$STUDENT_COL]) - $iCol)
-        If $dRow <= 1 And $dCol <= 1 And ($dRow + $dCol) > 0 Then
-            ReDim $aOut[UBound($aOut) + 1]
-            $aOut[UBound($aOut) - 1] = $i
-        EndIf
-    Next
-EndFunc
-
-Func StudentAttacks_PickRandomNeighbour($iAttacker)
-    Local $aN[0]
-    StudentAttacks_GetNeighbours($iAttacker, $aN)
-    If UBound($aN) = 0 Then Return -1
-    Return $aN[Random(0, UBound($aN) - 1, 1)]
-EndFunc
-
-Func StudentAttacks_AppendAllNeighbours(ByRef $aArr, $iAttacker)
-    Local $aN[0]
-    StudentAttacks_GetNeighbours($iAttacker, $aN)
-    For $i = 0 To UBound($aN) - 1
-        StudentAttacks_AppendTarget($aArr, $aN[$i])
-    Next
-EndFunc
-
-Func StudentAttacks_FindStudentWithEtat($iEtatId)
-    Local $aMatches[0]
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then ContinueLoop
-        If StudentAttacks_StudentHasEtat($i, $iEtatId) Then
-            ReDim $aMatches[UBound($aMatches) + 1]
-            $aMatches[UBound($aMatches) - 1] = $i
-        EndIf
-    Next
-    If UBound($aMatches) = 0 Then Return -1
-    Return $aMatches[Random(0, UBound($aMatches) - 1, 1)]
-EndFunc
-
-; Concert privé / Gaz hilarant (US #1059) : le lanceur et chaque autre élève actif
-; ont chacun $STUDENT_ATTACK_TARGET_ROLL_PCT % de chance d'être touchés -- sans
-; sort à part pour le lanceur, et jamais personne (AttackTargetRoll_Pick).
-;
-; Le tirage et les dégâts au prof restent synchrones ; les états, eux, tombent
-; élève par élève, $SEQUENCED_STEP_MS d'écart, le lanceur en premier s'il est
-; touché. Posés dans la même frame, ils faisaient rire toute la classe d'un coup
-; (règle générale #878, file unique depuis #972).
-Func StudentAttacks_HandleSelfOrOthersRandom($iAttacker, $iAttackIndex)
-    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
-    Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
-
-    Local $aCandidates[0]
-    If State_IsStudentActive($iAttacker) Then StudentAttacks_AppendTarget($aCandidates, $iAttacker)
-    StudentAttacks_AppendAllOthers($aCandidates, $iAttacker)
-    Local $aTargets[0]
-    AttackTargetRoll_Pick($aCandidates, $STUDENT_ATTACK_TARGET_ROLL_PCT, $aTargets)
-
-    StudentAttacks_HitTeacher($iAttacker, $iDamages)
-    StudentAttacks_EnqueueStaggeredEffects($aTargets, $iEtat, $iBoredom)
-EndFunc
-
-; Enfile l'état et l'ennui de l'attaque pour chaque élève de $aTargets, dans leur
-; ordre : élève par élève, $SEQUENCED_STEP_MS d'écart (règle générale #878, file
-; unique depuis #972).
-Func StudentAttacks_EnqueueStaggeredEffects(ByRef $aTargets, $iEtat, $iBoredom)
-    Skills_BeginSequencedBatch()
-    For $j = 0 To UBound($aTargets) - 1
-        Local $iCadenceMs = Skills_GetSequencedBatchCadence($j)
-        If $iEtat >= 0 Then
-            Skills_EnqueueSequencedState($iEtat, $aTargets[$j], $iCadenceMs)
-            ; L'ennui de l'élève tombe avec son état, pas un pas plus tard.
-            $iCadenceMs = 0
-        EndIf
-        Skills_EnqueueSequencedBoredomGain($aTargets[$j], $iBoredom, $iCadenceMs)
-    Next
-EndFunc
-
-; Calomnie (US #1061) : le lanceur calomnie une AUTRE table que la sienne, tirée au
-; hasard parmi celles où un élève est disponible, et tous ses élèves sont touchés.
-; Sans autre table, il se rabat sur la sienne : ses voisins de table encaissent,
-; lui jamais (AttackTablePick_Pick).
-;
-; Même étalement que Concert privé : le tirage et les dégâts au prof restent
-; synchrones, les états tombent élève par élève, de gauche à droite.
-Func StudentAttacks_HandleCalomnie($iAttacker, $iAttackIndex)
-    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    Local $iBoredom = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_BOREDOM])
-    Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
-
-    Local $aSeats[0]
-    Local $aSeatTables[0]
-    StudentAttacks_BuildClassTables($aSeats, $aSeatTables)
-    Local $aTargets[0]
-    AttackTablePick_Pick($aSeats, $aSeatTables, $iAttacker, $aTargets)
-
-    StudentAttacks_HitTeacher($iAttacker, $iDamages)
-    StudentAttacks_EnqueueStaggeredEffects($aTargets, $iEtat, $iBoredom)
-EndFunc
-
-; La classe à plat, table par table, pour AttackTablePick_Pick : chaque élève
-; disponible et l'identifiant de sa table. Une table est lue d'un bloc par
-; Skills_GetContiguousTableStudents (de gauche à droite) depuis le premier de ses
-; élèves rencontré ; ses voisins de table sont alors marqués, pour ne pas la relire.
-Func StudentAttacks_BuildClassTables(ByRef $aSeats, ByRef $aSeatTables)
-    ReDim $aSeats[0]
-    ReDim $aSeatTables[0]
-    Local $iStudentCount = UBound($g_aStudents)
-    If $iStudentCount = 0 Then Return
-
-    Local $aSeated[$iStudentCount]
-    Local $aTable[0]
-    Local $iTableId = 0
-    For $i = 0 To $iStudentCount - 1
-        If $aSeated[$i] Then ContinueLoop
-        If Not State_IsStudentActive($i) Then ContinueLoop
-
-        Skills_GetContiguousTableStudents($i, $aTable)
-        For $j = 0 To UBound($aTable) - 1
-            $aSeated[$aTable[$j]] = True
-            Local $iSeat = UBound($aSeats)
-            ReDim $aSeats[$iSeat + 1]
-            ReDim $aSeatTables[$iSeat + 1]
-            $aSeats[$iSeat] = $aTable[$j]
-            $aSeatTables[$iSeat] = $iTableId
-        Next
-        $iTableId += 1
-    Next
-EndFunc
-
-; Malaise vagal (US #1059) : le lanceur tombe KO ; chaque autre élève actif a
-; $STUDENT_ATTACK_TARGET_ROLL_PCT % de chance de gagner Mort de rire (1) ou
-; Dissipé (2), tiré à pile ou face -- au moins un d'entre eux (AttackTargetRoll_Pick).
-;
-; Même étalement que ci-dessus : le KO du lanceur ouvre le lot, à la résolution de
-; la partition comme avant, et ses camarades le suivent $SEQUENCED_STEP_MS après
-; l'autre. Les tirages, eux, sont faits ici, à l'enfilage.
-Func StudentAttacks_HandleMalaiseVagal($iAttacker, $iAttackIndex)
-    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    StudentAttacks_HitTeacher($iAttacker, $iDamages)
-
-    Local $aCandidates[0]
-    StudentAttacks_AppendAllOthers($aCandidates, $iAttacker)
-    Local $aTargets[0]
-    AttackTargetRoll_Pick($aCandidates, $STUDENT_ATTACK_TARGET_ROLL_PCT, $aTargets)
-
-    Skills_BeginSequencedBatch()
-    Skills_EnqueueSequencedState($STUDENT_ETAT_ID_KO, $iAttacker, Skills_GetSequencedBatchCadence(0))
-    For $j = 0 To UBound($aTargets) - 1
-        Skills_EnqueueSequencedState(Random(1, 2, 1), $aTargets[$j], Skills_GetSequencedBatchCadence($j + 1))
-    Next
-EndFunc
-
-; Rupture : cherche un élève "amoureux" (état 13) et lui applique Coeur brisé (état 14).
-Func StudentAttacks_HandleRupture($iAttacker, $iAttackIndex)
-    Local $iLoved = StudentAttacks_FindStudentWithEtat($STUDENT_ATTACK_ETAT_IN_LOVE)
-    If $iLoved < 0 Then Return
-    StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
-    State_AddActiveState($iLoved, 14, $iAttacker)
-EndFunc
-
-; Sale Chouchou : applique état 6 (KO) au chouchou (état 19) + dégâts.
-Func StudentAttacks_HandleSaleChouchou($iAttacker, $iAttackIndex)
-    Local $iChouchou = StudentAttacks_FindStudentWithEtat($STUDENT_ETAT_ID_FAVORITE)
-    If $iChouchou < 0 Then Return
-    Local $iDamages = StudentAttacks_ResolveDamages($iAttackIndex)
-    StudentAttacks_HitTeacher($iAttacker, $iDamages)
-    Local $iEtat = Int($g_aStudentAttacks[$iAttackIndex][$STUDENT_ATTACK_DEF_ETAT])
-    If $iEtat >= 0 Then State_AddActiveState($iChouchou, $iEtat, $iAttacker)
-EndFunc
-
-; Tornade : tous les élèves changent de place. Shuffle des positions de table.
-Func StudentAttacks_HandleTornado($iAttacker, $iAttackIndex)
-    Local $aActive[0]
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then ContinueLoop
-        ReDim $aActive[UBound($aActive) + 1]
-        $aActive[UBound($aActive) - 1] = $i
-    Next
-    If UBound($aActive) < 2 Then Return
-
-    StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
-    For $iLoop = UBound($aActive) - 1 To 1 Step -1
-        Local $iSwap = Random(0, $iLoop, 1)
-        If $iSwap = $iLoop Then ContinueLoop
-        Scene_SwapStudentsTables($aActive[$iLoop], $aActive[$iSwap])
-    Next
-EndFunc
-
-; Clonage : applique l'état Clone (id 11) à l'attaquant.
-Func StudentAttacks_HandleClone($iAttacker, $iAttackIndex)
-    StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
-    State_AddActiveState($iAttacker, 11, $iAttacker)
-EndFunc
-
-; Supersonique : applique l'état Accélération (id 4) à l'attaquant.
-Func StudentAttacks_HandleSupersonic($iAttacker, $iAttackIndex)
-    StudentAttacks_HitTeacher($iAttacker, StudentAttacks_ResolveDamages($iAttackIndex))
-    State_AddActiveState($iAttacker, 4, $iAttacker)
 EndFunc
 
 Func StudentAttacks_ShowPopup($iAttacker, $sName, $iBgColor = $STUDENT_ATTACK_POPUP_BG, $iMs = $STUDENT_ATTACK_POPUP_DURATION_MS)
@@ -581,8 +753,13 @@ EndFunc
 ; élèves (#448).
 Func StudentAttacks_IsTurnPending()
     If $g_iPendingStudentTurns > 0 Then Return True
-    If UBound($g_aForcedStudentAttacks) > 0 Then Return True
+    If StudentAttacks_HasQueuedActions() Then Return True
     Return StudentAttacks_HasPendingAnimations()
+EndFunc
+
+; Une attaque imposee ou une action en plus attend-elle son tour ?
+Func StudentAttacks_HasQueuedActions()
+    Return (UBound($g_aForcedStudentAttacks) > 0 Or UBound($g_aStudentExtraActions) > 0)
 EndFunc
 
 ; Impose une attaque a un eleve : elle partira avant l'action normale du tour.
@@ -593,8 +770,15 @@ Func StudentAttacks_QueueForcedAttack($iAttacker, $iAttackId)
     $g_aForcedStudentAttacks[$iRow][1] = Int($iAttackId)
 EndFunc
 
+; Une action en plus pour cet eleve, dans ce tour (Supersonique).
+Func StudentAttacks_QueueExtraAction($iStudent)
+    ReDim $g_aStudentExtraActions[UBound($g_aStudentExtraActions) + 1]
+    $g_aStudentExtraActions[UBound($g_aStudentExtraActions) - 1] = Int($iStudent)
+EndFunc
+
 Func StudentAttacks_ClearForcedAttacks()
     ReDim $g_aForcedStudentAttacks[0][2]
+    ReDim $g_aStudentExtraActions[0]
 EndFunc
 
 ; Arrivee en classe (issue #1199) : la file des tours d'eleves et des attaques
@@ -607,10 +791,11 @@ Func StudentAttacks_ClearPendingTurns()
     StudentAttacks_ResetPopup()
 EndFunc
 
-; Sort de la file la prochaine attaque imposee encore jouable : celles d'un eleve
-; qui n'est plus la, ou d'une attaque inconnue, sont perdues. Vrai si une attaque
-; est a jouer ($iAttackIndex : index de $g_aStudentAttacks).
-Func StudentAttacks_PopForcedAttack(ByRef $iAttacker, ByRef $iAttackIndex)
+; Sort de la file la prochaine attaque imposee encore jouable, et l'engage :
+; possible pour l'eleve (StudentAttacks_IsAttackFeasible -- un clone ou un enrage
+; qui n'est plus actif ne la joue pas), recharge posee, cible tiree. Celles qui
+; ne le sont pas sont perdues. Vrai si une attaque est a lancer.
+Func StudentAttacks_PopForcedAttack(ByRef $iAttacker, ByRef $iAttackIndex, ByRef $iVictim)
     While UBound($g_aForcedStudentAttacks) > 0
         $iAttacker = Int($g_aForcedStudentAttacks[0][0])
         $iAttackIndex = StudentAttacks_GetIndexById(Int($g_aForcedStudentAttacks[0][1]))
@@ -623,12 +808,33 @@ Func StudentAttacks_PopForcedAttack(ByRef $iAttacker, ByRef $iAttackIndex)
         ReDim $g_aForcedStudentAttacks[$iLast][2]
 
         If $iAttackIndex < 0 Or Not Scene_IsSchool() Then ContinueLoop
-        If Not State_IsStudentActive($iAttacker) Then ContinueLoop
+        If Not StudentAttacks_IsAttackFeasible($iAttacker, $iAttackIndex) Then ContinueLoop
+        If Not StudentAttacks_CommitChoice($iAttacker, $iAttackIndex, $iVictim) Then ContinueLoop
         Return True
     WEnd
     Return False
 EndFunc
 
+; Sort de la file la prochaine action en plus et la tire (StudentTurn_PickActionFor).
+; Vrai si une attaque est a lancer.
+Func StudentAttacks_PopExtraAction(ByRef $iAttacker, ByRef $iAttackIndex, ByRef $iVictim)
+    While UBound($g_aStudentExtraActions) > 0
+        $iAttacker = Int($g_aStudentExtraActions[0])
+        StudentTurn_RemoveAt($g_aStudentExtraActions, 0)
+        If Not Scene_IsSchool() Or Not State_IsStudentActive($iAttacker) Then ContinueLoop
+        If StudentTurn_PickActionFor($iAttacker, $iAttackIndex, $iVictim) Then Return True
+    WEnd
+    Return False
+EndFunc
+
+; Prochaine attaque a lancer hors du tirage normal : une attaque imposee d'abord
+; (rage, clone), puis une action en plus (Supersonique) -- l'ordre de l'original,
+; ou les clones rejouent a la fin de chaque action et les actions en plus suivent
+; l'action du tour.
+Func StudentAttacks_PopQueuedAction(ByRef $iAttacker, ByRef $iAttackIndex, ByRef $iVictim)
+    If StudentAttacks_PopForcedAttack($iAttacker, $iAttackIndex, $iVictim) Then Return True
+    Return StudentAttacks_PopExtraAction($iAttacker, $iAttackIndex, $iVictim)
+EndFunc
 ; Une attaque ne peut se déclencher que lorsque l'action du prof est ENTIEREMENT
 ; jouée : sa mise en scène finie (James revenu à sa place) et les animations de
 ; perte de HP/ennui des élèves attaqués retombées. Ce verrou retient aussi le
@@ -670,7 +876,7 @@ Func StudentAttacks_HasPendingAnimations()
 EndFunc
 
 Func StudentAttacks_DispatchPendingTurn()
-    If $g_iPendingStudentTurns <= 0 And UBound($g_aForcedStudentAttacks) = 0 Then Return
+    If $g_iPendingStudentTurns <= 0 And Not StudentAttacks_HasQueuedActions() Then Return
     If StudentAttacks_HasPendingAnimations() Then Return
     ; Animations coupees (US #1075) : sans mise en scene, l'attaque suivante
     ; partirait des la frame d'apres et ecraserait la bulle du nom de celle-ci.
@@ -682,12 +888,14 @@ Func StudentAttacks_DispatchPendingTurn()
         Return
     EndIf
 
-    ; Une attaque imposee par un etat passe avant l'action du tour (issue #1196),
-    ; et seule : l'action du tour attendra la fin de sa mise en scene.
+    ; Une attaque imposee (etat, clone) ou une action en plus passe avant l'action
+    ; du tour suivant (issues #1196, #1214), et seule : la suite attendra la fin de
+    ; sa mise en scene.
     Local $iAttacker = -1
     Local $iAttackIndex = -1
-    If StudentAttacks_PopForcedAttack($iAttacker, $iAttackIndex) Then
-        StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+    Local $iVictim = $SATK_NO_VICTIM
+    If StudentAttacks_PopQueuedAction($iAttacker, $iAttackIndex, $iVictim) Then
+        StudentAttacks_Launch($iAttacker, $iAttackIndex, $iVictim)
         Return
     EndIf
 
@@ -705,19 +913,21 @@ EndFunc
 Func StudentAttacks_FlushPendingTurnsForShutdown()
     Local $iAttacker = -1
     Local $iAttackIndex = -1
-    While $g_iPendingStudentTurns > 0 Or UBound($g_aForcedStudentAttacks) > 0
+    Local $iVictim = $SATK_NO_VICTIM
+    While $g_iPendingStudentTurns > 0 Or StudentAttacks_HasQueuedActions()
         If $g_tScene[$SCENE_PROF_HP] <= 0 Then
             $g_iPendingStudentTurns = 0
             StudentAttacks_ClearForcedAttacks()
             ExitLoop
         EndIf
-        ; Meme ordre qu'en jeu : les attaques imposees par un etat d'abord.
-        If StudentAttacks_PopForcedAttack($iAttacker, $iAttackIndex) Then
-            StudentAttacks_ApplyAttack($iAttacker, $iAttackIndex)
+        ; Meme ordre qu'en jeu : les attaques imposees et les actions en plus
+        ; d'abord.
+        If StudentAttacks_PopQueuedAction($iAttacker, $iAttackIndex, $iVictim) Then
+            StudentAttacks_Launch($iAttacker, $iAttackIndex, $iVictim)
         ElseIf $g_iPendingStudentTurns > 0 Then
             $g_iPendingStudentTurns -= 1
             StudentAttacks_ProcessTurn()
-        Else
+        ElseIf Not StudentAttacks_HasQueuedActions() Then
             ExitLoop
         EndIf
         ; La mise en scene de l'attaque (US #1006) est fast-forwardee comme la

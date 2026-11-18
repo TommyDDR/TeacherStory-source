@@ -296,7 +296,7 @@ Func Save_LoadClassroomState()
         Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, initiative, late_turns, excluded, toilet_turns, skin_tint, hostile, last_attack FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, initiative, late_turns, excluded, toilet_turns, skin_tint, hostile, last_attack, attack_cooldown FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         ReDim $g_aStudents[0][$STUDENT_MAX]
         Return False
     EndIf
@@ -349,6 +349,8 @@ Func Save_LoadClassroomState()
         ; Tour des eleves (issue #1195) : hostilite et derniere action jouee.
         $g_aStudents[$iCount][$STUDENT_HOSTILE] = (Int(Number($aRow[30])) <> 0)
         $g_aStudents[$iCount][$STUDENT_LAST_ATTACK] = Int(Number($aRow[31]))
+        ; Recharge des attaques (issue #1214) : le compteur du cours en cours.
+        $g_aStudents[$iCount][$STUDENT_ATTACK_COOLDOWN] = Int(Number($aRow[32]))
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
@@ -902,7 +904,7 @@ Func Save_SaveClassroomState()
         If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then
             $iBoredomToSave = 0
         EndIf
-        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, initiative, late_turns, excluded, toilet_turns, skin_tint, hostile, last_attack) VALUES (" & _
+        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, initiative, late_turns, excluded, toilet_turns, skin_tint, hostile, last_attack, attack_cooldown) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_LAST_NAME]) & ", " & Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]) & ", " & _
                 Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & $iBoredomToSave & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
@@ -913,7 +915,7 @@ Func Save_SaveClassroomState()
                 Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ", " & Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_INITIATIVE]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_LATE_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_EXCLUDED]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_SKIN_TINT]) & ", " & _
-                ($g_aStudents[$i][$STUDENT_HOSTILE] ? 1 : 0) & ", " & Int($g_aStudents[$i][$STUDENT_LAST_ATTACK]) & ")")
+                ($g_aStudents[$i][$STUDENT_HOSTILE] ? 1 : 0) & ", " & Int($g_aStudents[$i][$STUDENT_LAST_ATTACK]) & ", " & Int($g_aStudents[$i][$STUDENT_ATTACK_COOLDOWN]) & ")")
     Next
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
