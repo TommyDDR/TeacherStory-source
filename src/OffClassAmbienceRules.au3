@@ -18,9 +18,10 @@ Global Const $AMB_PLASMA_STAFF_BOTTOM = 0x3E4695
 
 ; plasma.bitmapData.perlinNoise(24, 12, 3, ..., fractal, gris, offsets) toutes
 ; les 2 images, a 1/3 de la resolution du buffer, pose en OVERLAY a 0.5. Sur un
-; fond sombre (b < 0.5), cela donne b x (0.5 + n) : le bruit n assombrit sous
-; 0.5 et eclaircit au-dessus. Trois octaves fractales (poids 1, 1/2, 1/4), les
-; deux premieres glissent (offsets en pixels du plasma par image) :
+; fond sombre (b < 0.5), cela donne b x (0.5 + n) : chaque canal est multiplie,
+; la teinte est conservee. Bruit fractal de Flash (feTurbulence) :
+; n = 0.5 + 0.5 x somme(p_i / 2^i), p_i bruit de gradient d'octave i. Trois
+; octaves, les deux premieres glissent (offsets en pixels du plasma par image) :
 Global Const $AMB_PLASMA_REFRESH_MS = 67
 Global Const $AMB_PLASMA_PX_WORLD = 3           ; un pixel du plasma = 3 pixels du buffer
 Global Const $AMB_PLASMA_BASE_X = 24            ; longueur d'onde de la 1re octave
@@ -29,9 +30,6 @@ Global Const $AMB_PLASMA_SPEED = 0.9            ; le « s » du site d'appel
 Global Const $AMB_PLASMA_OCTAVES = 3
 Global Const $AMB_PLASMA_OCT_DX[3] = [0.1, -0.2, 0]
 Global Const $AMB_PLASMA_OCT_DY[3] = [0.05, -0.15, 0]
-; Eclaircissement : un blanc en melange normal a l'alpha a donne b + a(1 - b) ;
-; pour b x (1 + d), a = d x b / (1 - b), soit ~0.3 x d sur ces fonds (~0.23).
-Global Const $AMB_PLASMA_LIGHT_GAIN = 0.3
 
 ; Evenements de fond (Manager.hx l. 8854) : toutes les 32 x 10 images, un objet
 ; perdu flotte (salle des profs, et maison en arret maladie).
@@ -78,13 +76,16 @@ Func AmbienceRules_PlasmaColors($iScene, ByRef $iTop, ByRef $iBottom)
     EndSwitch
 EndFunc
 
-; Poids d'une octave du bruit fractal (1, 1/2, 1/4, normalises).
+; Poids d'une octave du bruit fractal de Flash : 1, 1/2, 1/4 (non normalises,
+; la somme est ramenee dans [0, 1] par le 0.5 de n).
 Func AmbienceRules_OctaveWeight($iOctave)
-    Local $fSum = 0
-    For $i = 0 To $AMB_PLASMA_OCTAVES - 1
-        $fSum += 1 / (2 ^ $i)
-    Next
-    Return (1 / (2 ^ $iOctave)) / $fSum
+    Return 1 / (2 ^ $iOctave)
+EndFunc
+
+; Ecart au gris d'une octave : d = w(n - 0.5), n etant la valeur de la tuile de
+; l'octave dans [0, 1] (n = 0.5 + 0.5 p). Le plasma vaut b x produit(1 + d_i).
+Func AmbienceRules_OctaveDelta($fN, $fWeight)
+    Return $fWeight * ($fN - 0.5)
 EndFunc
 
 ; Decalage du motif d'une octave apres $fMs, en pixels du plasma : le motif
@@ -95,16 +96,47 @@ Func AmbienceRules_OctaveShift($iOctave, $fMs, $bY)
     Return -$AMB_PLASMA_SPEED * $AMB_PLASMA_OCT_DX[$iOctave] * $fFrames
 EndFunc
 
-; Alpha (0..1) du voile sombre / clair d'une octave pour une valeur de bruit $fN
-; dans [0, 1] : b x (1 + w(n - 0.5)).
-Func AmbienceRules_DarkAlpha($fN, $fWeight)
-    If $fN >= 0.5 Then Return 0
-    Return $fWeight * (0.5 - $fN)
+; GDI+ n'a pas de melange multiplicatif. Un voile blanc pour eclaircir ajoute la
+; meme quantite aux trois canaux et delave la teinte (issue #1262). Le plasma
+; n'utilise donc que des voiles noirs, sur un degrade eclairci d'avance :
+; degrade b x K, K = produit(1 + dmax_i), puis par octave un noir d'alpha
+; a = 1 - (1 + d) / (1 + dmax). Resultat : b x produit(1 + d_i), teinte intacte.
+Func AmbienceRules_VeilAlpha($fDelta, $fDeltaMax)
+    Local $fA = 1 - (1 + $fDelta) / (1 + $fDeltaMax)
+    If $fA < 0 Then Return 0
+    If $fA > 1 Then Return 1
+    Return $fA
 EndFunc
 
-Func AmbienceRules_LightAlpha($fN, $fWeight)
-    If $fN <= 0.5 Then Return 0
-    Return $fWeight * ($fN - 0.5) * $AMB_PLASMA_LIGHT_GAIN
+; Bruit de gradient (Perlin) periodique en ($fX, $fY), coordonnees en mailles du
+; reseau de $iL x $iL : gradients unitaires ($aGx, $aGy indexes [x][y]), raccord
+; quintique 6t^5 - 15t^4 + 10t^3. Nul aux noeuds, dans ~[-0.7, 0.7].
+Func AmbienceRules_GradientNoise(ByRef $aGx, ByRef $aGy, $iL, $fX, $fY)
+    Local $iX0 = Floor($fX), $iY0 = Floor($fY)
+    Local $fTx = $fX - $iX0, $fTy = $fY - $iY0
+    Local $iXa = Mod(Mod($iX0, $iL) + $iL, $iL), $iYa = Mod(Mod($iY0, $iL) + $iL, $iL)
+    Local $iXb = Mod($iXa + 1, $iL), $iYb = Mod($iYa + 1, $iL)
+    Local $f00 = $aGx[$iXa][$iYa] * $fTx + $aGy[$iXa][$iYa] * $fTy
+    Local $f10 = $aGx[$iXb][$iYa] * ($fTx - 1) + $aGy[$iXb][$iYa] * $fTy
+    Local $f01 = $aGx[$iXa][$iYb] * $fTx + $aGy[$iXa][$iYb] * ($fTy - 1)
+    Local $f11 = $aGx[$iXb][$iYb] * ($fTx - 1) + $aGy[$iXb][$iYb] * ($fTy - 1)
+    Local $fU = $fTx * $fTx * $fTx * ($fTx * ($fTx * 6 - 15) + 10)
+    Local $fV = $fTy * $fTy * $fTy * ($fTy * ($fTy * 6 - 15) + 10)
+    Local $fTop = $f00 + ($f10 - $f00) * $fU
+    Local $fBot = $f01 + ($f11 - $f01) * $fU
+    Return $fTop + ($fBot - $fTop) * $fV
+EndFunc
+
+; Couleur RGB multipliee par $fK, canal par canal, bornee a 255.
+Func AmbienceRules_ScaleColor($iRgb, $fK)
+    Local $iOut = 0
+    For $iShift = 0 To 16 Step 8
+        Local $iC = Round(BitAND(BitShift($iRgb, $iShift), 0xFF) * $fK)
+        If $iC > 255 Then $iC = 255
+        If $iC < 0 Then $iC = 0
+        $iOut = BitOR($iOut, BitShift($iC, -$iShift))
+    Next
+    Return $iOut
 EndFunc
 
 ; Vague de l'arret maladie (issue #1179) : les colonnes sont reparties en

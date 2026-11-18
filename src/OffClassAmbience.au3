@@ -25,8 +25,9 @@
 ; l'original = unites monde, ancrees a l'ecran comme le calque de fond du SWF.
 ;
 ; Approximations assumees : GDI+ n'a ni overlay ni bruit de Perlin. Le plasma
-; est rendu a 1/3 de resolution par des tuiles de bruit de valeur periodiques
-; (une par octave), en voiles sombres et clairs qui reproduisent b x (0.5 + n) ;
+; est rendu a 1/3 de resolution par des tuiles de bruit de gradient periodiques
+; (une par octave, cuites une fois), en voiles noirs sur un degrade eclairci
+; d'avance, qui reproduisent b x (0.5 + n) sans delaver la teinte (#1262) ;
 ; la vague deplace des bandes de colonnes d'une fraction de pixel (interpolee)
 ; vers le haut ou le bas au lieu de se servir de l'image comme carte de
 ; deplacement.
@@ -48,6 +49,8 @@ Global $g_iAmbFrame = 0
 Global $g_ahAmbVeilTiles[$AMB_PLASMA_OCTAVES]
 Global $g_ahAmbVeilBrushes[$AMB_PLASMA_OCTAVES]
 Global $g_bAmbTilesReady = False
+; Eclaircissement d'avance du degrade : produit(1 + dmax_i) des tuiles cuites.
+Global $g_fAmbGradientBoost = 1
 Global $g_hAmbLow = 0
 Global $g_hAmbLowGfx = 0
 Global $g_iAmbLowW = 0
@@ -237,11 +240,13 @@ Func OffClassAmbience_EnsurePlasmaSurfaces()
     Return True
 EndFunc
 
-; Une image du plasma, en basse resolution : degrade, puis par octave un voile
-; (sombre ou clair selon le bruit) qui glisse.
+; Une image du plasma, en basse resolution : degrade eclairci d'avance, puis par
+; octave un voile noir qui glisse (AmbienceRules_VeilAlpha).
 Func OffClassAmbience_RenderPlasma($iScene)
     Local $iTop = 0, $iBottom = 0
     AmbienceRules_PlasmaColors($iScene, $iTop, $iBottom)
+    $iTop = AmbienceRules_ScaleColor($iTop, $g_fAmbGradientBoost)
+    $iBottom = AmbienceRules_ScaleColor($iBottom, $g_fAmbGradientBoost)
     Local $hGrad = _GDIPlus_LineBrushCreate(0, 0, 0, $g_iAmbLowH, BitOR(0xFF000000, $iTop), BitOR(0xFF000000, $iBottom), 1)
     _GDIPlus_GraphicsFillRect($g_hAmbLowGfx, 0, 0, $g_iAmbLowW, $g_iAmbLowH, $hGrad)
     _GDIPlus_BrushDispose($hGrad)
@@ -278,64 +283,63 @@ Func OffClassAmbience_FillTexture($hBrush, $fSx, $fSy, $fDx, $fDy)
     _GDIPlus_GraphicsFillRect($g_hAmbLowGfx, 0, 0, $g_iAmbLowW, $g_iAmbLowH, $hBrush)
 EndFunc
 
-; Tuiles de bruit de valeur periodiques, une par octave (graines distinctes),
-; cuites une fois en voiles (noir sous 0.5, blanc au-dessus).
+; Tuiles de bruit de gradient periodiques, une par octave (graines distinctes),
+; cuites une fois en voiles noirs. L'ecart maximal d'une tuile fixe
+; l'eclaircissement d'avance du degrade.
 Func OffClassAmbience_EnsureTiles()
     If $g_bAmbTilesReady Then Return True
+    Local $fBoost = 1
     For $i = 0 To $AMB_PLASMA_OCTAVES - 1
         Local $aNoise = OffClassAmbience_NoiseTile(1177 + $i * 31)
         Local $fW = AmbienceRules_OctaveWeight($i)
-        $g_ahAmbVeilTiles[$i] = OffClassAmbience_VeilTile($aNoise, $fW)
+        Local $fMax = 0
+        For $j = 0 To UBound($aNoise) - 1
+            Local $fD = AmbienceRules_OctaveDelta($aNoise[$j], $fW)
+            If $fD > $fMax Then $fMax = $fD
+        Next
+        $fBoost *= 1 + $fMax
+        $g_ahAmbVeilTiles[$i] = OffClassAmbience_VeilTile($aNoise, $fW, $fMax)
         If $g_ahAmbVeilTiles[$i] = 0 Then Return False
         $g_ahAmbVeilBrushes[$i] = _GDIPlus_TextureCreate($g_ahAmbVeilTiles[$i])
     Next
+    $g_fAmbGradientBoost = $fBoost
     $g_bAmbTilesReady = True
     Render_RegisterDisposer("OffClassAmbience_Dispose")
     Return True
 EndFunc
 
-; Bruit de valeur lisse et periodique sur $AMB_TILE x $AMB_TILE, dans [0, 1].
+; Bruit de gradient periodique sur $AMB_TILE x $AMB_TILE, ramene dans [0, 1]
+; comme une octave de Flash (n = 0.5 + 0.5 p).
 Func OffClassAmbience_NoiseTile($iSeed)
     SRandom($iSeed)
     Local $iL = $AMB_TILE_LATTICE
-    Local $aLattice[$iL][$iL]
+    Local $aGx[$iL][$iL], $aGy[$iL][$iL]
     For $y = 0 To $iL - 1
         For $x = 0 To $iL - 1
-            $aLattice[$x][$y] = Random()
+            Local $fAng = Random() * 2 * 3.14159265
+            $aGx[$x][$y] = Cos($fAng)
+            $aGy[$x][$y] = Sin($fAng)
         Next
     Next
     SRandom(@MSEC + @SEC * 1000)
     Local $aNoise[$AMB_TILE * $AMB_TILE]
     Local $fCell = $AMB_TILE / $iL
     For $y = 0 To $AMB_TILE - 1
-        Local $fGy = $y / $fCell
-        Local $iY0 = Int($fGy)
-        Local $fTy = $fGy - $iY0
-        $fTy = $fTy * $fTy * (3 - 2 * $fTy)
-        Local $iY1 = Mod($iY0 + 1, $iL)
         For $x = 0 To $AMB_TILE - 1
-            Local $fGx = $x / $fCell
-            Local $iX0 = Int($fGx)
-            Local $fTx = $fGx - $iX0
-            $fTx = $fTx * $fTx * (3 - 2 * $fTx)
-            Local $iX1 = Mod($iX0 + 1, $iL)
-            Local $fTopV = $aLattice[$iX0][$iY0] + ($aLattice[$iX1][$iY0] - $aLattice[$iX0][$iY0]) * $fTx
-            Local $fBotV = $aLattice[$iX0][$iY1] + ($aLattice[$iX1][$iY1] - $aLattice[$iX0][$iY1]) * $fTx
-            $aNoise[$y * $AMB_TILE + $x] = $fTopV + ($fBotV - $fTopV) * $fTy
+            $aNoise[$y * $AMB_TILE + $x] = 0.5 + 0.5 * AmbienceRules_GradientNoise($aGx, $aGy, $iL, $x / $fCell, $y / $fCell)
         Next
     Next
     Return $aNoise
 EndFunc
 
-Func OffClassAmbience_VeilTile($aNoise, $fWeight)
+Func OffClassAmbience_VeilTile($aNoise, $fWeight, $fDeltaMax)
     Local $hBmp = _GDIPlus_BitmapCreateFromScan0($AMB_TILE, $AMB_TILE)
     If $hBmp = 0 Then Return 0
     Local $tLock = _GDIPlus_BitmapLockBits($hBmp, 0, 0, $AMB_TILE, $AMB_TILE, $GDIP_ILMWRITE, $GDIP_PXF32ARGB)
     Local $tPx = DllStructCreate("int[" & $AMB_TILE * $AMB_TILE & "]", DllStructGetData($tLock, "Scan0"))
     For $i = 0 To $AMB_TILE * $AMB_TILE - 1
-        Local $bLight = ($aNoise[$i] > 0.5)
-        Local $fA = ($bLight ? AmbienceRules_LightAlpha($aNoise[$i], $fWeight) : AmbienceRules_DarkAlpha($aNoise[$i], $fWeight))
-        DllStructSetData($tPx, 1, BitOR(BitShift(Int($fA * 255), -24), ($bLight ? 0xFFFFFF : 0x000000)), $i + 1)
+        Local $fA = AmbienceRules_VeilAlpha(AmbienceRules_OctaveDelta($aNoise[$i], $fWeight), $fDeltaMax)
+        DllStructSetData($tPx, 1, BitShift(Int($fA * 255 + 0.5), -24), $i + 1)
     Next
     _GDIPlus_BitmapUnlockBits($hBmp, $tLock)
     Return $hBmp
