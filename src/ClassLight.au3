@@ -40,6 +40,11 @@ Global $g_bClassLightNeon = True
 
 Global $g_hClassLightTile = 0
 Global $g_hClassLightNeons = 0
+; Neons en overlay exact sur le decor de la couche statique
+; (LightLayers_BakeOverlayOnStatic), refaits avec elle. $g_hClassLightNeons,
+; teinte de la couleur moyenne du sol, n'en est que le repli.
+Global $g_hClassLightNeonsLit = 0
+Global $g_sClassLightNeonsLitKey = ""
 Global $g_sClassLightNeonsKey = ""
 Global $g_fClassLightNeonsX = 0
 Global $g_fClassLightNeonsY = 0
@@ -207,7 +212,17 @@ EndFunc
 Func ClassLight_DrawNeons($hGraphics)
     If $hGraphics = 0 Or Not $g_bClassLightNeon Then Return
     ClassLight_EnsureNeons()
-    LightLayers_Draw($hGraphics, $g_hClassLightNeons, $g_fClassLightNeonsX, $g_fClassLightNeonsY)
+    If $g_hClassLightNeons = 0 Then Return
+    Local $sKey = $g_sClassLightNeonsKey & "|" & LightLayers_StaticKey()
+    If $sKey <> $g_sClassLightNeonsLitKey Then
+        $g_sClassLightNeonsLitKey = $sKey
+        If $g_hClassLightNeonsLit <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightNeonsLit)
+        $g_hClassLightNeonsLit = LightLayers_BakeOverlayOnStatic($g_hClassLightNeons, 0, 0, _
+                _GDIPlus_ImageGetWidth($g_hClassLightNeons), _GDIPlus_ImageGetHeight($g_hClassLightNeons), _
+                $g_fClassLightNeonsX, $g_fClassLightNeonsY)
+    EndIf
+    LightLayers_Draw($hGraphics, ($g_hClassLightNeonsLit <> 0 ? $g_hClassLightNeonsLit : $g_hClassLightNeons), _
+            $g_fClassLightNeonsX, $g_fClassLightNeonsY)
 EndFunc
 
 ;--- Obscurite --------------------------------------------------------------------
@@ -307,6 +322,9 @@ EndFunc
 Func ClassLight_Dispose()
     If $g_hClassLightTile <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightTile)
     If $g_hClassLightNeons <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightNeons)
+    If $g_hClassLightNeonsLit <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightNeonsLit)
+    $g_hClassLightNeonsLit = 0
+    $g_sClassLightNeonsLitKey = ""
     If $g_hClassLightDarkness <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightDarkness)
     If $g_hClassLightSurround <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightSurround)
     $g_hClassLightTile = 0

@@ -201,6 +201,144 @@ Func LightLayers_CreateTintAttributes($iRgb, $fAlpha)
     Return $hAttributes
 EndFunc
 
+;--- Overlay exact sur le decor ------------------------------------------------
+; Un calque blanc en overlay d'alpha a donne, pixel par pixel, lerp(b,
+; overlay(b, 1), a) avec overlay(b, 1) = min(2b, 1) : le decor eclairci, sa
+; texture gardee (les veines du parquet ressortent au lieu de s'effacer sous un
+; aplat). Sous un calque qui ne touche que le decor (neons, lumiere des
+; fenetres de la salle active, poses sous les acteurs), le resultat se cuit
+; donc exactement : le decor de la couche statique, double par une matrice de
+; couleur (GDI+ borne a 1), puis l'alpha du calque reporte pixel par pixel
+; (shellcode Render_ApplyMaskAlphaInPlace). Pose en melange normal, ce bitmap
+; redonne l'overlay de l'original au pixel pres.
+
+Global $g_hLightLitWork = 0
+Global $g_hLightLitWorkGfx = 0
+Global $g_hLightLitMask = 0
+Global $g_hLightLitMaskGfx = 0
+Global $g_iLightLitW = 0
+Global $g_iLightLitH = 0
+
+; Attributs « x 2 » des couleurs (overlay d'un blanc), alpha inchange.
+Func LightLayers_CreateDoubleAttributes()
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then Return 0
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", 2, 1)
+    DllStructSetData($tMatrix, "m", 2, 7)
+    DllStructSetData($tMatrix, "m", 2, 13)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    Return $hAttributes
+EndFunc
+
+; Vrai si la couche statique de l'ecole est prete a servir de decor.
+Func LightLayers_HasSchoolStatic()
+    If Not Scene_IsSchool() Then Return False
+    If $g_tEngine[$ENGINE_STATIC_BITMAP] = 0 Then Return False
+    If $g_tEngine[$ENGINE_STATIC_SCENE_TYPE] <> Int($g_tScene[$SCENE_ACTIVE_TYPE]) Then Return False
+    Return ($g_tEngine[$ENGINE_STATIC_ACTIVE_CLASSROOM] = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]))
+EndFunc
+
+; Cle de la couche statique du moment : un calque cuit dessus est perime quand
+; elle change.
+Func LightLayers_StaticKey()
+    Return $g_iStaticSceneBuildId & "|" & $g_tEngine[$ENGINE_STATIC_CAMERA_X] & "|" & $g_tEngine[$ENGINE_STATIC_CAMERA_Y]
+EndFunc
+
+Func LightLayers_EnsureLitBuffers($iW, $iH)
+    If $g_hLightLitWork <> 0 And $g_iLightLitW >= $iW And $g_iLightLitH >= $iH Then Return True
+    LightLayers_DisposeLitBuffers()
+    $g_iLightLitW = $iW
+    $g_iLightLitH = $iH
+    ; ARGB : verrouilles par le shellcode (regle du format de pixel).
+    $g_hLightLitWork = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32ARGB)
+    $g_hLightLitMask = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32ARGB)
+    If $g_hLightLitWork = 0 Or $g_hLightLitMask = 0 Then
+        LightLayers_DisposeLitBuffers()
+        Return False
+    EndIf
+    $g_hLightLitWorkGfx = _GDIPlus_ImageGetGraphicsContext($g_hLightLitWork)
+    $g_hLightLitMaskGfx = _GDIPlus_ImageGetGraphicsContext($g_hLightLitMask)
+    _GDIPlus_GraphicsSetCompositingMode($g_hLightLitMaskGfx, 1)
+    Render_RegisterDisposer("LightLayers_DisposeLitBuffers")
+    Return True
+EndFunc
+
+Func LightLayers_DisposeLitBuffers()
+    If $g_hLightLitWorkGfx <> 0 Then _GDIPlus_GraphicsDispose($g_hLightLitWorkGfx)
+    If $g_hLightLitMaskGfx <> 0 Then _GDIPlus_GraphicsDispose($g_hLightLitMaskGfx)
+    If $g_hLightLitWork <> 0 Then _GDIPlus_BitmapDispose($g_hLightLitWork)
+    If $g_hLightLitMask <> 0 Then _GDIPlus_BitmapDispose($g_hLightLitMask)
+    $g_hLightLitWorkGfx = 0
+    $g_hLightLitMaskGfx = 0
+    $g_hLightLitWork = 0
+    $g_hLightLitMask = 0
+    $g_iLightLitW = 0
+    $g_iLightLitH = 0
+EndFunc
+
+; Cuit l'overlay blanc du calque $hLight (bitmap a l'echelle de l'ecran, seul
+; son alpha compte ; la region ($iSrcX, $iSrcY, $iW, $iH) de $hLight), pose au
+; point monde ($fWorldX, $fWorldY), sur le decor de la couche statique de
+; l'ecole. Rend un bitmap PARGB de $iW x $iH a blitter en 1:1 a ce point, 0 si
+; le decor n'est pas disponible (l'appelant garde alors son repli).
+Func LightLayers_BakeOverlayOnStatic($hLight, $iSrcX, $iSrcY, $iW, $iH, $fWorldX, $fWorldY)
+    If $hLight = 0 Or $iW < 1 Or $iH < 1 Then Return 0
+    If Not LightLayers_HasSchoolStatic() Then Return 0
+    If Not Render_EnsureAlphaProc() Then Return 0
+    If Not LightLayers_EnsureLitBuffers($iW, $iH) Then Return 0
+
+    ; Decor sous le calque : la couche statique, puis le calque de la salle
+    ; active (ou les deux reunis), a leur decalage de cuisson.
+    Local $iX = Round(($fWorldX - ($g_tEngine[$ENGINE_STATIC_CAMERA_X] - $STATIC_SCENE_PAD_WORLD_X)) * $WORLD_RENDER_SCALE)
+    Local $iY = Round(($fWorldY - ($g_tEngine[$ENGINE_STATIC_CAMERA_Y] - $STATIC_SCENE_PAD_WORLD_Y)) * $WORLD_RENDER_SCALE)
+    Local $hAttributes = LightLayers_CreateDoubleAttributes()
+    _GDIPlus_GraphicsSetCompositingMode($g_hLightLitWorkGfx, 1)
+    _GDIPlus_GraphicsClear($g_hLightLitWorkGfx, 0x00000000)
+    If $g_bSchoolStaticMergedReady And $g_hSchoolStaticMergedBitmap <> 0 Then
+        _GDIPlus_GraphicsDrawImageRectRect($g_hLightLitWorkGfx, $g_hSchoolStaticMergedBitmap, $iX, $iY, $iW, $iH, 0, 0, $iW, $iH, $hAttributes)
+    Else
+        _GDIPlus_GraphicsDrawImageRectRect($g_hLightLitWorkGfx, $g_tEngine[$ENGINE_STATIC_BITMAP], $iX, $iY, $iW, $iH, 0, 0, $iW, $iH, $hAttributes)
+        If $g_hSchoolActiveRoomBitmap <> 0 Then
+            _GDIPlus_GraphicsSetCompositingMode($g_hLightLitWorkGfx, 0)
+            _GDIPlus_GraphicsDrawImageRectRect($g_hLightLitWorkGfx, $g_hSchoolActiveRoomBitmap, $iX, $iY, $iW, $iH, 0, 0, $iW, $iH, $hAttributes)
+        EndIf
+    EndIf
+    _GDIPlus_GraphicsSetCompositingMode($g_hLightLitWorkGfx, 0)
+    If $hAttributes <> 0 Then _GDIPlus_ImageAttributesDispose($hAttributes)
+
+    ; Alpha du calque, puis alpha(decor double) *= alpha(calque).
+    _GDIPlus_GraphicsClear($g_hLightLitMaskGfx, 0x00000000)
+    _GDIPlus_GraphicsDrawImageRectRect($g_hLightLitMaskGfx, $hLight, $iSrcX, $iSrcY, $iW, $iH, 0, 0, $iW, $iH)
+    Local $tWork = _GDIPlus_BitmapLockBits($g_hLightLitWork, 0, 0, $iW, $iH, BitOR($GDIP_ILMREAD, $GDIP_ILMWRITE), $GDIP_PXF32ARGB)
+    If @error Then Return 0
+    Local $tMask = _GDIPlus_BitmapLockBits($g_hLightLitMask, 0, 0, $iW, $iH, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
+    If @error Then
+        _GDIPlus_BitmapUnlockBits($g_hLightLitWork, $tWork)
+        Return 0
+    EndIf
+    ; Les tampons sont parfois plus larges que la region : le shellcode parcourt
+    ; des pixels contigus, la region est donc traitee ligne par ligne.
+    Local $iStride = DllStructGetData($tWork, "Stride")
+    Local $iMaskStride = DllStructGetData($tMask, "Stride")
+    For $iRow = 0 To $iH - 1
+        ; Canal 0 du masque = son alpha (octet 3 d'un pixel BGRA).
+        DllCallAddress("uint", $g_aRoomMaskAlphaProc[0], "ptr", $tWork.Scan0 + $iRow * $iStride, _
+                "ptr", $tMask.Scan0 + $iRow * $iMaskStride, "uint", $iW, "uint", 0)
+    Next
+    _GDIPlus_BitmapUnlockBits($g_hLightLitMask, $tMask)
+    _GDIPlus_BitmapUnlockBits($g_hLightLitWork, $tWork)
+
+    ; Copie PARGB, blittee a chaque frame.
+    Local $hOut = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $hOut = 0 Then Return 0
+    Local $hOutGfx = _GDIPlus_ImageGetGraphicsContext($hOut)
+    _GDIPlus_GraphicsSetCompositingMode($hOutGfx, 1)
+    _GDIPlus_GraphicsDrawImageRectRect($hOutGfx, $g_hLightLitWork, 0, 0, $iW, $iH, 0, 0, $iW, $iH)
+    _GDIPlus_GraphicsDispose($hOutGfx)
+    Return $hOut
+EndFunc
+
 ; Libere l'etage en cours (cuisson abandonnee ou terminee).
 Func LightLayers_Abort()
     If $g_hLightStageGraphics <> 0 Then _GDIPlus_GraphicsDispose($g_hLightStageGraphics)
