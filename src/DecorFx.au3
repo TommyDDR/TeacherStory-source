@@ -242,27 +242,24 @@ EndFunc
 ; texte-keye : ici on ne partage que la fabrication du cartouche et la regle de
 ; placement.
 ;
-; C'est le man.tip de l'original (mt.deepnight.Tip : xOffset 15, yOffset 24,
-; alignCenter), dessine en DP_TIP, au-dessus de toute l'interface : les tips sont
-; poses apres le HUD et le tutoriel (Render_DrawMouseTips, issue #1258).
+; Dessines en DP_TIP comme le man.tip de l'original, au-dessus de toute
+; l'interface : les tips sont poses apres le HUD et le tutoriel
+; (Render_DrawMouseTips, issue #1258). Placement releve sur l'original en jeu :
+; centre sur le curseur, ~15 px dessous (px logiques, sans echelle HUD).
 ; ============================================================================
-Global Const $MOUSE_TIP_X_OFFSET = 15
-Global Const $MOUSE_TIP_Y_OFFSET = 24
+Global Const $MOUSE_TIP_CURSOR_GAP = 15
 
-; Coin haut-gauche d'un cartouche de $iW x $iH au curseur, regle de Tip.update :
-; centre a xOffset a droite du curseur et yOffset dessous ; passe a gauche du
-; curseur s'il deborde a droite, au-dessus s'il deborde en bas ; borne a gauche
-; et en haut. Bornes = toute la zone de jeu, HUD compris (le stage de l'original).
+; Coin haut-gauche d'un cartouche de $iW x $iH au curseur. Comme Tip.update de
+; l'original, il passe au-dessus du curseur s'il deborde en bas, et reste borne
+; a la zone de jeu (HUD compris).
 Func MouseTip_PlaceAtCursor($iW, $iH, ByRef $iX, ByRef $iY)
     Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
     Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
-    Local $iDx = Render_HudScaled($MOUSE_TIP_X_OFFSET)
-    Local $iDy = Render_HudScaled($MOUSE_TIP_Y_OFFSET)
-    $iX = $iMouseX + $iDx - Int($iW / 2)
-    $iY = $iMouseY + $iDy
-    If $iX + $iW >= $g_tEngine[$ENGINE_LOGICAL_WIDTH] Then $iX = $iMouseX - $iDx - $iW
+    $iX = $iMouseX - Int($iW / 2)
+    $iY = $iMouseY + $MOUSE_TIP_CURSOR_GAP
+    If $iX + $iW > $g_tEngine[$ENGINE_LOGICAL_WIDTH] Then $iX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iW
     If $iX < 0 Then $iX = 0
-    If $iY + $iH >= $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then $iY = $iMouseY - $iDy - $iH
+    If $iY + $iH > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then $iY = $iMouseY - $MOUSE_TIP_CURSOR_GAP - $iH
     If $iY < 0 Then $iY = 0
 EndFunc
 
