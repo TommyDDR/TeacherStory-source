@@ -98,6 +98,14 @@ Func DecorAnim_LoopColumn($iAnim)
     Return $g_aDecorAnimLoopMemo[$iAnim][0]
 EndFunc
 
+; Colonne d'une animation jouee une fois, $fElapsedMs apres son depart ; -1 une
+; fois ses images jouees.
+Func DecorAnim_OnceColumn($iAnim, $fElapsedMs)
+    DecorAnim_EnsureLoaded()
+    If $fElapsedMs >= DecorAnimRules_TotalMs($g_aDecorAnimSteps[$iAnim]) Then Return -1
+    Return DecorAnimRules_ColumnAt($g_aDecorAnimSteps[$iAnim], False, $fElapsedMs)
+EndFunc
+
 ; Dessine la colonne $iColumn de l'animation $iAnim, l'origine de son symbole
 ; posee au point monde ($fWorldX, $fWorldY), a l'opacite $fAlpha.
 Func DecorAnim_DrawWorld($hGraphics, $iAnim, $iColumn, $fWorldX, $fWorldY, $fAlpha = 1.0)

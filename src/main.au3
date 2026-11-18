@@ -1509,7 +1509,6 @@ Global Enum _
     $ASSET_HOME_TABLEAU_6, _
     $ASSET_HOME_TABLEAU_7, _
     $ASSET_HOME_TABLEAU_8, _
-    $ASSET_WIND, _
     $ASSET_MAX
 
 
@@ -2188,6 +2187,7 @@ Global $g_iRoomPlanRoom1CacheCameraX = -100000
 Global $g_iRoomPlanRoom1CacheCameraY = -100000
 Global $g_bRoomPlanRoom1CacheDoorOpen = False
 Global $g_bRoomPlanRoom1CacheArmoireOpen = False
+Global $g_bRoomPlanRoom1CacheGlobeHidden = False
 Global $g_hRoomPlanOtherCorridor1CacheBitmap = 0
 Global $g_hRoomPlanOtherCorridor1CacheGraphics = 0
 Global $g_iRoomPlanOtherCorridor1CacheCameraX = -100000
@@ -3299,7 +3299,6 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_DECO_GLOBE] = Render_LoadImage("assets/images/classroom/deco_globe.png")
     $g_aAssets[$ASSET_DECO_PAPER_SHEET] = Render_LoadImage("assets/images/classroom/deco_paper-sheet.png")
     $g_aAssets[$ASSET_DECO_DRAWINGS] = Render_LoadImage("assets/images/classroom/deco_drawings.png")
-    $g_aAssets[$ASSET_WIND] = Render_LoadImage("assets/images/gfx/wind.png")
     $g_aAssets[$ASSET_DECO_DISTRIBUTEUR] = Render_LoadImage("assets/images/classroom/deco_distributeur.png")
     $g_aAssets[$ASSET_LOCKER_YELLOW] = Render_LoadImage("assets/images/classroom/casier-jaune.png")
     If $g_aAssets[$ASSET_LOCKER_YELLOW] <> 0 Then
@@ -6608,7 +6607,7 @@ Func Render_DrawScene()
         Moto_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         JamesScooter_DrawToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Objets de decor en cours d'animation (skully/bonaparte/hamster exclus du
-        ; bake statique, vent du globe) : dessines par-dessus la scene (issue #719).
+        ; bake statique, globe hors classe active) : dessines par-dessus la scene (issue #719).
         DecorFx_DrawAnimatedClassDecor($g_tEngine[$ENGINE_LOGICAL_GFX])
         If $bPerf Then Perf_End($PERF_SECTION_SC_FG_STREET)
         Perf_End($PERF_SECTION_FOREGROUND)
