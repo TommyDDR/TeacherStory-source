@@ -59,6 +59,7 @@ Global Enum _
         $NAV_STAFF_SPOT_EINSTEIN, _
         $NAV_STAFF_SPOT_PEGGY, _
         $NAV_STAFF_SPOT_EDDY, _
+        $NAV_STAFF_SPOT_LIVREUR, _
         $NAV_STAFF_SPOT_COUNT
 
 ; Reperes de la maison.
@@ -72,6 +73,7 @@ Global Enum _
         $NAV_HOME_SPOT_CORRECT_CHAIR_EXIT, _
         $NAV_HOME_SPOT_ENTER_BED, _
         $NAV_HOME_SPOT_INTERRUPTEUR, _
+        $NAV_HOME_SPOT_LIVREUR, _
         $NAV_HOME_SPOT_COUNT
 
 ; Colonnes : case x, case y, point x, point y (relatifs au coin de rendu ; -999
@@ -98,7 +100,8 @@ Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         [1, 4, -999, -999, 0], _  ; RANKING : point d'arret du liege (0, 4)
         [2, 9, -999, -999, 0], _  ; EINSTEIN : a sa droite
         [6, 9, -999, -999, 0], _  ; PEGGY : point d'arret (1, 0), a sa droite (issue #1179)
-        [3, 3, -999, -999, 0] _   ; EDDY : devant sa chaise (3, 4)
+        [3, 3, -999, -999, 0], _  ; EDDY : devant sa chaise (3, 4)
+        [4, 3, -999, -999, 0] _   ; LIVREUR : (EXIT.x, EXIT.y + 2) de la livraison (issue #1211)
         ]
 Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
         [3, 4, -999, -999, 0], _  ; SPAWN : gotoXY(EXIT.x + 2, EXIT.y) de l'entree
@@ -109,7 +112,8 @@ Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
         [5, 3, 99, 64, 1], _     ; CORRECT_CHAIR : assis au bureau
         [5, 3, -999, -999, 0], _  ; CORRECT_CHAIR_EXIT : gotoXY(5, 3) de la correction
         [1, 4, 49, 33, 1], _     ; ENTER_BED : au pied du lit, point d'arret du lit (0, 3)
-        [1, 4, 40, 25, 0] _      ; INTERRUPTEUR : point d'arret, ancre sur l'interrupteur
+        [1, 4, 40, 25, 0], _     ; INTERRUPTEUR : point d'arret, ancre sur l'interrupteur
+        [3, 4, -999, -999, 0] _  ; LIVREUR : (EXIT.x + 2, EXIT.y) de la livraison (issue #1211)
         ]
 
 ; Teacher.onArrive : sur le point d'arret d'un meuble, James se tourne vers lui

@@ -27,6 +27,7 @@
 #include "test_nav_mover.au3"
 #include "test_nav_class.au3"
 #include "test_scene_move_rules.au3"
+#include "test_livreur_rules.au3"
 #include "test_walk_cadence.au3"
 #include "test_walk_fx_rules.au3"
 #include "test_helper_rules.au3"
@@ -110,6 +111,7 @@ Test_NavGrid()
 Test_NavMover()
 Test_NavClass()
 Test_SceneMoveRules()
+Test_LivreurRules()
 Test_WalkCadence()
 Test_WalkFxRules()
 Test_HelperRules()

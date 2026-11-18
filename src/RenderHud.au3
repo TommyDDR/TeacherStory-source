@@ -51,7 +51,7 @@ Func Render_DrawHud()
     Render_DrawStaffRoomEddyHoverPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawHudStatTooltips($g_tEngine[$ENGINE_LOGICAL_GFX], $iHudY)
     Render_DrawSkillRouletteOverlay($iHudY)
-    Render_DrawSkillRouletteActionOverlay($iHudY)
+    Render_DrawSkillRouletteSlotOverlay($iHudY)
     Render_DrawTargetingSkillTitleToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
@@ -555,6 +555,10 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
     Local $bDrawGrayscale = Hud_ShouldDrawItemGrayscale($iItemIndex)
 
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ITEM, $iItemIndex, $iHudY, $iLiftPx)
+    ; Objet tout juste livre (issue #1211) : halo bleu de setHighlight.
+    If HudItemHighlight_IsOn($iItemIndex) Then
+        Render_DrawHudItemHighlightGlowToGraphics($hGraphics, $iX, $iY)
+    EndIf
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
         If $bDrawGrayscale Then
             Local $hGrayBackground = Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_BG)
@@ -564,6 +568,11 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
         Else
             _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
         EndIf
+    EndIf
+    ; Roue en cours (_onBuy, issue #1211) : icone, compteur et « Achat » sont
+    ; recouverts par l'overlay de la roulette, le slot reste encadre mais vide.
+    If SkillRoulette_IsSlotAnimated($HUD_SLOT_ITEM, $iItemIndex) Then
+        Return
     EndIf
     If $bDrawGrayscale Then
         Local $hGrayBitmap = Render_GetHudGrayscaleAsset($iIconAsset)
@@ -606,9 +615,9 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
             _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_BG], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
         EndIf
     EndIf
-    ; Roue de revelation en cours (US #906) : l'icone (et son cooldown) sont
-    ; dessines par l'overlay Render_DrawSkillRouletteActionOverlay, on laisse le
-    ; slot encadre mais vide, comme les slots de skills pendant la roulette.
+    ; Roue en cours (US #906, #1211) : l'icone (et son cooldown) sont dessines
+    ; par l'overlay Render_DrawSkillRouletteSlotOverlay, on laisse le slot
+    ; encadre mais vide, comme les slots de skills pendant la roulette.
     If SkillRoulette_IsActionSlotAnimated($iActionIndex) Then
         Return
     EndIf
@@ -1591,6 +1600,13 @@ Func Render_DrawHudSandGrains($hGfx, $iHudY)
 EndFunc
 
 Func Hud_UpdateHover($iMouseX, $iMouseY)
+    Hud_ResolveHover($iMouseX, $iMouseY)
+    ; Le halo de l'objet livre s'eteint quand la souris quitte son icone (le
+    ; MOUSE_OUT de l'original, issue #1211).
+    HudItemHighlight_TrackHover($g_iHudHoverType, $g_iHudHoverIndex)
+EndFunc
+
+Func Hud_ResolveHover($iMouseX, $iMouseY)
     If Hud_AreInteractionsLocked() Then
         $g_iHudHoverType = $HUD_SLOT_NONE
         $g_iHudHoverIndex = -1
@@ -1743,7 +1759,7 @@ EndFunc
 Func Hud_AreInteractionsLocked()
     Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
             ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsActive() Or _
-            SkillRoulette_IsActionSlotActive() Or _
+            SkillRoulette_IsSlotActive() Or _
             $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Or Skills_IsAwaitingNextTurnHand() Or _
             $g_iScenePendingTurnDelta > 0)
 EndFunc
