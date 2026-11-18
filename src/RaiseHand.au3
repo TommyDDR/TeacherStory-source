@@ -1226,8 +1226,8 @@ Func RaiseHand_ApplyAnswerEffect($iKind, $iValue, $iCost, $iStudent)
         Case $RH_ANS_HIT
             ; Le coup de l'original sans critique ni resistance de base, ni bonus
             ; de James (Twinoide, assistants) : seuls les etats de l'eleve jouent,
-            ; l'ennui absorbe d'abord (Student_ApplyLifeDelta).
-            If $iValue > 0 Then Student_ApplyLifeDelta($iStudent, -$iValue)
+            ; l'ennui absorbe d'abord (Student_TakeHit, issue #1213).
+            If $iValue > 0 Then Student_TakeHit($iStudent, $iValue, 0, 0)
         Case $RH_ANS_STATE
             ; Un etat deja present est retire puis repose (St, l. 2545).
             If State_StudentHasEtat($iStudent, $iValue) Then State_RemoveActiveState($iStudent, $iValue)

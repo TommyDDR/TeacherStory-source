@@ -4977,11 +4977,11 @@ Func Debug_HandleDetailOverlayClick($iMouseX, $iMouseY)
     EndIf
 
     If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_LIFE, $iMouseX, $iMouseY) Then
-        Student_ApplyHpDelta($iStudent, 1, True)
+        Student_ApplyHpDelta($iStudent, 1)
         Return True
     EndIf
     If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_BOREDOM, $iMouseX, $iMouseY) Then
-        Student_ApplyBoredomDelta($iStudent, 1, True)
+        Student_ApplyBoredomDelta($iStudent, 1)
         Return True
     EndIf
     If Debug_IsPointInDetailHitRect($DETAIL_DEBUG_HIT_NAME, $iMouseX, $iMouseY) Then

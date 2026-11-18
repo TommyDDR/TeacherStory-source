@@ -22,6 +22,22 @@ Func _Test_HitRulesCount($iType, $iDamage, $iCritPct, $iResistPct, $bZeroIsResis
     Return $iCount
 EndFunc
 
+; Coup de base $iBase sur un eleve aux etats $sEtats (ids separes par des
+; virgules, dans l'ordre de pose), critique 1 %, resistance 0 % : rend
+; « degats/critique/resistance/etats consommes ».
+Func _Test_HitRulesTarget($sEtats, $iBase, $bLoverNear = False)
+    Local $aEtats[0]
+    If $sEtats <> "" Then $aEtats = StringSplit($sEtats, ",", 2)
+    Local $iDamage = $iBase, $iCrit = 1, $iResist = 0
+    Local $aConsumed[0]
+    HitRules_ApplyTargetStates($aEtats, $iBase, $bLoverNear, $iDamage, $iCrit, $iResist, $aConsumed)
+    Local $sConsumed = ""
+    For $i = 0 To UBound($aConsumed) - 1
+        $sConsumed &= ($i > 0 ? "," : "") & $aConsumed[$i]
+    Next
+    Return $iDamage & "/" & $iCrit & "/" & $iResist & "/" & $sConsumed
+EndFunc
+
 Func Test_HitRules()
     _Test_Section("HitRules (critique et resistance #1197)")
 
@@ -87,6 +103,65 @@ Func Test_HitRules()
     _eq(HitRules_HealAmount(30, 20), 36, "jerrican, Fin gourmet niv 2 : 36")
     _eq(HitRules_HealAmount(0, 20), 0, "objet sans soin : 0")
 
+    ; --- Attaque d'un eleve : niveau de James (#1213) --------------------------
+    Local $aLvl10[5] = [1, 3, 4, 5, 6]
+    Local $aLvl20[5] = [2, 3, 5, 6, 8]
+    For $iLevel = 0 To 4
+        _eq(HitRules_StudentAttackDamage($iLevel + 1, 1), $iLevel + 1, "James niveau 1 : attaque de niveau " & $iLevel & " inchangee")
+        _eq(HitRules_StudentAttackDamage($iLevel + 1, 10), $aLvl10[$iLevel], "James niveau 10 : attaque de niveau " & $iLevel)
+        _eq(HitRules_StudentAttackDamage($iLevel + 1, 20), $aLvl20[$iLevel], "James niveau 20 : attaque de niveau " & $iLevel)
+    Next
+    _eq(HitRules_StudentAttackDamage(0, 20), 0, "attaque a 0 : reste a 0 quel que soit le niveau")
+
+    ; --- Attaque d'un eleve : ses etats --------------------------------------
+    Local $iDmg = 2, $iCrit = 1
+    HitRules_ApplyAttackerStates($iDmg, $iCrit, True, False, False)
+    _eq($iDmg & "/" & $iCrit, "3/4", "Enervé : +1 degat, +3 % de critique")
+    $iDmg = 0
+    $iCrit = 1
+    HitRules_ApplyAttackerStates($iDmg, $iCrit, True, False, False)
+    _eq($iDmg, 1, "Enervé : une attaque a 0 degat fait 1")
+    $iDmg = 0
+    HitRules_ApplyAttackerStates($iDmg, $iCrit, False, True, False)
+    _eq($iDmg, 0, "Ramollo : jamais sous 0")
+    $iDmg = 3
+    HitRules_ApplyAttackerStates($iDmg, $iCrit, False, True, False)
+    _eq($iDmg, 2, "Ramollo : -1")
+    $iDmg = 3
+    HitRules_ApplyAttackerStates($iDmg, $iCrit, True, True, False)
+    _eq($iDmg, 3, "Enervé et Ramollo : +1 puis -1")
+    $iDmg = 3
+    HitRules_ApplyAttackerStates($iDmg, $iCrit, True, False, True)
+    _eq($iDmg, 0, "Inoffensif : 0, apres Enervé")
+
+    ; --- Coup recu par un eleve : ses etats ----------------------------------
+    _eq(_Test_HitRulesTarget("", 2), "2/1/0/", "sans etat : coup inchange")
+    _eq(_Test_HitRulesTarget("3", 2), "1/1/0/", "Débile : -1")
+    _eq(_Test_HitRulesTarget("3", 0), "0/1/0/", "Débile : jamais sous 0")
+    _eq(_Test_HitRulesTarget("3,18", 3), "-2/1/0/", "Débile puis Largué : -(3 - 1)")
+    _eq(_Test_HitRulesTarget("18,3", 3), "0/1/0/", "Largué puis Débile : 0")
+    _eq(_Test_HitRulesTarget("22", 2), "3/1/0/22", "Attentif : +1, consomme")
+    _eq(_Test_HitRulesTarget("23", 2), "4/1/0/23", "Très attentif : +2, consomme")
+    _eq(_Test_HitRulesTarget("22", 0), "0/1/0/", "Attentif sur un coup nul : rien, garde")
+    _eq(_Test_HitRulesTarget("18,22", 2), "-1/1/0/22", "Largué puis Attentif : la base porte, -2 + 1")
+    _eq(_Test_HitRulesTarget("14", 2), "2/1/80/", "Coeur brisé : +80 % de resistance")
+    _eq(_Test_HitRulesTarget("21", 2), "2/1/30/", "Discute : +30 % de resistance")
+    _eq(_Test_HitRulesTarget("13", 2, True), "2/1/200/", "Amoureux tout pres : +200 % de resistance")
+    _eq(_Test_HitRulesTarget("13", 2, False), "2/1/0/", "Amoureux loin : rien")
+    _eq(_Test_HitRulesTarget("21,20", 2), "2/200/0/20", "Illumination : critique force, resistance annulee")
+    _eq(_Test_HitRulesTarget("20,21", 2), "2/200/30/20", "resistance posee apres l'Illumination : elle compte")
+    _eq(_Test_HitRulesTarget("22,23", 1), "4/1/0/22,23", "Attentif et Très attentif : +3")
+
+    ; --- Coup recu par un eleve : le jet -------------------------------------
+    _eq(HitRules_ResolveStudentHit(0, 2, 1, 80), $GFB_HIT_RESIST, "resistance d'etat : le coup est annule")
+    _eq(HitRules_ResolveStudentHit(0, 2, 1, 80, True), $GFB_HIT_NORMAL, "coup sans resistance (Exercice) : jamais annule")
+    _eq(HitRules_ResolveStudentHit(0, 2, 200, 0), $GFB_HIT_CRITIC, "Illumination : toujours critique")
+    _eq(HitRules_ResolveStudentHit(99, -2, 200, 0), $GFB_HIT_NORMAL, "coup negatif : jamais critique")
+    _eq(HitRules_ResolveStudentHit(0, -2, 1, 30), $GFB_HIT_RESIST, "coup negatif : la resistance peut l'annuler")
+    _eq(HitRules_ResolveStudentHit(99, 0, 1, 0), $GFB_HIT_NORMAL, "coup nul : ni critique ni resiste")
+    _eq(HitRules_TeacherDamage(4, $GFB_HIT_CRITIC), 8, "Attentif puis critique : 2 x (3 + 1)")
+    _eq(HitRules_TeacherDamage(-2, $GFB_HIT_NORMAL), -2, "Largué : le coup reste negatif")
+
     ; --- Cablage (lecture de src\) --------------------------------------------
     ; Les deux points de degats tirent leur coup par le jet unique, et plus aucun
     ; jet a part ne decide d'un critique ou d'une resistance.
@@ -95,8 +170,30 @@ Func Test_HitRules()
     Local $sMain = _Test_HitRulesReadSrc("main.au3")
     _ok(StringRegExp($sStudent, "(?s)Func StudentAttacks_DealTeacherDamage\(.*?HitRules_Resolve\(HitRules_Roll\(\).*?EndFunc") = 1, _
             "le coup d'un eleve sur James passe par le jet unique")
-    _ok(StringRegExp($sSkills, "(?s)Func Skills_GetTeacherDirectDamageValue\(.*?HitRules_Resolve\(HitRules_Roll\(\).*?EndFunc") = 1, _
-            "le coup de James sur un eleve passe par le jet unique")
+    Local $sStudentLogic = _Test_HitRulesReadSrc("StudentLogic.au3")
+    _ok(StringRegExp($sStudentLogic, "(?s)Func Student_TakeHit\(.*?HitRules_ApplyTargetStates\(.*?HitRules_ResolveStudentHit\(HitRules_Roll\(\).*?EndFunc") = 1, _
+            "le coup recu par un eleve : ses etats, puis le jet unique (#1213)")
+    _ok(StringRegExp($sSkills, "(?s)Func Skills_ApplyTeacherDirectLifeDamage\(.*?Student_TakeHit\(.*?EndFunc") = 1, _
+            "le coup de James sur un eleve passe par Student_TakeHit")
+    _ok(StringRegExp($sSkills, "(?s)Func Skills_ApplyTeacherDirectLife2Damage\(.*?Student_TakeHit\(.*?EndFunc") = 1, _
+            "le coup de James a travers l'ennui passe par Student_TakeHit")
+    _ok(StringRegExp($sSkills, "(?s)Func Skills_ResolveSequencedEntry\(.*?\$SEQUENCED_KIND_LIFE_LOSS Then.*?Student_TakeHit\(.*?\$SEQUENCED_KIND_BOMB_BLAST Then.*?Student_TakeHit\(.*?EndFunc") = 1, _
+            "ticks d'Exercice / Travail personnel et souffle de la bombe : des coups ordinaires")
+    _ok(StringRegExp(_Test_HitRulesReadSrc("StateScripted.au3"), "(?s)Func State_ScriptBombe\(.*?Student_TakeHit\(.*?EndFunc") = 1, _
+            "tick de la bombe : un coup ordinaire")
+    _ok(StringRegExp(_Test_HitRulesReadSrc("RaiseHand.au3"), "(?s)\$RH_ANS_HIT.*?Student_TakeHit\(") = 1, _
+            "reponse a une main levee : un coup ordinaire")
+    _ok(StringRegExp($sStudentLogic, "(?s)Func Student_ApplyBoredomDelta\((?:(?!EndFunc).)*State_") = 0, _
+            "aucun etat ne modifie un retrait d'ennui")
+    _ok(StringRegExp($sStudent, "(?s)Func StudentAttacks_ResolveDamages\(.*?HitRules_StudentAttackDamage\(.*?EndFunc") = 1, _
+            "attaque par niveau : multiplicateur du niveau de James")
+    _ok(StringRegExp($sStudent, "(?s)Func StudentAttacks_HitTeacher\(.*?StudentAttacks_ApplyAttackerStates\(.*?StudentAttacks_DealTeacherDamage\(.*?EndFunc") = 1, _
+            "attaque d'un eleve : ses etats avant le jet")
+    _ok(StringRegExp(_Test_HitRulesReadSrc("StateTurn.au3"), "(?s)Func StateTurn_HitTeacher\(.*?StudentAttacks_ApplyAttackerStates\(.*?EndFunc") = 1, _
+            "coup porte par un etat : les etats de l'attaquant y jouent")
+    Local $sSchema = _Test_HitRulesReadSrc("SaveSchema.au3")
+    _ok(StringRegExp($sSchema, "'(knowledge_resist|damage_taken|damage_dealt|next_knowledge_gain|on_damage_taken)'") = 0, _
+            "plus aucune regle de coup dans etat_effets : HitRules.au3 les porte")
     _ok(StringInStr($sMain, "$TEACHER_BASE_CRIT_CHANCE") = 0 And StringInStr($sMain, "$TEACHER_BASE_DAMAGE_RESIST_CHANCE") = 0, _
             "les anciennes chances de base (5 %) sont retirees")
     _ok(StringInStr(_Test_HitRulesReadSrc("CourseAssistant.au3"), 'Teacher_ShowFloatingText("TIPPEX"') = 0, _

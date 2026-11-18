@@ -153,8 +153,8 @@ Func Test_GameFeedback()
     ; retours, et un coup sur un eleve est un lot (ce qu'il declenche le suit).
     _ok(StringInStr(_Test_GfbFuncBody("SkillsLogic.au3", "Skills_UpdatePendingSequencedAttacks"), _
             '"GameFeedback_IsQueueBusy"') > 0, "la file sequencee attend la file des retours")
-    Local $aDeltaFuncs[3] = ["Student_ApplyHpDelta", "Student_ApplyLifeDelta", "Student_ApplyLife2Delta"]
-    For $i = 0 To 2
+    Local $aDeltaFuncs[2] = ["Student_ApplyHpDelta", "Student_ApplyKnowledgeLoss"]
+    For $i = 0 To 1
         Local $sBody = _Test_GfbFuncBody("StudentLogic.au3", $aDeltaFuncs[$i])
         Local $iBegin = StringInStr($sBody, "GameFeedback_BeginStudentHit()")
         Local $iDefeat = StringInStr($sBody, "Student_HandleDefeat(")

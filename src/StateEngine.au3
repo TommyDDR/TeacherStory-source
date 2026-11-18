@@ -45,9 +45,6 @@ Global Enum _
     $STATE_ENTITY_LIFE, _
     $STATE_ENTITY_BOREDOM, _
     $STATE_ENTITY_SELF_CONTROL, _
-    $STATE_ENTITY_DAMAGE_TAKEN, _
-    $STATE_ENTITY_DAMAGE_DEALT, _
-    $STATE_ENTITY_KNOWLEDGE_GAIN, _
     $STATE_ENTITY_GRADE, _
     $STATE_ENTITY_FLAGS, _
     $STATE_ENTITY_MAX
@@ -653,9 +650,6 @@ Func State_BuildStudentEntity($iStudentId)
     $tEntity[$STATE_ENTITY_LIFE] = $g_aStudents[$iStudentId][$STUDENT_HP]
     $tEntity[$STATE_ENTITY_BOREDOM] = $g_aStudents[$iStudentId][$STUDENT_BOREDOM]
     $tEntity[$STATE_ENTITY_SELF_CONTROL] = 0
-    $tEntity[$STATE_ENTITY_DAMAGE_TAKEN] = 0
-    $tEntity[$STATE_ENTITY_DAMAGE_DEALT] = 0
-    $tEntity[$STATE_ENTITY_KNOWLEDGE_GAIN] = 0
     $tEntity[$STATE_ENTITY_GRADE] = $g_aStudents[$iStudentId][$STUDENT_GRADE]
     $tEntity[$STATE_ENTITY_FLAGS] = ""
     Return $tEntity
@@ -673,11 +667,11 @@ Func State_CommitStudentEntity(ByRef $tEntity)
     Local $fGrade = Number($tEntity[$STATE_ENTITY_GRADE])
 
     If $iHpDelta <> 0 Then
-        Student_ApplyHpDelta($iStudentId, $iHpDelta, True)
+        Student_ApplyHpDelta($iStudentId, $iHpDelta)
         $bChanged = True
     EndIf
     If $iBoredomDelta <> 0 And Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0 Then
-        Student_ApplyBoredomDelta($iStudentId, $iBoredomDelta, True)
+        Student_ApplyBoredomDelta($iStudentId, $iBoredomDelta)
         $bChanged = True
     EndIf
 
@@ -700,9 +694,6 @@ Func State_BuildTeacherEntity()
     $tEntity[$STATE_ENTITY_LIFE] = $g_tScene[$SCENE_PROF_HP]
     $tEntity[$STATE_ENTITY_BOREDOM] = 0
     $tEntity[$STATE_ENTITY_SELF_CONTROL] = $g_tScene[$SCENE_PROF_HP]
-    $tEntity[$STATE_ENTITY_DAMAGE_TAKEN] = 0
-    $tEntity[$STATE_ENTITY_DAMAGE_DEALT] = 0
-    $tEntity[$STATE_ENTITY_KNOWLEDGE_GAIN] = 0
     $tEntity[$STATE_ENTITY_GRADE] = 0
     $tEntity[$STATE_ENTITY_FLAGS] = ""
     Return $tEntity
@@ -732,22 +723,6 @@ Func State_ContextHasFlag(ByRef $tContext, $sFlag)
     Return (StringInStr(String($tContext[$STATE_CONTEXT_FLAGS]), "|" & $sFlag & "|") > 0)
 EndFunc
 
-Func State_ResolveEffectiveOperator($sStat, $sOperator, ByRef $tContext)
-    If State_ContextHasFlag($tContext, "knowledge_gain_resolution") Then
-        Switch StringLower($sStat)
-            Case "life", "boredom"
-                Switch StringLower($sOperator)
-                    Case "add"
-                        Return "sub"
-                    Case "sub"
-                        Return "add"
-                EndSwitch
-        EndSwitch
-    EndIf
-
-    Return $sOperator
-EndFunc
-
 Func State_ResolveStatIndex($sStat)
     Switch StringLower($sStat)
         Case "life"
@@ -756,12 +731,6 @@ Func State_ResolveStatIndex($sStat)
             Return $STATE_ENTITY_BOREDOM
         Case "self_control"
             Return $STATE_ENTITY_SELF_CONTROL
-        Case "damage_taken"
-            Return $STATE_ENTITY_DAMAGE_TAKEN
-        Case "damage_dealt"
-            Return $STATE_ENTITY_DAMAGE_DEALT
-        Case "knowledge_gain"
-            Return $STATE_ENTITY_KNOWLEDGE_GAIN
         Case "grade"
             Return $STATE_ENTITY_GRADE
     EndSwitch
@@ -861,39 +830,29 @@ Func State_ApplyEffect(ByRef $tSource, ByRef $tTarget, ByRef $tEffect, ByRef $tC
             EndIf
 
         Case "trigger_bonus"
-            If StringLower($tEffect[$STATE_EFFECT_STAT]) = "knowledge_gain" And IsArray($tContext) Then
-                State_ApplyStatOperator($tContext, $STATE_CONTEXT_EVENT_VALUE, $tEffect[$STATE_EFFECT_OPERATOR], $tEffect[$STATE_EFFECT_VALUE])
-                Return ""
-            EndIf
-
-            If State_ContextHasFlag($tContext, "knowledge_gain_resolution") And StringLower($tEffect[$STATE_EFFECT_STAT]) = "life" And IsArray($tContext) Then
-                State_ApplyStatOperator($tContext, $STATE_CONTEXT_EVENT_VALUE, $tEffect[$STATE_EFFECT_OPERATOR], $tEffect[$STATE_EFFECT_VALUE])
-                Return ""
-            EndIf
-
             If $tTarget[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT And StringLower($tEffect[$STATE_EFFECT_STAT]) = "life" Then
-                Local $sLifeOperator = State_ResolveEffectiveOperator($tEffect[$STATE_EFFECT_STAT], $tEffect[$STATE_EFFECT_OPERATOR], $tContext)
-                Local $iLifeValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sLifeOperator, $tEffect[$STATE_EFFECT_VALUE])
+                Local $sLifeOperator = $tEffect[$STATE_EFFECT_OPERATOR]
+                Local $iLifeValue = Int(Number($tEffect[$STATE_EFFECT_VALUE]))
                 State_ApplyLifeOperatorToStudentEntity($tTarget, $sLifeOperator, $iLifeValue)
                 Return ""
             EndIf
 
             Local $iStatIndex = State_ResolveStatIndex($tEffect[$STATE_EFFECT_STAT])
             If $iStatIndex >= 0 Then
-                Local $sOperator = State_ResolveEffectiveOperator($tEffect[$STATE_EFFECT_STAT], $tEffect[$STATE_EFFECT_OPERATOR], $tContext)
-                Local $iValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sOperator, $tEffect[$STATE_EFFECT_VALUE])
+                Local $sOperator = $tEffect[$STATE_EFFECT_OPERATOR]
+                Local $iValue = Int(Number($tEffect[$STATE_EFFECT_VALUE]))
                 State_ApplyStatOperator($tTarget, $iStatIndex, $sOperator, $iValue)
             EndIf
 
         Case "stat_flat", "stat_mult", "periodic_stat", "redirect"
             If $tTarget[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT And StringLower($tEffect[$STATE_EFFECT_STAT]) = "life" Then
-                Local $sLifeOperator = State_ResolveEffectiveOperator($tEffect[$STATE_EFFECT_STAT], $tEffect[$STATE_EFFECT_OPERATOR], $tContext)
-                Local $iLifeValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sLifeOperator, $tEffect[$STATE_EFFECT_VALUE])
+                Local $sLifeOperator = $tEffect[$STATE_EFFECT_OPERATOR]
+                Local $iLifeValue = Int(Number($tEffect[$STATE_EFFECT_VALUE]))
                 ; REGLE GENERALE (#880) : un tick de tour qui RETIRE des points de vie
                 ; ne tombe pas sur toute la classe dans la meme frame -- il part dans
-                ; la file sequencee, un eleve toutes les $SEQUENCED_STEP_MS. La
-                ; valeur est deja passee par les modificateurs ci-dessus : la file ne
-                ; fait plus que l'appliquer. Un soin ('add') n'est pas concerne, et un
+                ; la file sequencee, un eleve toutes les $SEQUENCED_STEP_MS. C'est un
+                ; coup ordinaire, tire quand il tombe (Student_TakeHit, issue #1213) :
+                ; la file recoit la base brute. Un soin ('add') n'est pas concerne, et un
                 ; effet PASSIF ('stat_flat', 'stat_mult', 'redirect') encore moins : il
                 ; est lu a la volee et n'a rien a differer.
                 If StringLower($tEffect[$STATE_EFFECT_TYPE]) = "periodic_stat" And StringLower($sLifeOperator) = "sub" Then
@@ -907,8 +866,8 @@ Func State_ApplyEffect(ByRef $tSource, ByRef $tTarget, ByRef $tEffect, ByRef $tC
 
             Local $iStatIndex = State_ResolveStatIndex($tEffect[$STATE_EFFECT_STAT])
             If $iStatIndex >= 0 Then
-                Local $sOperator = State_ResolveEffectiveOperator($tEffect[$STATE_EFFECT_STAT], $tEffect[$STATE_EFFECT_OPERATOR], $tContext)
-                Local $iValue = State_ModifyHarmfulEffectValue($tSource, $tTarget, $tEffect[$STATE_EFFECT_STAT], $sOperator, $tEffect[$STATE_EFFECT_VALUE])
+                Local $sOperator = $tEffect[$STATE_EFFECT_OPERATOR]
+                Local $iValue = Int(Number($tEffect[$STATE_EFFECT_VALUE]))
                 State_ApplyStatOperator($tTarget, $iStatIndex, $sOperator, $iValue)
             EndIf
     EndSwitch

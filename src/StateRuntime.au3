@@ -82,33 +82,6 @@ Func State_IsStudentActive($iStudentId)
     Return (Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0)
 EndFunc
 
-; Deux eleves partagent-ils la MEME TABLE ? « Amoureux » (etat 13) parle d'un
-; eleve « a cote de son amoureux » : ce sont des tables collees, pas le
-; voisinage des 8 tables autour (US #962). La table est la suite contiguë de
-; sieges d'une meme rangee, arretee par les allees -- exactement ce que ciblent
-; les skills « les eleves de la table ». Deux eleves separes par une allee, ou
-; sur deux rangees, ne sont donc PAS a la meme table.
-Func State_AreStudentsAtSameTable($iStudentA, $iStudentB)
-    If $iStudentA < 0 Or $iStudentA >= UBound($g_aStudents) Or $iStudentB < 0 Or $iStudentB >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-    If $iStudentA = $iStudentB Then
-        Return False
-    EndIf
-
-    Local $aTableStudents[0]
-    If Not Skills_GetContiguousTableStudents($iStudentA, $aTableStudents) Then
-        Return False
-    EndIf
-
-    For $i = 0 To UBound($aTableStudents) - 1
-        If $aTableStudents[$i] = $iStudentB Then
-            Return True
-        EndIf
-    Next
-    Return False
-EndFunc
-
 Func State_FindLinkedStudentCandidate($iStudentId, $bPreferSameTable = False)
     If $bPreferSameTable Then
         Local $aTableStudents[0]
@@ -244,11 +217,6 @@ EndFunc
 
 Func State_ScriptedStateHasFlag($iStudentId, $iEtatId, $sLogicKey, $sFlag)
     Switch StringLower($sLogicKey)
-        Case "amoureux"
-            If StringLower($sFlag) = "insensible" Then
-                Local $iSourceId = State_EnsureLinkedSource($iStudentId, $iEtatId, True)
-                Return ($iSourceId >= 0 And State_AreStudentsAtSameTable($iStudentId, $iSourceId))
-            EndIf
         Case "corner"
             Switch StringLower($sFlag)
                 Case "cannot_act", "untargetable"
@@ -316,139 +284,31 @@ Func State_HasCriticalState($iStudentId)
     Return False
 EndFunc
 
-Func State_ApplyPassiveScalarEffects($iStudentId, $sStat, ByRef $vValue)
-    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
-        Return $vValue
-    EndIf
 
-    Local $tScalar[$STATE_ENTITY_MAX]
-    $tScalar[$STATE_ENTITY_ID] = $iStudentId
-    $tScalar[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT
-    $tScalar[$STATE_ENTITY_NAME] = ""
-    $tScalar[$STATE_ENTITY_LIFE] = 0
-    $tScalar[$STATE_ENTITY_BOREDOM] = 0
-    $tScalar[$STATE_ENTITY_SELF_CONTROL] = 0
-    $tScalar[$STATE_ENTITY_DAMAGE_TAKEN] = 0
-    $tScalar[$STATE_ENTITY_DAMAGE_DEALT] = 0
-    $tScalar[$STATE_ENTITY_KNOWLEDGE_GAIN] = 0
-    $tScalar[$STATE_ENTITY_GRADE] = 0
-    $tScalar[$STATE_ENTITY_FLAGS] = ""
-
-    Local $iStatIndex = State_ResolveStatIndex($sStat)
-    If $iStatIndex < 0 Then
-        Return $vValue
-    EndIf
-
-    $tScalar[$iStatIndex] = Number($vValue)
-
+; Les etats de l'eleve, DANS L'ORDRE OU IL LES A RECUS : c'est l'ordre de
+; $g_aStudentActiveStates (un etat pose s'ajoute a la fin, un etat retire ne
+; derange pas les autres). Le coup recu les lit dans cet ordre (issue #1213).
+Func State_GetStudentEtatsInOrder($iStudentId)
+    Local $aEtats[0]
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
-            ContinueLoop
-        EndIf
-
-        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
-        If State_GetDefinitionLogicMode($iEtatId) <> $STATE_LOGIC_SIMPLE Then
-            ContinueLoop
-        EndIf
-
-        Local $aEffects = State_GetEffectsForTiming($iEtatId, "passive")
-        For $j = 0 To UBound($aEffects) - 1
-            If $aEffects[$j][$STATE_EFFECT_TARGET] <> "self" Then
-                ContinueLoop
-            EndIf
-            If $aEffects[$j][$STATE_EFFECT_STAT] <> StringLower($sStat) Then
-                ContinueLoop
-            EndIf
-            If $aEffects[$j][$STATE_EFFECT_TYPE] <> "stat_flat" And _
-                    $aEffects[$j][$STATE_EFFECT_TYPE] <> "stat_mult" And _
-                    $aEffects[$j][$STATE_EFFECT_TYPE] <> "redirect" Then
-                ContinueLoop
-            EndIf
-
-            State_ApplyStatOperator($tScalar, $iStatIndex, $aEffects[$j][$STATE_EFFECT_OPERATOR], $aEffects[$j][$STATE_EFFECT_VALUE])
-        Next
+        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then ContinueLoop
+        ReDim $aEtats[UBound($aEtats) + 1]
+        $aEtats[UBound($aEtats) - 1] = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
     Next
-
-    $vValue = Number($tScalar[$iStatIndex])
-    Return $vValue
+    Return $aEtats
 EndFunc
 
-Func State_ModifyStudentIncomingDelta($iStudentId, $iDelta)
-    If $iDelta >= 0 Then
-        Return $iDelta
-    EndIf
-
-    Local $iDamage = Abs(Int($iDelta))
-    State_ApplyPassiveScalarEffects($iStudentId, "damage_taken", $iDamage)
-    Return -Int($iDamage)
-EndFunc
-
-Func State_GetStudentKnowledgeResistFactor($iStudentId)
-    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
-        Return 1
-    EndIf
-
-    Local $iFactor = 1
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
-            ContinueLoop
-        EndIf
-
-        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
-        If State_GetDefinitionLogicMode($iEtatId) <> $STATE_LOGIC_SIMPLE Then
-            ContinueLoop
-        EndIf
-
-        Local $aEffects = State_GetEffectsForTiming($iEtatId, "passive")
-        For $j = 0 To UBound($aEffects) - 1
-            If $aEffects[$j][$STATE_EFFECT_TARGET] <> "self" Then
-                ContinueLoop
-            EndIf
-            If $aEffects[$j][$STATE_EFFECT_STAT] <> "knowledge_resist" Then
-                ContinueLoop
-            EndIf
-            If $aEffects[$j][$STATE_EFFECT_TYPE] <> "stat_mult" Then
-                ContinueLoop
-            EndIf
-            If $aEffects[$j][$STATE_EFFECT_OPERATOR] <> "mul" Then
-                ContinueLoop
-            EndIf
-
-            $iFactor *= Int(Number($aEffects[$j][$STATE_EFFECT_VALUE]))
-        Next
+; L'eleve Amoureux a-t-il son amoureux tout pres ? « Tout pres » = les 8 cases
+; autour, rang et colonne ordinaux (original : Solver, methode 4757, distance 1 ;
+; State_GetNeighborStudentIndices). Le meme test decide de sa resistance a un
+; coup et de son ennui au tour (issue #1213). Lecture seule : ne lie personne.
+Func State_IsLoverNear($iStudentId)
+    If Not State_StudentHasEtat($iStudentId, $HIT_ETAT_IN_LOVE) Then Return False
+    Local $iLover = State_GetActiveStateSourceId($iStudentId, $HIT_ETAT_IN_LOVE)
+    If $iLover < 0 Or $iLover = $iStudentId Or $iLover >= UBound($g_aStudents) Then Return False
+    Local $aNeighbors = State_GetNeighborStudentIndices($iStudentId)
+    For $i = 0 To UBound($aNeighbors) - 1
+        If $aNeighbors[$i] = $iLover Then Return True
     Next
-
-    If $iFactor < 1 Then
-        $iFactor = 1
-    EndIf
-    Return $iFactor
-EndFunc
-
-Func State_IsHarmfulEffect($sStat, $sOperator)
-    $sStat = StringLower($sStat)
-    $sOperator = StringLower($sOperator)
-
-    Switch $sStat
-        Case "life", "boredom", "self_control"
-            Return ($sOperator = "sub")
-    EndSwitch
-
     Return False
-EndFunc
-
-Func State_ModifyHarmfulEffectValue(ByRef $tSource, ByRef $tTarget, $sStat, $sOperator, $vValue)
-    Local $iResolved = Int(Number($vValue))
-    If Not State_IsHarmfulEffect($sStat, $sOperator) Then
-        Return $iResolved
-    EndIf
-
-    If $tSource[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT Then
-        State_ApplyPassiveScalarEffects(Int($tSource[$STATE_ENTITY_ID]), "damage_dealt", $iResolved)
-    EndIf
-
-    If $tTarget[$STATE_ENTITY_KIND] = $STATE_ENTITY_KIND_STUDENT And ($sStat = "life" Or $sStat = "boredom") Then
-        State_ApplyPassiveScalarEffects(Int($tTarget[$STATE_ENTITY_ID]), "damage_taken", $iResolved)
-    EndIf
-
-    Return Int($iResolved)
 EndFunc

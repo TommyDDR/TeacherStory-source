@@ -40,15 +40,16 @@ Global Const $SKILLS_LEADER_WALK_STAGGER_MS = 500
 ;              n'y a plus qu'a le poser, avec sa duree imposee eventuelle (#878).
 ; BOMB_ADVANCE aucune charge utile (#868) : l'etat a descendre est celui que
 ;              l'eleve porte au moment ou l'entree tombe.
-; LIFE_LOSS    nombre de points DEJA module par les resistances de l'eleve
-;              (#880, tick de tour d'un etat) : la resolution applique en bypass.
+; LIFE_LOSS    base du tick de tour d'un etat (#880 ; Exercice, Travail
+;              personnel), NON pre-modulee : la resolution tire le coup
+;              (Student_TakeHit, #1213) sur l'etat de l'eleve d'alors.
 ; STAT_EFFECT  effet chiffre generique (stat, operateur, valeur) rejoue par
 ;              Skills_ApplyStatEffectToStudent (#972). NON pre-module : les
 ;              modificateurs de l'eleve jouent a la resolution, sur son etat
 ;              d'alors. C'est par lui que passent les retraits et les gains
 ;              d'ennui, et les degats d'un handler ecrit a la main.
 ; BOMB_BLAST   nombre de points du souffle, NON pre-module non plus (#964) :
-;              rejoue Student_ApplyLifeDelta avec les modificateurs du voisin ET
+;              tire le coup sur le voisin (Student_TakeHit) avec ses etats ET
 ;              le flag « defeated_by_bomb », sans lequel un voisin mine abattu
 ;              par le souffle n'exploserait pas a son tour.
 Global Const $SEQUENCED_KIND_EFFECT_ROW = 0
@@ -2727,7 +2728,7 @@ EndFunc
 ; Enfile le SOUFFLE D'UNE EXPLOSION sur un voisin (#964) : les 8 tables autour de
 ; l'eleve que la bombe vient d'abattre encaissaient dans la meme frame, elles sont
 ; desormais servies une par une. $iAmount est un nombre de points POSITIF, NON
-; pre-module : la resolution repasse par Student_ApplyLifeDelta sans bypass, avec
+; pre-module : la resolution tire le coup sur le voisin (Student_TakeHit), avec
 ; le flag « defeated_by_bomb » -- c'est lui qui fait exploser a son tour un voisin
 ; mine que le souffle abat.
 Func Skills_EnqueueSequencedBombBlast($iStudent, $iAmount, $iCadenceMs = $SEQUENCED_STEP_MS)
@@ -2786,27 +2787,23 @@ Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, 
         Return
     EndIf
 
-    ; Perte de points de vie deja calculee (#880) : les modificateurs de l'eleve ont
-    ; ete appliques a l'enfilage, on repasse donc en bypass -- sinon les resistances
-    ; joueraient deux fois. L'ennui absorbe avant les points de vie, comme partout
-    ; (Student_ApplyLifeDelta).
+    ; Tick d'un etat (#880 ; Exercice, Travail personnel) : un coup ordinaire sur
+    ; l'eleve, tire au moment ou il tombe (issue #1213, Solver 4753). Le critique
+    ; est celui de James, sans le bonus Twinoide ; les etats de l'eleve y jouent.
+    ; L'Exercice ne peut pas etre resiste, le Travail personnel si.
     If $iKind = $SEQUENCED_KIND_LIFE_LOSS Then
         ; Un eleve peut avoir ete battu entre l'enfilage et son tour : la perte est
-        ; alors perdue avec lui.
-        If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
-            Student_ApplyLifeDelta($iStudent, -$iPayload, True)
-        EndIf
+        ; alors perdue avec lui (Student_TakeHit ne frappe qu'un eleve actif).
+        Student_TakeHit($iStudent, $iPayload, Skills_GetTeacherCritChance(), $HIT_STUDENT_RESIST_PCT, _
+                ($iSourceEtatId = $STUDENT_ETAT_ID_EXERCISE))
         Return
     EndIf
 
-    ; Souffle d'explosion differe (#964) : contrairement a la perte ci-dessus, la
-    ; valeur n'a pas ete pre-modulee -- les resistances du voisin jouent au moment
-    ; ou le souffle l'atteint, comme quand tout tombait dans la meme frame. Le flag
-    ; est celui de la boucle d'origine : il enchaine les explosions.
+    ; Souffle d'explosion differe (#964) : un coup sans critique ni resistance de
+    ; base, tire quand le souffle atteint le voisin -- ses etats y jouent (issue
+    ; #1213). Le flag est celui de la boucle d'origine : il enchaine les explosions.
     If $iKind = $SEQUENCED_KIND_BOMB_BLAST Then
-        If $iStudent >= 0 And $iStudent < UBound($g_aStudents) And State_IsStudentActive($iStudent) Then
-            Student_ApplyLifeDelta($iStudent, -$iPayload, False, "|defeated_by_bomb|")
-        EndIf
+        Student_TakeHit($iStudent, $iPayload, 0, 0, False, False, "|defeated_by_bomb|")
         Return
     EndIf
 
@@ -3306,7 +3303,7 @@ Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
                 Skills_ApplyTeacherDirectLife2Damage($iStudent, $iValue)
                 Return True
             ElseIf $sOperator = "add" Then
-                Student_ApplyLife2Delta($iStudent, $iValue)
+                Student_ApplyLifeDelta($iStudent, $iValue)
                 Return True
             EndIf
 
@@ -3326,39 +3323,28 @@ Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
     Return False
 EndFunc
 
-Func Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
-    Local $iModifiedDamage = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
-
-    ; Jet du coup (HitRules.au3, issue #1197) : critique de James -- sa base, ses
-    ; niveaux de « Coup critique amélioré » et le bonus de Tippex dans son rang --,
-    ; dégâts de l'action doublés. Un élève n'a pas de résistance de base : seuls
-    ; ses états le protègent, et ils jouent à l'application des dégâts.
-    Local $iCritChance = HitRules_TeacherCritChance(SkillChoice_GetPassiveTotal("crit_chance_up"), _
-            CourseAssistant_GetCritBonusForStudent($iStudent))
-    Local $iType = HitRules_Resolve(HitRules_Roll(), $iModifiedDamage, $iCritChance, $HIT_STUDENT_RESIST_PCT)
-    If $iType = $GFB_HIT_CRITIC Then
-        ; Le mot « Critique » est joue par le retour du coup (issue #1137, L_StudentHit
-        ; de type Critic : fx.wordEvent(s, Tx.Critic, 0x0AD2F5)).
-        GameFeedback_SetNextHitType($iStudent, $GFB_HIT_CRITIC)
-    EndIf
-
-    Return HitRules_TeacherDamage($iModifiedDamage, $iType)
+; Chance de critique de James : sa base et ses niveaux de « Coup critique
+; amélioré ». Le bonus de Tippex est celui de l'eleve touche : Student_TakeHit
+; l'ajoute.
+Func Skills_GetTeacherCritChance()
+    Return HitRules_TeacherCritChance(SkillChoice_GetPassiveTotal("crit_chance_up"))
 EndFunc
 
+; Coup de James sur un eleve (issue #1213) : la base de l'action, plus le bonus
+; Twinoide / Nuke, puis Student_TakeHit -- etats de l'eleve, jet unique (critique
+; x 2, resistance d'etat), perte ou gain (Largué). Rend le changement de points de
+; l'eleve (negatif pour une perte).
 Func Skills_ApplyTeacherDirectLifeDamage($iStudent, $iDamage)
-    Local $iModifiedDamage = Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
-    If $iModifiedDamage <= 0 Then
-        Return 0
-    EndIf
-    Return Student_ApplyLifeDelta($iStudent, -$iModifiedDamage)
+    Local $iBase = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
+    If $iBase <= 0 Then Return 0
+    Return Student_TakeHit($iStudent, $iBase, Skills_GetTeacherCritChance(), $HIT_STUDENT_RESIST_PCT)
 EndFunc
 
+; Meme coup, « a travers l'ennui » : il ne touche que les points de vie.
 Func Skills_ApplyTeacherDirectLife2Damage($iStudent, $iDamage)
-    Local $iModifiedDamage = Skills_GetTeacherDirectDamageValue($iStudent, $iDamage)
-    If $iModifiedDamage <= 0 Then
-        Return 0
-    EndIf
-    Return Student_ApplyLife2Delta($iStudent, -$iModifiedDamage)
+    Local $iBase = CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
+    If $iBase <= 0 Then Return 0
+    Return Student_TakeHit($iStudent, $iBase, Skills_GetTeacherCritChance(), $HIT_STUDENT_RESIST_PCT, False, True)
 EndFunc
 
 Func Skills_ApplyStatEffectToTeacher($sStat, $sOperator, $iValue)
@@ -4245,13 +4231,12 @@ Func Skills_HandleSacrificeAction($iTargetStudent)
     EndIf
 
     Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    Local $iDamage = Skills_GetTeacherDirectDamageValue($iTargetStudent, 3)
+    Local $iDamage = -Skills_ApplyTeacherDirectLife2Damage($iTargetStudent, 3)
     Local $iTraversedBoredom = $iDamage
     If $iTraversedBoredom > $iBoredomBefore Then
         $iTraversedBoredom = $iBoredomBefore
     EndIf
 
-    Student_ApplyLife2Delta($iTargetStudent, -$iDamage)
     If $iTraversedBoredom > 0 Then
         Scene_AdjustProfHp($iTraversedBoredom)
     EndIf
