@@ -30,7 +30,8 @@
 ;     affichage (l'original les envoyait avec l'action suivante, `_tu`).
 ;
 ; Rendu (Tutorial.message, l. 210) : voile blanc a 80 % troue sur la zone,
-; contour blanc, boite noire a ombre portee. useAnims passe a faux au
+; contour blanc, boite noire (sans l'ombre portee de l'original, retiree a la
+; demande). useAnims passe a faux au
 ; chargement (l. 1373) et n'est jamais retabli : la fermeture est instantanee.
 ; ============================================================================
 
@@ -64,8 +65,6 @@ Global Const $TUT_TEXT_MAX_W = 350             ; stf.setSize(350, 300)
 Global Const $TUT_TEXT_MARGIN = 5              ; stf.wrapper.x = y = 5
 Global Const $TUT_BOX_EXTRA = 15               ; drawRect(0, 0, textWidth + 15, textHeight + 15)
 Global Const $TUT_FLATTEN_PAD = 16             ; Lib.flatten(wrapper, 16)
-Global Const $TUT_SHADOW_DY = 4                ; DropShadowFilter(4, 90, ...)
-Global Const $TUT_SHADOW_BLUR = 8              ; ..., 8, 8, 1)
 ; Police « big » 16 px : 12 points a 96 ppp (Render_GetBigFontRaw prend des points).
 Global Const $TUT_FONT_SIZE_PT = 12
 ; Tweens (Tweenie, TEase) : voile, chute de la boite globale, fondu et montee de
@@ -698,16 +697,6 @@ Func Tutorial_BuildBubble($hGfx)
     _GDIPlus_GraphicsSetTextRenderingHint($hG, $TEXT_RENDER_HINT)
     _GDIPlus_GraphicsClear($hG, 0x00000000)
 
-    ; Ombre portee (4 px vers le bas, flou 8, noir a 50 %) : couches de plus en
-    ; plus resserrees, dont le cumul approche le flou.
-    Local $iSteps = Int($TUT_SHADOW_BLUR / 2)
-    Local $fLayerAlpha = 1 - (1 - BitAND(BitShift($COLOR_TUTORIAL_SHADOW, 24), 0xFF) / 255) ^ (1 / $iSteps)
-    Local $iLayer = Tutorial_ScaleAlpha(BitOR(0xFF000000, BitAND($COLOR_TUTORIAL_SHADOW, 0x00FFFFFF)), $fLayerAlpha)
-    For $k = $iSteps To 1 Step -1
-        _GDIPlus_GraphicsFillRect($hG, $TUT_FLATTEN_PAD - $k, $TUT_FLATTEN_PAD + $TUT_SHADOW_DY - $k, _
-                $iBgW + 2 * $k, $iBgH + 2 * $k, Render_GetSolidBrush($iLayer))
-    Next
-    ; Fond noir a 85 % par-dessus : l'ombre transparait dessous, comme le filtre.
     _GDIPlus_GraphicsFillRect($hG, $TUT_FLATTEN_PAD, $TUT_FLATTEN_PAD, $iBgW, $iBgH, Render_GetSolidBrush($COLOR_TUTORIAL_BOX))
     Tutorial_DrawTextItems($hG, $aItems, $TUT_FLATTEN_PAD + $TUT_TEXT_MARGIN, $TUT_FLATTEN_PAD + $TUT_TEXT_MARGIN, $iLineH)
     _GDIPlus_GraphicsDispose($hG)

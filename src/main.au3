@@ -226,11 +226,10 @@ Global Const $COLOR_MESSAGE_OVERLAY_BG = 0x80281C3C
 Global Const $COLOR_MESSAGE_OVERLAY_PANEL = 0xCC000000
 Global Const $COLOR_MESSAGE_OVERLAY_TEXT = 0xFFAFBAC7
 ; Bulles du tutoriel (Tutorial.message, issue #1204) : voile blanc 0.8 troue,
-; contour blanc 0.7, boite noire 0.85 a ombre noire 0.5, texte 0xADB9CB.
+; contour blanc 0.7, boite noire 0.85 (sans ombre portee), texte 0xADB9CB.
 Global Const $COLOR_TUTORIAL_VEIL = 0xCCFFFFFF
 Global Const $COLOR_TUTORIAL_OUTLINE = 0xB3FFFFFF
 Global Const $COLOR_TUTORIAL_BOX = 0xD9000000
-Global Const $COLOR_TUTORIAL_SHADOW = 0x80000000
 Global Const $COLOR_TUTORIAL_TEXT = 0xFFADB9CB
 Global Const $COLOR_TUTORIAL_BOLD = 0xFFFFFFFF
 ; Bulle d'infos au survol d'un eleve : bande du bas noire a 20 % (showStudentTip).
