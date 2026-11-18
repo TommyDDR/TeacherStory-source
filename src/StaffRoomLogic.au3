@@ -214,12 +214,13 @@ Func StaffRoom_BuyAssistantReroll()
 EndFunc
 
 ; Nouveau tirage demande par le joueur : un des assistants proposes est ecarte,
-; pour que le tirage change toujours quelque chose (HelperOfferRules.au3). Le
+; pour que le tirage change toujours quelque chose, et deux assistants sont
+; proposes quel que soit le nombre propose a l'arrivee (HelperOfferRules.au3). Le
 ; tirage d'arrivee en inter-cours reste StaffRoom_RollAssistantOffers.
 Func StaffRoom_RerollAssistantOffers()
     Local $aPool = AssistantUnlock_GetUnlockedRoster()
     Local $aCurrent = $g_aStaffRoomAssistantSlots
-    $g_aStaffRoomAssistantSlots = HelperOfferRules_Reroll($aPool, $aCurrent, StaffRoom_GetDesiredAssistantCount())
+    $g_aStaffRoomAssistantSlots = HelperOfferRules_Reroll($aPool, $aCurrent, $HELPER_OFFER_REROLL_COUNT)
     Render_InvalidateAllCaches()
 EndFunc
 

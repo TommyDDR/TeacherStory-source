@@ -549,12 +549,10 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
     Local $iX = Render_HudScaled($iSlotX)
     Local $iY = $iHudY + Render_HudScaled($iSlotY) - Render_HudScaledOffset($iLiftPx)
     Local $iItemIndex = Hud_GetBottomItemIndex($iSlotX, $iSlotY)
+    ; Un objet vide affiche « Achat » partout, hors classe compris : il s'y achete
+    ; aussi, meme s'il ne s'y utilise pas (issue #1198).
     Local $bOutOfStock = ($iCount <= 0)
     Local $bDrawGrayscale = Hud_ShouldDrawItemGrayscale($iItemIndex)
-
-    If Scene_IsRestRoom() And $iItemIndex > 0 Then
-        $bOutOfStock = False
-    EndIf
 
     Render_DrawHudSlotGlowToGraphics($hGraphics, $HUD_SLOT_ITEM, $iItemIndex, $iHudY, $iLiftPx)
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
@@ -1641,10 +1639,11 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
         If Scene_IsSchool() Then
             Return BuyPopup_Open($iIndex)
         EndIf
-        ; Hors classe, la boisson est le seul objet utilisable : vide, sa case
-        ; affiche « Achat » et s'achete donc ici aussi (issue #1198). Pas de
-        ; livreur hors classe : les objets sont credites tout de suite.
-        If Scene_IsRestRoom() And $iIndex = 0 And Not Mission_IsCurrentSceneSickLeave() Then
+        ; Hors classe aussi, un objet vide s'achete au clic (issue #1198), meme
+        ; l'eponge et le twinoide qui ne s'y utilisent pas. Pas de livreur hors
+        ; classe : les objets sont credites tout de suite. En arret maladie,
+        ; rien ne s'achete.
+        If Scene_IsRestRoom() And Not Mission_IsCurrentSceneSickLeave() Then
             Return BuyPopup_Open($iIndex)
         EndIf
     EndIf

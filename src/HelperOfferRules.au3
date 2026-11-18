@@ -11,6 +11,12 @@
 ; chose. Un des assistants deja proposes, tire au hasard, est ecarte du tirage ;
 ; les autres peuvent revenir. On tire ensuite, sans remise, autant d'assistants
 ; que demande parmi ceux qui restent -- moins s'il n'en reste pas assez.
+;
+; Un nouveau tirage propose toujours $HELPER_OFFER_REROLL_COUNT assistants, meme
+; quand l'arrivee en inter-cours en proposait davantage (passif « Assistant
+; bonus ») : la proposition retombe alors a deux.
+
+Global Const $HELPER_OFFER_REROLL_COUNT = 2
 
 ; Indice (dans $aCurrent) de l'assistant ecarte du prochain tirage, ou -1 si
 ; rien n'est propose.

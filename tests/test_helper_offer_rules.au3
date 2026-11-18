@@ -99,6 +99,18 @@ Func Test_HelperOfferRules()
     $aOffer = HelperOfferRules_Reroll($aPool, $aNoCurrent, 2)
     _eq(UBound($aOffer), 2, "sans proposition precedente : 2 assistants tires")
 
+    ; --- Un nouveau tirage propose toujours deux assistants ---------------------
+    _eq($HELPER_OFFER_REROLL_COUNT, 2, "un nouveau tirage propose 2 assistants")
+    ; Passif « Assistant bonus » : 3 proposes a l'arrivee, 2 apres le nouveau tirage.
+    Local $aAll[8] = [0, 1, 2, 3, 4, 5, 6, 7]
+    Local $aThree[3] = [1, 4, 7]
+    Local $iNotTwo = 0
+    For $iTry = 1 To 100
+        Local $aTwo = HelperOfferRules_Reroll($aAll, $aThree, $HELPER_OFFER_REROLL_COUNT)
+        If UBound($aTwo) <> 2 Then $iNotTwo += 1
+    Next
+    _eq($iNotTwo, 0, "3 proposes a l'arrivee : le nouveau tirage en propose 2")
+
     ; --- Tirages au hasard : invariants ----------------------------------------
     Local $aBig[8] = [0, 1, 2, 3, 4, 5, 6, 7]
     Local $aShown[2] = [2, 6]
