@@ -142,11 +142,9 @@ Func StaffRoom_HandleActionSlotClick($iSlotIndex)
         Return False
     EndIf
 
-    ; Un assistant est deja engage : seul un clic sur lui repond, par un message.
+    ; Un assistant est deja engage : plus rien ne s'achete, le clic reste sans
+    ; effet (il est consomme, pour ne pas tomber sur le decor derriere le HUD).
     If $g_iStaffRoomSelectedAssistant >= 0 Then
-        If Not $bReroll And Int($g_aStaffRoomAssistantSlots[$iSlotIndex]) = Int($g_iStaffRoomSelectedAssistant) Then
-            StaffRoom_ShowHelperAlreadyChosen($g_iStaffRoomSelectedAssistant)
-        EndIf
         Return True
     EndIf
 
@@ -156,14 +154,6 @@ Func StaffRoom_HandleActionSlotClick($iSlotIndex)
         Return BuyPopup_OpenRerollHelpers()
     EndIf
     Return BuyPopup_OpenChooseHelper($iSlotIndex)
-EndFunc
-
-; Message « deja engage » : le texte de l'original est en HTML, traduit dans le
-; markup couleur du message modal.
-Func StaffRoom_ShowHelperAlreadyChosen($iRoster)
-    Local $mParams[]
-    $mParams["sname"] = Assistants_GetShortName($iRoster)
-    MessageOverlay_Show(BonusStudentRules_HtmlToMarkup(L10n_Get("HelperAlreadyChosen", $mParams)))
 EndFunc
 
 ; Engage l'assistant du slot $iSlotIndex contre du budget. Budget insuffisant :
@@ -217,11 +207,21 @@ EndFunc
 ; pour que le tirage change toujours quelque chose, et deux assistants sont
 ; proposes quel que soit le nombre propose a l'arrivee (HelperOfferRules.au3). Le
 ; tirage d'arrivee en inter-cours reste StaffRoom_RollAssistantOffers.
+; A appeler AVANT de debiter le budget : il entre dans la graine du tirage.
 Func StaffRoom_RerollAssistantOffers()
     Local $aPool = AssistantUnlock_GetUnlockedRoster()
     Local $aCurrent = $g_aStaffRoomAssistantSlots
-    $g_aStaffRoomAssistantSlots = HelperOfferRules_Reroll($aPool, $aCurrent, $HELPER_OFFER_REROLL_COUNT)
+    Local $iSeed = HelperOfferRules_Seed(StaffRoom_GetRerollSeedBase(), Int($g_tScene[$SCENE_PROF_BUDGET]), $aCurrent)
+    $g_aStaffRoomAssistantSlots = HelperOfferRules_Reroll($aPool, $aCurrent, $HELPER_OFFER_REROLL_COUNT, $iSeed)
     Render_InvalidateAllCaches()
+EndFunc
+
+; Base de la graine du nouveau tirage. Dans l'original c'est la graine du cours,
+; fournie par le serveur ; ici, un nombre tire de la progression : il ne bouge
+; pas quand on recharge la partie, et change d'un inter-cours au suivant.
+Func StaffRoom_GetRerollSeedBase()
+    Return Int($g_tScene[$SCENE_PROF_XP]) + (Int($g_tScene[$SCENE_PROF_LEVEL]) * 1000) + _
+            (Int($g_tMission[$MISSION_COURSES_ELAPSED]) * 100000)
 EndFunc
 
 Func StaffRoom_SelectAssistantSlot($iSlotIndex)

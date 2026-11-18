@@ -71,10 +71,9 @@ Func Test_BudgetRules()
         _ok(StringInStr($sLine, "::") = 0, $aKeys[$i] & " : tous les ::param:: substitues")
     Next
 
-    ; Messages lies : « deja engage » nomme l'assistant, la bulle aussi.
+    ; Textes lies : la bulle d'un assistant le nomme.
     Local $mName[]
     $mName["sname"] = "Tizoc"
-    _ok(StringInStr(L10n_Get("HelperAlreadyChosen", $mName), "Tizoc") > 0, "HelperAlreadyChosen nomme l'assistant")
     _eq(L10n_Get("ChooseHelperTitle", $mName), "Engager Tizoc pour le cours suivant", "ChooseHelperTitle nomme l'assistant")
     _ok(L10n_Has("_Err_NotEnoughMoney"), "le message de budget insuffisant existe")
 EndFunc

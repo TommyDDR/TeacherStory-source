@@ -1656,8 +1656,8 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     EndIf
     ; Hors classe, les slots d'action sont les assistants proposes puis le bouton
     ; « Changer les assistants » : le clic ouvre la popup d'achat (issue #1198).
-    ; Traite avant le test de disponibilite : un assistant deja engage n'est plus
-    ; disponible, mais un clic sur lui affiche encore le message « deja engage ».
+    ; Traite avant le test de disponibilite : une fois un assistant engage, ces
+    ; slots ne sont plus disponibles, mais le clic doit rester consomme.
     If Scene_IsRestRoom() And $iType = $HUD_SLOT_ACTION Then
         Return StaffRoom_HandleActionSlotClick($iIndex)
     EndIf
