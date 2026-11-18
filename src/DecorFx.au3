@@ -44,10 +44,12 @@ Global Const $DECORFX_GLOBE_WIND_VOLUME = 0.3
 ; Origine du symbole « globe » : globe.png y est a (0, -17), dessine a +182, +141.
 Global Const $DECORFX_GLOBE_ORIGIN_DX = 182
 Global Const $DECORFX_GLOBE_ORIGIN_DY = 158
-; Origine de l'Iso (10, 10) : le clip est pose a (0, -8) (addFurnMc), le globe a
-; (6, -3) dans le clip.
-Global Const $DECORFX_GLOBE_ISO_DX = $DECORFX_GLOBE_ORIGIN_DX - 6
-Global Const $DECORFX_GLOBE_ISO_DY = $DECORFX_GLOBE_ORIGIN_DY + 11
+; Origine de l'Iso (10, 10), point de depart de earthAirWave. addFurnMc(mc,
+; "earth", 0, -8) passe 0 a flip et -8 a dx : le clip est pose a (-8, +29) de
+; l'Iso (mc.y = 29 + dy, dy = 0), le globe a (6, -3) dans le clip. L'Iso est
+; donc a (+2, -26) de l'origine du globe.
+Global Const $DECORFX_GLOBE_ISO_DX = $DECORFX_GLOBE_ORIGIN_DX + 2
+Global Const $DECORFX_GLOBE_ISO_DY = $DECORFX_GLOBE_ORIGIN_DY - 26
 
 ; Handles de timer (0 = animation inactive).
 Global $g_hDecorFxSkullyHopTimer = 0
