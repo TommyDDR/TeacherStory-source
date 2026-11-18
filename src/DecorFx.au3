@@ -237,12 +237,34 @@ EndFunc
 
 ; ============================================================================
 ; Cartouche generique "popup souris" : bitmap autonome au fond noir qui suit le
-; curseur (centre en X, $MOUSE_TIP_CURSOR_GAP px dessous en Y, borne a la zone
-; logique). Sert au nom de decor (issue #719) et a la popup de l'assistant de
-; cours (US #739). Chaque appelant garde son propre cache texte-keye : ici on ne
-; partage que la fabrication du cartouche et la regle de placement.
+; curseur. Sert au nom de decor (issue #719), a la popup de l'assistant de cours
+; (US #739) et a celle des fenetres. Chaque appelant garde son propre cache
+; texte-keye : ici on ne partage que la fabrication du cartouche et la regle de
+; placement.
+;
+; C'est le man.tip de l'original (mt.deepnight.Tip : xOffset 15, yOffset 24,
+; alignCenter), dessine en DP_TIP, au-dessus de toute l'interface : les tips sont
+; poses apres le HUD et le tutoriel (Render_DrawMouseTips, issue #1258).
 ; ============================================================================
-Global Const $MOUSE_TIP_CURSOR_GAP = 15
+Global Const $MOUSE_TIP_X_OFFSET = 15
+Global Const $MOUSE_TIP_Y_OFFSET = 24
+
+; Coin haut-gauche d'un cartouche de $iW x $iH au curseur, regle de Tip.update :
+; centre a xOffset a droite du curseur et yOffset dessous ; passe a gauche du
+; curseur s'il deborde a droite, au-dessus s'il deborde en bas ; borne a gauche
+; et en haut. Bornes = toute la zone de jeu, HUD compris (le stage de l'original).
+Func MouseTip_PlaceAtCursor($iW, $iH, ByRef $iX, ByRef $iY)
+    Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
+    Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
+    Local $iDx = Render_HudScaled($MOUSE_TIP_X_OFFSET)
+    Local $iDy = Render_HudScaled($MOUSE_TIP_Y_OFFSET)
+    $iX = $iMouseX + $iDx - Int($iW / 2)
+    $iY = $iMouseY + $iDy
+    If $iX + $iW >= $g_tEngine[$ENGINE_LOGICAL_WIDTH] Then $iX = $iMouseX - $iDx - $iW
+    If $iX < 0 Then $iX = 0
+    If $iY + $iH >= $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then $iY = $iMouseY - $iDy - $iH
+    If $iY < 0 Then $iY = 0
+EndFunc
 
 ; Bitmap PARGB de $iW x $iH, contexte GDI+ pret pour du texte "small" et fond
 ; deja rempli. Renvoie False (bitmap 0) en cas d'echec ; sinon l'appelant dessine
@@ -278,16 +300,8 @@ Func MouseTip_BlitAtCursor($hGfx, $sLayerName, $hBmp, $iW, $iH)
         Return
     EndIf
 
-    Local $iX = $g_tEngine[$ENGINE_MOUSE_X] - Int($iW / 2)
-    Local $iY = $g_tEngine[$ENGINE_MOUSE_Y] + Render_HudScaled($MOUSE_TIP_CURSOR_GAP)
-
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $iH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
-
+    Local $iX = 0, $iY = 0
+    MouseTip_PlaceAtCursor($iW, $iH, $iX, $iY)
     PopupAnim_BlitBitmapHud($hGfx, $sLayerName, $hBmp, $iX, $iY)
 EndFunc
 

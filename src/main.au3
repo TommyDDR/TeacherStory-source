@@ -3667,7 +3667,7 @@ Func Render_EnsureOffClassTipCache($sText, $iTextColor = $SKILLS_UI_POPUP_TEXT_C
 EndFunc
 
 ; Popup de survol d'une fenetre de classe : cartouche "Fenetre" qui suit la
-; souris (centre horizontalement, 10px sous le curseur). Meme cartouche cache
+; souris (MouseTip_PlaceAtCursor). Meme cartouche cache
 ; que les tips hors-cours (Render_EnsureOffClassTipCache) ; independant du HUD,
 ; il ferme des que la souris quitte la fenetre ($g_bClassWindowHovered).
 ; Meme cartouche pour l'interrupteur des neons (« Interrupteur », issue #1200).
@@ -3679,18 +3679,8 @@ Func Render_DrawClassWindowTip()
     If $g_hOffClassTipBitmap = 0 Then
         Return
     EndIf
-    Local $iTipX = $g_tEngine[$ENGINE_MOUSE_X] - Int($g_iOffClassTipW / 2)
-    Local $iTipY = $g_tEngine[$ENGINE_MOUSE_Y] + Render_HudScaled(10)
-    Local $iTipMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iOffClassTipW
-    If $iTipX < 0 Then
-        $iTipX = 0
-    ElseIf $iTipX > $iTipMaxX Then
-        $iTipX = $iTipMaxX
-    EndIf
-    Local $iTipMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iOffClassTipH
-    If $iTipY > $iTipMaxY Then
-        $iTipY = $iTipMaxY
-    EndIf
+    Local $iTipX = 0, $iTipY = 0
+    MouseTip_PlaceAtCursor($g_iOffClassTipW, $g_iOffClassTipH, $iTipX, $iTipY)
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hOffClassTipBitmap, $iTipX, $iTipY, $g_iOffClassTipW, $g_iOffClassTipH, 1)
 EndFunc
 
@@ -6494,8 +6484,22 @@ Func Render_DrawHomeUiOverlays($hGraphics)
     ; Bulle du livreur (issue #1211).
     Livreur_DrawOverlays($hGraphics)
     Render_DrawRoomChrono()
-    OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
     HomeDecoMenu_Render($hGraphics)
+EndFunc
+
+; Tips au curseur (man.tip de l'original, couche DP_TIP) : au-dessus de toute
+; l'interface de la zone de jeu, HUD et tutoriel compris, sans le shake de la
+; scene (issue #1258).
+Func Render_DrawMouseTips($hGraphics)
+    If $hGraphics = 0 Then Return
+    If Scene_IsHome() Then
+        OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
+    ElseIf Scene_IsSchool() Then
+        Render_DrawClassWindowTip()
+        Render_DrawDecorNameTip($hGraphics, $g_sClassDecorHoverName)
+        ; Popup nom + description de l'assistant de cours (US #739).
+        AssistVisual_DrawHoverTip($hGraphics)
+    EndIf
 EndFunc
 
 Func Render_DrawScene()
@@ -6641,10 +6645,7 @@ Func Render_DrawScene()
         Render_DrawGridSelection()
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawClassWindowTip()
-        Render_DrawDecorNameTip($g_tEngine[$ENGINE_LOGICAL_GFX], $g_sClassDecorHoverName)
-        ; Popup nom + description de l'assistant de cours (US #739).
-        AssistVisual_DrawHoverTip($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Tips au curseur : poses plus tard, au-dessus du HUD (Render_DrawMouseTips).
         Return
     EndIf
 

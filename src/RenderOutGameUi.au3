@@ -788,6 +788,9 @@ Func RenderOutGameUi_DrawGameView()
     ; l'interface de la zone de jeu.
     Tutorial_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
+    ; Tips au curseur (DP_TIP, au-dessus de DP_TUTORIAL) : rien ne les couvre.
+    Render_DrawMouseTips($g_tEngine[$ENGINE_LOGICAL_GFX])
+
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hFinalGraphics
     $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iFinalWidth
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iFinalHeight
