@@ -25,10 +25,11 @@ Global Const $STUDENT_TURN_MAX_TRIES = 30
 ; Seuil de charge retenu pour une ultime qui n'en declare pas.
 Global Const $STUDENT_TURN_DEFAULT_ULTIMA = 50
 ; Etats qui empechent l'eleve d'etre choisi pour agir (St, methode 4865) :
-; Tetanise, KO, Mal au crane -- et, propres au jeu, Au coin, Exercice et
-; Reflexion. Endormi n'en est pas : l'eleve endormi agit encore, avec les seules
-; attaques que l'etat lui donne (issue #1214).
-Global $g_aStudentTurnBlockingEtats[6] = [5, 6, 35, 37, 38, 39]
+; Tetanise, KO, Mal au crane -- et Au coin, un drapeau dans l'original. Endormi
+; n'en est pas : l'eleve endormi agit encore, avec les seules attaques que l'etat
+; lui donne (issue #1214). Exercice et Reflexion non plus : l'eleve continue
+; d'agir (issue #1212).
+Global $g_aStudentTurnBlockingEtats[4] = [5, 6, 35, 37]
 
 ;--- Un eleve ---------------------------------------------------------------
 

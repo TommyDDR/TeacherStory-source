@@ -171,6 +171,10 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
         ; Plus aucun eleve actif apres l'action de James : l'original en remet un
         ; en jeu (issue #1217).
         ClassRevive_Check()
+        ; « Contre attaque » vise le premier eleve qui blesse James apres son
+        ; action : la memoire repart a vide avant le tour des etats (Solver,
+        ; methode 4781 ; issue #1212).
+        Skills_ClearTeacherDamageMemory()
         State_ProcessAllStudentsTiming("turn_end", $tContext)
         State_ProcessTeacherTiming("turn_end", $tContext)
         State_ProcessAllStudentsTiming("next_turn", $tContext)
@@ -934,9 +938,10 @@ EndFunc
 
 ; Avance une table d'un rang vers le tableau (skill chouchou « Déménageur »,
 ; US #775). La case visee doit etre libre de TOUTE table : c'est a l'appelant de
-; le verifier (MoveTableAnim_FindMovableTable). La rangee de l'occupant suit
-; celle de sa table, mais sa position visuelle n'est PAS recalculee ici : il est
-; debout a cote et rejoint sa place a pied a la fin de la glisse.
+; le verifier (MoveTableAnim_CanMoveTable). La rangee de l'occupant suit celle
+; de sa table, mais sa position visuelle n'est PAS recalculee ici : il est debout
+; a cote et rejoint sa place a pied a la fin de la glisse. Une place surveillee
+; par Dwayne suit la table (issue #1212).
 Func Scene_MoveTableForward($iTableIndex)
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
         Return False
@@ -948,6 +953,8 @@ Func Scene_MoveTableForward($iTableIndex)
     EndIf
 
     $g_aTables[$iTableIndex][$TABLE_ROW] = $iRow - 1
+    Local $iCol = Int($g_aTables[$iTableIndex][$TABLE_COL])
+    CourseAssistant_OnTableMoved($iRow, $iCol, $iRow - 1, $iCol)
     Local $iOccupant = Int($g_aTables[$iTableIndex][$TABLE_OCCUPANT])
     If $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) Then
         $g_aStudents[$iOccupant][$STUDENT_ROW] = $iRow - 1
@@ -1252,7 +1259,8 @@ Func Scene_ClearSwapEmptyTableSelection()
 EndFunc
 
 Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)
-    If Not Hud_IsSwapActionSelected() Then
+    Local $bSeat = Hud_IsSeatActionSelected()
+    If Not Hud_IsSwapActionSelected() And Not $bSeat Then
         Return False
     EndIf
 
@@ -1264,6 +1272,8 @@ Func Scene_HandleSwapSeatClick($iMouseX, $iMouseY)
         Return False
     EndIf
 
+    ; « Déménageur » sur une table vide (issue #1212).
+    If $bSeat Then Return Skills_UseSelectedHudActionSkillOnSeat($iTableIndex)
     Return Skills_UseSelectedHudActionSkillOnEmptyTable($iTableIndex)
 EndFunc
 
@@ -2105,7 +2115,7 @@ Func Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
 EndFunc
 
 ; Vrai si la colonne contient au moins un eleve CIBLABLE (US #750). Meme predicat
-; que Skills_GetColumnStudents : un eleve battu, exclu, en retard ou aux toilettes
+; que la colonne des skills (Skills_GetLineStudentsByRule) : un eleve battu, exclu, en retard ou aux toilettes
 ; garde sa colonne mais ne peut plus etre touche -> la colonne n'est ni affichee
 ; ni survolable. Rendu (Render_DrawGridSelection) et hit-test
 ; (Scene_GetHoveredSelectionColumn) partagent cette fonction, donc restent alignes.
@@ -2152,7 +2162,7 @@ Func Scene_GetColumnAnchorStudent($iCol)
 EndFunc
 
 ; Vrai si la rangee contient au moins un eleve CIBLABLE (US #844). Meme predicat
-; que Skills_GetRowStudents, meme role que Scene_ColumnHasStudent pour la colonne :
+; que Skills_GetLineStudentsByRule, meme role que Scene_ColumnHasStudent pour la colonne :
 ; rendu et hit-test le partagent, donc restent alignes.
 Func Scene_RowHasStudent($iRow)
     For $i = 0 To UBound($g_aStudents) - 1
@@ -2169,7 +2179,7 @@ EndFunc
 
 ; Ancre d'un skill rangee (US #844) : eleve ciblable le plus a gauche de la
 ; rangee. La rangee est resolue geometriquement, jamais depuis un eleve clique --
-; l'ancre ne sert plus qu'a resoudre la rangee (Skills_GetRowStudents) et a
+; l'ancre ne sert plus qu'a resoudre la rangee (Skills_GetLineStudentsByRule) et a
 ; orienter James pendant sa mise en scene.
 Func Scene_GetRowAnchorStudent($iRow)
     Local $iBestStudent = -1

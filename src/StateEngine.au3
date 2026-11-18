@@ -666,6 +666,34 @@ Func State_RemoveCriticalStates($iStudentId)
     Return $bChanged
 EndFunc
 
+; « Perd un etat negatif » (St, methodes 4861 et 4863 ; issue #1212) : retire
+; les $iCount etats NEGATIFS les plus recents de l'eleve, jamais un critique ni
+; un positif. Chaque retrait est un retrait direct (Discute libere ses
+; interlocuteurs). L'initiative de l'eleve repart a 20 a chaque appel, meme
+; quand il n'avait rien a perdre. Rend True si un etat au moins est tombe.
+Func State_RemoveRecentNegativeStates($iStudentId, $iCount = 1)
+    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
+        Return False
+    EndIf
+
+    $g_aStudents[$iStudentId][$STUDENT_INITIATIVE] = $STR_INITIATIVE_START
+    Local $bRemoved = False
+    While $iCount > 0
+        ; Etats relus a chaque tour : un retrait peut en entrainer d'autres.
+        Local $aEtats = State_GetStudentEtatsInOrder($iStudentId)
+        Local $aTypes[UBound($aEtats)]
+        For $i = 0 To UBound($aEtats) - 1
+            $aTypes[$i] = State_GetDefinitionType($aEtats[$i])
+        Next
+        Local $iPick = StateCleanRules_PickRecentNegative($aTypes)
+        If $iPick < 0 Then ExitLoop
+        State_RemoveActiveState($iStudentId, $aEtats[$iPick])
+        $bRemoved = True
+        $iCount -= 1
+    WEnd
+    Return $bRemoved
+EndFunc
+
 Func State_GetStudentStateMask($iStudentId)
     ; Memo par eleve, refait avec l'index de presence (cf. en-tete).
     State_EnsureStudentEtatIndex()

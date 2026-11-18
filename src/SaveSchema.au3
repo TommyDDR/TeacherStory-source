@@ -787,7 +787,7 @@ Func Save_EnsureEtatsEffets()
     ; etat fait a un coup (Débile, Largué, Attentif, Illumination, Coeur brisé,
     ; Discute, Amoureux, Mal au crâne cote eleve touche ; Enervé, Ramollo,
     ; Inoffensif cote attaquant) non plus : c'est HitRules.au3 (issue #1213).
-    Local $aSql[33] = [ _
+    Local $aSql[31] = [ _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'insensible', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
@@ -818,8 +818,6 @@ Func Save_EnsureEtatsEffets()
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (37, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, 3, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (37, 'passive', 'flag', 'self', 'untargetable', 'set', 1, 3, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (38, 'turn_start', 'periodic_stat', 'self', 'life', 'sub', 1, 2, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (38, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, 2, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (39, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, 3, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (40, 'turn_start', 'periodic_stat', 'self', 'self_control', 'add', 1, 3, NULL, NULL);" _
   ]
 
@@ -913,10 +911,22 @@ Func Save_EnsureSkills()
             "target_type TEXT NOT NULL DEFAULT 'none',            " & _
             "effect_mode TEXT NOT NULL DEFAULT 'direct',   " & _
             "logic_key TEXT NULL, " & _
-            "asset_path TEXT NULL" & _
+            "asset_path TEXT NULL, " & _
+            "target_rule TEXT NOT NULL DEFAULT 'active', " & _
+            "area_rule TEXT NOT NULL DEFAULT 'active'" & _
             ")")
 
-    Local $aSql[86] = [ _
+    ; Les UPDATE de fin de tableau disent qui chaque skill peut viser et qui
+    ; son effet touche (issue #1212, Solver methode 4783) : 'active' par defaut,
+    ; cf. $SKILL_RULE_* (SkillsModel.au3). Les nettoyages visent un eleve
+    ; ciblable -- on reveille un endormi avec Rappel a l'ordre. Un skill de
+    ; colonne ou de rang vise la ligne, pas un eleve : son ancre n'a qu'a etre
+    ; presente. Grand nettoyage et Grand menage touchent tout eleve present de la
+    ; colonne ou du rang, Hyper concentration et Transfert les voisins de table
+    ; ciblables. Gros cerveau et
+    ; Electrochoc n'ont aucune condition sur l'eleve. Demenageur vise une place
+    ; ('seat'), occupee ou non.
+    Local $aSql[90] = [ _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (0, 'Enseigner',                      1, 0, 0, 'table',           'direct',   NULL,                           'images/skills/active/1.png',               'Tous les élèves de la table perdent 2 {life}.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (1, 'Donner la parole',               0, 0, 1, 'student',         'scripted', 'event_hand_raise',             NULL,                                       'Donne la parole à l''élève ciblé qui lève le doigt.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (2, 'Répondre',                       0, 0, 1, 'student',         'scripted', 'event_answer',                 NULL,                                       'Répondre à l''élève.');", _
@@ -980,7 +990,7 @@ Func Save_EnsureSkills()
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (60, 'Antisèche',                     0, 5, 1, 'student',         'direct',   NULL,                           'images/skills/chouchou/6.png',             'L''élève ciblé obtiendra +1 à sa note quand il sera battu.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (61, 'Synergie',                      0, 4, 1, 'student',         'direct',   NULL,                           'images/skills/chouchou/7.png',             'L''élève ciblé perd 2 {life}. S''il est battu, vous recevez 1 point d''xp supplémentaire.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (62, 'Chatouilles',                   0, 3, 1, 'student',         'direct',   NULL,                           'images/skills/chouchou/18.png',            'L''élève ciblé perd tous ses points d''ennui. Il reçoit l''état ''énervé''.');", _
-        "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (63, 'Déménageur',                    0, 2, 1, 'student',         'direct',   NULL,                           'images/skills/chouchou/12.png',            'La table ciblée avance d''un rang s''il n''y a pas de table devant elle.');", _
+        "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (63, 'Déménageur',                    0, 2, 1, 'seat',            'scripted', 'move_table',                   'images/skills/chouchou/12.png',            'La table ciblée avance d''un rang s''il n''y a pas de table devant elle.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (64, 'Réconfort',                     0, 5, 1, 'self',            'direct',   NULL,                           'images/skills/chouchou/0.png',             'Vous gagnez 1 point de self-control à chaque tour. Dure 3 tours.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (65, 'Exclusion',                     0, 5, 1, 'student',         'direct',   NULL,                           'images/skills/chouchou/3.png',             'L''élève est exclu. Le cours peut se finir sans lui.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (66, 'Transfert',                     0, 2, 1, 'student',         'direct',   NULL,                           'images/skills/chouchou/1.png',             'L''élève ciblé perd ses {boredom}. La moitié est partagée entre ses voisins de table.');", _
@@ -1002,7 +1012,11 @@ Func Save_EnsureSkills()
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (82, 'Se mettre en arrêt-maladie',    1, 0, 0, 'self',            'scripted', 'offclass_sick_leave',          'images/skills/off_class/maladie.png',      'Récupérer jusqu''à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (83, 'Se mettre en arrêt-maladie',    1, 0, 0, 'self',            'scripted', 'offclass_sick_leave',          'images/skills/off_class/maladie.png',      'Récupérer jusqu''à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.');", _
         "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (84, 'Ouvrir un cadeau',              0, 0, 1, 'none',            'scripted', 'offclass_open_gift',           NULL,                                       'Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.');", _
-        "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (85, 'Ouvrir un cadeau',              0, 0, 1, 'none',            'scripted', 'offclass_open_gift',           NULL,                                       'Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.');" _
+        "INSERT INTO skills (id, name, cost, cd, quick, target_type, effect_mode, logic_key, asset_path, desc) VALUES (85, 'Ouvrir un cadeau',              0, 0, 1, 'none',            'scripted', 'offclass_open_gift',           NULL,                                       'Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.');", _
+        "UPDATE skills SET target_rule = 'targetable' WHERE id IN (8, 20, 21);", _
+        "UPDATE skills SET target_rule = 'present' WHERE id IN (5, 18, 19, 33, 35, 38, 39, 42, 57, 58, 63, 67, 68);", _
+        "UPDATE skills SET area_rule = 'targetable' WHERE id IN (21, 47, 66, 67, 68);", _
+        "UPDATE skills SET area_rule = 'present' WHERE id IN (33, 42);" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion skills")
@@ -1712,12 +1726,12 @@ Func Save_EnsureSkillEffects()
             "extra TEXT NULL" & _
             ")")
 
-    Local $aSql[74] = [ _
+    Local $aSql[77] = [ _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (0, 'on_use', 'selected', 'stat', 'life', 'sub', 2, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (3, 'on_use', 'selected', 'stat', 'boredom', 'sub', 5, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (4, 'on_use', 'selected', 'stat', 'life2', 'sub', 2, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (5, 'on_use', 'selected', 'stat', 'life', 'sub', 2, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (8, 'on_use', 'selected', 'remove_states_by_type', 'negative', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (8, 'on_use', 'selected', 'remove_recent_negative', NULL, NULL, 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (8, 'on_use', 'selected', 'stat', 'boredom', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (9, 'on_use', 'selected', 'stat', 'life', 'sub', 4, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (14, 'on_use', 'selected', 'stat', 'life', 'sub', 5, -1, NULL, NULL);", _
@@ -1728,10 +1742,10 @@ Func Save_EnsureSkillEffects()
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (18, 'on_use', 'selected', 'stat', 'life', 'sub', 2, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (19, 'on_use', 'selected', 'stat', 'life', 'sub', 2, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (19, 'on_use', 'anchor', 'anchor_life', NULL, NULL, 3, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (20, 'on_use', 'selected', 'remove_states_by_type', 'negative', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (20, 'on_use', 'selected', 'remove_recent_negative', NULL, NULL, 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (20, 'on_use', 'selected', 'stat', 'boredom', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (20, 'on_use', 'self', 'stat', 'self_control', 'add', 3, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (21, 'on_use', 'selected', 'remove_states_by_type', 'negative', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (21, 'on_use', 'selected', 'remove_recent_negative', NULL, NULL, 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (21, 'on_use', 'selected', 'stat', 'boredom', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (22, 'on_use', 'selected', 'stat', 'boredom', 'set', 0, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (22, 'on_use', 'selected', 'stat', 'life', 'sub', 2, -1, NULL, NULL);", _
@@ -1743,7 +1757,7 @@ Func Save_EnsureSkillEffects()
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (29, 'on_use', 'selected', 'add_state', 'state_id', 'set', 25, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (31, 'on_use', 'selected', 'stat', 'life2', 'sub', 2, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (32, 'on_use', 'selected', 'math_whiz', NULL, NULL, 0, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (33, 'on_use', 'selected', 'remove_states_by_type', 'negative', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (33, 'on_use', 'selected', 'remove_recent_negative', NULL, NULL, 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (33, 'on_use', 'selected', 'stat', 'boredom', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (34, 'on_use', 'all_students', 'stat', 'boredom', 'sub', 2, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (35, 'on_use', 'selected', 'add_state', 'state_id', 'set', 22, -1, NULL, NULL);", _
@@ -1754,7 +1768,7 @@ Func Save_EnsureSkillEffects()
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (40, 'on_use', 'selected', 'add_state', 'state_id', 'set', 23, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (40, 'on_use', 'selected', 'stat', 'boredom', 'sub', 4, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (41, 'on_use', 'selected', 'life2_to_self_control', NULL, NULL, 3, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (42, 'on_use', 'selected', 'remove_states_by_type', 'negative', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (42, 'on_use', 'selected', 'remove_recent_negative', NULL, NULL, 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (42, 'on_use', 'selected', 'stat', 'boredom', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (43, 'on_use', 'selected', 'defeat_grade_bonus', NULL, NULL, 1, -1, NULL, '1.5');", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (44, 'on_use', 'selected', 'add_state', 'state_id', 'set', 30, -1, NULL, NULL);", _
@@ -1765,27 +1779,30 @@ Func Save_EnsureSkillEffects()
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (49, 'on_use', 'selected', 'stat', 'boredom', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (50, 'on_use', 'selected', 'stat', 'boredom', 'add', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (50, 'on_use', 'self', 'stat', 'self_control', 'add', 2, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (51, 'on_use', 'selected', 'stat', 'life', 'sub', 1, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (51, 'on_use', 'selected', 'stat', 'life', 'sub', 1, -1, NULL, 'no_bonus');", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (52, 'on_use', 'selected', 'add_state', 'state_id', 'set', 17, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (53, 'on_use', 'selected', 'add_state', 'state_id', 'set', 36, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (54, 'on_use', 'self', 'reroll_hand', NULL, NULL, 0, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (55, 'on_use', 'selected', 'add_state', 'state_id', 'set', 35, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (56, 'on_use', 'all_students', 'wake_sleeping_students', NULL, NULL, 22, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (57, 'on_use', 'selected', 'add_state', 'state_id', 'set', 23, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (58, 'on_use', 'selected', 'remove_states_by_type', 'critical', 'set', 1, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (58, 'on_use', 'selected', 'remove_state', 'state_id', 'set', 6, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (58, 'on_use', 'selected', 'remove_state', 'state_id', 'set', 5, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (58, 'on_use', 'selected', 'remove_state', 'state_id', 'set', 14, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (58, 'on_use', 'selected', 'remove_state', 'state_id', 'set', 13, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (58, 'on_use', 'selected', 'remove_state', 'state_id', 'set', 11, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (59, 'on_use', 'all_students', 'advance_to_front', NULL, NULL, 0, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (60, 'on_use', 'selected', 'add_state', 'state_id', 'set', 15, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (61, 'on_use', 'selected', 'defeat_xp_bonus', NULL, NULL, 2, -1, NULL, '1');", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (62, 'on_use', 'selected', 'stat', 'boredom', 'set', 0, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (62, 'on_use', 'selected', 'add_state', 'state_id', 'set', 7, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (63, 'on_use', 'selected', 'move_forward', NULL, NULL, 0, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (64, 'on_use', 'self', 'add_state', 'state_id', 'set', 40, 3, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (65, 'on_use', 'selected', 'exclude', NULL, NULL, 0, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (66, 'on_use', 'selected', 'transfer_boredom', NULL, NULL, 0, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (67, 'on_use', 'selected', 'remove_state', 'state_id', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (68, 'on_use', 'selected', 'remove_states_by_type', 'negative', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (68, 'on_use', 'selected', 'stat', 'boredom', 'add', 1, -1, NULL, NULL);", _
-        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (69, 'on_use', 'selected', 'stat', 'boredom', 'set', 0, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (68, 'on_use', 'selected', 'remove_recent_negative_then_boredom', NULL, NULL, 2, -1, NULL, '1');", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (69, 'on_use', 'selected', 'remove_state', 'state_id', 'set', 21, -1, NULL, NULL);", _
+        "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (69, 'on_use', 'selected', 'remove_state', 'state_id', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO skill_effects (skill_id, timing, target, effect_type, stat, operator, value, duration, condition_key, extra) VALUES (69, 'on_use', 'selected', 'add_state', 'state_id', 'set', 37, -1, NULL, NULL);" _
     ]
 

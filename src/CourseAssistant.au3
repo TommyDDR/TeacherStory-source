@@ -9,9 +9,9 @@
 ;   plus par action ;
 ; - le rang des marcheurs (Muzot, Sherlock, Tippex) boucle 1 -> 2 -> 3 -> 1 en
 ;   sautant les rangs sans table ;
-; - la table surveillee de Dwayne est memorisee par SIEGE (rang + colonne de
-;   l'eleve ancre) : l'effet couvre dynamiquement le bloc de tables contigues
-;   (sans allee) autour de ce siege.
+; - la table surveillee de Dwayne est memorisee par PLACES (rang + colonne) : le
+;   bloc de tables contigues (sans allee) du siege tire. Depuis l'issue #1212,
+;   une table deplacee emporte sa place.
 
 Func CourseAssistant_ResetRuntime()
     $g_iCourseAssistantActive = -1
@@ -100,11 +100,14 @@ Func CourseAssistant_ActivateSelectedAssistant()
     EndIf
 EndFunc
 
-; Tire la table surveillee de Dwayne : un eleve actif au hasard, dont le SIEGE
-; (rang + colonne) devient l'ancre. Stocke en [rang, colonne] dans
-; $g_aCourseAssistantWatchedStudents (colonne de save reutilisee, issue #615).
+; Tire la table surveillee de Dwayne : un eleve actif au hasard ; les places du
+; bloc de tables contigues (sans allee) autour de son siege sont surveillees,
+; celle du siege tire en premier. Stocke en paires [rang, colonne...] dans
+; $g_aCourseAssistantWatchedStudents (colonne de save reutilisee, issues #615 et
+; #1212).
 Func CourseAssistant_SelectRandomWatchedTable()
     ReDim $g_aCourseAssistantWatchedStudents[0]
+    $g_bCourseAssistantWatchedLegacy = False
 
     Local $aEligibleStudents[0]
     For $i = 0 To UBound($g_aStudents) - 1
@@ -120,13 +123,45 @@ Func CourseAssistant_SelectRandomWatchedTable()
     EndIf
 
     Local $iAnchorStudent = $aEligibleStudents[Random(0, UBound($aEligibleStudents) - 1, 1)]
-    ReDim $g_aCourseAssistantWatchedStudents[2]
-    $g_aCourseAssistantWatchedStudents[0] = Int($g_aStudents[$iAnchorStudent][$STUDENT_ROW])
-    $g_aCourseAssistantWatchedStudents[1] = Int($g_aStudents[$iAnchorStudent][$STUDENT_COL])
+    CourseAssistant_WatchSeatBlock(Int($g_aStudents[$iAnchorStudent][$STUDENT_ROW]), Int($g_aStudents[$iAnchorStudent][$STUDENT_COL]))
 EndFunc
 
-; Siege ancre de la table surveillee. Retourne False si aucune table surveillee.
+; Surveille le bloc de tables contigues du siege ($iRow, $iCol), ce siege en
+; premier. Une allee (absence de table) coupe le bloc, cf. issue #615.
+Func CourseAssistant_WatchSeatBlock($iRow, $iCol)
+    ReDim $g_aCourseAssistantWatchedStudents[2]
+    $g_aCourseAssistantWatchedStudents[0] = $iRow
+    $g_aCourseAssistantWatchedStudents[1] = $iCol
+    Local $iLo = $iCol
+    While Scene_FindTableIndex($iRow, $iLo - 1) >= 0
+        $iLo -= 1
+    WEnd
+    Local $iHi = $iCol
+    While Scene_FindTableIndex($iRow, $iHi + 1) >= 0
+        $iHi += 1
+    WEnd
+    For $iC = $iLo To $iHi
+        If $iC = $iCol Then ContinueLoop
+        Local $iCount = UBound($g_aCourseAssistantWatchedStudents)
+        ReDim $g_aCourseAssistantWatchedStudents[$iCount + 2]
+        $g_aCourseAssistantWatchedStudents[$iCount] = $iRow
+        $g_aCourseAssistantWatchedStudents[$iCount + 1] = $iC
+    Next
+EndFunc
+
+; Une sauvegarde d'avant l'issue #1212 ne garde que le siege tire : son bloc est
+; retrouve au premier acces, une fois la classe chargee.
+Func CourseAssistant_EnsureWatchedSeats()
+    If Not $g_bCourseAssistantWatchedLegacy Then Return
+    $g_bCourseAssistantWatchedLegacy = False
+    If UBound($g_aCourseAssistantWatchedStudents) < 2 Then Return
+    CourseAssistant_WatchSeatBlock(Int($g_aCourseAssistantWatchedStudents[0]), Int($g_aCourseAssistantWatchedStudents[1]))
+EndFunc
+
+; Siege tire de la table surveillee (la ou se poste Dwayne). Retourne False si
+; aucune table n'est surveillee.
 Func CourseAssistant_GetWatchedSeat(ByRef $iRow, ByRef $iCol)
+    CourseAssistant_EnsureWatchedSeats()
     If UBound($g_aCourseAssistantWatchedStudents) < 2 Then
         Return False
     EndIf
@@ -135,33 +170,36 @@ Func CourseAssistant_GetWatchedSeat(ByRef $iRow, ByRef $iCol)
     Return ($iRow >= 0 And $iCol >= 0)
 EndFunc
 
-; L'eleve est-il assis dans le bloc de tables contigues surveille par Dwayne ?
-; Le bloc s'etend a gauche et a droite du siege ancre tant qu'une table existe
-; (seule une allee - absence de table - coupe le bloc), cf. issue #615.
+; La place ($iRow, $iCol) est-elle surveillee par Dwayne ?
+Func CourseAssistant_IsSeatWatched($iRow, $iCol)
+    CourseAssistant_EnsureWatchedSeats()
+    For $i = 0 To UBound($g_aCourseAssistantWatchedStudents) - 2 Step 2
+        If Int($g_aCourseAssistantWatchedStudents[$i]) = Int($iRow) And Int($g_aCourseAssistantWatchedStudents[$i + 1]) = Int($iCol) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; « Déménageur » (Solver, methode 4783 ; issue #1212) : une table surveillee qui
+; avance emporte sa place surveillee avec elle.
+Func CourseAssistant_OnTableMoved($iFromRow, $iFromCol, $iToRow, $iToCol)
+    CourseAssistant_EnsureWatchedSeats()
+    For $i = 0 To UBound($g_aCourseAssistantWatchedStudents) - 2 Step 2
+        If Int($g_aCourseAssistantWatchedStudents[$i]) = Int($iFromRow) And Int($g_aCourseAssistantWatchedStudents[$i + 1]) = Int($iFromCol) Then
+            $g_aCourseAssistantWatchedStudents[$i] = Int($iToRow)
+            $g_aCourseAssistantWatchedStudents[$i + 1] = Int($iToCol)
+            Return
+        EndIf
+    Next
+EndFunc
+
+; L'eleve est-il assis a une place surveillee par Dwayne ?
 Func CourseAssistant_IsStudentInWatchedTable($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return False
     EndIf
-
-    Local $iWatchedRow = -1
-    Local $iWatchedCol = -1
-    If Not CourseAssistant_GetWatchedSeat($iWatchedRow, $iWatchedCol) Then
-        Return False
-    EndIf
-    If Int($g_aStudents[$iStudent][$STUDENT_ROW]) <> $iWatchedRow Then
-        Return False
-    EndIf
-
-    Local $iStudentCol = Int($g_aStudents[$iStudent][$STUDENT_COL])
-    Local $iLo = $iWatchedCol
-    While Scene_FindTableIndex($iWatchedRow, $iLo - 1) >= 0
-        $iLo -= 1
-    WEnd
-    Local $iHi = $iWatchedCol
-    While Scene_FindTableIndex($iWatchedRow, $iHi + 1) >= 0
-        $iHi += 1
-    WEnd
-    Return ($iStudentCol >= $iLo And $iStudentCol <= $iHi)
+    Return CourseAssistant_IsSeatWatched(Int($g_aStudents[$iStudent][$STUDENT_ROW]), Int($g_aStudents[$iStudent][$STUDENT_COL]))
 EndFunc
 
 Func CourseAssistant_IsStudentInCurrentRow($iStudent)
@@ -370,9 +408,8 @@ Func CourseAssistant_UpdateTurnSettlement()
 EndFunc
 
 ; Particules decoratives de la place surveillee par Dwayne (issue #642) : tant
-; que Dwayne est actif et qu'un siege est surveille, chaque table du bloc cible
-; (etendue horizontale des tables contigues autour du siege ancre, cf.
-; CourseAssistant_IsStudentInWatchedTable) emet en continu de fines particules
+; que Dwayne est actif et qu'un siege est surveille, chaque table d'une place
+; surveillee (cf. CourseAssistant_IsSeatWatched) emet en continu de fines particules
 ; montantes, emises au centre MONDE de chaque table (positions fixes a la scene,
 ; converties a l'ecran au rendu -> suivent la camera). Appele chaque frame en
 ; classe (Game_Update).
@@ -397,23 +434,13 @@ Func CourseAssistant_UpdateDwayneSeatParticles()
     EndIf
     $g_hDwayneSeatParticleTimer = TimerInit()
 
-    ; Etendue horizontale du bloc de tables contigues (une allee - absence de
-    ; table - coupe le bloc), meme regle que CourseAssistant_IsStudentInWatchedTable.
-    Local $iLo = $iCol
-    While Scene_FindTableIndex($iRow, $iLo - 1) >= 0
-        $iLo -= 1
-    WEnd
-    Local $iHi = $iCol
-    While Scene_FindTableIndex($iRow, $iHi + 1) >= 0
-        $iHi += 1
-    WEnd
-
     Local $iTableAsset = Render_GetClassroomTableAsset()
     Local $iHalfW = Int(Render_GetAssetWidth($iTableAsset) / 2)
     Local $iHalfH = Int(Render_GetAssetHeight($iTableAsset) / 2)
 
-    For $iC = $iLo To $iHi
-        Local $iTable = Scene_FindTableIndex($iRow, $iC)
+    ; Une salve par place surveillee (meme liste que CourseAssistant_IsSeatWatched).
+    For $iSeat = 0 To UBound($g_aCourseAssistantWatchedStudents) - 2 Step 2
+        Local $iTable = Scene_FindTableIndex(Int($g_aCourseAssistantWatchedStudents[$iSeat]), Int($g_aCourseAssistantWatchedStudents[$iSeat + 1]))
         If $iTable < 0 Then
             ContinueLoop
         EndIf
@@ -429,6 +456,10 @@ Func CourseAssistant_ModifyDirectDamageToStudent($iStudent, $iDamage)
         Return 0
     EndIf
     If Not Scene_IsSchool() Then
+        Return $iDamage
+    EndIf
+    ; Coup sans bonus (« Explications », issue #1212) : ni Twinoide ni Nuke.
+    If $g_bSkillsDamageWithoutBonus Then
         Return $iDamage
     EndIf
 

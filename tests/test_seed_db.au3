@@ -152,7 +152,12 @@ Func Test_SeedDb()
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE cost < 0 OR cd < 0"), 0, "skills : cost et cd positifs")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE quick NOT IN (0, 1)"), 0, "skills : quick booleen")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE name = '' OR desc = ''"), 0, "skills : nom et description non vides")
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE target_type NOT IN ('none', 'self', 'student', 'student_pair', 'table', 'column', 'row', 'all_students')"), 0, "skills : target_type dans l'ensemble connu")
+    ; Regles de cible et de zone (issue #1212) : SkillsLogic ne connait que ces
+    ; trois valeurs, toute autre retombe sur « actif » sans le dire.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE target_rule NOT IN ('active', 'targetable', 'present') OR area_rule NOT IN ('active', 'targetable', 'present')"), 0, "skills : target_rule et area_rule dans l'ensemble connu")
+    _eq(_Test_ScalarText("SELECT group_concat(id, ',') FROM (SELECT id FROM skills WHERE target_rule = 'targetable' ORDER BY id)"), "8,20,21", "skills : les Rappels a l'ordre visent un eleve ciblable")
+    _eq(_Test_ScalarText("SELECT target_type || '/' || effect_mode || '/' || logic_key FROM skills WHERE id = 63"), "seat/scripted/move_table", "skills : « Déménageur » vise une place")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE target_type NOT IN ('none', 'self', 'student', 'student_pair', 'table', 'column', 'row', 'all_students', 'seat')"), 0, "skills : target_type dans l'ensemble connu")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE effect_mode NOT IN ('direct', 'scripted')"), 0, "skills : effect_mode dans l'ensemble connu")
     ; Un skill scripte doit avoir sa logic_key, sinon SkillsLogic n'a rien a appeler.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM skills WHERE effect_mode = 'scripted' AND (logic_key IS NULL OR logic_key = '')"), 0, "skills : tout skill scripte a une logic_key")
@@ -208,8 +213,8 @@ Func Test_SeedDb()
             " (effect_type = 'stat' AND target IN ('selected', 'self', 'all_students'))" & _
             " OR (effect_type = 'add_state' AND target IN ('selected', 'self', 'all_students'))" & _
             " OR (effect_type = 'remove_state' AND target IN ('selected', 'all_students'))" & _
-            " OR (effect_type = 'remove_states_by_type' AND target IN ('selected', 'all_students'))" & _
-            " OR effect_type IN ('reroll_hand', 'life2_to_self_control', 'advance_to_front', 'move_forward'," & _
+            " OR (effect_type IN ('remove_recent_negative', 'remove_recent_negative_then_boredom') AND target = 'selected')" & _
+            " OR effect_type IN ('reroll_hand', 'life2_to_self_control', 'advance_to_front'," & _
             " 'exclude', 'transfer_boredom', 'defeat_neighbors_state', 'defeat_grade_bonus', 'defeat_xp_bonus'," & _
             " 'anchor_life', 'clear_negative_then_random_boredom', 'negative_life2_else_life'," & _
             " 'life2_to_self_control_from_boredom', 'math_whiz', 'boredom_state_if_had'," & _

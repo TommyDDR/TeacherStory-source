@@ -148,6 +148,12 @@ Func SkillCast_ApplyPending($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
         Case $SKILL_CAST_KIND_PAIR_TABLE
             Skills_ApplyPairTableSkillNow($g_iSkillCastSkillIndex, $g_iSkillCastArg1, $g_iSkillCastArg2)
 
+        ; Place visee (« Déménageur », issue #1212) : $g_iSkillCastArg1 est
+        ; l'eleve assis (-1 sans), qui oriente la mise en scene ; la table est
+        ; $g_iSkillCastArg2.
+        Case $SKILL_CAST_KIND_SEAT
+            Skills_ApplySeatSkillNow($g_iSkillCastSkillIndex, $g_iSkillCastArg2)
+
         Case Else
             If Skills_ApplySkillByIndex($g_iSkillCastSkillIndex, $g_iSkillCastArg1) Then
                 Skills_FinalizeAppliedSkillByIndex($g_iSkillCastSkillIndex)

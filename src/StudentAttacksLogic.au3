@@ -704,7 +704,6 @@ Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages, $iCritPct = $HIT_ST
         ; Coup resiste (L_TeacherHit de type Resist, issue #1137) : « Resiste »
         ; en gris, sans reaction.
         GameFeedback_PlayTeacherHit(0, $GFB_HIT_RESIST)
-        Skills_ClearTeacherDamageMemory()
         Return
     EndIf
     $iDamages = HitRules_StudentDamage($iDamages, $iType)
@@ -713,12 +712,11 @@ Func StudentAttacks_DealTeacherDamage($iAttacker, $iDamages, $iCritPct = $HIT_ST
     ; La crise de nerfs a HP 0 est declenchee par Scene_AdjustProfHp
     ; (check centralise, commun a toutes les sources de degats).
     Scene_AdjustProfHp(-$iDamages, False, True, $iType)
+    ; « Contre attaque » retient le PREMIER coup qui blesse James depuis son
+    ; action (Teacher, methode 4897 ; Solver, methode 4743 ; issue #1212) : un
+    ; coup resiste ou nul ne compte pas et n'efface rien.
     Local $iApplied = $iHpBefore - Int($g_tScene[$SCENE_PROF_HP])
-    If $iApplied > 0 Then
-        Skills_RegisterTeacherDamage($iAttacker, $iApplied)
-    Else
-        Skills_ClearTeacherDamageMemory()
-    EndIf
+    If $iApplied > 0 Then Skills_RegisterTeacherDamage($iAttacker, $iApplied)
 EndFunc
 
 ; Degats de base de l'attaque sur James (St, methode 4850) : « x » = niveau + 1,

@@ -56,6 +56,7 @@
 #include "test_state_fx_timing.au3"
 #include "test_street_actors.au3"
 #include "test_boredom_share.au3"
+#include "test_state_clean_rules.au3"
 #include "test_student_attack_rules.au3"
 #include "test_hit_rules.au3"
 #include "test_arrival_rules.au3"
@@ -138,6 +139,7 @@ Test_StateFxTiming()
 Test_StreetActors()
 Test_SpeedScale()
 Test_BoredomShare()
+Test_StateCleanRules()
 Test_StudentAttackRules()
 Test_HitRules()
 Test_ArrivalRules()

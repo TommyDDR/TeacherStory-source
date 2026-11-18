@@ -1244,18 +1244,10 @@ Func RaiseHand_StopChat($iStudent)
     If $iPartner >= 0 Then State_RemoveActiveState($iPartner, $RAISE_HAND_STATE_CHAT)
 EndFunc
 
-; Retire UN etat negatif / critique de l'eleve, tire au hasard parmi les siens.
+; Retire l'etat negatif le plus recent de l'eleve, jamais un critique (Solver,
+; methode 4783, reponse 2 : St, methode 4863 ; issue #1212).
 Func RaiseHand_RemoveOneNegativeState($iStudent)
-    Local $aCandidates[0]
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID]) <> $iStudent Then ContinueLoop
-        Local $iEtat = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
-        If State_GetDefinitionType($iEtat) > 0 Then ContinueLoop
-        ReDim $aCandidates[UBound($aCandidates) + 1]
-        $aCandidates[UBound($aCandidates) - 1] = $iEtat
-    Next
-    If UBound($aCandidates) = 0 Then Return
-    State_RemoveActiveState($iStudent, $aCandidates[Random(0, UBound($aCandidates) - 1, 1)])
+    State_RemoveRecentNegativeStates($iStudent, 1)
 EndFunc
 
 ;--- Absence « toilettes » : sortie, decompte, retour -----------------------

@@ -1706,7 +1706,7 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     Else
         $g_iHudSelectedType = $iType
         $g_iHudSelectedIndex = $iIndex
-        If Hud_IsSwapActionSelected() Or Hud_IsColumnActionSelected() Or Hud_IsRowActionSelected() Then
+        If Hud_IsSwapActionSelected() Or Hud_IsSeatActionSelected() Or Hud_IsColumnActionSelected() Or Hud_IsRowActionSelected() Then
             $g_tScene[$SCENE_SELECTION_MODE] = 1
         Else
             $g_tScene[$SCENE_SELECTION_MODE] = 0
@@ -1769,6 +1769,24 @@ Func Hud_IsSwapActionSelected()
     EndIf
 
     Return (StringLower(String(Skills_GetSkillLogicKey($iSkillId))) = "swap_students")
+EndFunc
+
+; Action qui vise une PLACE, occupee ou non (« Déménageur », issue #1212) : les
+; places vides s'affichent et se cliquent comme pour un changement de place.
+Func Hud_IsSeatActionSelected()
+    If Scene_IsRestRoom() Then
+        Return False
+    EndIf
+    If $g_iHudSelectedType <> $HUD_SLOT_ACTION Then
+        Return False
+    EndIf
+
+    Local $iSkillId = Skills_GetHudActionSlotSkillId($g_iHudSelectedIndex)
+    If $iSkillId < 0 Then
+        Return False
+    EndIf
+
+    Return Skills_IsSeatTargetRequired($iSkillId)
 EndFunc
 
 ; Skill du slot HUD selectionne, quel que soit le type de slot (-1 si aucun, ou
