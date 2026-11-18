@@ -718,6 +718,9 @@ Func RenderOutGameUi_DrawGameView()
     HomeLight_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Classe : teinte orangee du cours de l'apres-midi (issue #1199).
     AfternoonTint_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Bandes cinema des actions bloquees (issue #1200) : sous le HUD, et sous
+    ; les voiles des cinematiques, qui les couvrent avec la scene.
+    CineBands_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
     TeacherCutscene_DrawUnderHudOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
     If $bPerf Then Perf_End($PERF_SECTION_RE_UNDER_HUD)
 

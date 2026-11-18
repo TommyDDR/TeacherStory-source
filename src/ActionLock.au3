@@ -56,4 +56,6 @@ Func ActionLock_Set($bOn)
     $g_fActionLockFreeMs = 0
     ; onBeginTurn : setFocus().
     If Not $g_bActionLockOn Then FocusVeil_Clear()
+    ; setLockActions : setCine(b).
+    CineBands_Set($g_bActionLockOn)
 EndFunc

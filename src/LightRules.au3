@@ -91,6 +91,9 @@ Global Const $LIGHT_FOCUS_CLASS_DELAY_MS = 400
 ; DropShadowFilter(4, +-90, 0x0, 0.6, 0, 8). Entree : alpha 0 -> 0.8 en 500 ms ;
 ; sortie : glissement hors de l'ecran en 1 s.
 Global Const $LIGHT_CINE_HEIGHT = 15
+; Hauteur du buffer de l'original (new Buffer(340, 175, ...)) : la bande du bas
+; s'y adosse.
+Global Const $LIGHT_CINE_BUFFER_HEIGHT = 175
 Global Const $LIGHT_CINE_RGB = 0x1C151A
 Global Const $LIGHT_CINE_LINE_ALPHA = 0.2
 Global Const $LIGHT_CINE_SHADOW_DIST = 4

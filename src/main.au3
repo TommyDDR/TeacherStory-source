@@ -2423,6 +2423,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Voile du focus sur l'acteur, et blocage des actions qui le retire (issue #1200).
 #include "FocusVeil.au3"
 #include "ActionLock.au3"
+; Bandes cinema tant que les actions sont bloquees (issue #1200).
+#include "CineBands.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
 ; l'etat (scene, mission, son, saisie).
 #include "BugReportUi.au3"
@@ -6067,6 +6069,7 @@ Func Game_Update()
     ; peut lancer ou solder une mise en scene dans la frame.
     ActionLock_Update()
     FocusVeil_Update()
+    CineBands_Update()
 
     ; Animations coupees (US #1075) : en dernier, pour que rien de ce qui a ete
     ; lance dans la frame ne soit rendu.
