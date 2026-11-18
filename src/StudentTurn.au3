@@ -91,18 +91,22 @@ Func StudentTurn_ResetForNewCourse()
         Student_InvalidateStatusVisuals($i)
     Next
 
-    ; Hostiles : leur nombre suit le niveau de James, chacun est tire au poids de
-    ; l'hostilite de son caractere.
-    Local $aWeights[$iCount]
+    ; Hostiles (issue #1234) : chaque eleve est tire a part, selon l'hostilite de
+    ; son caractere et le niveau de James. Au-dela de la moitie de la classe, les
+    ; hostiles en trop sont retires au hasard.
+    Local $iLevel = Int($g_tScene[$SCENE_PROF_LEVEL])
+    Local $aHostiles[0]
     For $i = 0 To $iCount - 1
-        $aWeights[$i] = Data_GetCharacterHostilityById(Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]))
-        If $aWeights[$i] < 1 Then $aWeights[$i] = 1
+        Local $iHostility = Data_GetCharacterHostilityById(Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]))
+        If Random(0, 99, 1) >= StudentTurnRules_HostileChancePct($iHostility, $iLevel) Then ContinueLoop
+        ReDim $aHostiles[UBound($aHostiles) + 1]
+        $aHostiles[UBound($aHostiles) - 1] = $i
     Next
-    For $n = 1 To StudentTurnRules_InitialHostileCount(Int($g_tScene[$SCENE_PROF_LEVEL]), $iCount)
-        Local $iDrawn = StudentTurnRules_DrawWeighted($aWeights)
-        If $iDrawn < 0 Then ExitLoop
-        $g_aStudents[$iDrawn][$STUDENT_HOSTILE] = True
-        $aWeights[$iDrawn] = 0
+    While UBound($aHostiles) > StudentTurnRules_MaxInitialHostiles($iCount)
+        StudentTurn_RemoveAt($aHostiles, Random(0, UBound($aHostiles) - 1, 1))
+    WEnd
+    For $i = 0 To UBound($aHostiles) - 1
+        $g_aStudents[$aHostiles[$i]][$STUDENT_HOSTILE] = True
     Next
 
     ; Ultime : le plus petit seuil de charge parmi celles que porte la classe.

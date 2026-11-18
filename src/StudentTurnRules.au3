@@ -19,24 +19,33 @@
 
 ;--- Eleves hostiles au debut d'un cours ---------------------------------------
 
-; Un hostile au niveau 1 de James, un de plus tous les $STR_HOSTILE_LEVEL_STEP
-; niveaux, $STR_HOSTILE_MAX au plus -- et jamais plus de la moitie de la classe.
-; (Le nombre de depart n'est pas une donnee du jeu d'origine : regle maison,
-; calee sur un cours observe a trois hostiles au niveau 14.)
-Global Const $STR_HOSTILE_LEVEL_STEP = 5
-Global Const $STR_HOSTILE_MAX = 5
+; L'original recoit l'hostilite de chaque eleve du serveur (champ `_h`) : la
+; regle n'est pas dans le client. Regle maison (issue #1234), calee sur un cours
+; observe a trois hostiles au niveau 14 :
+;   - chaque eleve est hostile avec une chance de hostilite de son caractere (1
+;     a 5) x ($STR_HOSTILE_LEVEL_OFFSET + niveau de James) %, au plus
+;     $STR_HOSTILE_CHANCE_MAX % ;
+;   - jamais plus de la moitie de la classe ;
+;   - aucun minimum : une classe peut demarrer sans hostile.
+Global Const $STR_HOSTILE_LEVEL_OFFSET = 2
+Global Const $STR_HOSTILE_CHANCE_MAX = 75
 
-Func StudentTurnRules_InitialHostileCount($iTeacherLevel, $iStudentCount)
-    If $iStudentCount <= 0 Then Return 0
+; Chance (%) qu'un eleve du caractere d'hostilite $iHostility soit hostile au
+; debut d'un cours, James etant au niveau $iTeacherLevel.
+Func StudentTurnRules_HostileChancePct($iHostility, $iTeacherLevel)
     Local $iLevel = Int($iTeacherLevel)
     If $iLevel < 1 Then $iLevel = 1
+    Local $iCharHostility = Int($iHostility)
+    If $iCharHostility < 1 Then $iCharHostility = 1
+    Local $iPct = $iCharHostility * ($STR_HOSTILE_LEVEL_OFFSET + $iLevel)
+    If $iPct > $STR_HOSTILE_CHANCE_MAX Then $iPct = $STR_HOSTILE_CHANCE_MAX
+    Return $iPct
+EndFunc
 
-    Local $iCount = 1 + Int(($iLevel - 1) / $STR_HOSTILE_LEVEL_STEP)
-    If $iCount > $STR_HOSTILE_MAX Then $iCount = $STR_HOSTILE_MAX
-    Local $iHalf = Int($iStudentCount / 2)
-    If $iCount > $iHalf Then $iCount = $iHalf
-    If $iCount < 1 Then $iCount = 1
-    Return $iCount
+; Hostiles de depart au plus, pour une classe de $iStudentCount eleves.
+Func StudentTurnRules_MaxInitialHostiles($iStudentCount)
+    If $iStudentCount <= 0 Then Return 0
+    Return Int($iStudentCount / 2)
 EndFunc
 
 ;--- Tirage au poids ------------------------------------------------------------

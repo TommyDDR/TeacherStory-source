@@ -33,17 +33,16 @@ EndFunc
 Func Test_StudentTurnRules()
     _Test_Section("StudentTurnRules (tour des eleves #1195)")
 
-    ; --- Hostiles au debut d'un cours ----------------------------------------
-    _eq(StudentTurnRules_InitialHostileCount(1, 8), 1, "niveau 1 : un hostile")
-    _eq(StudentTurnRules_InitialHostileCount(5, 8), 1, "niveau 5 : encore un seul")
-    _eq(StudentTurnRules_InitialHostileCount(6, 8), 2, "niveau 6 : deux hostiles")
-    _eq(StudentTurnRules_InitialHostileCount(14, 8), 3, "niveau 14 : trois hostiles (cours observe)")
-    _eq(StudentTurnRules_InitialHostileCount(16, 8), 4, "niveau 16 : quatre hostiles")
-    _eq(StudentTurnRules_InitialHostileCount(40, 12), 5, "jamais plus de cinq")
-    _eq(StudentTurnRules_InitialHostileCount(40, 6), 3, "jamais plus de la moitie de la classe")
-    _eq(StudentTurnRules_InitialHostileCount(40, 1), 1, "un eleve seul est hostile")
-    _eq(StudentTurnRules_InitialHostileCount(0, 8), 1, "niveau invalide : traite comme le niveau 1")
-    _eq(StudentTurnRules_InitialHostileCount(10, 0), 0, "classe vide : personne")
+    ; --- Hostiles au debut d'un cours (issue #1234) ---------------------------
+    ; Chance = hostilite du caractere x (2 + niveau) %, plafonnee a 75 %.
+    _eq(StudentTurnRules_HostileChancePct(1, 1), 3, "niveau 1, caractere calme : 3 %")
+    _eq(StudentTurnRules_HostileChancePct(5, 1), 15, "niveau 1, caractere dur : 15 %")
+    _eq(StudentTurnRules_HostileChancePct(3, 14), 48, "niveau 14, hostilite 3 : 48 %")
+    _eq(StudentTurnRules_HostileChancePct(5, 40), 75, "jamais plus de 75 %")
+    _eq(StudentTurnRules_HostileChancePct(0, 0), 3, "valeurs invalides : hostilite 1, niveau 1")
+    _eq(StudentTurnRules_MaxInitialHostiles(8), 4, "jamais plus de la moitie de la classe")
+    _eq(StudentTurnRules_MaxInitialHostiles(5), 2, "moitie arrondie en dessous")
+    _eq(StudentTurnRules_MaxInitialHostiles(0), 0, "classe vide : personne")
 
     ; --- Tirage au poids -----------------------------------------------------
     Local $aWeights[4] = [10, -1, 0, 5]
