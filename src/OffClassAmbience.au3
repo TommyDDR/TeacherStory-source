@@ -67,8 +67,10 @@ Global $g_aAmbFloats[0][5]
 Global $g_fAmbFloatLeftMs = 0
 Global $g_ahAmbFloatSprites[8]
 Global $g_bAmbFloatSpritesLoaded = False
-; Feuilles : [x, y, dx, dy, gx, gy, alpha de remplissage, alpha, da, delai, vie].
-Global $g_aAmbLeaves[0][11]
+; Feuilles (et neige de Noel, issue #1200) : [x, y, dx, dy, gx, gy, alpha de
+; remplissage, alpha, da, delai, vie, cote du carre].
+Global Const $AMB_LEAF_COLS = 12
+Global $g_aAmbLeaves[0][$AMB_LEAF_COLS]
 ; Eclairs : [x, y, diametre, alpha central, alpha, da, dy, delai, vie].
 Global $g_aAmbHalos[0][9]
 Global $g_hAmbHaloSprite = 0
@@ -123,10 +125,17 @@ Func OffClassAmbience_Update()
         $iSteps += 1
         $g_iAmbFrame += 1
         OffClassAmbience_StepFloats()
-        If $iScene = $AMB_SCENE_STAFF_ROOM Then
-            ; time % 2 : feuilles et eclairs toutes les deux images.
-            If Mod($g_iAmbFrame, 2) = 0 Then
-                OffClassAmbience_SpawnLeaves()
+        ; time % 2 : feuilles (ou neige) et eclairs toutes les deux images. A Noel
+        ; (issue #1200), la neige remplace les feuilles en salle des profs et
+        ; tombe aussi a la maison, avec ses eclairs (Manager.hx l. 8823 et 8833).
+        If Mod($g_iAmbFrame, 2) = 0 Then
+            Local $bXmas = Xmas_IsActive()
+            If $iScene = $AMB_SCENE_STAFF_ROOM Or $bXmas Then
+                If $bXmas Then
+                    OffClassAmbience_SpawnSnow()
+                Else
+                    OffClassAmbience_SpawnLeaves()
+                EndIf
                 If Random() < $AMB_LIGHTNING_CHANCE Then OffClassAmbience_SpawnLightning()
             EndIf
         EndIf
@@ -142,7 +151,7 @@ EndFunc
 Func OffClassAmbience_EnterScene($iScene)
     $g_iAmbScene = $iScene
     ReDim $g_aAmbFloats[0][5]
-    ReDim $g_aAmbLeaves[0][11]
+    ReDim $g_aAmbLeaves[0][$AMB_LEAF_COLS]
     ReDim $g_aAmbHalos[0][9]
     ; bgEventTimer part de 0 : le premier objet flotte des l'arrivee.
     $g_fAmbFloatLeftMs = 0
@@ -407,7 +416,7 @@ Func OffClassAmbience_SpawnLeaves()
     Local $fH = OffClassAmbience_ViewWorldH()
     For $n = 1 To $iCount
         Local $iRow = UBound($g_aAmbLeaves)
-        ReDim $g_aAmbLeaves[$iRow + 1][11]
+        ReDim $g_aAmbLeaves[$iRow + 1][$AMB_LEAF_COLS]
         $g_aAmbLeaves[$iRow][0] = Random(-$CFG_LEAVES_MARGIN, $fW)
         $g_aAmbLeaves[$iRow][1] = Random(-$CFG_LEAVES_MARGIN, $fH)
         $g_aAmbLeaves[$iRow][2] = 0
@@ -419,6 +428,32 @@ Func OffClassAmbience_SpawnLeaves()
         $g_aAmbLeaves[$iRow][8] = ($bStart ? 0 : $CFG_LEAVES_DA)
         $g_aAmbLeaves[$iRow][9] = ($bStart ? 0 : Random(0, $CFG_LEAVES_DELAY_RND))
         $g_aAmbLeaves[$iRow][10] = Random($CFG_LEAVES_LIFE_MIN, $CFG_LEAVES_LIFE_MAX)
+        $g_aAmbLeaves[$iRow][11] = $CFG_LEAVES_BOX
+    Next
+EndFunc
+
+; fx.backSnow() : flocons blancs de 1 ou 2 px qui tombent en derivant vers la
+; gauche ; 20 d'un coup quand il en reste moins de 10, sinon 1 a 3 en fondu.
+Func OffClassAmbience_SpawnSnow()
+    Local $bStart = (UBound($g_aAmbLeaves) < $CFG_BACKSNOW_START_LIMIT)
+    Local $iCount = ($bStart ? $CFG_BACKSNOW_START_COUNT : Random($CFG_BACKSNOW_COUNT_MIN, $CFG_BACKSNOW_COUNT_MAX, 1))
+    Local $fW = OffClassAmbience_ViewWorldW()
+    Local $fH = OffClassAmbience_ViewWorldH()
+    For $n = 1 To $iCount
+        Local $iRow = UBound($g_aAmbLeaves)
+        ReDim $g_aAmbLeaves[$iRow + 1][$AMB_LEAF_COLS]
+        $g_aAmbLeaves[$iRow][11] = Random($CFG_BACKSNOW_SIZE_MIN, $CFG_BACKSNOW_SIZE_MAX, 1)
+        $g_aAmbLeaves[$iRow][0] = Random(0, $fW)
+        $g_aAmbLeaves[$iRow][1] = Random(-$CFG_BACKSNOW_MARGIN_Y, $fH)
+        $g_aAmbLeaves[$iRow][2] = 0
+        $g_aAmbLeaves[$iRow][3] = 0
+        $g_aAmbLeaves[$iRow][6] = Random($CFG_BACKSNOW_ALPHA_MIN, $CFG_BACKSNOW_ALPHA_MAX)
+        $g_aAmbLeaves[$iRow][4] = -Random(0, $CFG_BACKSNOW_GX_MAX)
+        $g_aAmbLeaves[$iRow][5] = Random($CFG_BACKSNOW_GY_MIN, $CFG_BACKSNOW_GY_MAX)
+        $g_aAmbLeaves[$iRow][7] = ($bStart ? 1 : 0)
+        $g_aAmbLeaves[$iRow][8] = ($bStart ? 0 : $CFG_BACKSNOW_DA)
+        $g_aAmbLeaves[$iRow][9] = ($bStart ? 0 : Random(0, $CFG_BACKSNOW_DELAY_RND))
+        $g_aAmbLeaves[$iRow][10] = Random($CFG_BACKSNOW_LIFE_MIN, $CFG_BACKSNOW_LIFE_MAX)
     Next
 EndFunc
 
@@ -443,7 +478,7 @@ Func OffClassAmbience_StepLeaves()
             $g_aAmbLeaves[$i][7] -= 0.1
         EndIf
         If $g_aAmbLeaves[$i][7] <= 0 And $g_aAmbLeaves[$i][10] <= 0 Then
-            OffClassAmbience_RemoveRow($g_aAmbLeaves, $i, 11)
+            OffClassAmbience_RemoveRow($g_aAmbLeaves, $i, $AMB_LEAF_COLS)
         Else
             $i += 1
         EndIf
@@ -453,8 +488,8 @@ EndFunc
 ; Points blancs (drawBox 1x1) en melange additif : sur ce fond sombre, un blanc a
 ; leur alpha. Leur halo de 8 px autour d'un seul pixel est imperceptible.
 Func OffClassAmbience_DrawLeaves($hGraphics, $iOffset)
-    Local $iSize = $CFG_LEAVES_BOX * $WORLD_RENDER_SCALE
     For $i = 0 To UBound($g_aAmbLeaves) - 1
+        Local $iSize = $g_aAmbLeaves[$i][11] * $WORLD_RENDER_SCALE
         If $g_aAmbLeaves[$i][9] > 0 Then ContinueLoop
         Local $fA = $g_aAmbLeaves[$i][7] * $g_aAmbLeaves[$i][6]
         If $fA <= 0.02 Then ContinueLoop

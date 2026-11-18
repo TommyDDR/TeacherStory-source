@@ -197,6 +197,25 @@ EndFunc
 ; Le mod de monde « xmas » etait active par le serveur ; ici, du 1er au 31
 ; decembre d'apres la date du PC. $iForce : -1 = la date decide, 0 = force eteint,
 ; 1 = force allume (touche de debug N).
+; Coins des sapins, relatifs au coin de leur salle (derivation dans
+; XmasDecor.au3).
+Global Const $XMAS_CLASS_WALL_TREE_X = 95
+; Classe (0, 6) : 5 plus bas que la grille, son pied tombait sur la ligne du mur
+; au lieu du sol (les potions qu'il remplace posent le leur 10 plus bas).
+Global Const $XMAS_CLASS_WALL_TREE_Y = 29
+Global Const $XMAS_CLASS_FLOOR_TREE_X = 96
+Global Const $XMAS_CLASS_FLOOR_TREE_Y = 73
+Global Const $XMAS_STAFF_TREE_X = 68
+Global Const $XMAS_STAFF_TREE_Y = 25
+Global Const $XMAS_HOME_TREE_X = 84
+Global Const $XMAS_HOME_TREE_Y = 8
+; Case du sapin de la maison (collides = true).
+Global Const $XMAS_HOME_TREE_CX = 4
+Global Const $XMAS_HOME_TREE_CY = 3
+; Pieds d'un acteur sur la case du sapin de la maison, relatifs au coin : le
+; sapin passe devant James quand James est plus haut (derriere lui).
+Global Const $XMAS_HOME_TREE_FEET_Y = 45
+
 Func LightRules_IsXmas($iMonth, $iForce = -1)
     If Int($iForce) = 0 Then Return False
     If Int($iForce) = 1 Then Return True

@@ -142,6 +142,8 @@ EndFunc
 Func NavRoom_Build($iSceneType)
     If $iSceneType = $SCENE_TYPE_HOME Then
         NavGrid_BuildHome()
+        ; Sapin de Noel : collides = true (issue #1200).
+        If Xmas_IsActive() Then NavGrid_SetBlocked($XMAS_HOME_TREE_CX, $XMAS_HOME_TREE_CY, True)
         Return
     EndIf
     NavGrid_BuildStaffRoom()

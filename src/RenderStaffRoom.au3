@@ -637,7 +637,12 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 118, $STAFF_ROOM_RENDER_Y + 18)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 108, $STAFF_ROOM_RENDER_Y + 22)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE, $STAFF_ROOM_RENDER_X + 84, $STAFF_ROOM_RENDER_Y + 30)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43)
+    ; Pile de dossiers (0, 6) : remplacee par le sapin a Noel (issue #1200).
+    If Xmas_IsActive() Then
+        Xmas_DrawStaffRoomTree($hGraphics)
+    Else
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 22, $STAFF_ROOM_RENDER_Y + 76)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 6, $STAFF_ROOM_RENDER_Y + 74)
 EndFunc
@@ -1514,7 +1519,8 @@ Func Scene_BuildStaffRoomHitCandidates()
     __StaffRoomAddDecorCand($aCand, $iRow, 2) ; dossier 118,18
     __StaffRoomAddDecorCand($aCand, $iRow, 3) ; dossier 108,22
     __StaffRoomAddDecorCand($aCand, $iRow, 4) ; tableau de liege 84,30
-    __StaffRoomAddDecorCand($aCand, $iRow, 5) ; dossier 70,43
+    ; Dossier 70,43 : remplace par le sapin a Noel, qui n'a pas de description.
+    If Not Xmas_IsActive() Then __StaffRoomAddDecorCand($aCand, $iRow, 5)
     __StaffRoomAddDecorCand($aCand, $iRow, 6) ; dossier 6,74
     __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_COPIES, $ASSET_PAPER_1, $iRX + 109, $iRY + 59, False) ; copies (bloc reunion)
     __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_COMPUTER, $ASSET_ORDI, $iRX + 166, $iRY + 18, False) ; ordi (partager experience)

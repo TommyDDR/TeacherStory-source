@@ -1126,6 +1126,8 @@ Global Enum _
     $ASSET_PAPER_1_FLIP, _
     $ASSET_PAPER_2, _
     $ASSET_PAPER_2_FLIP, _
+    $ASSET_XMAS_TREE_1, _
+    $ASSET_XMAS_TREE_2, _
     $ASSET_DECO_VIDEOPROJECTEUR, _
     $ASSET_DECO_VIDEOPROJECTEUR_ON, _
     $ASSET_COFFRE_FORT, _
@@ -2425,6 +2427,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ActionLock.au3"
 ; Bandes cinema tant que les actions sont bloquees (issue #1200).
 #include "CineBands.au3"
+; Decor de Noel du 1er au 31 decembre, touche N (issue #1200).
+#include "XmasDecor.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
 ; l'etat (scene, mission, son, saisie).
 #include "BugReportUi.au3"
@@ -3244,6 +3248,9 @@ Func Render_LoadAssets()
     If $g_aAssets[$ASSET_PAPER_2] <> 0 Then
         $g_aAssets[$ASSET_PAPER_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_PAPER_2], Render_GetAssetWidth($ASSET_PAPER_2), Render_GetAssetHeight($ASSET_PAPER_2))
     EndIf
+    ; Sapins de Noel (lib.Sapin de gfx.fla, images 1 et 2, issue #1200).
+    $g_aAssets[$ASSET_XMAS_TREE_1] = Render_LoadImage("assets/images/xmas/sapin1.png")
+    $g_aAssets[$ASSET_XMAS_TREE_2] = Render_LoadImage("assets/images/xmas/sapin2.png")
     $g_aAssets[$ASSET_DECO_VIDEOPROJECTEUR] = Render_LoadImage("assets/images/classroom/deco_videoprojecteur.png")
     $g_aAssets[$ASSET_DECO_VIDEOPROJECTEUR_ON] = Render_LoadImage("assets/images/classroom/deco_videoprojecteurON.png")
     $g_aAssets[$ASSET_COFFRE_FORT] = Render_LoadImage("assets/images/classroom/deco_coffre-fort.png")
@@ -5105,6 +5112,7 @@ Func Input_HandleDevKeyboard()
     Static $bTDown = False
     Static $bGDown = False
     Static $bADown = False
+    Static $bNDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
 
@@ -5132,6 +5140,7 @@ Func Input_HandleDevKeyboard()
     Local $bTNow = Input_IsKeyDown(0x54)
     Local $bGNow = Input_IsKeyDown(0x47)
     Local $bANow = Input_IsKeyDown(0x41)
+    Local $bNNow = Input_IsKeyDown(0x4E)
     Local $bCtrlNow =(Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
@@ -5265,6 +5274,10 @@ Func Input_HandleDevKeyboard()
     If $bANow And Not $bADown Then
         Anim_Toggle()
     EndIf
+    ; N = force le decor de Noel allume / eteint (issue #1200, cf. XmasDecor.au3).
+    If $bNNow And Not $bNDown Then
+        Xmas_ToggleDebug()
+    EndIf
 
     If $bCtrlNow Then
         Local $bCameraChanged = false
@@ -5397,6 +5410,7 @@ Func Input_HandleDevKeyboard()
     $bTDown = $bTNow
     $bGDown = $bGNow
     $bADown = $bANow
+    $bNDown = $bNNow
 EndFunc
 
 ; Solde tous les survols de scene en cours (US #752). Les branches modales de
@@ -6070,6 +6084,7 @@ Func Game_Update()
     ActionLock_Update()
     FocusVeil_Update()
     CineBands_Update()
+    Xmas_Update()
 
     ; Animations coupees (US #1075) : en dernier, pour que rien de ce qui a ete
     ; lance dans la frame ne soit rendu.
@@ -6605,7 +6620,10 @@ Func Render_DrawScene()
         Perf_Begin($PERF_SECTION_FOREGROUND)
         ; Le livreur (issue #1211), trie contre James.
         Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], False)
+        ; Sapin de Noel (issue #1200), trie contre James.
+        Xmas_DrawHomeTree($g_tEngine[$ENGINE_LOGICAL_GFX], False)
         Render_DrawTeacher()
+        Xmas_DrawHomeTree($g_tEngine[$ENGINE_LOGICAL_GFX], True)
         Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], True)
         ; L'infirmiere (issue #1151), sur la case de James et devant lui.
         HomeMedic_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
