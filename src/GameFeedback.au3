@@ -492,7 +492,7 @@ Func GameFeedback_PrepareTeacherView()
     If $g_bGfbTeacherPrepared Then Return
     $g_bGfbTeacherPrepared = True
     $g_bSkillScoreBack = ($g_tScene[$SCENE_PROF_FACING_BACK] ? True : False)
-    If Teacher_IsAtSchoolBackboard() Then $g_bSkillScoreBack = False
+    If Teacher_IsScribingAtBoard() Then $g_bSkillScoreBack = False
     $g_iSkillScorePose = $SKS_POSE_STAND
 EndFunc
 

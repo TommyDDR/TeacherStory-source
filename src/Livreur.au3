@@ -102,9 +102,11 @@ Global Const $LIVREUR_K_OUT = $SMR_LIVREUR_CORRIDOR_OUT_CELLS * $LIVREUR_K_PER_C
 Global Const $LIVREUR_SPEED_K = Speed_ToAxisK($NAV_SPEED_LIVREUR * $NAV_MOVER_FPS * $NAV_CASE_WORLD_LENGTH)
 
 ; Conversion espace pieds (nodes ScenePath, ligne du sol de James) -> espace
-; ancre, comme les assistants. Cf. [[project_espaces_coordonnees_classe]].
+; ancre. Les acteurs de la classe sont a (-7, -17) ; le clip du livreur est pose
+; 2 px plus bas que celui de l'assistant dans l'original (mc.y += 25 contre 23),
+; d'ou -15 (issue #1251 : a -12, il etait dessine 5 px trop bas, colle a James).
 Global Const $LIVREUR_FEET_TO_ANCHOR_X = -7
-Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -12
+Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -15
 
 ; --- Porte, fondu et deplacement en salle -------------------------------------
 ; Porte ouverte, puis apparition en fondu cote classe. La porte reste ouverte

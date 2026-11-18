@@ -513,6 +513,9 @@ Func Teacher_UpdateTwinoidAura()
 EndFunc
 
 Func Teacher_Update()
+    ; Hors du tableau, le regard laisse par une mise en scene est oublie : il
+    ; reprendra l'ecriture a son retour (cf. Teacher_IsScribingAtBoard).
+    Teacher_IsScribingAtBoard()
     If Teacher_UpdateSpecialAnimation() Then
         Return
     EndIf
@@ -619,7 +622,7 @@ Func Teacher_Update()
     ; En classe et pile sur le node tableau, James ecrit par defaut quand
     ; il ne fait rien. Ailleurs (dont en school hors-tableau), pose neutre.
     Local $iNextAnim
-    If Teacher_IsAtSchoolBackboard() Then
+    If Teacher_IsScribingAtBoard() Then
         $iNextAnim = $JAMES_ANIM_FRONT_SCRIBE
     ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
         $iNextAnim = $JAMES_ANIM_BACK_STAND
@@ -1000,6 +1003,29 @@ Func Teacher_StartSpongeAnimation($iStudent)
     Return True
 EndFunc
 
+; James ecrit au tableau seulement en y ARRIVANT (Teacher.onArrive : setDir(2) ;
+; setAnim(TA_WriteBoard)). Une mise en scene jouee sur place, au tableau, qui le
+; tourne ou change sa pose (livraison : setDir(0), Plus de choix...) lui laisse
+; ce regard jusqu'a son prochain depart (issue #1251) : ce drapeau le retient, et
+; il retombe des que James quitte la case du tableau.
+Global $g_bTeacherBoardPoseKept = False
+
+; James ecrit au tableau : il y est, et aucune mise en scene ne l'en a detourne
+; depuis son arrivee. Remet le drapeau a zero hors du tableau : a appeler chaque
+; image (Teacher_Update), cinematiques comprises.
+Func Teacher_IsScribingAtBoard()
+    If Not Teacher_IsAtSchoolBackboard() Then
+        $g_bTeacherBoardPoseKept = False
+        Return False
+    EndIf
+    Return Not $g_bTeacherBoardPoseKept
+EndFunc
+
+; Une partition tourne James ou change sa pose : au tableau, il cesse d'ecrire.
+Func Teacher_KeepBoardPose()
+    If Teacher_IsAtSchoolBackboard() Then $g_bTeacherBoardPoseKept = True
+EndFunc
+
 ; True si James est en classe ET a l'arret sur la case du tableau (BOARD). Sert
 ; a declencher l'animation WRITE par defaut quand il ne fait rien d'autre : si on
 ; a quitte le tableau, on retombe sur STAND_FACE/STAND_BACK normal
@@ -1022,7 +1048,7 @@ Func Teacher_StopSpecialAnimation()
         Teacher_SetAnimation($JAMES_ANIM_FRONT_RELAX)
         Return
     EndIf
-    If Teacher_IsAtSchoolBackboard() Then
+    If Teacher_IsScribingAtBoard() Then
         Teacher_SetAnimation($JAMES_ANIM_FRONT_SCRIBE)
     ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
         Teacher_SetAnimation($JAMES_ANIM_BACK_STAND)
