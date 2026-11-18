@@ -55,7 +55,8 @@ Func Save_EnsureSchema()
             "unlocked_assistants TEXT NOT NULL DEFAULT '', " & _
             "students_beaten_last_course TEXT NOT NULL DEFAULT '', " & _
             "class_object TEXT NOT NULL DEFAULT '', " & _
-            "raise_hand TEXT NOT NULL DEFAULT '')")
+            "raise_hand TEXT NOT NULL DEFAULT '', " & _
+            "student_turn TEXT NOT NULL DEFAULT '')")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -90,11 +91,13 @@ Func Save_EnsureSchema()
             "grade_gained_in_class REAL NOT NULL DEFAULT 0, " & _
             "base_hp INTEGER NOT NULL DEFAULT 0, " & _
             "base_boredom INTEGER NOT NULL DEFAULT 0, " & _
-            "attack_charge INTEGER NOT NULL DEFAULT 0, " & _
+            "initiative INTEGER NOT NULL DEFAULT 20, " & _
             "late_turns INTEGER NOT NULL DEFAULT 0, " & _
             "excluded INTEGER NOT NULL DEFAULT 0, " & _
             "toilet_turns INTEGER NOT NULL DEFAULT 0, " & _
-            "skin_tint INTEGER NOT NULL DEFAULT 0)")
+            "skin_tint INTEGER NOT NULL DEFAULT 0, " & _
+            "hostile INTEGER NOT NULL DEFAULT 0, " & _
+            "last_attack INTEGER NOT NULL DEFAULT -1)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_student_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
@@ -1077,9 +1080,10 @@ Func Save_EnsureStudentAttacks()
             "boredom INTEGER NOT NULL DEFAULT 0, " & _
             "condition_etat INTEGER NOT NULL DEFAULT -1, " & _
             "etat INTEGER NOT NULL DEFAULT -1, " & _
-            "logic_key TEXT NULL)")
+            "logic_key TEXT NULL, " & _
+            "calm INTEGER NOT NULL DEFAULT 0)")
 
-    Local $aSql[83] = [ _
+    Local $aSql[86] = [ _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (0, 'Ahahah', 0, 0, '', 'simple', '', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (1, 'Ardoise de l''au-delà', 3, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (2, 'Aura de débilité', 0, 35, 'others', 'simple', 'x', 0, 0, -1, 3, NULL);", _
@@ -1113,7 +1117,7 @@ Func Save_EnsureStudentAttacks()
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (30, 'Elastique meurtrier', 2, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (31, 'Endormi', 0, 0, 'self', 'simple', '', 0, 0, -1, 0, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (32, 'Enervé', 0, 0, 'self', 'simple', '', 0, 0, -1, 7, NULL);", _
-        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (33, 'Ennui', 0, 0, 'self', 'simple', '', 0, 1, -1, -1, NULL);", _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key, calm) VALUES (33, 'Ennui', 0, 0, 'self', 'simple', '', 0, 1, -1, -1, NULL, 1);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (34, 'Ennui', 0, 0, 'self', 'simple', '', 0, 2, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (35, 'Explosion', 0, 0, '', 'simple', '', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (36, 'Fredonne', 1, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
@@ -1125,7 +1129,7 @@ Func Save_EnsureStudentAttacks()
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (42, 'Lancé de voisin', 4, 50, 'other', 'simple', 'x', 0, 0, -1, 6, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (43, 'Lance-pierre', 2, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (44, 'Largué', 0, 0, 'self', 'simple', '', 0, 0, -1, 18, NULL);", _
-        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (45, 'Lève la main', 1, 0, 'self', 'scripted', '', 0, 0, -1, -1, 'attack_raise_hand');", _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key, calm) VALUES (45, 'Lève la main', 1, 0, 'self', 'scripted', '', 0, 0, -1, -1, 'attack_raise_hand_question', 1);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (46, 'Mâchouillage', 0, 0, 'self', 'simple', '', 0, 0, -1, 10, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (47, 'Malaise vagal', 1, 50, 'self+others', 'simple', 'x', 0, 0, -1, -1, 'malaise_vagal');", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (48, 'Missile téléguidé', 3, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
@@ -1162,7 +1166,10 @@ Func Save_EnsureStudentAttacks()
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (79, 'Tornade', 1, 50, 'all', 'scripted', '', 0, 0, -1, -1, 'attack_tornado');", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (80, 'Tu m''expliques ?', 4, 50, 'self+other', 'simple', 'x', 0, 0, -1, 6, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (81, 'Tube de l''été', 1, 0, 'self', 'simple', '', 0, 0, -1, 27, NULL);", _
-        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (82, 'Vaninahahaaah !', 1, 0, '', 'simple', '', 0, 0, -1, -1, NULL);" _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (82, 'Vaninahahaaah !', 1, 0, '', 'simple', '', 0, 0, -1, -1, NULL);", _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key, calm) VALUES (83, 'Lève la main', 1, 0, 'self', 'scripted', '', 0, 0, -1, -1, 'attack_raise_hand_out', 1);", _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key, calm) VALUES (84, 'Lève la main', 1, 0, 'self', 'scripted', '', 0, 0, -1, -1, 'attack_raise_hand_heal', 1);", _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key, calm) VALUES (85, 'Lève la main', 1, 0, 'self', 'scripted', '', 0, 0, -1, -1, 'attack_raise_hand_note', 1);" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion student_attacks")
@@ -1172,334 +1179,60 @@ Func Save_EnsureCharacterAttacks()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS character_attacks (" & _
             "character_id INTEGER NOT NULL, " & _
             "attack_id INTEGER NOT NULL, " & _
+            "weight INTEGER NOT NULL, " & _
             "PRIMARY KEY(character_id, attack_id))")
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS common_attacks (" & _
+            "attack_id INTEGER PRIMARY KEY, " & _
+            "weight INTEGER NOT NULL)")
 
-    Save_InsertCharacterAttacksBatch1()
-    Save_InsertCharacterAttacksBatch2()
-EndFunc
-
-Func Save_InsertCharacterAttacksBatch1()
-    Local $aSql[156] = [ _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 1);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (21, 1);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 1);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (39, 2);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (26, 3);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (37, 3);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (42, 3);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (4, 5);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (15, 5);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (21, 5);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (26, 5);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (33, 5);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (35, 5);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 8);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (23, 9);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (5, 10);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (10, 10);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (31, 10);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (37, 10);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 11);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (4, 11);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (17, 11);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (30, 11);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (32, 11);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 11);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (7, 12);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (36, 13);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (4, 14);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (6, 14);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (27, 14);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 14);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (19, 15);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (16, 16);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (5, 17);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (11, 18);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 18);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 18);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (12, 19);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (20, 19);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 19);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 21);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 21);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (38, 21);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (41, 21);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (5, 22);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (33, 22);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (26, 23);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (39, 23);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 25);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (30, 25);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (32, 25);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (39, 25);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (36, 26);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (10, 27);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (17, 27);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (24, 27);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (36, 28);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (29, 29);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (37, 30);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (42, 30);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (15, 31);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (7, 32);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (0, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (1, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (2, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (4, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (5, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (6, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (7, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (8, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (9, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (10, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (11, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (12, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (13, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (15, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (16, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (17, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (18, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (19, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (20, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (21, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (23, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (24, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (25, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (26, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (27, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (29, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (30, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (31, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (32, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (33, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (35, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (36, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (37, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (38, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (39, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (41, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (42, 33);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 34);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (33, 34);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (16, 36);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 37);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (19, 38);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (20, 38);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (24, 38);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 38);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 38);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (39, 38);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (9, 39);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (9, 40);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (12, 41);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (33, 41);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (2, 42);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (11, 43);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (8, 44);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (32, 44);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (0, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (1, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (2, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (4, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (5, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (6, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (7, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (8, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (9, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (10, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (11, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (12, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (13, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (15, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (16, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (17, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (18, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (19, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (20, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (21, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (23, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (24, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (25, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (26, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (27, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (29, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (30, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (31, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (32, 45);" _
+    Local $aSql[44] = [ _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (0, 45, 2), (0, 83, 3), (0, 62, 8);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (1, 83, 4), (1, 84, 1), (1, 70, 10);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (2, 30, 4), (2, 57, 16), (2, 48, 10), (2, 42, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (3, 71, 4), (3, 11, 12), (3, 75, 16), (3, 1, 10), (3, 21, 10);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (4, 14, 16), (4, 71, 11), (4, 11, 8), (4, 5, 4);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (5, 17, 14), (5, 55, 8), (5, 10, 7), (5, 22, 2), (5, 84, 4);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (6, 77, 8), (6, 14, 10);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (7, 65, 16), (7, 70, 8), (7, 32, 10), (7, 73, 20), (7, 12, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (8, 83, 14), (8, 44, 10), (8, 85, 3), (8, 55, 6);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (9, 67, 12), (9, 40, 16), (9, 39, 5), (9, 69, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (10, 10, 6), (10, 50, 6), (10, 27, 4);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (11, 18, 20), (11, 43, 12), (11, 48, 6), (11, 65, 20);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (12, 83, 5), (12, 84, 2), (12, 57, 1), (12, 19, 12), (12, 41, 8);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (13, 54, 15);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (14, 59, 12), (14, 64, 8), (14, 62, 10), (14, 53, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (15, 31, 14), (15, 6, 12), (15, 5, 10), (15, 49, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (16, 81, 12), (16, 36, 18), (16, 84, 4), (16, 16, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (17, 70, 10), (17, 11, 10), (17, 27, 12), (17, 76, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (18, 45, 12), (18, 70, 6), (18, 52, 8);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (19, 63, 6), (19, 15, 16);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (20, 70, 16), (20, 19, 12), (20, 38, 8);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (21, 1, 6), (21, 5, 14);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (22, 1, 12), (22, 58, 5), (22, 18, 8), (22, 21, 10), (22, 81, 4);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (23, 83, 12), (23, 70, 10), (23, 67, 6), (23, 74, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (24, 27, 14), (24, 38, 14), (24, 45, 5);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (25, 55, 3), (25, 50, 8), (25, 83, 3), (25, 84, 2), (25, 62, 12);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (26, 5, 16), (26, 23, 4), (26, 84, 3), (26, 3, 10);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (27, 55, 6), (27, 83, 3), (27, 84, 1), (27, 14, 7);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (28, 19, 4), (28, 38, 14), (28, 67, 18), (28, 25, 6), (28, 77, 12);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (29, 52, 8), (29, 29, 16), (29, 51, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (30, 45, 3), (30, 25, 1), (30, 55, 5), (30, 11, 14);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (31, 10, 16), (31, 48, 2), (31, 45, 3);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (32, 44, 14), (32, 25, 14), (32, 11, 8), (32, 80, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (33, 5, 10), (33, 41, 12), (33, 22, 12);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (34, 38, 8), (34, 8, 16), (34, 50, 14), (34, 37, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (35, 75, 14), (35, 5, 10), (35, 55, 6), (35, 79, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (36, 13, 8), (36, 26, 6), (36, 70, 8), (36, 28, 14);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (37, 10, 16), (37, 30, 12), (37, 3, 8);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (38, 45, 7), (38, 21, 12), (38, 70, 6), (38, 47, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (39, 23, 20), (39, 38, 6), (39, 25, 4), (39, 2, -1);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (40, 14, 12), (40, 11, 8), (40, 67, 6), (40, 55, 12);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (41, 21, 14), (41, 67, 10), (41, 83, 6);", _
+        "INSERT INTO character_attacks (character_id, attack_id, weight) VALUES (42, 30, 10), (42, 3, 16), (42, 57, 6), (42, 65, 4);", _
+        "INSERT INTO common_attacks (attack_id, weight) VALUES (73, 1), (83, 3), (85, 1), (33, 8);" _
     ]
-    Save_ExecuteSqlArray($aSql, "insertion character_attacks batch1")
-EndFunc
 
-Func Save_InsertCharacterAttacksBatch2()
-    Local $aSql[156] = [ _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (33, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (35, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (36, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (37, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (38, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (39, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (41, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (42, 45);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 46);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (38, 47);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (2, 48);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (11, 48);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (31, 48);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (10, 50);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (25, 50);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 50);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (29, 51);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (18, 52);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (29, 52);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 53);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (13, 54);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (5, 55);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (8, 55);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (25, 55);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (27, 55);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (35, 55);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 55);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (0, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (1, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (2, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (4, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (5, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (6, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (7, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (8, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (9, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (10, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (11, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (12, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (13, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (15, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (16, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (17, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (18, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (19, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (20, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (21, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (23, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (24, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (25, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (26, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (27, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (29, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (30, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (31, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (32, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (33, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (35, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (36, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (37, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (38, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (39, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (41, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (42, 56);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (2, 57);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (42, 57);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 58);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 59);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 59);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (0, 62);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 62);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (25, 62);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (19, 63);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 64);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (7, 65);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (11, 65);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (42, 65);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (0, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (1, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (2, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (4, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (5, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (6, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (7, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (8, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (9, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (10, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (11, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (12, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (13, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (14, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (15, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (16, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (17, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (18, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (19, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (20, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (21, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (23, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (24, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (25, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (26, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (27, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (29, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (30, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (31, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (32, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (33, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (34, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (35, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (36, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (37, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (38, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (39, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (41, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (42, 66);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (23, 67);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 67);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (40, 67);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (41, 67);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (30, 68);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 69);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (9, 69);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (1, 70);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (7, 70);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (17, 70);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (18, 70);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (20, 70);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (23, 70);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (36, 70);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (38, 70);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 71);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (4, 71);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (23, 74);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (3, 75);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (35, 75);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (17, 76);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (6, 77);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (28, 77);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (41, 77);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (35, 79);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (32, 80);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (16, 81);", _
-        "INSERT INTO character_attacks (character_id, attack_id) VALUES (22, 81);" _
-    ]
-    Save_ExecuteSqlArray($aSql, "insertion character_attacks batch2")
+    Save_ExecuteSqlArray($aSql, "insertion character_attacks")
 EndFunc
 
 Func Save_EnsureStudentFirstNames()

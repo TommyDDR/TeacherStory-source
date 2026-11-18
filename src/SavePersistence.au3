@@ -171,7 +171,7 @@ Func Save_LoadTeacherState()
     Local $hQuery = 0
     Local $aRow
     Local $sSql = "SELECT level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, " & _
-            "assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, foreign_assistant_variant, foreign_assistant_hp, foreign_assistant_hp_max, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat, students_beaten_last_course, class_object, raise_hand FROM teacher WHERE slot = 1"
+            "assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, foreign_assistant_variant, foreign_assistant_hp, foreign_assistant_hp_max, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat, students_beaten_last_course, class_object, raise_hand, student_turn FROM teacher WHERE slot = 1"
     If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
@@ -244,6 +244,8 @@ Func Save_LoadTeacherState()
     ClassroomObject_Deserialize($aRow[42])
     ; Main levee en attente / echange a rejouer (US #770).
     RaiseHand_Deserialize($aRow[43])
+    ; Comptes a rebours du tour des eleves : ultime et objet du cours (issue #1195).
+    StudentTurn_Deserialize($aRow[44])
     $g_tScene[$SCENE_TURN_MAX] = Mission_GetTurnMax()
     If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
         $g_tScene[$SCENE_TURN_ELAPSED] = Int(Number($aRow[34]))
@@ -294,7 +296,7 @@ Func Save_LoadClassroomState()
         Return False
     EndIf
 
-    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns, skin_tint FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, initiative, late_turns, excluded, toilet_turns, skin_tint, hostile, last_attack FROM classroom_students ORDER BY save_index", $hQuery) <> $SQLITE_OK Then
         ReDim $g_aStudents[0][$STUDENT_MAX]
         Return False
     EndIf
@@ -336,7 +338,7 @@ Func Save_LoadClassroomState()
         $g_aStudents[$iCount][$STUDENT_GRADE_GAINED_IN_CLASS] = Number($aRow[$STUDENT_GRADE_GAINED_IN_CLASS])
         $g_aStudents[$iCount][$STUDENT_BASE_HP] = Number($aRow[$STUDENT_BASE_HP])
         $g_aStudents[$iCount][$STUDENT_BASE_BOREDOM] = Number($aRow[$STUDENT_BASE_BOREDOM])
-        $g_aStudents[$iCount][$STUDENT_ATTACK_CHARGE] = Number($aRow[$STUDENT_ATTACK_CHARGE])
+        $g_aStudents[$iCount][$STUDENT_INITIATIVE] = Int(Number($aRow[$STUDENT_INITIATIVE]))
         ; late_turns / excluded / toilet_turns ajoutes en fin de SELECT (indices
         ; 26/27/28) : le mapping positionnel $aRow[$STUDENT_X] ne vaut que pour
         ; les colonnes 0..25.
@@ -344,6 +346,9 @@ Func Save_LoadClassroomState()
         $g_aStudents[$iCount][$STUDENT_EXCLUDED] = Int(Number($aRow[27]))
         $g_aStudents[$iCount][$STUDENT_TOILET_TURNS] = Int(Number($aRow[28]))
         $g_aStudents[$iCount][$STUDENT_SKIN_TINT] = Int(Number($aRow[29]))
+        ; Tour des eleves (issue #1195) : hostilite et derniere action jouee.
+        $g_aStudents[$iCount][$STUDENT_HOSTILE] = (Int(Number($aRow[30])) <> 0)
+        $g_aStudents[$iCount][$STUDENT_LAST_ATTACK] = Int(Number($aRow[31]))
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
@@ -859,10 +864,11 @@ Func Save_SaveTeacherState()
     If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
         $iStaffRoomTurnElapsedToSave = Int($g_tScene[$SCENE_TURN_ELAPSED])
     EndIf
-    Local $sSQL = "REPLACE INTO teacher (slot, level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, foreign_assistant_variant, foreign_assistant_hp, foreign_assistant_hp_max, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat, students_beaten_last_course, class_object, raise_hand) VALUES (" & _
+    Local $sSQL = "REPLACE INTO teacher (slot, level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, foreign_assistant_variant, foreign_assistant_hp, foreign_assistant_hp_max, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat, students_beaten_last_course, class_object, raise_hand, student_turn) VALUES (" & _
             "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_GRADE]) & ", " & Int($g_tScene[$SCENE_PROF_XP]) & ", " & Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_DRINK_TYPE]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & _
             Int($iTurnElapsedToSave) & ", " & Int(Scene_GetClassDifficulty()) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
-            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT]) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_BUDGET]) & ", " & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & ", " & Int($g_tScene[$SCENE_ACTIVE_TYPE]) & ", " & Int($g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] <> 0) & ", " & $iStaffRoomTurnElapsedToSave & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_PHASE]) & ", " & Save_Quote(HomeDeco_Serialize()) & ", " & Save_Quote(HomeDeco_SerializeColors()) & ", " & Int(AssistantUnlock_GetPoints()) & ", " & Save_Quote($sUnlockedAssistants) & ", " & Save_Quote($g_sSelectedHat) & ", " & Save_Quote($sStudentsBeatenLastCourse) & ", " & Save_Quote(ClassroomObject_Serialize()) & ", " & Save_Quote(RaiseHand_Serialize()) & ")"
+            Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT]) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_BUDGET]) & ", " & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & ", " & Int($g_tScene[$SCENE_ACTIVE_TYPE]) & ", " & Int($g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] <> 0) & ", " & $iStaffRoomTurnElapsedToSave & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_PHASE]) & ", " & Save_Quote(HomeDeco_Serialize()) & ", " & Save_Quote(HomeDeco_SerializeColors()) & ", " & Int(AssistantUnlock_GetPoints()) & ", " & Save_Quote($sUnlockedAssistants) & ", " & Save_Quote($g_sSelectedHat) & ", " & Save_Quote($sStudentsBeatenLastCourse) & ", " & Save_Quote(ClassroomObject_Serialize()) & ", " & Save_Quote(RaiseHand_Serialize()) & ", " & _
+            Save_Quote(StudentTurn_Serialize()) & ")"
     Save_Exec($sSQL)
 EndFunc
 
@@ -894,7 +900,7 @@ Func Save_SaveClassroomState()
         If Int($g_aStudents[$i][$STUDENT_HP]) <= 0 Then
             $iBoredomToSave = 0
         EndIf
-        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, attack_charge, late_turns, excluded, toilet_turns, skin_tint) VALUES (" & _
+        Save_Exec("INSERT INTO classroom_students (save_index, name, last_name, character_id, grade, hp, hp_max, boredom, boredom_max, row_idx, col_idx, seated, sprite_id, sex, head_id, bottom_id, hair_id, top_id, mouth_idle_id, eyes_id, bottom_tint, hair_tint, top_tint, grade_gained_in_class, base_hp, base_boredom, initiative, late_turns, excluded, toilet_turns, skin_tint, hostile, last_attack) VALUES (" & _
                 $i & ", " & Save_Quote($g_aStudents[$i][$STUDENT_NAME]) & ", " & Save_Quote($g_aStudents[$i][$STUDENT_LAST_NAME]) & ", " & Int($g_aStudents[$i][$STUDENT_CHARACTER_ID]) & ", " & _
                 Number($g_aStudents[$i][$STUDENT_GRADE]) & ", " & Int($g_aStudents[$i][$STUDENT_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_HP_MAX]) & ", " & $iBoredomToSave & ", " & Int($g_aStudents[$i][$STUDENT_BOREDOM_MAX]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_ROW]) & ", " & Int($g_aStudents[$i][$STUDENT_COL]) & ", " & _
@@ -902,9 +908,10 @@ Func Save_SaveClassroomState()
                 Int($g_aStudents[$i][$STUDENT_SPRITE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_SEX]) & ", " & Int($g_aStudents[$i][$STUDENT_HEAD_ID]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_BOTTOM_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_HAIR_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_ID]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_EYES_ID]) & ", " & Int($g_aStudents[$i][$STUDENT_BOTTOM_TINT]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ", " & Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_ATTACK_CHARGE]) & ", " & _
+                Int($g_aStudents[$i][$STUDENT_HAIR_TINT]) & ", " & Int($g_aStudents[$i][$STUDENT_TOP_TINT]) & ", " & Number($g_aStudents[$i][$STUDENT_GRADE_GAINED_IN_CLASS]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_HP]) & ", " & Int($g_aStudents[$i][$STUDENT_BASE_BOREDOM]) & ", " & Int($g_aStudents[$i][$STUDENT_INITIATIVE]) & ", " & _
                 Int($g_aStudents[$i][$STUDENT_LATE_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_EXCLUDED]) & ", " & _
-                Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_SKIN_TINT]) & ")")
+                Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) & ", " & Int($g_aStudents[$i][$STUDENT_SKIN_TINT]) & ", " & _
+                ($g_aStudents[$i][$STUDENT_HOSTILE] ? 1 : 0) & ", " & Int($g_aStudents[$i][$STUDENT_LAST_ATTACK]) & ")")
     Next
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1

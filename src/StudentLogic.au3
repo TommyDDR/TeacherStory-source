@@ -44,6 +44,9 @@ Func Student_ResetForNewCourse()
     ; Objet lance (US #745) : rien ne traine au sol au debut d'un cours, et le
     ; lancer unique du cours redevient disponible.
     ClassroomObject_ResetForNewCourse()
+    ; Tour des eleves (issue #1195) : compteurs d'initiative, nouveaux hostiles,
+    ; comptes a rebours de l'ultime et de l'objet.
+    StudentTurn_ResetForNewCourse()
 
     ReDim $g_aStudentPendingDefeatBoredomClears[0][4]
     ReDim $g_aStudentBoredomShiftIcons[0][14]
@@ -310,6 +313,8 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
     Local $tDefeatContext = State_CreateContext(-1, $iEventValue, $sFlags)
     State_ProcessStudentTiming($iStudent, "on_defeat", $tDefeatContext)
     State_RemoveAllStudentStates($iStudent)
+    ; Un hostile vaincu passe son hostilite a un autre eleve (issue #1195).
+    StudentTurn_PassHostility($iStudent)
     CourseAssistant_RegisterStudentDefeat($iStudent)
     ; L'XP gagnee est un log de l'original (L_XP, issue #1137) : points verts de
     ; l'eleve vers James, puis « +1 XP ». Elle passe apres le coup qui l'abat.

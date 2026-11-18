@@ -3,7 +3,8 @@
 ; ============================================================================
 ; « Leve la main » (US #735)
 ; ----------------------------------------------------------------------------
-; Attaque d'eleve 45 (logic_key "attack_raise_hand") : l'eleve dit une replique
+; Attaques d'eleve « Leve la main » (logic_key "attack_raise_hand_*", une par
+; nature de demande depuis l'issue #1195) : l'eleve dit une replique
 ; du groupe "m_mister" et une petite popup (fond gris, bordure sombre, SANS
 ; ancre) contenant l'animation de souris apparait A GAUCHE de lui. Elle oscille
 ; de bas en haut tant que le prof n'a pas clique dessus, et s'entoure d'un glow
@@ -30,6 +31,11 @@
 ; le retard, elle sort l'eleve de State_IsStudentActive (ni ciblable, ni
 ; attaquant) mais, elle, ne libere PAS sa table. Le retour reutilise l'acteur
 ; d'entree du retardataire (LateStudent_BeginFadeIn / _BeginWalkToSeat).
+;
+; MAIN IGNOREE (issue #1195) : la bulle ne reste pas indefiniment. Chaque demande
+; est tiree avec un nombre de tours ; passe ce delai sans reponse, le bras
+; retombe, l'eleve s'enrage -- et devient hostile si sa demande l'etait
+; (RaiseHand_TickTurn, regles dans StudentTurnRules.au3).
 ;
 ; PERSISTANCE (US #770) : une demande en attente survit a la fermeture du jeu,
 ; sous deux formes exclusives (colonne teacher.raise_hand, cf. _Serialize) :
@@ -150,6 +156,12 @@ Global $g_iRaiseHandStudent = -1
 Global $g_bRaiseHandHovered = False
 Global $g_fRaiseHandBobMs = 0
 Global $g_fRaiseHandFadeMs = 0       ; > 0 = fondu de disparition en cours
+; Demande portee par la bulle en attente (issue #1195) : sa nature ($STR_HAND_*,
+; -1 = tiree au hasard a l'echange), si elle rend l'eleve hostile quand on
+; l'ignore, et le nombre de tours qu'il reste pour y repondre.
+Global $g_iRaiseHandPendingRequest = -1
+Global $g_bRaiseHandPendingHostile = False
+Global $g_iRaiseHandPendingTurns = 0
 
 ; Echange en cours (cinematique).
 Global $g_bRaiseHandActive = False
@@ -196,13 +208,20 @@ EndFunc
 ; Point d'entree de l'attaque « Leve la main ». Retourne False si la demande ne
 ; peut pas etre mise en scene (hors ecole, eleve inactif, main deja levee) :
 ; l'attaque est alors sans effet, comme avant l'US.
-Func RaiseHand_TryStart($iStudent)
+; $iRequest : nature de la demande ($STR_HAND_*), -1 pour la tirer au hasard au
+; moment de l'echange.
+Func RaiseHand_TryStart($iStudent, $iRequest = -1)
     If Not Scene_IsSchool() Then Return False
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
     If Not State_IsStudentActive($iStudent) Then Return False
     If RaiseHand_IsBusy() Then Return False
 
     $g_iRaiseHandStudent = $iStudent
+    $g_iRaiseHandPendingRequest = Int($iRequest)
+    ; Une demande sans nature se regle comme une question.
+    Local $iRuleRequest = ($iRequest < 0) ? $STR_HAND_QUESTION : Int($iRequest)
+    $g_bRaiseHandPendingHostile = StudentTurnRules_DrawHandHostile($iRuleRequest)
+    $g_iRaiseHandPendingTurns = StudentTurnRules_DrawHandTurns($iRuleRequest)
     $g_bRaiseHandHovered = False
     $g_fRaiseHandBobMs = 0
     $g_fRaiseHandFadeMs = 0
@@ -259,6 +278,7 @@ Func RaiseHand_Reset()
     $g_iRaiseHandReturningStudent = -1
 
     $g_iRaiseHandStudent = -1
+    RaiseHand_ClearPendingRequest()
     $g_bRaiseHandHovered = False
     $g_fRaiseHandBobMs = 0
     $g_fRaiseHandFadeMs = 0
@@ -277,6 +297,31 @@ EndFunc
 
 ; Echange sauvegarde abandonne : il ne survit pas plus qu'une main levee a un
 ; changement de scene ni a un nouveau cours.
+; Oublie la demande portee par la bulle (nature, hostilite, delai).
+Func RaiseHand_ClearPendingRequest()
+    $g_iRaiseHandPendingRequest = -1
+    $g_bRaiseHandPendingHostile = False
+    $g_iRaiseHandPendingTurns = 0
+EndFunc
+
+; Un tour de James passe (issue #1195) : la main levee qui attend encore le clic
+; perd un tour. A zero, elle est ignoree : le bras retombe, l'eleve s'enrage, et
+; devient hostile si sa demande l'etait. Sans effet pendant un echange.
+Func RaiseHand_TickTurn()
+    If $g_iRaiseHandStudent < 0 Or $g_bRaiseHandActive Then Return
+    If $g_fRaiseHandFadeMs > 0 Or $g_bRaiseHandRestorePending Then Return
+
+    $g_iRaiseHandPendingTurns -= 1
+    If $g_iRaiseHandPendingTurns > 0 Then Return
+
+    Local $iStudent = $g_iRaiseHandStudent
+    Local $bHostile = $g_bRaiseHandPendingHostile
+    RaiseHand_CancelPendingRequest()
+    If Not State_IsStudentActive($iStudent) Then Return
+    State_AddActiveState($iStudent, $RAISE_HAND_STATE_ENRAGE, $iStudent)
+    If $bHostile Then StudentTurn_SetHostile($iStudent, True)
+EndFunc
+
 Func RaiseHand_ClearRestore()
     $g_bRaiseHandRestorePending = False
     $g_iRaiseHandRestoreTalker = -1
@@ -642,8 +687,25 @@ EndFunc
 
 ; Step CALL : l'eleve formule sa demande (tiree au hasard).
 Func RaiseHand_CbStudentRequest($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_iRaiseHandRequest = Random($RH_REQ_OUT, $RH_REQ_QUESTION, 1)
+    $g_iRaiseHandRequest = RaiseHand_ResolveRequest($g_iRaiseHandPendingRequest)
     RaiseHand_SayRequestLine()
+EndFunc
+
+; Demande jouee ($RH_REQ_*) pour la nature portee par l'attaque ($STR_HAND_*,
+; issue #1195). Le soin a deux formulations, tirees au hasard ; une demande sans
+; nature est tiree parmi toutes.
+Func RaiseHand_ResolveRequest($iHandRequest)
+    Switch $iHandRequest
+        Case $STR_HAND_QUESTION
+            Return $RH_REQ_QUESTION
+        Case $STR_HAND_OUT
+            Return $RH_REQ_OUT
+        Case $STR_HAND_NOTE
+            Return $RH_REQ_NOTE
+        Case $STR_HAND_HEAL
+            Return (Random(0, 1, 1) = 0) ? $RH_REQ_HEAL : $RH_REQ_HAT
+    EndSwitch
+    Return Random($RH_REQ_OUT, $RH_REQ_QUESTION, 1)
 EndFunc
 
 ; Step CALL du rejeu (US #770) : la NATURE de la demande vient de la sauvegarde
@@ -1197,10 +1259,13 @@ EndFunc
 Func RaiseHand_OnTurnAdvance($iTurnCount)
     If $iTurnCount <= 0 Then Return
 
-    ; Demande restee sans reponse (issue #826) : elle ne survit pas au tour. Sans
-    ; risque pour la main levee du tour qui commence : Game_Update solde l'avance
-    ; de tour AVANT de dispatcher la riposte des eleves qui la fera lever.
-    RaiseHand_CancelPendingRequest()
+    ; Demande restee sans reponse (issue #826, delai depuis l'issue #1195) : elle
+    ; perd un tour, et retombe quand son delai est ecoule. Sans risque pour la
+    ; main levee du tour qui commence : Game_Update solde l'avance de tour AVANT
+    ; de dispatcher la riposte des eleves qui la fera lever.
+    For $i = 1 To $iTurnCount
+        RaiseHand_TickTurn()
+    Next
 
     For $i = 0 To UBound($g_aStudents) - 1
         If Not Student_IsAtToilet($i) Then ContinueLoop
@@ -1353,7 +1418,10 @@ Func RaiseHand_Serialize()
         $sRows = RaiseHand_SerializeChoices($g_aRaiseHandRestoreChoices)
     EndIf
 
-    Return Int($iPending) & "|" & Int($iTalker) & "|" & Int($iRequest) & "|" & $sRows
+    ; Demande de la bulle en attente (issue #1195), en fin de ligne : nature,
+    ; hostilite, tours restants.
+    Return Int($iPending) & "|" & Int($iTalker) & "|" & Int($iRequest) & "|" & $sRows & "|" & _
+            Int($g_iRaiseHandPendingRequest) & "|" & ($g_bRaiseHandPendingHostile ? 1 : 0) & "|" & Int($g_iRaiseHandPendingTurns)
 EndFunc
 
 Func RaiseHand_SerializeChoices(ByRef $aChoices)
@@ -1382,6 +1450,14 @@ Func RaiseHand_Deserialize($sData)
 
     Local $iPending = Int($aFields[0])
     If $iPending >= 0 Then $g_iRaiseHandStudent = $iPending
+    RaiseHand_ClearPendingRequest()
+    If $iPending >= 0 And UBound($aFields) >= 7 Then
+        $g_iRaiseHandPendingRequest = Int($aFields[4])
+        $g_bRaiseHandPendingHostile = (Int($aFields[5]) <> 0)
+        $g_iRaiseHandPendingTurns = Int($aFields[6])
+    EndIf
+    ; Bulle relue sans delai : un tour pour y repondre.
+    If $iPending >= 0 And $g_iRaiseHandPendingTurns < 1 Then $g_iRaiseHandPendingTurns = 1
 
     Local $iTalker = Int($aFields[1])
     If $iTalker < 0 Then Return True
