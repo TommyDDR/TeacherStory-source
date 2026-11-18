@@ -127,6 +127,22 @@ Func AmbienceRules_GradientNoise(ByRef $aGx, ByRef $aGy, $iL, $fX, $fY)
     Return $fTop + ($fBot - $fTop) * $fV
 EndFunc
 
+; Eclair diffus (fx.plasmaLightning) : halo blanc d'alpha a pose en OVERLAY, soit
+; b x (1 + a) sur ce fond sombre, teinte gardee (issue #1262). Equivalent en
+; melange normal : la couleur 2b a l'alpha a. b = le degrade de la scene a la
+; hauteur $fT (0 en haut, 1 en bas) du halo.
+Func AmbienceRules_HaloTint($iTop, $iBottom, $fT)
+    If $fT < 0 Then $fT = 0
+    If $fT > 1 Then $fT = 1
+    Local $iOut = 0
+    For $iShift = 0 To 16 Step 8
+        Local $iA = BitAND(BitShift($iTop, $iShift), 0xFF)
+        Local $iB = BitAND(BitShift($iBottom, $iShift), 0xFF)
+        $iOut = BitOR($iOut, BitShift(Round($iA + ($iB - $iA) * $fT), -$iShift))
+    Next
+    Return AmbienceRules_ScaleColor($iOut, 2)
+EndFunc
+
 ; Couleur RGB multipliee par $fK, canal par canal, bornee a 255.
 Func AmbienceRules_ScaleColor($iRgb, $fK)
     Local $iOut = 0

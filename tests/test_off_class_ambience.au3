@@ -71,6 +71,12 @@ Func Test_OffClassAmbience()
     _ok(StringInStr(FileRead(@ScriptDir & "\..\src\OffClassAmbience.au3"), "0xFFFFFF : 0x000000", 1) = 0, _
             "plus de voile blanc qui delave la teinte")
 
+    ; Eclair diffus en OVERLAY : teinte 2b du degrade a la hauteur du halo.
+    _eq(Hex(AmbienceRules_HaloTint(0x2E284F, 0x3E4695, 0), 6), "5C509E", "halo en haut : 2 x la couleur du haut")
+    _eq(Hex(AmbienceRules_HaloTint(0x2E284F, 0x3E4695, 1), 6), "7C8CFF", "halo en bas : 2 x la couleur du bas, bornee")
+    _eq(Hex(AmbienceRules_HaloTint(0x2E284F, 0x3E4695, 0.5), 6), "6C6EE4", "halo a mi-hauteur : couleur interpolee")
+    _eq(AmbienceRules_HaloTint(0x2E284F, 0x3E4695, 2), AmbienceRules_HaloTint(0x2E284F, 0x3E4695, 1), "hauteur bornee sous la vue")
+
     ; --- Vague de l'arret maladie -----------------------------------------------
     _eq(AmbienceRules_WaveShift(0, 0, 2), 0, "colonne neutre : immobile")
     _eq(AmbienceRules_WaveShift($AMB_WAVE_LEVELS, 0, 2), 1.5, "niveau extreme : 0.75 px buffer = 1.5 px logiques, sans arrondi")

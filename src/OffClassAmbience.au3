@@ -77,6 +77,7 @@ Global $g_aAmbLeaves[0][$AMB_LEAF_COLS]
 ; Eclairs : [x, y, diametre, alpha central, alpha, da, dy, delai, vie].
 Global $g_aAmbHalos[0][9]
 Global $g_hAmbHaloSprite = 0
+Global $g_hAmbHaloAttributes = 0
 
 ; Vague : copie de la vue et, par niveau (-N..N hors 0), la region des bandes
 ; de colonnes qui se decalent de ce niveau.
@@ -549,22 +550,44 @@ Func OffClassAmbience_StepHalos()
     WEnd
 EndFunc
 
-; Degrade radial blanc, pose en OVERLAY : sur ce fond sombre, eclaircir de la
-; moitie de son alpha en melange normal en donne l'idee.
+; Degrade radial blanc pose en OVERLAY : b x (1 + a). Le sprite est teinte de
+; 2b (AmbienceRules_HaloTint) a l'alpha a, en melange normal : un halo blanc
+; delavait le fond en tache blanche (issue #1262).
 Func OffClassAmbience_DrawHalos($hGraphics, $iOffset)
     If UBound($g_aAmbHalos) = 0 Then Return
     Local $hSprite = OffClassAmbience_GetHaloSprite()
     If $hSprite = 0 Then Return
+    Local $iTop = 0, $iBottom = 0
+    AmbienceRules_PlasmaColors($g_iAmbScene, $iTop, $iBottom)
+    Local $fViewH = OffClassAmbience_ViewWorldH()
     For $i = 0 To UBound($g_aAmbHalos) - 1
         If $g_aAmbHalos[$i][7] > 0 Then ContinueLoop
-        Local $fA = $g_aAmbHalos[$i][4] * $g_aAmbHalos[$i][3] * 0.5
+        Local $fA = $g_aAmbHalos[$i][4] * $g_aAmbHalos[$i][3]
         If $fA <= 0.01 Then ContinueLoop
         Local $fD = $g_aAmbHalos[$i][2] * $WORLD_RENDER_SCALE
-        ; Handle partage (issue #737), ne pas disposer.
-        Local $hAttr = Render_ApplyFadeImageAttributes($fA)
+        Local $hAttr = OffClassAmbience_ApplyHaloAttributes(AmbienceRules_HaloTint($iTop, $iBottom, $g_aAmbHalos[$i][1] / $fViewH), $fA)
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSprite, 0, 0, 64, 64, _
                 $g_aAmbHalos[$i][0] * $WORLD_RENDER_SCALE - $fD / 2 + $iOffset, $g_aAmbHalos[$i][1] * $WORLD_RENDER_SCALE - $fD / 2 + $iOffset, $fD, $fD, $hAttr)
     Next
+EndFunc
+
+; Attributs partages du halo : teinte multiplicative du sprite blanc et alpha.
+; Handle partage, matrice re-ecrite a chaque appel (quelques halos, 4 % des
+; images de la salle des profs).
+Func OffClassAmbience_ApplyHaloAttributes($iRgb, $fAlpha)
+    If $g_hAmbHaloAttributes = 0 Then
+        $g_hAmbHaloAttributes = _GDIPlus_ImageAttributesCreate()
+        If $g_hAmbHaloAttributes = 0 Then Return 0
+        Render_RegisterDisposer("OffClassAmbience_Dispose")
+    EndIf
+    If $fAlpha > 1 Then $fAlpha = 1
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iRgb, 16), 0xFF) / 255, 1)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iRgb, 8), 0xFF) / 255, 7)
+    DllStructSetData($tMatrix, "m", BitAND($iRgb, 0xFF) / 255, 13)
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)
+    _GDIPlus_ImageAttributesSetColorMatrix($g_hAmbHaloAttributes, 0, True, $tMatrix)
+    Return $g_hAmbHaloAttributes
 EndFunc
 
 Func OffClassAmbience_GetHaloSprite()
@@ -740,6 +763,8 @@ Func OffClassAmbience_Dispose()
     $g_bAmbFloatSpritesLoaded = False
     If $g_hAmbHaloSprite <> 0 Then _GDIPlus_BitmapDispose($g_hAmbHaloSprite)
     $g_hAmbHaloSprite = 0
+    If $g_hAmbHaloAttributes <> 0 Then _GDIPlus_ImageAttributesDispose($g_hAmbHaloAttributes)
+    $g_hAmbHaloAttributes = 0
     If $g_hAmbWaveCopyGfx <> 0 Then _GDIPlus_GraphicsDispose($g_hAmbWaveCopyGfx)
     If $g_hAmbWaveCopy <> 0 Then _GDIPlus_BitmapDispose($g_hAmbWaveCopy)
     For $i = 0 To UBound($g_ahAmbWaveRegions) - 1
