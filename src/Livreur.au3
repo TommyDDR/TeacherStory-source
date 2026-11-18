@@ -27,9 +27,10 @@
 ;
 ; La timeline de James est une cinematique TeacherCutscene classique ; le
 ; livreur, lui, est un acteur autonome pilote par Livreur_Update, que la
-; cinematique attend via un step WAIT_CALL. Il survit donc a la fin de la
-; cinematique : James repart au tableau pendant que le livreur remonte le
-; couloir.
+; cinematique attend via un step WAIT_CALL. En classe, James fait l'achat sur
+; la case devant le tableau (ACT_SPOT, comme toute action du prof) et n'y
+; retourne qu'une fois le livreur reparti, comme le cm unique de L_Bought
+; (issue #1251).
 ;
 ; Feuille : assets/images/anim_events/livreur/livreur.png, cellules 26x37,
 ; orientee a DROITE (miroir horizontal pour aller a gauche), 6 lignes :
@@ -102,11 +103,9 @@ Global Const $LIVREUR_K_OUT = $SMR_LIVREUR_CORRIDOR_OUT_CELLS * $LIVREUR_K_PER_C
 Global Const $LIVREUR_SPEED_K = Speed_ToAxisK($NAV_SPEED_LIVREUR * $NAV_MOVER_FPS * $NAV_CASE_WORLD_LENGTH)
 
 ; Conversion espace pieds (nodes ScenePath, ligne du sol de James) -> espace
-; ancre. Les acteurs de la classe sont a (-7, -17) ; le clip du livreur est pose
-; 2 px plus bas que celui de l'assistant dans l'original (mc.y += 25 contre 23),
-; d'ou -15 (issue #1251 : a -12, il etait dessine 5 px trop bas, colle a James).
+; ancre, comme les assistants. Cf. [[project_espaces_coordonnees_classe]].
 Global Const $LIVREUR_FEET_TO_ANCHOR_X = -7
-Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -15
+Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -12
 
 ; --- Porte, fondu et deplacement en salle -------------------------------------
 ; Porte ouverte, puis apparition en fondu cote classe. La porte reste ouverte
@@ -232,6 +231,11 @@ Func Livreur_IsActive()
     Return ($g_iLivreurState <> $LIVREUR_STATE_NONE)
 EndFunc
 
+; Le livreur est reparti (predicat de WAIT_CALL de la cinematique de James).
+Func Livreur_IsGone()
+    Return Not Livreur_IsActive()
+EndFunc
+
 ; Livraison hors classe (maison, salle des profs).
 Func Livreur_IsRoomMode()
     Return ($g_iLivreurPlace <> $LIVREUR_PLACE_CLASS)
@@ -350,6 +354,12 @@ Func Livreur_BuildSteps($iPlace)
     Local $aSteps[16][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
+    ; En classe, toute action du prof (sauf objet et Plus de choix) commence par
+    ; teacher.goto(Const.ACT_SPOT) > end (L_TeacherAction, Manager.hx l. 4985) :
+    ; James quitte le tableau pour la case devant, cote eleves (issue #1251).
+    If $iPlace = $LIVREUR_PLACE_CLASS Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT)
+    EndIf
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Buy", $iPlace, $iPyjama)
     Switch $iPlace
         Case $LIVREUR_PLACE_HOME
@@ -364,6 +374,11 @@ Func Livreur_BuildSteps($iPlace)
             SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Livreur_CbBegin")
             SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "Livreur_HasReachedJames", $LIVREUR_WAIT_TIMEOUT_MS)
             SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LivreurDeliver")
+            ; Le cm de L_Bought deroule aussi le depart du livreur : James garde
+            ; son regard (setDir(0)) jusqu'a ce que la porte se referme, puis
+            ; onBeginTurn le renvoie ecrire au tableau (teacher.goto(BOARD)).
+            SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "Livreur_IsGone", $LIVREUR_WAIT_TIMEOUT_MS)
+            SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
     EndSwitch
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)

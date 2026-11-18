@@ -713,7 +713,7 @@ Func SkillScore_StartStudentAttack(ByRef $aSteps, $iAttacker, $iVictim, ByRef $a
     ; reprennent de la. Au tableau, il ecrit de face quel que soit son dernier
     ; regard (Teacher_Update).
     $g_bSkillScoreBack = ($g_tScene[$SCENE_PROF_FACING_BACK] ? True : False)
-    If Teacher_IsScribingAtBoard() Then $g_bSkillScoreBack = False
+    If Teacher_IsAtSchoolBackboard() Then $g_bSkillScoreBack = False
     $g_iSkillScorePose = $SKS_POSE_STAND
     $g_aSkillScoreSteps = $aSteps
     SatTimeline_Start($g_aSkillScoreTimeline)
@@ -1585,9 +1585,6 @@ EndFunc
 ; durees de l'original (#1141).
 Func SkillScore_SetPose($iPose)
     $g_iSkillScorePose = $iPose
-    ; t.setAnim : au tableau, James cesse d'ecrire jusqu'a son prochain depart
-    ; (onArrive seul l'y remet, issue #1251).
-    Teacher_KeepBoardPose()
     Local $iClip = SkillScore_ResolvePoseClip($iPose, $g_bSkillScoreBack)
     If Not JamesClip_IsValid($iClip) Then Return
 
