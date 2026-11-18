@@ -5738,6 +5738,11 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Geste de « Plus de choix » en cours : il ne bloque pas les actions, un
+        ; clic dans la scene le solde d'abord pour que l'action qu'il lance
+        ; trouve James libre.
+        If $bLeftPressed And $bMouseInGameView Then SceneScore_EndMoreSlotsScene()
+
         If Not $bMouseInGameView Then
             If $bLeftPressed Then
                 ; Mode F1 : clic gauche sur la note d'un eleve (panneau gauche) = +1 (issue #343).
