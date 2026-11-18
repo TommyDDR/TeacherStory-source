@@ -716,6 +716,11 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation
             Return $SKILL_VALIDATE_TRIGGER
         EndIf
 
+        If Not Skills_IsUseConditionMet($iSkillId) Then
+            $g_sSkillsLastError = "Skill indisponible pour le moment."
+            Return $SKILL_VALIDATE_TRIGGER
+        EndIf
+
         If Not Skills_HasEnoughCost($g_aSkillCache[$iSkillIndex][$SKILL_DEF_COST]) Then
             $g_sSkillsLastError = "Cout insuffisant."
             Return $SKILL_VALIDATE_COST
@@ -745,6 +750,24 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation
     Return $SKILL_VALIDATE_OK
 EndFunc
 
+; Conditions d'usage de canDo (Teacher, methode 4916) : l'action reste affichee
+; mais grisee et sans clic tant qu'elle n'est pas remplie, sans message
+; (isActionVisible ne la masque pas ; issue #1201). Les conditions de
+; skill_availability, elles, decident si l'action est presente.
+Func Skills_IsUseConditionMet($iSkillId)
+    Switch StringLower(String(Skills_GetSkillLogicKey($iSkillId)))
+        Case "offclass_sick_leave"
+            Return Skills_IsSickLeaveAllowed($g_tScene[$SCENE_PROF_HP], $g_tScene[$SCENE_PROF_HP_MAX])
+    EndSwitch
+    Return True
+EndFunc
+
+; Arret-maladie : self-control a la moitie du maximum ou moins (Teacher,
+; methode 4892 : life <= maxLife / 2, division flottante).
+Func Skills_IsSickLeaveAllowed($iHp, $iHpMax)
+    Return (Int($iHp) * 2 <= Int($iHpMax))
+EndFunc
+
 Func Skills_UseSkill($iSkillId, $iTargetStudent = -1)
     Local $iValidation = Skills_ValidateUse($iSkillId, $iTargetStudent, True)
     If $iValidation <> $SKILL_VALIDATE_OK Then
@@ -753,6 +776,13 @@ Func Skills_UseSkill($iSkillId, $iTargetStudent = -1)
 
     Local $iSkillIndex = Skills_GetIndexById($iSkillId)
     If $iSkillIndex < 0 Then
+        Return False
+    EndIf
+
+    ; Action sans effet dans la situation : refusee avant toute mise en scene,
+    ; rien n'est consomme (L_Error de l'original, issue #1201).
+    If Skills_IsUselessUse($iSkillId) Then
+        ErrorOverlay_Show("_Err_UselessAction")
         Return False
     EndIf
 
@@ -771,6 +801,21 @@ Func Skills_UseSkill($iSkillId, $iTargetStudent = -1)
     EndIf
 
     Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
+EndFunc
+
+; L'original refuse une action qui ne changerait rien (_Err_UselessAction) : le
+; seul cas en classe est Meneur quand aucun eleve ne peut avancer (Solver,
+; methode 4783). Le refus tombe avant le cast, comme le throw du Solver.
+Func Skills_IsUselessUse($iSkillId)
+    Local $iStart = Skills_GetIndexedRowStart($g_aSkillEffectStart, $iSkillId)
+    Local $iCount = Skills_GetIndexedRowCount($g_aSkillEffectCount, $iSkillId)
+    If $iStart < 0 Or $iCount <= 0 Then Return False
+    For $i = $iStart To $iStart + $iCount - 1
+        If StringLower(String($g_aSkillEffects[$i][$SKILL_EFFECT_TYPE])) = "advance_to_front" Then
+            Return Not Skills_HandleLeaderAction($iSkillId, True)
+        EndIf
+    Next
+    Return False
 EndFunc
 
 Func Skills_OnTurnAdvance($iTurnDelta)
@@ -1560,9 +1605,9 @@ Func Skills_BuildVisibilityCacheKey()
     $sKey &= Save_JoinIntList($g_aProfTurnSkills) & "|"
     $sKey &= Int(Scene_GetProfItemCount(0)) & ":" & Int(Scene_GetProfItemCount(1)) & ":" & Int(Scene_GetProfItemCount(2)) & "|"
     $sKey &= Int(Skills_GetFavoriteStudentIndex()) & ":" & Int(Skills_GetFavoriteGrantedSkillId()) & "|"
-    ; HP de James : necessaire au condition_key "hp_below_half" (arret maladie),
-    ; sinon le filet periodique (cf. Skills_RefreshVisibilityCache) ne detecterait
-    ; jamais le franchissement du seuil puisque la cle resterait inchangee.
+    ; HP de James : l'arret maladie se grise et se degrise au seuil de la moitie
+    ; (Skills_IsUseConditionMet) ; la cle suit donc le self-control, sinon le
+    ; filet periodique (cf. Skills_RefreshVisibilityCache) ne verrait rien.
     $sKey &= Int($g_tScene[$SCENE_PROF_HP]) & ":" & Int($g_tScene[$SCENE_PROF_HP_MAX]) & "|"
     $sKey &= StringLower($g_sSkillsActiveEventTrigger) & ":" & Int($g_iSkillsActiveEventTurnsRemaining) & ":" & Int($g_iSkillsActiveEventStudent) & "|"
     For $i = 0 To UBound($g_aSkillRuntime) - 1
@@ -2171,8 +2216,6 @@ Func Skills_IsAvailabilityConditionMet($sConditionKey, $iSkillId = -1)
             Return (Scene_GetProfItemCount(0) <= 0 Or Scene_GetProfItemCount(1) <= 0 Or Scene_GetProfItemCount(2) <= 0)
         Case "has_favorite"
             Return Skills_HasFavoriteStudent()
-        Case "hp_below_half"
-            Return (Int($g_tScene[$SCENE_PROF_HP]) * 2 < Int($g_tScene[$SCENE_PROF_HP_MAX]))
     EndSwitch
 
     Return False
@@ -4083,7 +4126,9 @@ Func Skills_GetCurrentHandSize()
     Return $iCount
 EndFunc
 
-Func Skills_HandleLeaderAction($iSourceSkillId = -1)
+; $bDryRun : compte seulement les eleves qui avanceraient, sans rien deplacer
+; (refus _Err_UselessAction avant le cast, cf. Skills_IsUselessUse).
+Func Skills_HandleLeaderAction($iSourceSkillId = -1, $bDryRun = False)
     Local $iMaxCol = -1
     Local $iMaxRow = -1
     For $i = 0 To UBound($g_aTables) - 1
@@ -4134,7 +4179,9 @@ Func Skills_HandleLeaderAction($iSourceSkillId = -1)
             EndIf
 
             $aOccupied[$iTargetTable] = True
-            StudentMove_EnqueueDelayed($iStudent, $iTargetTable, Random(0, $SKILLS_LEADER_WALK_STAGGER_MS, 1))
+            If Not $bDryRun Then
+                StudentMove_EnqueueDelayed($iStudent, $iTargetTable, Random(0, $SKILLS_LEADER_WALK_STAGGER_MS, 1))
+            EndIf
             $iMoveCount += 1
         Next
         If $bStop Then

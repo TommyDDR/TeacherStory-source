@@ -255,7 +255,7 @@ EndFunc
 
 ; ============================================================================
 ; Popup "nom de l'objet" au survol d'un objet de decor interactif (classe ou
-; home, issue #719). Cartouche fond noir / texte blanc qui suit la souris,
+; home, issue #719). Cartouche fond noir / texte #86A4B5 qui suit la souris,
 ; cache texte-keye (reconstruit seulement quand le libelle resolu change).
 ; Un seul cartouche a la fois : le survol ne cible qu'un objet.
 ; ============================================================================
@@ -303,7 +303,7 @@ Func Render_EnsureDecorNameTipCache($hMeasureGfx, $sText)
     Local $hBmp = 0, $hG = 0
     If Not MouseTip_CreateBitmap($iW, $iH, $hBmp, $hG) Then Return
 
-    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $SKILLS_UI_POPUP_TEXT_COLOR, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $COLOR_DECOR_TIP_TEXT, $iW, $iH)
 
     _GDIPlus_GraphicsDispose($hG)
     $g_hDecorNameTipBmp = $hBmp

@@ -235,7 +235,7 @@ Func ValeurTableau_EnsurePopupCache($hMeasureGfx, $iId, $iWidth)
 EndFunc
 
 ; --- Popup au survol d'un cadre "valeur" en home ----------------------------
-; Petit popup style HUD (fond noir, texte blanc, police small) ancre sur la
+; Petit popup style HUD (fond noir, texte #86A4B5, police small) ancre sur la
 ; souris. Cadre debloque (id 1..8) -> nom de la valeur (issue #431) ; cadre vide
 ; ($VALEUR_HOVER_EMPTY) -> "Marque sur le mur" (issue #541). Cache 1 entree,
 ; reconstruit seulement quand l'id change (le texte ne depend que de l'id). Non
@@ -269,7 +269,7 @@ Func ValeurTableau_DrawHoverNamePopup($hGfx)
     PopupAnim_BlitBitmapHud($hGfx, "valeur_name", $g_hValeurNamePopupBmp, $iX, $iY)
 EndFunc
 
-; (Re)construit le cache du popup (fond noir + texte blanc) si l'id a change.
+; (Re)construit le cache du popup (fond noir + texte #86A4B5) si l'id a change.
 ; Texte : "Marque sur le mur" pour un cadre vide, sinon le nom de la valeur.
 Func ValeurTableau_EnsureNamePopupCache($hMeasureGfx, $iId)
     If $g_hValeurNamePopupBmp <> 0 And $g_iValeurNamePopupCacheId = $iId Then Return
@@ -305,7 +305,7 @@ Func ValeurTableau_EnsureNamePopupCache($hMeasureGfx, $iId)
     _GDIPlus_BrushDispose($hBg)
 
     ; Texte blanc opaque.
-    Render_DrawSmallTextOnGraphics($hG, $sNom, 0, 0, $FONT_SMALL, $COLOR_WHITE, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hG, $sNom, 0, 0, $FONT_SMALL, $COLOR_DECOR_TIP_TEXT, $iW, $iH)
 
     _GDIPlus_GraphicsDispose($hG)
     $g_hValeurNamePopupBmp = $hBmp

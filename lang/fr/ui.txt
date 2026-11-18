@@ -135,7 +135,7 @@ NewStudent=Un nouvel élève a rejoint votre classe ! Il vous a été envoyé pa
 NewStudentWithGift=Un nouvel élève a rejoint votre classe ! Il vous a été envoyé par un autre professeur, **::name::**.<br/>Tiens, on dirait qu'il tient <font color='0x439ECB'>quelque chose</font>...
 GiveGift=Monsieur, un cadeau pour vous !
 Subscribe_required=Action disponible une fois votre compte créé.
-Resist=Résiste
+Resist=Resiste
 Critic=Dégâts X2 !!
 LowQuality=Qualité réduite
 StandardQuality=Qualité normale
@@ -281,7 +281,7 @@ _Err_CantUseObjectHere=Cet objet ne peut pas être utilisé ici.
 _Err_CantSwapEmptySeats=Vous ne pouvez échanger deux sièges vides !
 _Err_CantSwapUnavailableStudent=L'élève que vous essayez de déplacer n'est pas disponible pour le moment.
 _Err_CantMoveTable=Cette table ne peut pas être déplacée.
-_Err_NotEnoughMoney=Vous n'avez pas assez de budget (_{budget}).
+_Err_NotEnoughMoney=Vous n'avez pas assez de budget ({budget}).
 _Err_NoMidLife=Vous devez avoir moins de la moitié de votre self-control total.
 Cust_roomWall=Mur chambre
 Cust_roomGround=Sol chambre
@@ -348,7 +348,7 @@ CustUnlock_bathWallExt_1=Nouveaux murs disponibles ! Vous pouvez habiller le mur
 PhoneDialNoise=Bip
 
 # --- Assistant en classe : replique de Peggy quand 2+ eleves sont battus dans le meme tour (issue #615) ---
-PeggyTriggered=Joli enchaînement ! Ça mérite un bonus d'expérience !
+PeggyTriggered=Hi hi ! Bravo monsieur James !
 
 # --- Passe un truc (US #745) : onomatopee du lanceur ---
 S_Oops=Oops !
@@ -529,9 +529,6 @@ GradeName_6=Sergent-instructeur
 GradeName_7=Lieutenant
 GradeName_8=Colonel
 GradeName_Default=Général
-
-# --- Assistant de cours : popup au survol (US #739) ---
-AssistantTip=::nom_assistant::|::description_assistant::
 
 # --- Leve la main (issue #735) ---
 S_Silence=...

@@ -1296,13 +1296,16 @@ Func AssistVisual_DrawOverlays($hGraphics)
 EndFunc
 
 ; ============================================================================
-; Survol de l'assistant : popup nom + description (US #739)
+; Survol de l'assistant : popup nom + description (US #739, issue #1201)
 ; ----------------------------------------------------------------------------
-; Le survol est pixel-perfect sur la frame REELLEMENT dessinee (feuille +
-; cellule + miroir), donc pas de popup sur le vide de la boite englobante. Il est
-; coupe pendant les transitions ou l'assistant n'est pas pleinement present :
+; Zone ronde de l'original (setAmbiantDesc), texte HelperTip : nom en blanc,
+; description dans la couleur des descriptions d'ambiance. Le survol est coupe
+; pendant les transitions ou l'assistant n'est pas pleinement present :
 ; arrivee, sortie, fondus.
 ; ============================================================================
+Global Const $ASSIST_VISUAL_HOTSPOT_X = 7
+Global Const $ASSIST_VISUAL_HOTSPOT_Y = 10
+Global Const $ASSIST_VISUAL_HOTSPOT_RADIUS = 11
 
 ; Point ecran sur un pixel opaque du sprite de l'assistant. La geometrie doit
 ; rester identique a AssistVisual_Draw, sinon le masque alpha est decale.
@@ -1314,34 +1317,14 @@ Func AssistVisual_IsPointOnSprite($iPointX, $iPointY)
         Return False
     EndIf
 
-    Local $iRoster = Int($g_iAssistVisualRoster)
-    Local $hSheet = AssistantComposit_GetSheet($iRoster)
-    If $hSheet = 0 Then
-        Return False
-    EndIf
-
-    ; Repli sur la ligne "face" comme au dessin, mais sans toucher aux globals
-    ; d'animation (le survol ne doit rien modifier).
-    Local $iLine = $g_iAssistVisualAnimLine
-    Local $iFrameCount = AssistVisual_GetLineFrameCount($iRoster, $iLine)
-    If $iFrameCount < 1 Then
-        $iLine = $ASSIST_VISUAL_LINE_FACE
-        $iFrameCount = 1
-    EndIf
-    Local $iFrame = $g_iAssistVisualAnimFrame
-    If $iFrame < 0 Or $iFrame >= $iFrameCount Then
-        $iFrame = 0
-    EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($g_fAssistVisualX)
-    Local $iScreenY = Render_WorldToScreenY($g_fAssistVisualY)
-    Return HitTest_PointOnBitmapOpaque($hSheet, _
-            $iScreenX + Render_ScaledOffset(7 - Int($ASSIST_VISUAL_FRAME_W / 2)), _
-            $iScreenY + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H), _
-            Render_ScaledSize($ASSIST_VISUAL_FRAME_W), Render_ScaledSize($ASSIST_VISUAL_FRAME_H), _
-            $iFrame * $ASSIST_VISUAL_FRAME_W, $iLine * $ASSIST_VISUAL_FRAME_H, _
-            $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $WORLD_RENDER_SCALE, _
-            $iPointX, $iPointY, Not $g_bAssistVisualFacingRight)
+    ; Zone ronde de setAmbiantDesc (Helper.hx l. 73 : rayon 11 autour du point
+    ; chaud (0, 12) du sprite, dont le clip est pose 23 px plus bas). Nos pieds
+    ; sont a +21 du point monde et le milieu de la cellule a +7 (cf.
+    ; AssistVisual_Draw) : le point chaud tombe donc a (+7, +10) px source.
+    Local $iDx = $iPointX - (Render_WorldToScreenX($g_fAssistVisualX) + Render_ScaledOffset($ASSIST_VISUAL_HOTSPOT_X))
+    Local $iDy = $iPointY - (Render_WorldToScreenY($g_fAssistVisualY) + Render_ScaledOffset($ASSIST_VISUAL_HOTSPOT_Y))
+    Local $iRadius = Render_ScaledSize($ASSIST_VISUAL_HOTSPOT_RADIUS)
+    Return ($iDx * $iDx + $iDy * $iDy <= $iRadius * $iRadius)
 EndFunc
 
 Func AssistVisual_UpdateHover($iMouseX, $iMouseY)
@@ -1358,9 +1341,14 @@ Func AssistVisual_DrawHoverTip($hGfx)
 
     Local $iRoster = Int($g_iAssistVisualRoster)
     Local $mParams[]
-    $mParams["nom_assistant"] = Assistants_GetName($iRoster)
-    $mParams["description_assistant"] = Assistants_GetDescription($iRoster)
-    Local $sText = L10n_Get("AssistantTip", $mParams)
+    $mParams["name"] = Assistants_GetName($iRoster)
+    $mParams["desc"] = Assistants_GetDescription($iRoster)
+    ; HelperTip est en HTML de l'original : <br/> separe le nom de la
+    ; description (convention « Titre|Texte » de nos popups), les balises de
+    ; couleur sont portees par le rendu.
+    Local $sText = L10n_Get("HelperTip", $mParams)
+    $sText = StringRegExpReplace($sText, "(?i)<br\s*/?>", "|")
+    $sText = StringRegExpReplace($sText, "<[^>]*>", "")
     If $sText = "" Then
         Return
     EndIf
@@ -1417,11 +1405,11 @@ Func AssistVisual_EnsureTipCache($hMeasureGfx, $sText)
 
     Local $iBodyY = 0
     If $sTitle <> "" Then
-        Render_DrawSmallTextOnGraphics($hG, $sTitle, 0, 0, $FONT_SMALL, $SKILLS_UI_POPUP_NAME_COLOR, $iContentW, $iTitleH)
+        Render_DrawSmallTextOnGraphics($hG, $sTitle, 0, 0, $FONT_SMALL, $COLOR_WHITE, $iContentW, $iTitleH)
         ; Meme rapprochement titre/corps que les popups d'objet.
         $iBodyY = $iTitleH - Render_HudScaled(2)
     EndIf
-    SkillsUi_DrawTokenizedSmallText($hG, $sBody, 0, $iBodyY, $FONT_SMALL, $SKILLS_UI_POPUP_TEXT_COLOR, $iContentW)
+    SkillsUi_DrawTokenizedSmallText($hG, $sBody, 0, $iBodyY, $FONT_SMALL, $COLOR_DECOR_TIP_TEXT, $iContentW)
 
     _GDIPlus_GraphicsDispose($hG)
 

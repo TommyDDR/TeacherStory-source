@@ -9,7 +9,8 @@
 ;   - Enerve       : la tete rougit sur 500 ms puis se decolore sur 500 ms, UNE
 ;                    fois, a la pose de l'etat, avec nuage et papiers ;
 ;   - Mort de rire : la tete pompe d'1 px, en boucle, tant que l'etat tient ;
-;   - Criterium    : un bruit de clic revient a intervalle ALEATOIRE.
+;   - Criterium    : un bruit de clic revient a intervalle ALEATOIRE ;
+;   - Chantonne    : des notes s'envolent chaque seconde (issue #1201).
 ; Ce module tient ces trois horloges. Les courbes elles-memes sont dans
 ; StateFxTiming.au3, sans dependance au jeu, pour etre couvertes depuis tests\.
 ;
@@ -46,11 +47,14 @@ Global $g_aStateFxTintInMs[0]
 Global $g_aStateFxTintOutMs[0]
 ; Date du prochain bruit de criterium, meme unite. -1 = aucun bruit programme.
 Global $g_aStateFxCriteriumNextMs[0]
+; Date de la prochaine gerbe de Chantonne, meme unite. -1 = eleve qui ne chante pas.
+Global $g_aStateFxSingNextMs[0]
 ; Drapeaux de la frame en cours, remplis par le balayage des etats actifs. Gardes
 ; d'une frame sur l'autre plutot que reconstruits : deux tableaux de la taille de
 ; la classe alloues 60 fois par seconde ne se justifient pas ici.
 Global $g_aStateFxIsLaughing[0]
 Global $g_aStateFxHasCriterium[0]
+Global $g_aStateFxIsSinging[0]
 ; Bond de tete tenu par une ANIMATION (US #1007). Tant qu'il l'est, la passe du
 ; rire ci-dessous ne touche plus au bond de cet eleve -- ni pour le poser, ni
 ; pour le remettre a 0, ce qu'elle fait par frame et qui ecraserait en silence
@@ -81,8 +85,10 @@ Func StateFx_EnsureSchedule()
     ReDim $g_aStateFxTintInMs[$iNew]
     ReDim $g_aStateFxTintOutMs[$iNew]
     ReDim $g_aStateFxCriteriumNextMs[$iNew]
+    ReDim $g_aStateFxSingNextMs[$iNew]
     ReDim $g_aStateFxIsLaughing[$iNew]
     ReDim $g_aStateFxHasCriterium[$iNew]
+    ReDim $g_aStateFxIsSinging[$iNew]
     ReDim $g_aStateFxBobAnimOwned[$iNew]
     For $i = $iOld To $iNew - 1
         $g_aStateFxTintStartMs[$i] = -1
@@ -90,8 +96,10 @@ Func StateFx_EnsureSchedule()
         $g_aStateFxTintInMs[$i] = $STATE_FX_ANGER_FLASH_IN_MS
         $g_aStateFxTintOutMs[$i] = $STATE_FX_ANGER_FLASH_OUT_MS
         $g_aStateFxCriteriumNextMs[$i] = -1
+        $g_aStateFxSingNextMs[$i] = -1
         $g_aStateFxIsLaughing[$i] = False
         $g_aStateFxHasCriterium[$i] = False
+        $g_aStateFxIsSinging[$i] = False
         $g_aStateFxBobAnimOwned[$i] = False
     Next
 EndFunc
@@ -113,8 +121,10 @@ Func StateFx_Reset()
     ReDim $g_aStateFxTintInMs[0]
     ReDim $g_aStateFxTintOutMs[0]
     ReDim $g_aStateFxCriteriumNextMs[0]
+    ReDim $g_aStateFxSingNextMs[0]
     ReDim $g_aStateFxIsLaughing[0]
     ReDim $g_aStateFxHasCriterium[0]
+    ReDim $g_aStateFxIsSinging[0]
     ReDim $g_aStateFxBobAnimOwned[0]
 EndFunc
 
@@ -171,6 +181,7 @@ Func StateFx_Update()
     For $i = 0 To $iStudentCount - 1
         $g_aStateFxIsLaughing[$i] = False
         $g_aStateFxHasCriterium[$i] = False
+        $g_aStateFxIsSinging[$i] = False
     Next
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
@@ -183,6 +194,8 @@ Func StateFx_Update()
                 $g_aStateFxIsLaughing[$iStudent] = True
             Case $STUDENT_ETAT_ID_CRITERIUM
                 $g_aStateFxHasCriterium[$iStudent] = True
+            Case $STUDENT_ETAT_ID_SINGING
+                $g_aStateFxIsSinging[$iStudent] = True
         EndSwitch
     Next
 
@@ -192,6 +205,7 @@ Func StateFx_Update()
         StateFx_UpdateHeadTint($i, $fNowMs)
         StateFx_UpdateLaughBob($i, $fNowMs, $g_aStateFxIsLaughing[$i] And $bVisible)
         StateFx_UpdateCriteriumNoise($i, $fNowMs, $g_aStateFxHasCriterium[$i] And $bVisible)
+        StateFx_UpdateSingNotes($i, $fNowMs, $g_aStateFxIsSinging[$i] And $bVisible)
     Next
 EndFunc
 
@@ -259,4 +273,34 @@ Func StateFx_UpdateCriteriumNoise($iStudent, $fNowMs, $bHasCriterium)
     $g_aStateFxCriteriumNextMs[$iStudent] = $fNowMs + Random($STATE_FX_CRITERIUM_MIN_MS, $STATE_FX_CRITERIUM_MAX_MS, 1)
     Sound_PlaySfx($STATE_FX_CRITERIUM_SFX)
     Teacher_SpawnStudentTapText($iStudent, L10n_Get("S_CriteriumNoise"))
+EndFunc
+
+; Notes de Chantonne (Student.hx l. 950, issue #1201) : une gerbe par seconde,
+; dephasee par eleve, de 1 a 3 mots tires dans S_SingNoise, affiches en « tap »
+; comme les autres fx.words (issue #1175).
+Func StateFx_UpdateSingNotes($iStudent, $fNowMs, $bSinging)
+    If Not $bSinging Then
+        $g_aStateFxSingNextMs[$iStudent] = -1
+        Return
+    EndIf
+
+    Local $iPhaseMs = $iStudent * $STATE_VFX_FX_PHASE_STEP_MS
+    If $g_aStateFxSingNextMs[$iStudent] < 0 Then
+        $g_aStateFxSingNextMs[$iStudent] = StateFx_NextSingMs($fNowMs, $iPhaseMs)
+        Return
+    EndIf
+    If $fNowMs < $g_aStateFxSingNextMs[$iStudent] Then
+        Return
+    EndIf
+
+    $g_aStateFxSingNextMs[$iStudent] = StateFx_NextSingMs($fNowMs, $iPhaseMs)
+    If Anim_IsMuted() Then Return
+    Local $aWords = StringSplit(L10n_Get("S_SingNoise"), ",", 2)
+    Local $iRgb = BitAND(Gfx_ResolveTextRgb(-1, $FX_COL_WORDS), 0x00FFFFFF)
+    Local $iCount = Random($STATE_FX_SING_WORDS_MIN, $STATE_FX_SING_WORDS_MAX, 1)
+    For $i = 0 To $iCount - 1
+        Teacher_SpawnStudentTapText($iStudent, $aWords[Random(0, UBound($aWords) - 1, 1)], $iRgb, _
+                ($i * $TCS_TAP_TEXT_STAGGER_MS) / 1000, $TCS_TAP_TEXT_SCATTER_PX, $STUDENT_TAP_TEXT_RISE_PX, _
+                $STUDENT_TAP_TEXT_LIFE_MS, $i)
+    Next
 EndFunc

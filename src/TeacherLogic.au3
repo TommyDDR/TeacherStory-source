@@ -800,9 +800,9 @@ Func Teacher_StartRestAction()
 EndFunc
 
 ; Skill "Se mettre en arret-maladie" (offclass_sick_leave, salle des profs et
-; home, disponible des que HP < 50% cf. condition "hp_below_half"). James part
-; directement se coucher a home, malade : meme rendu que l'arret maladie
-; forcee par un craquage nerveux (pose ASSET_JAMES_MALADE). Le prochain
+; home ; affiche en permanence, grise au-dessus de la moitie du self-control, cf.
+; Skills_IsUseConditionMet). James part directement se coucher a home, malade :
+; meme rendu que l'arret maladie force par un craquage nerveux (pose ASSET_JAMES_MALADE). Le prochain
 ; cours est saute immediatement et marque "defaite" sur la timeline, exactement
 ; comme un cours perdu, pour atterrir directement a l'intercours suivant,
 ; toujours alite (cf. SickLeave_StartVoluntaryCutscene).

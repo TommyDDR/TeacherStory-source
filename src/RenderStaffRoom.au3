@@ -229,7 +229,7 @@ EndFunc
 
 ; --- Popup "DrinkCoffee" au survol de la machine a cafe (issue #475) ----------
 ; Reprend le style de la popup "nom" des valeurs (cf. ValeurTableau) : petit
-; cartouche fond noir / texte blanc (police small) ancre sur la souris. Texte
+; cartouche fond noir / texte #86A4B5 (police small) ancre sur la souris. Texte
 ; constant (cle L10n DrinkCoffee) : cache 1 entree, reconstruit seulement quand
 ; le texte resolu change (changement de langue).
 Global $g_hStaffRoomCoffeePopupBmp = 0
@@ -268,7 +268,7 @@ Func Render_DrawStaffRoomCoffeeHoverPopup($hGfx)
     PopupAnim_BlitBitmapHud($hGfx, "staff_coffee", $g_hStaffRoomCoffeePopupBmp, $iX, $iY)
 EndFunc
 
-; (Re)construit le cache du popup (fond noir + texte blanc) si le texte a change.
+; (Re)construit le cache du popup (fond noir + texte #86A4B5) si le texte a change.
 Func Render_EnsureStaffRoomCoffeePopupCache($hMeasureGfx, $sText)
     If $g_hStaffRoomCoffeePopupBmp <> 0 And $g_sStaffRoomCoffeePopupCacheText = $sText Then Return
 
@@ -295,7 +295,7 @@ Func Render_EnsureStaffRoomCoffeePopupCache($hMeasureGfx, $sText)
     _GDIPlus_BrushDispose($hBg)
 
     ; Texte blanc opaque.
-    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $COLOR_WHITE, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $COLOR_DECOR_TIP_TEXT, $iW, $iH)
 
     _GDIPlus_GraphicsDispose($hG)
     $g_hStaffRoomCoffeePopupBmp = $hBmp
@@ -409,7 +409,7 @@ Func Render_DrawStaffRoomDecorHoverPopup($hGfx)
     PopupAnim_BlitBitmapHud($hGfx, "staff_decor", $g_hStaffRoomDecorPopupBmp, $iX, $iY)
 EndFunc
 
-; (Re)construit le cache du popup (fond noir + texte blanc) si le texte a change.
+; (Re)construit le cache du popup (fond noir + texte #86A4B5) si le texte a change.
 Func Render_EnsureStaffRoomDecorPopupCache($hMeasureGfx, $sText)
     If $g_hStaffRoomDecorPopupBmp <> 0 And $g_sStaffRoomDecorPopupCacheText = $sText Then Return
 
@@ -436,7 +436,7 @@ Func Render_EnsureStaffRoomDecorPopupCache($hMeasureGfx, $sText)
     _GDIPlus_BrushDispose($hBg)
 
     ; Texte blanc opaque.
-    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $COLOR_WHITE, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hG, $sText, 0, 0, $FONT_SMALL, $COLOR_DECOR_TIP_TEXT, $iW, $iH)
 
     _GDIPlus_GraphicsDispose($hG)
     $g_hStaffRoomDecorPopupBmp = $hBmp
