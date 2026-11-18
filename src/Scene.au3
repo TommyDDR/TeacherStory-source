@@ -834,7 +834,9 @@ EndFunc
 
 Func Scene_GetHoveredStudent($iMouseX, $iMouseY)
     For $i = UBound($g_aStudents) - 1 To 0 Step -1
-        If Not $g_aStudents[$i][$STUDENT_SEATED] Then
+        ; Un eleve au coin reste survolable : sa fiche reste consultable (issue
+        ; #1230). Sa position monde est celle de son marcheur.
+        If Not $g_aStudents[$i][$STUDENT_SEATED] And Not StudentCorner_IsHeldInCorner($i) Then
             ContinueLoop
         EndIf
 
