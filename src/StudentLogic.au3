@@ -945,6 +945,9 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, 
         Local $bKnowledgeGainProcessed = False
         Local $iOldTotal = $iOldHp + $iOldBoredom
         Local $iOldStateMask = Student_GetStateMask($iStudent)
+        ; Etat « qui renvoie » (Dissipé, issue #1196), lu AVANT le coup : l'eleve
+        ; que le coup abat perd ses etats, et renvoie quand meme.
+        Local $iReflectRule = $bBypassStateModifiers ? -1 : StateTurn_FindReflectRule($iStudent)
 
         If $iRemainingDamage > 0 And $iOldBoredom > 0 Then
             $iBoredomDamage = $iRemainingDamage
@@ -1001,6 +1004,8 @@ Func Student_ApplyLifeDelta($iStudent, $iDelta, $bBypassStateModifiers = False, 
                 Student_HandleDefeat($iStudent, $iAppliedDamage, $sDefeatFlags, $iOldStateMask)
             EndIf
             Student_InvalidateStatusVisuals($iStudent)
+            ; Dans le lot du coup : le retour du coup sur James suit celui de l'eleve.
+            StateTurn_OnStudentLoss($iStudent, $iReflectRule, $iAppliedDamage)
         EndIf
         GameFeedback_EndStudentHit($iStudent, $iHpDamage, $iBoredomDamage)
 
@@ -1060,6 +1065,8 @@ Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False,
     Local $iOldTotal = $iOldHp + Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
     Local $iOldBoredom = Int($g_aStudents[$iStudent][$STUDENT_BOREDOM])
     Local $iOldStateMask = Student_GetStateMask($iStudent)
+    ; Etat « qui renvoie » (Dissipé, issue #1196), lu AVANT le coup.
+    Local $iReflectRule = $bBypassStateModifiers ? -1 : StateTurn_FindReflectRule($iStudent)
 
     ; Le coup est un lot de retours de jeu (issue #1137) : ce qu'il declenche
     ; (defaite, XP, etats) se joue apres lui.
@@ -1086,6 +1093,7 @@ Func Student_ApplyLife2Delta($iStudent, $iDelta, $bBypassStateModifiers = False,
         If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
             Student_HandleDefeat($iStudent, $iDamageTaken, $sDefeatFlags, $iOldStateMask)
         EndIf
+        StateTurn_OnStudentLoss($iStudent, $iReflectRule, $iDamageTaken)
     EndIf
     GameFeedback_EndStudentHit($iStudent, $iDamageTaken, 0)
 

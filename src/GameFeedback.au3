@@ -534,6 +534,12 @@ Func GameFeedback_PlayTeacherHit($iDamage, $iType = $GFB_HIT_NORMAL)
     GameFeedback_Enqueue(GameFeedbackBook_TeacherHit($iDamage, $iType, StudentAttackAnim_SuppressesTeacherHitFx()))
 EndFunc
 
+; Mot d'un eleve avant le coup que porte son etat (l. 4996, issue #1196).
+Func GameFeedback_PlayStudentWord($iStudent, $sKey)
+    If $sKey = "" Or Not Scene_IsSchool() Then Return
+    GameFeedback_Enqueue(GameFeedbackBook_StudentWord($sKey), $iStudent)
+EndFunc
+
 ; L_TeacherHeal (l. 5026).
 Func GameFeedback_PlayTeacherHeal($iAmount)
     GameFeedback_Enqueue(GameFeedbackBook_TeacherHeal($iAmount, GameFeedback_IsTeacherOnSofa()))

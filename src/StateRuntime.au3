@@ -26,6 +26,26 @@ Func State_SetActiveStateSourceId($iStudentId, $iEtatId, $iSourceId)
     Return True
 EndFunc
 
+; Anciennete d'un etat porte, en tours joues depuis sa pose (issue #1196). -1 si
+; l'eleve ne le porte pas.
+Func State_GetActiveStateAge($iStudentId, $iEtatId)
+    Local $iIndex = State_FindActiveStateIndex($iStudentId, $iEtatId)
+    If $iIndex < 0 Then
+        Return -1
+    EndIf
+    Return Int($g_aStudentActiveStates[$iIndex][$STATE_ACTIVE_AGE])
+EndFunc
+
+Func State_SetActiveStateAge($iStudentId, $iEtatId, $iAge)
+    Local $iIndex = State_FindActiveStateIndex($iStudentId, $iEtatId)
+    If $iIndex < 0 Then
+        Return False
+    EndIf
+    If $iAge < 0 Then $iAge = 0
+    $g_aStudentActiveStates[$iIndex][$STATE_ACTIVE_AGE] = Int($iAge)
+    Return True
+EndFunc
+
 ; Un eleve est "en retard" tant que son compteur de tours de retard > 0 : il
 ; n'est pas encore entre en cours (aucune place, non dessine, non ciblable).
 Func Student_IsLate($iStudentId)

@@ -32,7 +32,11 @@ Global Enum _
     $STATE_ACTIVE_REMAINING, _
     $STATE_ACTIVE_STACKS, _
     $STATE_ACTIVE_FLAGS, _
+    $STATE_ACTIVE_AGE, _
     $STATE_ACTIVE_MAX
+; $STATE_ACTIVE_AGE : nombre de tours joues par l'etat depuis sa pose (issue
+; #1196), 0 a la pose. C'est lui qui pese sur le tirage de chute et qui solde les
+; durees fixes (StateTurn.au3). Reposer un etat deja porte ne le rajeunit pas.
 
 Global Enum _
     $STATE_ENTITY_ID = 0, _
@@ -419,6 +423,7 @@ Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOver
     EndIf
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_STACKS] = $iStacks
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_FLAGS] = String($sFlags)
+    $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_AGE] = 0
     Student_InvalidateStatusVisuals($iStudentId)
     State_NotifyStateApplied($iStudentId, $iEtatId, True)
 EndFunc
@@ -459,6 +464,7 @@ Func State_AddTeacherActiveState($iEtatId, $iSourceId = -1, $iDurationOverride =
     EndIf
     $g_aTeacherActiveStates[$iCount][$STATE_ACTIVE_STACKS] = $iStacks
     $g_aTeacherActiveStates[$iCount][$STATE_ACTIVE_FLAGS] = String($sFlags)
+    $g_aTeacherActiveStates[$iCount][$STATE_ACTIVE_AGE] = 0
 EndFunc
 
 Func State_RemoveTeacherActiveState($iEtatId)
@@ -1107,11 +1113,8 @@ Func State_DecrementStudentDurations($iStudentId)
     Local $iWrite = 0
     Local $bChanged = False
 
-    ; negative_state_fade_up : chance par tour (25% par niveau) de retirer
-    ; immediatement les etats negatifs Mort de rire (1), Dissipe (2), Largue (18).
-    Local $iFadePct = 25 * SkillChoice_GetPassiveTotal("negative_state_fade_up")
-    If $iFadePct > 100 Then $iFadePct = 100
-
+    ; Seules les durees en tours sont soldees ici. Le tirage de chute des etats,
+    ; passif Crainte compris, est joue par StateTurn_ProcessTurn (issue #1196).
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         Local $bKeep = True
         If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId Then
@@ -1124,14 +1127,6 @@ Func State_DecrementStudentDurations($iStudentId)
                     If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) = 9 Then
                         Student_SpawnReappearSmoke($iStudentId)
                     EndIf
-                EndIf
-            EndIf
-
-            If $bKeep And $iFadePct > 0 Then
-                Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
-                If ($iEtatId = 1 Or $iEtatId = 2 Or $iEtatId = 18) And Random(1, 100, 1) <= $iFadePct Then
-                    $bKeep = False
-                    $bChanged = True
                 EndIf
             EndIf
         EndIf

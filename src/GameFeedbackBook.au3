@@ -67,6 +67,16 @@ Func GameFeedbackBook_TeacherHit($iDamage, $iType, $bAttackStagesHit)
     Return $aSteps
 EndFunc
 
+; Mot que l'eleve lache avant un coup porte par son etat (L_TeacherHit, l. 4996) :
+;   case SAction.Event_Chewing : cm.create( fx.word(s, "*chomp chomp*") > 500 );
+; $sKey : cle i18n du mot.
+Func GameFeedbackBook_StudentWord($sKey)
+    Local $aSteps[0][$SAT_COLS]
+    GameFeedbackBook_Add($aSteps, $SKS_WORD, $SKS_WHO_EACH, $sKey, $PAL_SOURCE)
+    GameFeedbackBook_Wait($aSteps, 500)
+    Return $aSteps
+EndFunc
+
 ; L_TeacherHeal (l. 5026) :
 ;   var dx = teacher.hasAnim(TA_SitSofa) ? -15 : 0;
 ;   200>>SBANK.heal01().play(0.4); fx.shine(teacher, HEAL_TXT_COLOR, dx); 500;

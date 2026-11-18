@@ -106,7 +106,8 @@ Func Save_EnsureSchema()
             "source_id INTEGER NOT NULL DEFAULT -1, " & _
             "remaining_turns INTEGER NOT NULL DEFAULT -1, " & _
             "stacks INTEGER NOT NULL DEFAULT 1, " & _
-            "flags TEXT NOT NULL DEFAULT '')")
+            "flags TEXT NOT NULL DEFAULT '', " & _
+            "age INTEGER NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.teacher_active_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
@@ -248,6 +249,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureCharacters()
     Save_EnsureCharacterPetSkills()
     Save_EnsureStudentAttacks()
+    Save_EnsureEtatTurnRules()
     Save_EnsureCharacterAttacks()
     Save_EnsureStudentFirstNames()
     Save_EnsureStudentLastNames()
@@ -777,12 +779,12 @@ Func Save_EnsureEtatsEffets()
             "FOREIGN KEY(etat_id) REFERENCES etats(id)" & _
             ")")
 
-    Local $aSql[53] = [ _
+    ; Ce que joue un etat A CHAQUE TOUR (attaque sur James, tirage de chute, duree
+    ; fixe) n'est pas ici : c'est la table etat_turn_rules (issue #1196).
+    Local $aSql[44] = [ _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'insensible', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (0, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (1, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (2, 'on_knowledge_gain', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (3, 'passive', 'stat_flat', 'self', 'damage_taken', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (4, 'passive', 'flag', 'self', 'fast_turn_rate', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (5, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
@@ -795,8 +797,6 @@ Func Save_EnsureEtatsEffets()
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (7, 'passive', 'flag', 'self', 'fast_turn_rate', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (8, 'turn_start', 'periodic_stat', 'self', 'boredom', 'add', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (9, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (9, 'passive', 'flag', 'self', 'hidden_move', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (10, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (14, 'passive', 'stat_mult', 'self', 'knowledge_resist', 'mul', 2, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (15, 'on_defeat', 'trigger_bonus', 'self', 'grade', 'add', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (16, 'on_defeat', 'trigger_bonus', 'self', 'grade', 'add', 1, -1, NULL, NULL);", _
@@ -811,12 +811,7 @@ Func Save_EnsureEtatsEffets()
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'turn_start', 'periodic_stat', 'self', 'life', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (26, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (27, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (28, 'turn_start', 'periodic_stat', 'teacher', 'self_control', 'sub', 2, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (29, 'turn_start', 'periodic_stat', 'neighbors', 'boredom', 'add', 1, -1, NULL, 'random_one');", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (34, 'next_turn', 'flag', 'self', 'violent_attack', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (35, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, 4, NULL, NULL);", _
+        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (35, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (35, 'on_damage_taken', 'flag', 'self', 'remove_state', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (36, 'passive', 'stat_flat', 'self', 'damage_dealt', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (30, 'turn_start', 'periodic_stat', 'self', 'life', 'sub', 1, 3, NULL, 'scripted_payload_bombe');", _
@@ -834,6 +829,59 @@ Func Save_EnsureEtatsEffets()
   ]
 
   Save_ExecuteSqlArray($aSql, "insertion etat_effets")
+EndFunc
+
+; Ce qu'un etat d'eleve joue a chaque tour (issue #1196), lu par StateTurn.au3 :
+;   - rule        : regle particuliere ('' = regle generale), cf. $SDR_RULE_* ;
+;   - stay        : poids « rester » du tirage de chute -- l'etat tombe avec un
+;                   poids egal a son anciennete en tours. 0 = jamais de tirage ;
+;   - stay_fear   : le meme poids quand James a le passif Crainte (0 = inchange) ;
+;   - fixed_turns : l'etat tombe quand son anciennete atteint ce nombre (0 = non) ;
+;   - turn_attack : attaque d'eleve (student_attacks.id) que l'etat porte sur
+;                   James, turn_damage points par tour (-1 = aucune). Pour les
+;                   regles 'reflect' et 'rage' elle ne part pas a chaque tour ;
+;   - turn_word   : cle du mot qui s'affiche sur l'eleve avant le coup ;
+;   - inactive    : 1 si l'eleve qui le porte n'est plus en etat d'agir.
+Func Save_EnsureEtatTurnRules()
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS etat_turn_rules (" & _
+            "etat_id INTEGER PRIMARY KEY, " & _
+            "rule TEXT NOT NULL DEFAULT '', " & _
+            "stay INTEGER NOT NULL DEFAULT 0, " & _
+            "stay_fear INTEGER NOT NULL DEFAULT 0, " & _
+            "fixed_turns INTEGER NOT NULL DEFAULT 0, " & _
+            "turn_attack INTEGER NOT NULL DEFAULT -1, " & _
+            "turn_damage INTEGER NOT NULL DEFAULT 0, " & _
+            "turn_word TEXT NOT NULL DEFAULT '', " & _
+            "inactive INTEGER NOT NULL DEFAULT 0, " & _
+            "FOREIGN KEY(etat_id) REFERENCES etats(id)" & _
+            ")")
+
+    Local $aSql[22] = [ _
+        "INSERT INTO etat_turn_rules (etat_id, inactive) VALUES (0, 1);", _
+        "INSERT INTO etat_turn_rules (etat_id, rule, stay, stay_fear, turn_attack, turn_damage) VALUES (1, 'laugh', 5, 2, 0, 1);", _
+        "INSERT INTO etat_turn_rules (etat_id, rule, stay, stay_fear, turn_attack) VALUES (2, 'reflect', 8, 4, 27);", _
+        "INSERT INTO etat_turn_rules (etat_id, stay, inactive) VALUES (5, 100, 1);", _
+        "INSERT INTO etat_turn_rules (etat_id, stay, inactive) VALUES (6, 5, 1);", _
+        "INSERT INTO etat_turn_rules (etat_id, stay) VALUES (7, 7);", _
+        "INSERT INTO etat_turn_rules (etat_id, rule, stay, inactive) VALUES (9, 'invisible', 5, 1);", _
+        "INSERT INTO etat_turn_rules (etat_id, stay, turn_attack, turn_damage, turn_word) VALUES (10, 2, 46, 1, 'S_Chomp');", _
+        "INSERT INTO etat_turn_rules (etat_id, stay) VALUES (11, 10);", _
+        "INSERT INTO etat_turn_rules (etat_id, rule, stay) VALUES (14, 'heartbreak', 8);", _
+        "INSERT INTO etat_turn_rules (etat_id, fixed_turns) VALUES (17, 3);", _
+        "INSERT INTO etat_turn_rules (etat_id, stay, stay_fear) VALUES (18, 8, 4);", _
+        "INSERT INTO etat_turn_rules (etat_id, rule) VALUES (21, 'chat');", _
+        "INSERT INTO etat_turn_rules (etat_id, inactive) VALUES (25, 1);", _
+        "INSERT INTO etat_turn_rules (etat_id, turn_attack, turn_damage) VALUES (26, 78, 1);", _
+        "INSERT INTO etat_turn_rules (etat_id, turn_attack, turn_damage) VALUES (27, 82, 1);", _
+        "INSERT INTO etat_turn_rules (etat_id, turn_attack, turn_damage) VALUES (28, 61, 2);", _
+        "INSERT INTO etat_turn_rules (etat_id, rule) VALUES (29, 'demotivate');", _
+        "INSERT INTO etat_turn_rules (etat_id, fixed_turns) VALUES (33, 3);", _
+        "INSERT INTO etat_turn_rules (etat_id, rule, turn_attack) VALUES (34, 'rage', 68);", _
+        "INSERT INTO etat_turn_rules (etat_id, fixed_turns) VALUES (35, 4);", _
+        "INSERT INTO etat_turn_rules (etat_id, inactive) VALUES (37, 1);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion etat_turn_rules")
 EndFunc
 
 Func Save_EnsureSkills()
@@ -1152,7 +1200,7 @@ Func Save_EnsureStudentAttacks()
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (65, 'Punaises', 1, 0, 'other', 'simple', 'x', 0, 0, -1, 3, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (66, 'Question de l''enfer', 1, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (67, 'Raclement de chaise', 2, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
-        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (68, 'Rage', 3, 0, 'teacher', 'simple', 'x', 0, 0, 34, -1, NULL);", _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (68, 'Rage', 3, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (69, 'Redoublants tourmenteurs', 4, 50, 'teacher', 'simple', 'half_hp', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (70, 'Regard obsédant', 0, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (71, 'Rire sardonique', 1, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
@@ -1162,7 +1210,7 @@ Func Save_EnsureStudentAttacks()
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (75, 'Sonnerie de la mort', 2, 0, 'teacher', 'simple', 'x', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (76, 'Supersonique', 0, 35, 'self', 'scripted', '', 0, 0, -1, -1, 'attack_supersonic');", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (77, 'Supplice vaudou', 2, 0, 'self', 'simple', '', 0, 0, -1, 28, NULL);", _
-        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (78, 'Tic tic tic', 0, 0, 'teacher', 'simple', 'x', 0, 0, 26, -1, NULL);", _
+        "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (78, 'Tic tic tic', 0, 0, '', 'simple', '', 0, 0, -1, -1, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (79, 'Tornade', 1, 50, 'all', 'scripted', '', 0, 0, -1, -1, 'attack_tornado');", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (80, 'Tu m''expliques ?', 4, 50, 'self+other', 'simple', 'x', 0, 0, -1, 6, NULL);", _
         "INSERT INTO student_attacks (id, name, level, ultima, target, type, damages_formula, damages_value, boredom, condition_etat, etat, logic_key) VALUES (81, 'Tube de l''été', 1, 0, 'self', 'simple', '', 0, 0, -1, 27, NULL);", _

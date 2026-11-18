@@ -170,11 +170,15 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
     For $i = 1 To $iTurnCount
         State_ProcessAllStudentsTiming("turn_end", $tContext)
         State_ProcessTeacherTiming("turn_end", $tContext)
-        Scene_ProcessHiddenMoveChances()
         State_ProcessAllStudentsTiming("next_turn", $tContext)
         State_ProcessTeacherTiming("next_turn", $tContext)
         State_ProcessAllStudentsTiming("turn_start", $tContext)
         State_ProcessTeacherTiming("turn_start", $tContext)
+        ; Tour des etats (issue #1196) : coups portes sur James, tirages de chute,
+        ; durees fixes, deplacement des invisibles. Apres les effets de debut de
+        ; tour -- un etat a duree fixe joue donc son dernier effet avant de
+        ; tomber -- et avant l'action des eleves.
+        StateTurn_ProcessTurn()
         ; La duree d'un etat est consommee ICI (US #878), une fois TOUS ses effets
         ; du tour appliques -- et non dans la passe "turn_end", qui tombe avant
         ; celle de "turn_start" et mangeait donc le dernier tick de tout etat a
@@ -201,42 +205,6 @@ Func Scene_DecrementStateDurations()
         State_DecrementStudentDurations($i)
     Next
     State_DecrementTeacherDurations()
-EndFunc
-
-; Deplacement furtif (issue #658) : tout eleve porteur du flag d'etat
-; "hidden_move" (ex. Invisible) a une chance par fin de tour de rejoindre une
-; place libre au hasard, comme s'il en profitait pour se deplacer sans etre vu.
-Global Const $SCENE_HIDDEN_MOVE_CHANCE_PCT = 25
-Global Const $SCENE_HIDDEN_MOVE_STAGGER_MS = 400
-
-Func Scene_ProcessHiddenMoveChances()
-    ; Occupation locale (comme Skills_HandleLeaderAction, issue #632) : le
-    ; deplacement reel est differe (StudentMove_EnqueueDelayed), donc $g_aTables
-    ; n'est pas encore a jour entre deux eleves traites dans la meme passe.
-    Local $aOccupied[UBound($g_aTables)]
-    For $i = 0 To UBound($g_aTables) - 1
-        $aOccupied[$i] = (Int($g_aTables[$i][$TABLE_OCCUPANT]) >= 0)
-    Next
-
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
-        If Not State_StudentHasFlag($i, "hidden_move") Then
-            ContinueLoop
-        EndIf
-        If Random(1, 100, 1) > $SCENE_HIDDEN_MOVE_CHANCE_PCT Then
-            ContinueLoop
-        EndIf
-
-        Local $iTargetTable = Scene_FindRandomFreeTableIndex($aOccupied)
-        If $iTargetTable < 0 Then
-            ContinueLoop
-        EndIf
-
-        $aOccupied[$iTargetTable] = True
-        StudentMove_EnqueueDelayed($i, $iTargetTable, Random(0, $SCENE_HIDDEN_MOVE_STAGGER_MS, 1))
-    Next
 EndFunc
 
 Func Scene_HasForeignAssistant()
@@ -879,7 +847,7 @@ Func Scene_FindTableIndex($iRow, $iCol)
 EndFunc
 
 ; Place libre choisie au hasard parmi les tables marquees libres dans
-; $aOccupied (issue #658, deplacement furtif du flag "hidden_move"). Le tableau
+; $aOccupied (issue #658, deplacement d'un eleve invisible). Le tableau
 ; d'occupation est fourni par l'appelant (et non relu depuis $g_aTables) pour
 ; pouvoir reserver localement les places deja attribuees dans la meme passe,
 ; cf. Skills_HandleLeaderAction. Retourne -1 s'il n'en reste aucune.

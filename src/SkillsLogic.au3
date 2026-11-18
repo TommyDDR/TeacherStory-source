@@ -4378,7 +4378,8 @@ Func Skills_HandleMathWhizAction($iTargetStudent)
     ; « Devient KO » est un ETAT ($STUDENT_ETAT_ID_KO), pas une mise a zero des
     ; points de vie : l'eleve garde ses {life}, n'est pas battu (ni note, ni XP) et
     ; reste a sa table. L'etat porte lui-meme les drapeaux qui le sortent du jeu --
-    ; untargetable, insensible, cannot_act -- et dure jusqu'a la fin du cours.
+    ; untargetable, insensible, cannot_act. Il finit par tomber seul, par le tirage
+    ; du tour des etats (StateTurn.au3, issue #1196).
     Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
     State_AddActiveState($iTargetStudent, $STUDENT_ETAT_ID_KO)
     If $iBoredomBefore <= 0 Then

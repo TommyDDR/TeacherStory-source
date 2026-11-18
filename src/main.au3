@@ -2259,6 +2259,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SkillsUi.au3"
 #include "StudentAttacksDb.au3"
 #include "StudentAttacksLogic.au3"
+; Tour des etats d'eleve (issue #1196) : tirage de chute, coups et durees fixes.
+#include "StateTurn.au3"
 #include "DataLoad.au3"
 ; Couche de particules, remontee ici (#790) : elle ne depend que d'elle-meme et de
 ; l'en-tete de main.au3, et tout module qui joue un effet doit voir ses noms
@@ -2507,6 +2509,7 @@ Func Game_Init()
     Skills_LoadCache()
     State_LoadDefinitions($g_hSaveDb)
     State_LoadEffects($g_hSaveDb)
+    StateTurn_LoadRules($g_hSaveDb)
     Data_LoadReferenceData()
     Game_CreateWindow()
     Render_CreateTargets()
