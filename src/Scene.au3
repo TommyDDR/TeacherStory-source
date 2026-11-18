@@ -412,6 +412,8 @@ Func Scene_SetActiveScene($iSceneType)
             ; (ci-dessus). Le chargement d'une partie deja en repos passe par
             ; Game_FinalizeLoadedState et ne re-tire pas.
             StaffRoom_RollAssistantOffers()
+            ; Eddy ou Peggy, d'apres les assistants proposes (issue #1200).
+            StaffRoom_RollResident()
             Scene_ApplyStaffRoomLayout($g_tScene)
         Case $SCENE_TYPE_HOME
             ; Lumiere allumee a chaque arrivee (setHomeLight(true), issue #1177).

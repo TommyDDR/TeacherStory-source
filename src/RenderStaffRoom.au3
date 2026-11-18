@@ -1315,6 +1315,8 @@ Func Render_DrawStaffRoomPeggy($hGraphics)
     If $hGraphics = 0 Or $g_aAssets[$ASSET_PEGGY] = 0 Then
         Return
     EndIf
+    ; Eddy ou Peggy, au plus l'un des deux (issue #1200).
+    If Not StaffRoom_IsPeggyPresent() Then Return
 
     StaffRoom_UpdatePeggyBlink()
 
@@ -1527,9 +1529,14 @@ Func Scene_BuildStaffRoomHitCandidates()
     __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_COUCH, $ASSET_CANAPE3_FLIP, $iRX + 39, $iRY + 54, True) ; canape (repos)
     __StaffRoomAddDecorCand($aCand, $iRow, 7) ; casier jaune 31,61 (devant le canape)
     __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_EINSTEIN, $ASSET_EINSTEIN, $iRX + $STAFF_ROOM_EINSTEIN_OFFSET_X, $iRY + $STAFF_ROOM_EINSTEIN_OFFSET_Y, True)
-    __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_EDDY, $ASSET_EDDY, $iRX + $STAFF_ROOM_EDDY_OFFSET_X, $iRY + $STAFF_ROOM_EDDY_OFFSET_Y, True)
-    Local $iPeggyAsset = ($g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And Not StaffRoom_IsTeacherTalkingToPeggy()) ? $ASSET_PEGGY_FLIP : $ASSET_PEGGY
-    __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_PEGGY, $iPeggyAsset, $iRX + $STAFF_ROOM_PEGGY_OFFSET_X, $iRY + $STAFF_ROOM_PEGGY_OFFSET_Y, True)
+    ; Eddy ou Peggy, au plus l'un des deux (issue #1200).
+    If StaffRoom_IsEddyPresent() Then
+        __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_EDDY, $ASSET_EDDY, $iRX + $STAFF_ROOM_EDDY_OFFSET_X, $iRY + $STAFF_ROOM_EDDY_OFFSET_Y, True)
+    EndIf
+    If StaffRoom_IsPeggyPresent() Then
+        Local $iPeggyAsset = ($g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And Not StaffRoom_IsTeacherTalkingToPeggy()) ? $ASSET_PEGGY_FLIP : $ASSET_PEGGY
+        __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_PEGGY, $iPeggyAsset, $iRX + $STAFF_ROOM_PEGGY_OFFSET_X, $iRY + $STAFF_ROOM_PEGGY_OFFSET_Y, True)
+    EndIf
     __StaffRoomAddDecorCand($aCand, $iRow, 8) ; papiers 189,64 (couche avant fixe, le plus en avant)
 
     Return $aCand
@@ -1627,6 +1634,8 @@ Func Render_DrawStaffRoomEddy($hGraphics)
     If $hGraphics = 0 Or $g_aAssets[$ASSET_EDDY] = 0 Then
         Return
     EndIf
+    ; Eddy ou Peggy, au plus l'un des deux (issue #1200).
+    If Not StaffRoom_IsEddyPresent() Then Return
 
     StaffRoom_UpdateEddyBlink()
 
