@@ -100,6 +100,16 @@ Func Test_SfxSchedule()
     _eq(SfxSched_FadeGainAt(1, 0, -10, 100), 1, "avant le debut : le depart")
     _eq(SfxSched_FadeGainAt(2, -1, 50, 100), 0.5, "depart et cible bornes a 0..1")
 
+    ; --- Panoramique glissant (issue #1221) -------------------------------------
+    _eq(SfxSched_PanAt(1, -0.2, 0, 3000), 1, "glissement : depart au debut")
+    _eq(SfxSched_PanAt(1, -0.2, 1500, 3000), 0.4, "glissement du scooter (1 vers -0.2 en 3 s) a mi-duree")
+    _eq(SfxSched_PanAt(1, -0.2, 3000, 3000), -0.2, "glissement : cible a l'echeance")
+    _eq(SfxSched_PanAt(0.6, -0.5, 9999, 5000), -0.5, "glissement : cible au-dela")
+    _eq(Round(SfxSched_PanAt(0.6, -0.5, 2500, 5000), 6), 0.05,"glissement du bus (0.6 vers -0.5 en 5 s) a 2,5 s")
+    _eq(SfxSched_PanAt(0, 0.5, 100, 0), 0.5, "glissement de duree nulle : la cible tout de suite")
+    _eq(SfxSched_PanAt(-0.3, 0.5, -10, 100), -0.3, "glissement avant le debut : le depart")
+    _eq(SfxSched_PanAt(-3, 3, 50, 100), 0, "depart et cible bornes a -1..+1")
+
     ; --- Boucle a N -------------------------------------------------------------
     _eq(SfxSched_LoopEndPassAtMs(1000, 3), 2500, "3 passes de 1 s : cesser de reboucler a 2,5 s")
     _eq(SfxSched_LoopEndPassAtMs(400, 2), 600, "2 passes de 400 ms : a 600 ms")
@@ -113,6 +123,23 @@ Func Test_SfxSchedule()
     _ok(StringInStr($sSound, "Func Sound_PlaySfxAfter($sRelPath, $iDelayMs, $fVolume = 1, $fPan = 0, $sOwner = """")") > 0, _
             "API Sound_PlaySfxAfter")
     _ok(StringInStr($sSound, "Func Sound_FadeSfx($sRelPath, $fTarget, $iMs)") > 0, "API Sound_FadeSfx")
+    _ok(StringInStr($sSound, "Func Sound_PanSfx($sRelPath, $fTarget, $iMs)") > 0, "API Sound_PanSfx")
+    _ok(StringInStr(_Test_SfxScheduleFuncBody($sSound, "Sound_Update"), "_Sound_UpdatePans($fDeltaMs)") > 0, _
+            "les panoramiques glissants avancent au delta de frame")
+    _ok(StringInStr(_Test_SfxScheduleFuncBody($sSound, "_Sound_UpdatePans"), "DSfx_SetVoicePan(") > 0, _
+            "le glissement pousse le panoramique de la voix")
+    _ok(StringInStr(_Test_SfxScheduleFuncBody($sSound, "_Sound_OnSceneChanged"), "_Sound_UpdatePans(0)") > 0, _
+            "changement de scene : glissements soldes")
+    _ok(StringInStr(_Test_SfxScheduleFuncBody($sSound, "Sound_StopSfx"), "_Sound_RemovePans(") > 0, _
+            "arreter un son retire ses glissements")
+    Local $sScooter = FileRead(@ScriptDir & "\..\src\JamesScooter.au3")
+    Local $sBegin = _Test_SfxScheduleFuncBody($sScooter, "JamesScooter_ArrivalBegin")
+    _ok(StringInStr($sBegin, "Sound_PanSfx($JAMES_SCOOTER_SFX, $JAMES_SCOOTER_PAN_TARGET, $JAMES_SCOOTER_PAN_MS)") > 0 _
+            And StringInStr($sBegin, "Sound_PanSfx($JAMES_SCOOTER_ARRIVAL_MUSIC_SFX, $JAMES_SCOOTER_PAN_TARGET, $JAMES_SCOOTER_PAN_MS)") > 0, _
+            "arrivee du matin : moteur et radio glissent (tweenPanning(-0.2, 3000))")
+    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\Bus.au3"), _
+            "Sound_PanSfx($BUS_START_SFX, $STREET_BUS_START_PAN_TARGET, $STREET_BUS_START_PAN_MS)") > 0, _
+            "redemarrage du bus : le son glisse (tweenPanning(-0.5, 5000))")
     _ok(StringInStr($sSound, "Func Sound_PlaySfxLoopCount($sRelPath, $iCount, $fVolume = 1, $fPan = 0)") > 0, _
             "API Sound_PlaySfxLoopCount")
     _ok(StringInStr($sSound, "Func Sound_DuckMusic($fRatio)") > 0 And StringInStr($sSound, "Func Sound_RestoreMusic()") > 0, _
@@ -137,7 +164,7 @@ Func Test_SfxSchedule()
     ; l'original passent par le moteur des partitions.
     Local $sScore = FileRead(@ScriptDir & "\..\src\SkillScore.au3")
     Local $sExec = _Test_SfxScheduleFuncBody($sScore, "SkillScore_Exec")
-    Local $aVerbs[4] = ["$SKS_SFX_FADE", "$SKS_SFX_LOOP", "$SKS_MUSIC_DUCK", "$SKS_MUSIC_RESTORE"]
+    Local $aVerbs[5] = ["$SKS_SFX_FADE", "$SKS_SFX_LOOP", "$SKS_SFX_PAN", "$SKS_MUSIC_DUCK", "$SKS_MUSIC_RESTORE"]
     For $i = 0 To UBound($aVerbs) - 1
         _ok(StringInStr($sExec, "Case " & $aVerbs[$i] & @CR) > 0 Or StringInStr($sExec, "Case " & $aVerbs[$i] & @LF) > 0, _
                 "le verbe " & $aVerbs[$i] & " a un Case dans SkillScore_Exec")

@@ -160,6 +160,7 @@ Func Bus_Update()
                 $g_iBusPhase = $BUS_PHASE_LEAVING
                 $g_fBusAccelMul = 0.0
                 Sound_PlaySfxEx($BUS_START_SFX, $STREET_BUS_START_VOLUME, $STREET_BUS_PAN)
+                Sound_PanSfx($BUS_START_SFX, $STREET_BUS_START_PAN_TARGET, $STREET_BUS_START_PAN_MS)
             EndIf
 
         Case $BUS_PHASE_LEAVING

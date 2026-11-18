@@ -261,6 +261,8 @@ Global Const $SKS_WRITE_FRAME_MS = 120
 ;   $SKS_SFX        A1 = wav ou famille "@...", A2 = volume (0 = plein), A3 =
 ;                   panoramique, A4 = delai en ms. Ne retient jamais la partition.
 ;   $SKS_SFX_STOP   A1 = wav. $SKS_SFX_FADE A1 = wav, A2 = volume vise, A3 = ms.
+;   $SKS_SFX_PAN    A1 = wav, A2 = panoramique vise (-1..+1), A3 = ms
+;                   (tweenPanning : glissement lineaire des voix en cours).
 ;   $SKS_SFX_LOOP   A1 = wav, A2 = passes, A3 = volume (0 = plein), A4 = volume
 ;                   vise par le fondu, A5 = ms du fondu (playLoop(n).tweenVolume).
 ;
@@ -340,7 +342,7 @@ Global Enum $SKS_END = 0, $SKS_WAIT, $SKS_AFTER, $SKS_RESOLVE, $SKS_CALL, $SKS_W
         $SKS_FX, $SKS_FX_XY, $SKS_BEAM, $SKS_PROJ, $SKS_FLASH, $SKS_SHAKE, $SKS_CROSSFADE, _
         $SKS_SYMBOLS, $SKS_WORDS, _
         $SKS_POSE, $SKS_FACE, $SKS_PULL, $SKS_GOTO, $SKS_TELEPORT, $SKS_SAY, $SKS_EVENT, $SKS_BLINK, _
-        $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, $SKS_SFX_LOOP, _
+        $SKS_SFX, $SKS_SFX_STOP, $SKS_SFX_FADE, $SKS_SFX_LOOP, $SKS_SFX_PAN, _
         $SKS_JUMP, $SKS_SPOSE, $SKS_SPOSE_CLEAR, $SKS_LOOK, $SKS_OFFSET, $SKS_SSAY, $SKS_SSHAKE, $SKS_EACH, _
         $SKS_SPROJ, $SKS_TEINT, $SKS_TJUMP, $SKS_POP, $SKS_WORD, $SKS_MUSIC_DUCK, $SKS_MUSIC_RESTORE, _
         $SKS_POP_TEXT, $SKS_WORD_EVENT, $SKS_VEIL, $SKS_SPLASH, $SKS_STEP, _
@@ -1324,6 +1326,9 @@ Func SkillScore_Exec(ByRef $aSteps, $iIndex, $iEachStudent)
             If $fLoopVolume <= 0 Then $fLoopVolume = 1
             Sound_PlaySfxLoopCount(String($v1), Int($v2), $fLoopVolume)
             If Int($v5) > 0 Then Sound_FadeSfx(String($v1), Number($v4), Int($v5))
+
+        Case $SKS_SFX_PAN
+            Sound_PanSfx(String($v1), Number($v2), Int($v3))
 
         Case $SKS_JUMP
             Local $iJumper = SkillScore_ResolveWho(Int($v1), $iEachStudent)
