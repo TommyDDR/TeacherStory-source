@@ -52,6 +52,8 @@
 ;                              file avancee par Sound_Update, annulable par
 ;                              proprietaire (Sound_CancelPendingSfx) ;
 ;    - Sound_FadeSfx           fondu lineaire des voix en cours d'un son ;
+;    - Sound_PanSfx            panoramique glissant des voix en cours d'un son
+;                              (« tweenPanning », issue #1221) ;
 ;    - Sound_PlaySfxLoopCount  boucle a N repetitions (« playLoop(3) ») ;
 ;    - Sound_DuckMusic / Sound_RestoreMusic  attenuation de la musique, facteur
 ;                              separe du reglage du joueur.
@@ -164,6 +166,12 @@ Global $g_fSoundPendingClockMs = 0
 Global Enum $SOUNDFADE_IS_DSFX, $SOUNDFADE_INDEX, $SOUNDFADE_PATH, $SOUNDFADE_FROM, _
         $SOUNDFADE_TO, $SOUNDFADE_DURATION_MS, $SOUNDFADE_ELAPSED_MS, $SOUNDFADE_COLS
 Global $g_aSoundFades[0][$SOUNDFADE_COLS]
+
+; Panoramiques glissants en cours (issue #1221). Une entree vise UNE voix
+; DirectSound : le repli MCI ignore le panoramique.
+Global Enum $SOUNDPAN_VOICE, $SOUNDPAN_PATH, $SOUNDPAN_FROM, $SOUNDPAN_TO, _
+        $SOUNDPAN_DURATION_MS, $SOUNDPAN_ELAPSED_MS, $SOUNDPAN_COLS
+Global $g_aSoundPans[0][$SOUNDPAN_COLS]
 
 ; Boucles a N repetitions en cours (DirectSound) : voix, chemin absolu, instant
 ; ou elle doit cesser de reboucler, horloge depuis le Play.
@@ -352,6 +360,7 @@ Func Sound_Shutdown()
     $g_mSoundAliasVolumes = $mEmptyVolumes
     SfxSched_Reset($g_aSoundPendingSfx, $g_fSoundPendingClockMs)
     ReDim $g_aSoundFades[0][$SOUNDFADE_COLS]
+    ReDim $g_aSoundPans[0][$SOUNDPAN_COLS]
     ReDim $g_aSoundLoopCounts[0][$SOUNDLOOPN_COLS]
     $g_fSoundMusicDuck = 1
     $g_iSoundLastSceneType = -1
@@ -540,6 +549,7 @@ Func Sound_Update()
         Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
         _Sound_UpdatePendingSfx($fDeltaMs)
         _Sound_UpdateFades($fDeltaMs)
+        _Sound_UpdatePans($fDeltaMs)
         _Sound_UpdateLoopCounts()
     EndIf
     _Sound_UpdateLoopSfx()
@@ -799,6 +809,81 @@ Func _Sound_UpdateFades($fDeltaMs)
     $g_aSoundFades = $aKeep
 EndFunc
 
+; --- Panoramiques glissants (issue #1221) ------------------------------------
+; Fait glisser lineairement le panoramique des voix EN COURS de $sRelPath vers
+; $fTarget (-1 gauche .. +1 droite) en $iMs -- le « tweenPanning » de l'original.
+; Un nouveau glissement sur une voix remplace le precedent et part du panoramique
+; ou elle en est. DirectSound seul : le repli MCI ignore le panoramique.
+Func Sound_PanSfx($sRelPath, $fTarget, $iMs)
+    If Not $g_bSoundInitialized Then Return
+    If Not _Sound_UseDirectSound() Then Return
+    Local $fTo = SfxSched_ClampPan($fTarget)
+    Local $sFullPath = Game_ProjectPath($sRelPath)
+    For $i = 0 To DSfx_GetVoiceCount() - 1
+        If DSfx_GetVoicePath($i) <> $sFullPath Then ContinueLoop
+        If DSfx_IsVoiceFinished($i) Then ContinueLoop
+        _Sound_AddPan($i, $sFullPath, DSfx_GetVoicePan($i), $fTo, $iMs)
+    Next
+    ; Duree nulle : solde dans la foulee plutot qu'a la frame suivante.
+    If Number($iMs) <= 0 Then _Sound_UpdatePans(0)
+EndFunc
+
+Func _Sound_AddPan($iVoice, $sFullPath, $fFrom, $fTo, $iMs)
+    _Sound_RemovePans($iVoice, "")
+    Local $iN = UBound($g_aSoundPans)
+    ReDim $g_aSoundPans[$iN + 1][$SOUNDPAN_COLS]
+    $g_aSoundPans[$iN][$SOUNDPAN_VOICE] = $iVoice
+    $g_aSoundPans[$iN][$SOUNDPAN_PATH] = $sFullPath
+    $g_aSoundPans[$iN][$SOUNDPAN_FROM] = $fFrom
+    $g_aSoundPans[$iN][$SOUNDPAN_TO] = $fTo
+    $g_aSoundPans[$iN][$SOUNDPAN_DURATION_MS] = Number($iMs)
+    $g_aSoundPans[$iN][$SOUNDPAN_ELAPSED_MS] = 0
+EndFunc
+
+; Retire les glissements d'une voix ($iVoice >= 0) ou d'un son ($sFullPath <> "").
+Func _Sound_RemovePans($iVoice, $sFullPath)
+    Local $iCount = UBound($g_aSoundPans)
+    If $iCount = 0 Then Return
+    Local $aKeep[$iCount][$SOUNDPAN_COLS], $iKeep = 0
+    For $i = 0 To $iCount - 1
+        If $iVoice >= 0 And $g_aSoundPans[$i][$SOUNDPAN_VOICE] = $iVoice Then ContinueLoop
+        If $sFullPath <> "" And $g_aSoundPans[$i][$SOUNDPAN_PATH] = $sFullPath Then ContinueLoop
+        For $c = 0 To $SOUNDPAN_COLS - 1
+            $aKeep[$iKeep][$c] = $g_aSoundPans[$i][$c]
+        Next
+        $iKeep += 1
+    Next
+    ReDim $aKeep[$iKeep][$SOUNDPAN_COLS]
+    $g_aSoundPans = $aKeep
+EndFunc
+
+; Avance les glissements. Une voix rebranchee entre-temps sur un autre son, ou
+; deja finie, sort du suivi sans etre touchee.
+Func _Sound_UpdatePans($fDeltaMs)
+    Local $iCount = UBound($g_aSoundPans)
+    If $iCount = 0 Then Return
+    Local $aKeep[$iCount][$SOUNDPAN_COLS], $iKeep = 0
+    For $i = 0 To $iCount - 1
+        Local $iVoice = $g_aSoundPans[$i][$SOUNDPAN_VOICE]
+        If DSfx_GetVoicePath($iVoice) <> $g_aSoundPans[$i][$SOUNDPAN_PATH] Then ContinueLoop
+        If DSfx_IsVoiceFinished($iVoice) Then ContinueLoop
+
+        Local $fElapsed = $g_aSoundPans[$i][$SOUNDPAN_ELAPSED_MS] + Number($fDeltaMs)
+        Local $fDuration = $g_aSoundPans[$i][$SOUNDPAN_DURATION_MS]
+        DSfx_SetVoicePan($iVoice, SfxSched_PanAt($g_aSoundPans[$i][$SOUNDPAN_FROM], _
+                $g_aSoundPans[$i][$SOUNDPAN_TO], $fElapsed, $fDuration))
+        If $fElapsed >= $fDuration Then ContinueLoop
+
+        $g_aSoundPans[$i][$SOUNDPAN_ELAPSED_MS] = $fElapsed
+        For $c = 0 To $SOUNDPAN_COLS - 1
+            $aKeep[$iKeep][$c] = $g_aSoundPans[$i][$c]
+        Next
+        $iKeep += 1
+    Next
+    ReDim $aKeep[$iKeep][$SOUNDPAN_COLS]
+    $g_aSoundPans = $aKeep
+EndFunc
+
 ; Regle le gain d'un slot MCI (repli). Gain nul = slot arrete.
 Func _Sound_SetMciSlotGain($iSlot, $fGain)
     If $iSlot < 0 Or $iSlot >= UBound($g_aSoundSfxAliases) Then Return
@@ -911,6 +996,12 @@ Func _Sound_OnSceneChanged()
         $g_aSoundFades[$i][$SOUNDFADE_ELAPSED_MS] = $g_aSoundFades[$i][$SOUNDFADE_DURATION_MS]
     Next
     _Sound_UpdateFades(0)
+    ; Panoramiques glissants soldes a leur cible, comme les fondus (#1221).
+    Local $iPans = UBound($g_aSoundPans)
+    For $i = 0 To $iPans - 1
+        $g_aSoundPans[$i][$SOUNDPAN_ELAPSED_MS] = $g_aSoundPans[$i][$SOUNDPAN_DURATION_MS]
+    Next
+    _Sound_UpdatePans(0)
     _Sound_EndLoopCounts()
     Sound_RestoreMusic()
 EndFunc
@@ -1015,6 +1106,7 @@ Func Sound_StopSfx($sRelPath)
     SfxSched_Cancel($g_aSoundPendingSfx, "", $sRelPath)
     _Sound_RemoveFades(False, -1, $sRelPath)
     _Sound_RemoveFades(True, -1, Game_ProjectPath($sRelPath))
+    _Sound_RemovePans(-1, Game_ProjectPath($sRelPath))
     _Sound_EndLoopCounts(Game_ProjectPath($sRelPath))
 
     For $i = 0 To UBound($g_aSoundSfxPaths) - 1

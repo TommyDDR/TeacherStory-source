@@ -22,13 +22,15 @@
 ; SFX du scooter (moteur) et radio de l'arrivee du matin (issue #707). L'original
 ; lance la radio des le debut de la cinematique (radio.playOnChannel, volume 1)
 ; et le moteur au depart du scooter (engine.play(0.35, 1)) ; la radio s'eteint en
-; fondu apres le passage (radio.tweenVolume(0, 2000), issue #1199). Le
-; panoramique glisse de l'original (tweenPanning(-0.2, 3000)) n'est pas porte :
-; le moteur garde son panoramique de depart.
+; fondu apres le passage (radio.tweenVolume(0, 2000), issue #1199). Au depart
+; du scooter, moteur et radio glissent vers la gauche le temps du passage
+; (tweenPanning(-0.2, 3000), Manager.hx l. 1096-1097, issue #1221).
 Global Const $JAMES_SCOOTER_SFX = "assets/sounds/sfx/62__SFX_scooter.wav"
 Global Const $JAMES_SCOOTER_ARRIVAL_MUSIC_SFX = "assets/sounds/sfx/48__SFX_music_arrival.wav"
 Global Const $JAMES_SCOOTER_ENGINE_VOLUME = 0.35
 Global Const $JAMES_SCOOTER_ENGINE_PAN = 1
+Global Const $JAMES_SCOOTER_PAN_TARGET = -0.2
+Global Const $JAMES_SCOOTER_PAN_MS = 3000
 Global Const $JAMES_SCOOTER_RADIO_FADE_MS = 2000
 
 ; --- Reference de la ligne de trajet (point ou k = 0), relative a l'origine de
@@ -154,6 +156,8 @@ Func JamesScooter_ArrivalBegin($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     StreetSmoke_Clear($STREET_SMOKE_JAMES_SCOOTER)
     StreetSmoke_ArmNextEmit($STREET_SMOKE_JAMES_SCOOTER)
     Sound_PlaySfxEx($JAMES_SCOOTER_SFX, $JAMES_SCOOTER_ENGINE_VOLUME, $JAMES_SCOOTER_ENGINE_PAN)
+    Sound_PanSfx($JAMES_SCOOTER_SFX, $JAMES_SCOOTER_PAN_TARGET, $JAMES_SCOOTER_PAN_MS)
+    Sound_PanSfx($JAMES_SCOOTER_ARRIVAL_MUSIC_SFX, $JAMES_SCOOTER_PAN_TARGET, $JAMES_SCOOTER_PAN_MS)
 EndFunc
 
 ; Le scooter est-il sorti du champ ? Condition d'un step TCS_WAIT_CALL : la fin

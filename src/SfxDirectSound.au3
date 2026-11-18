@@ -165,6 +165,8 @@ Global $g_aDSfxVoiceLooping[0]     ; voix en boucle NATIVE (elle ne finira jamai
 ; chaque son au lieu de tout remettre au meme niveau.
 Global $g_aDSfxVoiceGains[0]
 Global $g_aDSfxVoicePans[0]        ; dernier panoramique REELLEMENT pousse
+; Meme panoramique en -1..+1 : le depart d'un panoramique glissant (issue #1221).
+Global $g_aDSfxVoicePanValues[0]
 
 ; ----------------------------------------------------------------------------
 ;  Cycle de vie
@@ -226,6 +228,7 @@ Func DSfx_Shutdown()
     ReDim $g_aDSfxVoiceLooping[0]
     ReDim $g_aDSfxVoiceGains[0]
     ReDim $g_aDSfxVoicePans[0]
+    ReDim $g_aDSfxVoicePanValues[0]
 
     For $i = 0 To UBound($g_aDSfxMasterObjs) - 1
         If IsObj($g_aDSfxMasterObjs[$i]) Then $g_aDSfxMasterObjs[$i] = 0
@@ -502,6 +505,7 @@ Func _DSfx_OpenVoice($iSoundIndex, $sFullPath)
     ReDim $g_aDSfxVoiceLooping[$iN + 1]
     ReDim $g_aDSfxVoiceGains[$iN + 1]
     ReDim $g_aDSfxVoicePans[$iN + 1]
+    ReDim $g_aDSfxVoicePanValues[$iN + 1]
 
     $g_aDSfxVoiceObjs[$iN] = $oDuplicate
     $g_aDSfxVoiceSoundIdx[$iN] = $iSoundIndex
@@ -511,6 +515,7 @@ Func _DSfx_OpenVoice($iSoundIndex, $sFullPath)
     $g_aDSfxVoiceLooping[$iN] = False
     $g_aDSfxVoiceGains[$iN] = 1
     $g_aDSfxVoicePans[$iN] = $DSFX_PAN_UNSET
+    $g_aDSfxVoicePanValues[$iN] = 0
     Return $iN
 EndFunc
 
@@ -547,6 +552,7 @@ Func _DSfx_RebindVoice($iVoice, $iSoundIndex, $sFullPath)
     ; Meme chose pour le panoramique (centre, celui du maitre).
     $g_aDSfxVoiceVolumes[$iVoice] = 1
     $g_aDSfxVoicePans[$iVoice] = $DSFX_PAN_UNSET
+    $g_aDSfxVoicePanValues[$iVoice] = 0
     $g_aDSfxVoiceGains[$iVoice] = 1
     Return True
 EndFunc
@@ -563,6 +569,7 @@ Func _DSfx_MarkVoiceDead($iVoice)
     $g_aDSfxVoiceLooping[$iVoice] = False
     $g_aDSfxVoiceGains[$iVoice] = 1
     $g_aDSfxVoicePans[$iVoice] = $DSFX_PAN_UNSET
+    $g_aDSfxVoicePanValues[$iVoice] = 0
 EndFunc
 
 ; Choisit la voix qui jouera $iSoundIndex. Fonction PURE : tout l'etat du pool
@@ -800,11 +807,28 @@ Func DSfx_SetVoicePan($iVoice, $fPan)
     If Not IsObj($g_aDSfxVoiceObjs[$iVoice]) Then Return False
 
     Local $iPan = DSfx_PanToHundredthsDb($fPan)
-    If $g_aDSfxVoicePans[$iVoice] = $iPan Then Return True
+    If $g_aDSfxVoicePans[$iVoice] = $iPan Then
+        $g_aDSfxVoicePanValues[$iVoice] = _DSfx_ClampPan($fPan)
+        Return True
+    EndIf
     If $g_aDSfxVoiceObjs[$iVoice].SetPan($iPan) <> 0 Then Return False
 
     $g_aDSfxVoicePans[$iVoice] = $iPan
+    $g_aDSfxVoicePanValues[$iVoice] = _DSfx_ClampPan($fPan)
     Return True
+EndFunc
+
+; Panoramique d'une voix en -1..+1 (0 hors bornes ou jamais place).
+Func DSfx_GetVoicePan($iVoice)
+    If $iVoice < 0 Or $iVoice >= UBound($g_aDSfxVoicePanValues) Then Return 0
+    Return $g_aDSfxVoicePanValues[$iVoice]
+EndFunc
+
+Func _DSfx_ClampPan($fPan)
+    Local $f = Number($fPan)
+    If $f < -1 Then Return -1
+    If $f > 1 Then Return 1
+    Return $f
 EndFunc
 
 Func _DSfx_ClampUnit($fValue)

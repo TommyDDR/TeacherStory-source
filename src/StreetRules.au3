@@ -47,6 +47,10 @@ Global Const $STREET_BUS_BRAKE1_VOLUME = 0.3
 Global Const $STREET_BUS_BRAKE2_VOLUME = 0.2
 Global Const $STREET_BUS_START_VOLUME = 0.1
 Global Const $STREET_BUS_PAN = 0.6
+; Au redemarrage, le son glisse vers la gauche (busStart().play(0.1, 0.6)
+; .tweenPanning(-0.5, 5000), Bus.hx l. 45, issue #1221).
+Global Const $STREET_BUS_START_PAN_TARGET = -0.5
+Global Const $STREET_BUS_START_PAN_MS = 5000
 
 Global Const $STREET_MOTO_SPEED = 0.2
 

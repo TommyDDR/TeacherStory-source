@@ -164,6 +164,16 @@ Func SfxSched_FadeGainAt($fFrom, $fTo, $fElapsedMs, $fDurationMs)
     Return $fFromC + ($fToC - $fFromC) * Number($fElapsedMs) / Number($fDurationMs)
 EndFunc
 
+; Panoramique d'un glissement LINEAIRE de $fFrom vers $fTo (-1..+1), le
+; « tweenPanning » de l'original (issue #1221). Memes regles que le fondu.
+Func SfxSched_PanAt($fFrom, $fTo, $fElapsedMs, $fDurationMs)
+    Local $fFromC = SfxSched_ClampPan($fFrom)
+    Local $fToC = SfxSched_ClampPan($fTo)
+    If Number($fDurationMs) <= 0 Or Number($fElapsedMs) >= Number($fDurationMs) Then Return $fToC
+    If Number($fElapsedMs) <= 0 Then Return $fFromC
+    Return $fFromC + ($fToC - $fFromC) * Number($fElapsedMs) / Number($fDurationMs)
+EndFunc
+
 ;--- Boucle a N repetitions --------------------------------------------------
 
 ; Instant (ms depuis le Play) ou une boucle NATIVE de $iCount passes doit cesser
