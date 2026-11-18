@@ -1465,8 +1465,9 @@ Func School_BeginCourseArrival()
     JamesScooter_Reset()
     ; Tours d'eleves restes en file au cours precedent : jetes (issue #1199).
     StudentAttacks_ClearPendingTurns()
-    ; Fenetres ouvertes ou fermees au hasard pour ce cours (issue #1177).
-    Scene_RandomizeWallStreetWindows()
+    ; Fenetres ouvertes ou fermees au hasard pour ce cours (issue #1177) ; celles
+    ; et les videoprojecteurs des autres salles fermes (issue #1199).
+    Scene_PrepareCourseRoomDecor()
     ; Cours de l'apres-midi : scene teintee jusqu'a la fin du cours (issue #1199).
     AfternoonTint_Set(Not Mission_IsMorningCourse())
     ; Coupe toute roulette encore en cours (et son SFX) avant l'entree : sinon

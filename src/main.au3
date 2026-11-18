@@ -2657,7 +2657,7 @@ Func Game_FinalizeLoadedState()
         Bus_ResetForCourse()
         StreetActor_ResetAll()
         JamesScooter_Reset()
-        Scene_RandomizeWallStreetWindows()
+        Scene_PrepareCourseRoomDecor()
         ; Cours de l'apres-midi repris d'une sauvegarde : la scene reste teintee
         ; (issue #1199).
         AfternoonTint_Set(Mission_HasActive() And Not Mission_IsMorningCourse())
