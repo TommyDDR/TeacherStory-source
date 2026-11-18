@@ -144,15 +144,17 @@ EndFunc
 ; Une seule attaque ultime par cours, pour toute la classe. Un compte a rebours
 ; descend a chaque tour ou un eleve disponible en porte une ; a zero, l'un d'eux,
 ; tire au hasard, la lance.
-; (Sa valeur de depart n'est pas une donnee du jeu d'origine : regle maison,
-; tiree a chaque cours entre $STR_ULTIMA_DELAY_MIN et $STR_ULTIMA_DELAY_MAX tours.)
-Global Const $STR_ULTIMA_DELAY_MIN = 5
-Global Const $STR_ULTIMA_DELAY_MAX = 8
+; (Sa valeur de depart n'est pas une donnee du jeu d'origine : elle est derivee
+; du seuil de charge de l'attaque, un tour pour $STR_ULTIMA_CHARGE_PER_TURN
+; points -- soit 6 a 10 tours.)
+Global Const $STR_ULTIMA_CHARGE_PER_TURN = 5
 ; Compte a rebours solde : l'ultime du cours est partie, ou la classe n'en a pas.
 Global Const $STR_COUNTDOWN_NONE = -1
 
-Func StudentTurnRules_DrawUltimaDelay()
-    Return Random($STR_ULTIMA_DELAY_MIN, $STR_ULTIMA_DELAY_MAX, 1)
+; Compte a rebours de depart pour le plus petit seuil de charge de la classe.
+Func StudentTurnRules_UltimaCountdown($iLowestThreshold)
+    If $iLowestThreshold <= 0 Then Return $STR_COUNTDOWN_NONE
+    Return Int(Ceiling($iLowestThreshold / $STR_ULTIMA_CHARGE_PER_TURN))
 EndFunc
 
 ; Fait descendre un compte a rebours d'un tour. Vrai quand il vient d'arriver a
