@@ -2104,10 +2104,10 @@ Global Const $SCHOOL_DOOR_CLOSE_SHAKE_MS = 300
 ; Bonjour des eleves : shake(2, 300).
 Global Const $SCHOOL_HELLO_SHAKE_POW = 2
 Global Const $SCHOOL_HELLO_SHAKE_MS = 300
-; « Fight » : 200 >> shake(0.6, 500), 200 ms apres le grand texte.
+; « Fight » : 200 >> shake(0.6, 500), 200 ms apres le grand texte
+; ($ARRIVAL_FIGHT_DELAY_MS, School_ArrivalScoreFight).
 Global Const $SCHOOL_FIGHT_SHAKE_POW = 0.6
 Global Const $SCHOOL_FIGHT_SHAKE_MS = 500
-Global Const $SCHOOL_FIGHT_SHAKE_DELAY_MS = 200
 
 Func TeacherCutscene_SetFlag($sFlag, $iValue)
     Local $bValue = ($iValue <> 0)

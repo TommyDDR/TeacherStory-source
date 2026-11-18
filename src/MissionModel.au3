@@ -1,6 +1,7 @@
 #include-once
 #include "MissionXp.au3"
 #include "MissionCourses.au3"
+#include "CourseTypes.au3"
 
 Global Const $MISSION_STATUS_ACTIVE = "active"
 Global Const $MISSION_STATUS_COMPLETED = "completed"
@@ -12,11 +13,6 @@ Global Enum _
         $MISSION_END_CAUSE_GAMEOVER, _
         $MISSION_END_CAUSE_VICTORY_TIMEOUT, _
         $MISSION_END_CAUSE_VICTORY_PERFECT
-
-Global Enum _
-        $COURSE_TYPE_HISTORY_GEO = 0, _
-        $COURSE_TYPE_MATHS, _
-        $COURSE_TYPE_SCIENCES
 
 Global Enum _
     $MISSION_ID = 0, _

@@ -291,9 +291,10 @@ EndFunc
 ; premiere lecture disque tombe donc en plein milieu de la cinematique. On la
 ; paie ici, au demarrage.
 Func _Sound_PreloadCourseArrivalSfx()
-    Local $aArrivalSfx[7] = [$WALKFX_FOOTSTEP_SFX[0], $WALKFX_FOOTSTEP_SFX[1], _
+    Local $aArrivalSfx[10] = [$WALKFX_FOOTSTEP_SFX[0], $WALKFX_FOOTSTEP_SFX[1], _
             $SCHOOL_DOOR_OPEN_SFX, $SCHOOL_DOOR_CLOSE_SFX, $COURSE_ARRIVAL_JINGLE_SFX, _
-            $JAMES_SCOOTER_SFX, $JAMES_SCOOTER_ARRIVAL_MUSIC_SFX]
+            $JAMES_SCOOTER_SFX, $JAMES_SCOOTER_ARRIVAL_MUSIC_SFX, _
+            $ARRIVAL_SFX_CRASH, $ARRIVAL_SFX_DOOR_CREEK, $ARRIVAL_SFX_FIGHT_BLAST]
 
     ; En DirectSound, precharger = remplir le buffer une fois. Le rejeu ne
     ; retouchera plus jamais au media. Un fichier refuse est prechauffe cote MCI a
@@ -1026,8 +1027,7 @@ EndFunc
 ; Un SFX (identifie par son chemin relatif) est-il en cours de lecture ? Vrai des
 ; qu'une de ses voix sonne. Lookup seul (pas d'ouverture d'alias) : renvoie False
 ; si l'effet n'a jamais ete joue, ou si tous ses alias MCI sont arretes/termines.
-; Sert a attendre la fin d'un SFX depuis une cinematique (cf.
-; JamesScooter_IsSfxFinished, issue #701).
+; Sert a attendre la fin d'un SFX depuis une cinematique (issue #701).
 Func Sound_IsSfxPlaying($sRelPath)
     ; Idem Sound_StopSfx : interroger les deux chemins, une lecture pouvant venir
     ; du repli MCI de ce fichier.

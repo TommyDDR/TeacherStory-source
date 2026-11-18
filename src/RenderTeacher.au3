@@ -702,6 +702,9 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $hTeacherImage, $iSrcX, $iSrcY, $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $iCellDstX, $iCellDstY, $iCellDstW, $iCellDstH)
         EndIf
     EndIf
+    ; Mallette en main a l'arrivee du matin (issue #1199) : feuille superposee,
+    ; meme case.
+    TeacherSuitcase_DrawInHand($iSrcX, $iSrcY, $iCellDstX, $iCellDstY, $iCellDstW, $iCellDstH, $bFlipX, $fAlpha)
     Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha)
     ; Bouche parlante et chapeau porte sont dans la feuille elle-meme (case
     ; parlante, Hats_SyncBodySheet, issue #1099).

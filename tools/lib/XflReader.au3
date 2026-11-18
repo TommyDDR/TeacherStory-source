@@ -47,6 +47,14 @@ Global $g_mXflRestFrames[]
 ; canevas (nom de bibliotheque -> [dx, dy]) : retouche de calage voulue par le
 ; jeu sur un detail du clip (issue #1177 : l'ecran de l'ordinateur).
 Global $g_mXflLibraryOffsets[]
+; Rendu « calque superpose » (issue #1199) : nom d'instance ("" = rendu normal).
+; Dans le symbole qui porte cette instance, seuls son calque et ceux poses
+; au-dessus sont dessines ; ailleurs, seuls les symboles qui la contiennent. Le
+; resultat, pose par-dessus le rendu normal, redonne l'image ou l'instance est
+; montree (la mallette en main de James, sur sa feuille sans mallette).
+Global $g_sXflOverlayInstance = ""
+; Memo : symbole -> 1 s'il contient l'instance superposee, 0 sinon.
+Global $g_mXflOverlayContains[]
 ; Ancres relevees au dernier rendu : [n][0] = cle, [n][1] = matrice composee,
 ; [n][2] = symbole de l'instance.
 Global $g_aXflAnchors[0][3]
@@ -607,8 +615,24 @@ Func Xfl_RenderSymbol($hGraphics, $sName, $iFrame, $aM, $aCt = 0, $iTime = -1, $
         If $mMaskLayer.type = "mask" Then $aMaskRegions[$iL] = __Xfl_BuildMaskRegion($mMaskLayer, $iFrame, $aM, $iTime, $sAnchorPrefix)
     Next
 
+    ; Rendu superpose (cf. $g_sXflOverlayInstance) : dans le symbole qui porte
+    ; l'instance, on part de son calque et le reste est dessine normalement ;
+    ; ailleurs, on ne garde que les symboles qui la contiennent.
+    Local $iFirst = $iLayers - 1
+    Local $sOverlay = $g_sXflOverlayInstance
+    Local $bFilter = False
+    If $sOverlay <> "" Then
+        Local $iCut = __Xfl_OverlayLayer($mSym, $sOverlay)
+        If $iCut >= 0 Then
+            $iFirst = $iCut
+            $g_sXflOverlayInstance = ""
+        Else
+            $bFilter = True
+        EndIf
+    EndIf
+
     ; Les calques sont listes du haut vers le bas : on dessine depuis le bas.
-    For $iL = $iLayers - 1 To 0 Step -1
+    For $iL = $iFirst To 0 Step -1
         Local $mLayer = $aLayers[$iL]
         If $mLayer.type <> "normal" Then ContinueLoop
         Local $iLocal = 0
@@ -626,16 +650,79 @@ Func Xfl_RenderSymbol($hGraphics, $sName, $iFrame, $aM, $aCt = 0, $iTime = -1, $
             EndIf
         EndIf
         For $e = 0 To UBound($aRes) - 1
+            If $bFilter And Not __Xfl_ElementHasInstance($aRes[$e][0], $sOverlay) Then ContinueLoop
             __Xfl_RenderElement($hGraphics, $aRes[$e][0], $iLocal, Xfl_MatrixMul($aM, $aRes[$e][1]), _
                     __Xfl_ColorMul($aCt, $aRes[$e][2]), $iTime, $sAnchorPrefix)
         Next
         If $iState >= 0 Then _GDIPlus_GraphicsRestore($hGraphics, $iState)
     Next
+    $g_sXflOverlayInstance = $sOverlay
 
     For $iL = 0 To $iLayers - 1
         If $aMaskRegions[$iL] <> 0 Then _GDIPlus_RegionDispose($aMaskRegions[$iL])
     Next
     Return True
+EndFunc
+
+; Calque (index) du symbole qui porte une instance nommee $sInst, a n'importe
+; quelle image ; -1 si aucun.
+Func __Xfl_OverlayLayer($mSym, $sInst)
+    Local $aLayers = $mSym.layers
+    For $iL = 0 To UBound($aLayers) - 1
+        Local $mLayer = $aLayers[$iL]
+        Local $aFrames = $mLayer.frames
+        For $f = 0 To UBound($aFrames) - 1
+            Local $mF = $aFrames[$f]
+            Local $aEls = $mF.elements
+            For $e = 0 To UBound($aEls) - 1
+                Local $mEl = $aEls[$e]
+                If $mEl.inst == $sInst Then Return $iL
+            Next
+        Next
+    Next
+    Return -1
+EndFunc
+
+; Vrai si l'element (symbole, groupe) contient, a une profondeur quelconque,
+; une instance nommee $sInst.
+Func __Xfl_ElementHasInstance($mEl, $sInst)
+    If $mEl.inst == $sInst Then Return True
+    Switch $mEl.kind
+        Case "group"
+            Local $aMembers = $mEl.members
+            For $i = 0 To UBound($aMembers) - 1
+                If __Xfl_ElementHasInstance($aMembers[$i], $sInst) Then Return True
+            Next
+        Case "symbol"
+            Return __Xfl_SymbolHasInstance($mEl.lib, $sInst)
+    EndSwitch
+    Return False
+EndFunc
+
+Func __Xfl_SymbolHasInstance($sName, $sInst)
+    Local $sKey = $sInst & "|" & $sName
+    If MapExists($g_mXflOverlayContains, $sKey) Then Return ($g_mXflOverlayContains[$sKey] = 1)
+    $g_mXflOverlayContains[$sKey] = 0
+    Local $mSym = Xfl_GetSymbol($sName)
+    If @error Then Return False
+    Local $bHas = False
+    Local $aLayers = $mSym.layers
+    For $iL = 0 To UBound($aLayers) - 1
+        Local $mLayer = $aLayers[$iL]
+        Local $aFrames = $mLayer.frames
+        For $f = 0 To UBound($aFrames) - 1
+            Local $mF = $aFrames[$f]
+            Local $aEls = $mF.elements
+            For $e = 0 To UBound($aEls) - 1
+                If __Xfl_ElementHasInstance($aEls[$e], $sInst) Then
+                    $bHas = True
+                    ExitLoop 3
+                EndIf
+            Next
+        Next
+    Next
+    $g_mXflOverlayContains[$sKey] = ($bHas ? 1 : 0)
+    Return $bHas
 EndFunc
 
 ; Elements d'un calque a l'image $iFrame, interpolation de mouvement comprise :

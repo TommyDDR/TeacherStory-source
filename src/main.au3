@@ -85,6 +85,7 @@
 ; (#1161) : arrivee, fin de cours, retardataire, echanges, livreur... Sans
 ; dependance au jeu (tests/test_scene_move_rules.au3).
 #include "SceneMoveRules.au3"
+#include "ArrivalRules.au3"
 ; Postes, arrivee, sortie et balade des assistants de cours (#1164). Sans
 ; dependance au jeu (tests/test_helper_rules.au3).
 #include "HelperRules.au3"
@@ -1101,6 +1102,7 @@ Global Enum _
     $ASSET_DESK_STUFF, _
     $ASSET_DESK_STUFF_FLIP, _
     $ASSET_CORBEILLE, _
+    $ASSET_DESK_SUITCASE, _
     $ASSET_ESTRADE_1, _
     $ASSET_ESTRADE_2, _
     $ASSET_ESTRADE_3, _
@@ -2343,7 +2345,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CrisisCutscene.au3"
 #include "RoomCutscenes.au3"
 #include "HomeLight.au3"
-#include "HomeLight.au3"
+#include "AfternoonTint.au3"
 #include "SkillCast.au3"
 #include "StudentHeadTraits.au3"
 ; Effets d'etat temporises (US #1000) : apres StudentStateVfx.au3 (dont il reprend
@@ -2396,6 +2398,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; moteur.
 #include "SceneScore.au3"
 #include "SceneScoreBook.au3"
+#include "TeacherSuitcase.au3"
 ; Etat fatigue de James (issue #1153) : cheveux en bataille et marche ralentie.
 #include "TeacherTired.au3"
 ; Visite de l'infirmiere en arret maladie (issue #1151), jouee sur le meme moteur.
@@ -2655,6 +2658,9 @@ Func Game_FinalizeLoadedState()
         StreetActor_ResetAll()
         JamesScooter_Reset()
         Scene_RandomizeWallStreetWindows()
+        ; Cours de l'apres-midi repris d'une sauvegarde : la scene reste teintee
+        ; (issue #1199).
+        AfternoonTint_Set(Mission_HasActive() And Not Mission_IsMorningCourse())
         ; Partie chargee en classe : James regarde a gauche, de face (issue #1179).
         $g_tScene[$SCENE_PROF_FLIP_X] = True
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
@@ -3174,6 +3180,8 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_DESK_STUFF_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DESK_STUFF], Render_GetAssetWidth($ASSET_DESK_STUFF), Render_GetAssetHeight($ASSET_DESK_STUFF))
     EndIf
     $g_aAssets[$ASSET_CORBEILLE] = Render_LoadImage("assets/images/classroom/deco_corbeille.png")
+    ; Mallette de James posee sur le bureau (lib.Case de l'original, issue #1199).
+    $g_aAssets[$ASSET_DESK_SUITCASE] = Render_LoadImage("assets/images/classroom/deco_mallette.png")
     $g_aAssets[$ASSET_ESTRADE_1] = Render_LoadImage("assets/images/classroom/estrade1.png")
     $g_aAssets[$ASSET_ESTRADE_2] = Render_LoadImage("assets/images/classroom/estrade2.png")
     $g_aAssets[$ASSET_PLANISPHERE] = Render_LoadImage("assets/images/classroom/deco_planisphere.png")

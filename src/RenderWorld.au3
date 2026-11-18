@@ -1160,6 +1160,8 @@ EndFunc
 
 Func Render_DrawActiveRoomDeskGroup()
     Render_DrawClassroomDeskGroupAtToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ACTIVE_ROOM_X], $g_tScene[$SCENE_ACTIVE_ROOM_Y], True)
+    ; La mallette de James, quand il ne l'a pas en main (issue #1199).
+    TeacherSuitcase_DrawOnDesk($g_tEngine[$ENGINE_LOGICAL_GFX], $g_tScene[$SCENE_ACTIVE_ROOM_X], $g_tScene[$SCENE_ACTIVE_ROOM_Y])
 EndFunc
 
 ; Cle de profondeur du groupe bureau : ligne au sol de la table (meme patron
