@@ -144,16 +144,17 @@ Func State_ScriptCopiage(ByRef $tEntity, $iEtatId, $sTiming)
 EndFunc
 
 Func State_ScriptAmoureux(ByRef $tEntity, $iEtatId, $sTiming, ByRef $tContext)
+    #forceref $iEtatId, $tContext
+    If $sTiming <> "turn_start" Then Return
     Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
-    Local $iSourceId = State_EnsureLinkedSource($iStudentId, $iEtatId, True)
-    If $iSourceId < 0 Then
-        Return
-    EndIf
 
     ; Loin de son amoureux -- hors des 8 cases autour, comme dans l'original
     ; (issue #1213) --, l'eleve s'ennuie. Tout pres, il resiste aux coups : c'est
     ; le coup recu qui le lit (HitRules_ApplyTargetStates, State_IsLoverNear).
-    If $sTiming = "turn_start" And Not State_IsLoverNear($iStudentId) Then
+    ; L'amoureux ne change jamais : absent, il est loin (issue #1217). Et seul un
+    ; eleve actif, main levee non admise, s'ennuie (St, methode 4803).
+    If Not StudentAttacks_IsActive($iStudentId, False) Then Return
+    If Not State_IsLoverNear($iStudentId) Then
         $tEntity[$STATE_ENTITY_BOREDOM] += 1
     EndIf
 EndFunc

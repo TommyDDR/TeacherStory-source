@@ -28,7 +28,7 @@ Func Student_ResetForNewCourse()
     For $i = 0 To UBound($g_aStudents) - 1
         $g_aStudents[$i][$STUDENT_HP] = Int($g_aStudents[$i][$STUDENT_BASE_HP])
         $g_aStudents[$i][$STUDENT_BOREDOM] = Int($g_aStudents[$i][$STUDENT_BASE_BOREDOM])
-        State_RemoveAllStudentStates($i)
+        State_RemoveAllStudentStates($i, False)
         If $i < UBound($g_aStudentRuntimeFlags) Then
             $g_aStudentRuntimeFlags[$i] = ""
         EndIf
@@ -323,17 +323,11 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
     Local $fTotalGain = Number($g_aStudents[$iStudent][$STUDENT_GRADE]) - $fGradeBefore
     GameFeedback_NoteDefeat($iStudent, $fTotalGain)
 
-    ; Si c'etait le dernier eleve ciblable, un retardataire en attente entre
-    ; immediatement (US #711), sans attendre le prochain tour.
-    LateStudent_OnStudentDefeated()
-    ; Idem pour un absent aux toilettes (US #735).
-    RaiseHand_OnStudentDefeated()
-
     ; Dernier eleve battu (issue #810) : le cours se termine des la defaite, sans
     ; attendre un changement de tour qui n'arrivera peut-etre pas (action gratuite
     ; du chouchou) ou qui arriverait trop tard (cible differee d'une attaque
-    ; sequencee). Place apres les deux entrees ci-dessus : un retardataire ou un
-    ; absent qui revient repousse la victoire.
+    ; sequencee). Un retardataire ou un absent repousse la victoire : il est remis
+    ; en jeu au test suivant de la classe inactive (ClassRevive, issue #1217).
     Scene_CheckEndOfCourseAfterDefeat()
 EndFunc
 
@@ -461,11 +455,13 @@ Func Student_InvalidateStatusVisuals($iStudent)
     EndIf
 EndFunc
 
-Func Student_ClearNegativeAndCriticalEffects($iStudent)
+; $bLinked = False : sans suite pour les autres eleves (cf.
+; State_RemoveStatesByPredicate).
+Func Student_ClearNegativeAndCriticalEffects($iStudent, $bLinked = True)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return False
     EndIf
-    Return State_RemoveNegativeAndCriticalStates($iStudent)
+    Return State_RemoveNegativeAndCriticalStates($iStudent, $bLinked)
 EndFunc
 
 Func Student_ProcessTurnActions()

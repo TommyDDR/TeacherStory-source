@@ -272,7 +272,8 @@ EndFunc
 ; retrouvent leur visage normal avant de sortir.
 Func SceneScore_CbRingClearStates($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     For $i = 0 To UBound($g_aStudents) - 1
-        Student_ClearNegativeAndCriticalEffects($i)
+        ; Toute la classe est nettoyee : pas de coeur brise pose en route.
+        Student_ClearNegativeAndCriticalEffects($i, False)
     Next
 EndFunc
 

@@ -251,6 +251,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureCharacterPetSkills()
     Save_EnsureStudentAttacks()
     Save_EnsureEtatTurnRules()
+    Save_EnsureEtatPoseRemoves()
     Save_EnsureCharacterAttacks()
     Save_EnsureStudentFirstNames()
     Save_EnsureStudentLastNames()
@@ -798,12 +799,12 @@ Func Save_EnsureEtatsEffets()
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (6, 'passive', 'flag', 'self', 'insensible', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (6, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (7, 'passive', 'flag', 'self', 'fast_turn_rate', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (8, 'turn_start', 'periodic_stat', 'self', 'boredom', 'add', 1, -1, NULL, NULL);", _
+        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (8, 'turn_start', 'periodic_stat', 'self', 'boredom', 'add', 1, -1, 'if_active', NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (9, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (15, 'on_defeat', 'trigger_bonus', 'self', 'grade', 'add', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (16, 'on_defeat', 'trigger_bonus', 'self', 'grade', 'add', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (19, 'passive', 'flag', 'self', 'grant_special_action', 'set', 1, -1, NULL, NULL);", _
-        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (24, 'turn_start', 'periodic_stat', 'self', 'boredom', 'add', 1, -1, NULL, NULL);", _
+        "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (24, 'turn_start', 'periodic_stat', 'self', 'boredom', 'add', 1, -1, 'if_active', NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'turn_start', 'periodic_stat', 'self', 'life', 'sub', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'passive', 'flag', 'self', 'untargetable', 'set', 1, -1, NULL, NULL);", _
         "INSERT INTO etat_effets (etat_id, timing, effect_type, target, stat, operator, value, duration, condition_key, extra) VALUES (25, 'passive', 'flag', 'self', 'cannot_act', 'set', 1, -1, NULL, NULL);", _
@@ -876,6 +877,29 @@ Func Save_EnsureEtatTurnRules()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion etat_turn_rules")
+EndFunc
+
+; Etats qu'un etat retire a l'eleve quand il lui est POSE (issue #1217, St
+; methode 4869), lu par StateLinks.au3. Endormi (0) et KO (6) font taire l'eleve ;
+; Travail personnel (25) aussi, mais il peut encore macher, et il n'est plus
+; Débile. La main levee retombe en plus (RaiseHand_OnStudentStateAdded). Aucun
+; autre etat n'en retire.
+Func Save_EnsureEtatPoseRemoves()
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS etat_pose_removes (" & _
+            "etat_id INTEGER NOT NULL, " & _
+            "removed_etat_id INTEGER NOT NULL, " & _
+            "PRIMARY KEY(etat_id, removed_etat_id), " & _
+            "FOREIGN KEY(etat_id) REFERENCES etats(id), " & _
+            "FOREIGN KEY(removed_etat_id) REFERENCES etats(id)" & _
+            ")")
+
+    Local $aSql[3] = [ _
+        "INSERT INTO etat_pose_removes (etat_id, removed_etat_id) VALUES (0, 1), (0, 21), (0, 10), (0, 26), (0, 27), (0, 28), (0, 29);", _
+        "INSERT INTO etat_pose_removes (etat_id, removed_etat_id) VALUES (6, 1), (6, 21), (6, 10), (6, 26), (6, 27), (6, 28), (6, 29);", _
+        "INSERT INTO etat_pose_removes (etat_id, removed_etat_id) VALUES (25, 1), (25, 21), (25, 26), (25, 27), (25, 28), (25, 29), (25, 3);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion etat_pose_removes")
 EndFunc
 
 Func Save_EnsureSkills()

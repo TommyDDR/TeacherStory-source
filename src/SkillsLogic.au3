@@ -450,6 +450,10 @@ Func Skills_EnsureTurnHand($bShutdownFlush = False)
         If TeacherCutscene_IsActive() Or MissionEnd_IsActive() Then
             Return
         EndIf
+        ; Le tour des eleves est joue : dernier des trois tests de la classe
+        ; inactive (issue #1217). Pas a la fermeture : une entree armee n'aurait
+        ; plus de frame pour asseoir l'eleve.
+        If Not $bShutdownFlush Then ClassRevive_Check()
         Skills_RollTurnHand()
     EndIf
 EndFunc
@@ -4430,6 +4434,10 @@ Func Skills_HandleExcludeStudent($iTargetStudent)
     ; et le reste jusqu'au prochain cours. Le drapeau logique est pose tout de
     ; suite ; l'eleve reste toutefois dessine tant que son runner de sortie vit.
     $g_aStudents[$iTargetStudent][$STUDENT_EXCLUDED] = 1
+    ; L'exclu perd ses etats negatifs et critiques, Discute compris, et garde les
+    ; positifs (St, methode 4853 ; issue #1217). Son bavard et son amoureux en
+    ; subissent les suites (StateLinks.au3).
+    State_RemoveNegativeAndCriticalStates($iTargetStudent)
 
     ; L'eleve sort par la porte (marche + porte + fondu), la sortie de classe de
     ; l'original (L_StudentGoOut). Sa partition (SkillScore_BuildExclusion, issue

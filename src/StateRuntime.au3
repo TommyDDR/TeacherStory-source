@@ -82,43 +82,6 @@ Func State_IsStudentActive($iStudentId)
     Return (Int($g_aStudents[$iStudentId][$STUDENT_HP]) > 0)
 EndFunc
 
-Func State_FindLinkedStudentCandidate($iStudentId, $bPreferSameTable = False)
-    If $bPreferSameTable Then
-        Local $aTableStudents[0]
-        If Skills_GetContiguousTableStudents($iStudentId, $aTableStudents) Then
-            For $i = 0 To UBound($aTableStudents) - 1
-                If $aTableStudents[$i] <> $iStudentId And State_IsStudentActive($aTableStudents[$i]) Then
-                    Return $aTableStudents[$i]
-                EndIf
-            Next
-        EndIf
-    EndIf
-
-    For $i = 0 To UBound($g_aStudents) - 1
-        If $i = $iStudentId Then
-            ContinueLoop
-        EndIf
-        If State_IsStudentActive($i) Then
-            Return $i
-        EndIf
-    Next
-
-    Return -1
-EndFunc
-
-Func State_EnsureLinkedSource($iStudentId, $iEtatId, $bPreferSameTable = False)
-    Local $iSourceId = State_GetActiveStateSourceId($iStudentId, $iEtatId)
-    If $iSourceId >= 0 And $iSourceId <> $iStudentId And $iSourceId < UBound($g_aStudents) And State_IsStudentActive($iSourceId) Then
-        Return $iSourceId
-    EndIf
-
-    $iSourceId = State_FindLinkedStudentCandidate($iStudentId, $bPreferSameTable)
-    If $iSourceId >= 0 Then
-        State_SetActiveStateSourceId($iStudentId, $iEtatId, $iSourceId)
-    EndIf
-    Return $iSourceId
-EndFunc
-
 Func State_RefreshStudentEntity(ByRef $tEntity)
     Local $iStudentId = Int($tEntity[$STATE_ENTITY_ID])
     If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then

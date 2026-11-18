@@ -1291,12 +1291,8 @@ Func RaiseHand_OnTurnAdvance($iTurnCount)
         If Not Student_IsAtToilet($i) Then ContinueLoop
         If RaiseHand_IsReturnQueued($i) Then ContinueLoop
 
-        ; Forcage : plus aucun eleve ciblable en classe -> il rentre tout de suite.
-        If RaiseHand_ShouldForceReturn($i) Then
-            RaiseHand_QueueReturn($i)
-            ContinueLoop
-        EndIf
-
+        ; Plus aucun eleve actif : il peut etre tire pour rentrer tout de suite
+        ; (ClassRevive, issue #1217).
         Local $iRemaining = Int($g_aStudents[$i][$STUDENT_TOILET_TURNS]) - $iTurnCount
         If $iRemaining <= 0 Then
             ; Le compteur reste a 1 jusqu'a l'assise : l'eleve ne redevient pas
@@ -1307,25 +1303,6 @@ Func RaiseHand_OnTurnAdvance($iTurnCount)
             $g_aStudents[$i][$STUDENT_TOILET_TURNS] = $iRemaining
         EndIf
     Next
-EndFunc
-
-; Appele apres la mise a 0 des PV d'un eleve (Student_HandleDefeat) : si un
-; absent attend et que plus aucun eleve n'est ciblable, il rentre tout de suite.
-Func RaiseHand_OnStudentDefeated()
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not Student_IsAtToilet($i) Then ContinueLoop
-        If RaiseHand_IsReturnQueued($i) Then ContinueLoop
-        If RaiseHand_ShouldForceReturn($i) Then RaiseHand_QueueReturn($i)
-    Next
-EndFunc
-
-; True s'il ne reste plus aucun eleve ciblable hors l'absent lui-meme.
-Func RaiseHand_ShouldForceReturn($iAbsent)
-    For $i = 0 To UBound($g_aStudents) - 1
-        If $i = $iAbsent Then ContinueLoop
-        If State_IsStudentActive($i) Then Return False
-    Next
-    Return True
 EndFunc
 
 Func RaiseHand_IsReturnQueued($iStudent)

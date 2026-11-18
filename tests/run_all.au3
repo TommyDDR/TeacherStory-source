@@ -65,6 +65,7 @@
 #include "test_question_answer_rules.au3"
 #include "test_question_answer_rules.au3"
 #include "test_state_decay_rules.au3"
+#include "test_state_links.au3"
 #include "test_sequenced_queue.au3"
 #include "test_sequenced_effect_rows.au3"
 #include "test_etat_index.au3"
@@ -145,6 +146,7 @@ Test_Neighborhood()
 Test_StudentTurnRules()
 Test_QuestionAnswerRules()
 Test_StateDecayRules()
+Test_StateLinks()
 Test_SequencedQueue()
 Test_SequencedEffectRows()
 Test_EtatIndex()
