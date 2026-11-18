@@ -386,6 +386,10 @@ Func Render_DrawDepthSortedClassroom()
             $iDepthAnchorY = $g_aStudentWalkers[$i][$SWALK_STAND_ANCHOR_Y]
             ; Debout : passe DEVANT sa chaise (ordre chaise -> eleve, issue #707).
             $iDepthOffset = $STUDENT_WALK_STANDING_DEPTH_OFFSET
+            ; Arrivee en classe (issue #1199) : comme dans l'original, devant sa
+            ; chaise mais DERRIERE sa table. Sa chaise sort du groupe de la
+            ; table et lui est dessinee juste avant lui.
+            If Int($g_aStudentWalkers[$i][$SWALK_CHAIR_FRONT]) = 1 Then $iDepthOffset = $STUDENT_WALK_DEPTH_OFFSET
         EndIf
         $aActorDepthY[$iActorCount] = $iDepthAnchorY + $iDepthOffset
         $aActorWorldX[$iActorCount] = $g_aStudents[$iWalkStudent][$STUDENT_WORLD_X]
@@ -638,6 +642,10 @@ Func Render_DrawWalkingStudent($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return
     EndIf
+
+    ; Debout devant sa chaise (arrivee en classe, issue #1199) : la chaise
+    ; d'abord, l'eleve par-dessus.
+    Render_DrawStandingStudentChair($iIndex)
 
     Local $hGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
     Local $iScrX = Render_WorldToScreenX($g_aStudents[$iIndex][$STUDENT_WORLD_X])
@@ -938,7 +946,7 @@ EndFunc
 ; « Enseigner » (US #785). Laisse a 0 par le remplissage du composite : le
 ; decalage ne doit jamais y etre cuit.
 Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1, _
-        $iStudentOffsetY = 0, $iStudentOffsetX = 0)
+        $iStudentOffsetY = 0, $iStudentOffsetX = 0, $bDrawChair = True)
     Local $iX = Scene_GetTableWorldX($iTableIndex)
     Local $iY = Scene_GetTableWorldY($iTableIndex)
     Local $iScrX = 0, $iScrY = 0
@@ -949,8 +957,8 @@ Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bD
 
     ; Deplacement de table (« Déménageur », US #775) : la chaise disparait le
     ; temps de la glisse et reapparait a la nouvelle place a l'arrivee.
-    If Not MoveTableAnim_IsMovingTable($iTableIndex) Then
-        Render_DrawAssetWorldToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR_FLIP, $iX + 11, $iY - 7)
+    If $bDrawChair And Not MoveTableAnim_IsMovingTable($iTableIndex) Then
+        Render_DrawTableChairToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iTableIndex)
     EndIf
     If $iStudentIndex >= 0 Then
         Render_DrawStudentLower($iStudentIndex, $iScrX, $iScrY, $bDefeated)
@@ -1105,6 +1113,14 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSe
         $iBagStudent = $iOccupant
     EndIf
 
+    ; Eleve debout devant sa chaise (arrivee en classe, issue #1199) : la chaise
+    ; est dessinee avec lui (Render_DrawWalkingStudent) ; la table, rendue en
+    ; direct le temps de l'arrivee, ne la porte pas.
+    If $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) And StudentWalk_IsStandingInFrontOfChair($iOccupant) Then
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, 0, 0, False)
+        Return
+    EndIf
+
     ; Deplacement de table (« Déménageur », US #775) : rendue en direct (hors
     ; cache) et sans sa chaise pendant la glisse. Bypass du cache pour ne pas y
     ; figer un composite sans chaise qui resservirait apres l'animation.
@@ -1211,10 +1227,23 @@ EndFunc
 
 Func Render_DrawChairsToGraphics($hGraphics)
     For $i = 0 To UBound($g_aTables) - 1
-        Local $iX = Scene_GetTableWorldX($i)
-        Local $iY = Scene_GetTableWorldY($i)
+        Render_DrawTableChairToGraphics($hGraphics, $i)
+    Next
+EndFunc
 
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $iX + 11, $iY - 7)
+; Chaise d'une table, a (+11, -7) de son coin.
+Func Render_DrawTableChairToGraphics($hGraphics, $iTableIndex)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, Scene_GetTableWorldX($iTableIndex) + 11, Scene_GetTableWorldY($iTableIndex) - 7)
+EndFunc
+
+; Chaise de la table dont l'eleve est l'occupant, s'il se tient debout devant
+; elle (arrivee en classe, issue #1199) : posee juste avant son corps.
+Func Render_DrawStandingStudentChair($iStudent)
+    If Not StudentWalk_IsStandingInFrontOfChair($iStudent) Then Return
+    For $i = 0 To UBound($g_aTables) - 1
+        If Int($g_aTables[$i][$TABLE_OCCUPANT]) <> $iStudent Then ContinueLoop
+        Render_DrawTableChairToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $i)
+        Return
     Next
 EndFunc
 

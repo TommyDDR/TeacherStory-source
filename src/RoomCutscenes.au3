@@ -1195,7 +1195,10 @@ Func School_ArrivalStandAllStudents()
     ; que la cinematique ne le passe a droite (scooter) ou le laisse (couloir).
     StudentArrival_SetHeadLookRight(False)
     For $i = 0 To UBound($g_aStudents) - 1
-        StudentWalk_StandBeside($i, $SCHOOL_ARRIVAL_STAND_OFFSET_X, $SCHOOL_ARRIVAL_STAND_OFFSET_Y)
+        ; Devant sa chaise, derriere sa table : s.pull(0.6, 0.3) de l'original ne
+        ; deplace que le dessin, l'eleve reste trie a sa place assise, qui est
+        ; devant la chaise (issue #1199).
+        StudentWalk_StandBeside($i, $SCHOOL_ARRIVAL_STAND_OFFSET_X, $SCHOOL_ARRIVAL_STAND_OFFSET_Y, True)
     Next
 EndFunc
 
