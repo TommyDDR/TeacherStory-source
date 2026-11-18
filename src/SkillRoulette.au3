@@ -45,6 +45,10 @@ Global $g_iSkillRouletteFirstReel = 0      ; index (draw order) de la 1ere roue 
 Global $g_iSkillRouletteReelCount = 0      ; nombre de roues animees
 Global $g_iSkillRouletteStoppedReels = 0   ; nb de roues ayant deja joue leur SFX d'arret
 Global $g_bSkillRouletteLoopPlaying = False
+; Les roues de la main bloquent-elles les actions ? Pas celles de « Plus de
+; choix » : dans l'original, les actions se degrisent des que les nouvelles
+; apparaissent, avant l'arret des roues.
+Global $g_bSkillRouletteLocksHud = True
 
 ; Roues des slots de la rangee basse (US #906, #1211), independantes de
 ; l'animation de la main ci-dessus : type de slot ($HUD_SLOT_ITEM ou
@@ -62,6 +66,11 @@ Global $g_bSkillRouletteSeqBuilt = False
 
 Func SkillRoulette_IsActive()
     Return $g_bSkillRouletteActive
+EndFunc
+
+; Vrai tant que des roues de la main tournent et bloquent les actions.
+Func SkillRoulette_IsLockingHud()
+    Return ($g_bSkillRouletteActive And $g_bSkillRouletteLocksHud)
 EndFunc
 
 ; Vrai tant qu'au moins une roue de la main n'a pas fini de tourner.
@@ -129,7 +138,9 @@ EndFunc
 
 ; Demarre l'animation sur une plage de roues [$iFirstReel ; $iFirstReel+$iCount-1].
 ; Utilise pour n'animer que les actions supplementaires de "plus de choix".
-Func SkillRoulette_StartRange($iFirstReel, $iCount)
+; $bLocksHud = False : les actions restent utilisables pendant que les roues
+; tournent.
+Func SkillRoulette_StartRange($iFirstReel, $iCount, $bLocksHud = True)
     If Not Scene_IsSchool() Then
         Return
     EndIf
@@ -138,6 +149,7 @@ Func SkillRoulette_StartRange($iFirstReel, $iCount)
     EndIf
 
     $g_bSkillRouletteActive = True
+    $g_bSkillRouletteLocksHud = ($bLocksHud ? True : False)
     $g_hSkillRouletteTimer = TimerInit()
     $g_iSkillRouletteFirstReel = $iFirstReel
     $g_iSkillRouletteReelCount = $iCount

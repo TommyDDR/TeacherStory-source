@@ -1757,11 +1757,20 @@ Func Hud_ClearSelection()
 EndFunc
 
 Func Hud_AreInteractionsLocked()
-    Return (Teacher_HasSpecialAnimation() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
-            ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsActive() Or _
+    Return (Hud_IsTeacherLockingActions() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
+            ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsLockingHud() Or _
             SkillRoulette_IsSlotActive() Or _
             $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Or Skills_IsAwaitingNextTurnHand() Or _
             $g_iScenePendingTurnDelta > 0)
+EndFunc
+
+; James occupe par une mise en scene qui bloque les actions. Le geste de « Plus
+; de choix » n'en est pas : les actions se debloquent des que les nouvelles
+; apparaissent (SceneScore_StartMoreSlots).
+Func Hud_IsTeacherLockingActions()
+    If $g_iTeacherSpecialAnim <> $TEACHER_SPECIAL_ANIM_NONE Then Return True
+    If Not TeacherCutscene_IsActive() Then Return False
+    Return Not SceneScore_IsMoreSlotsScene()
 EndFunc
 
 Func Hud_IsSlotSelected($iType, $iIndex)

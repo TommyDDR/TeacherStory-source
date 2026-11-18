@@ -323,6 +323,12 @@ EndFunc
 
 ; James met la main a la poche, sur place, pendant que les nouvelles actions
 ; tournent. Ignore si une cinematique tourne deja.
+;
+; Dans l'original, la reponse du serveur debloque les actions (onBeginTurn) des
+; que les nouvelles actions apparaissent, alors que le geste et les roues
+; tournent encore : ce geste ne verrouille donc pas le HUD (Hud_AreInteractionsLocked),
+; et toute action lancee pendant ce temps le solde d'abord
+; (SceneScore_EndMoreSlotsScene).
 Func SceneScore_StartMoreSlots()
     If TeacherCutscene_IsActive() Then Return False
     Local $aSteps[8][$TCS_COLS]
@@ -331,8 +337,24 @@ Func SceneScore_StartMoreSlots()
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_MoreSlots")
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
-    TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
+    TeacherCutscene_Start($aSteps, "SceneScore_OnMoreSlotsSceneEnd")
     Return True
+EndFunc
+
+Func SceneScore_OnMoreSlotsSceneEnd()
+    SceneScore_OnItemSceneEnd()
+EndFunc
+
+; Vrai pendant le geste de « Plus de choix ».
+Func SceneScore_IsMoreSlotsScene()
+    Return TeacherCutscene_IsRunningWithCallback("SceneScore_OnMoreSlotsSceneEnd")
+EndFunc
+
+; Solde le geste de « Plus de choix » avant une nouvelle action : James la
+; commence d'aplomb.
+Func SceneScore_EndMoreSlotsScene()
+    If Not SceneScore_IsMoreSlotsScene() Then Return
+    TeacherCutscene_FinishAndCallback()
 EndFunc
 
 ;--- Objets (UseObject, l. 7066) --------------------------------------------
