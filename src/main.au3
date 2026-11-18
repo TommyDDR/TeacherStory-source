@@ -2420,6 +2420,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; de la classe (neons, obscurite, alentours, interrupteur).
 #include "LightLayers.au3"
 #include "ClassLight.au3"
+; Voile du focus sur l'acteur, et blocage des actions qui le retire (issue #1200).
+#include "FocusVeil.au3"
+#include "ActionLock.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
 ; l'etat (scene, mission, son, saisie).
 #include "BugReportUi.au3"
@@ -6060,6 +6063,11 @@ Func Game_Update()
         If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_TURN)
     EndIf
 
+    ; Blocage des actions et voile du focus (issue #1200) : apres tout ce qui
+    ; peut lancer ou solder une mise en scene dans la frame.
+    ActionLock_Update()
+    FocusVeil_Update()
+
     ; Animations coupees (US #1075) : en dernier, pour que rien de ce qui a ete
     ; lance dans la frame ne soit rendu.
     Anim_Update()
@@ -6552,9 +6560,12 @@ Func Render_DrawScene()
         ; Avion en papier en vol (US #1009) : meme regime, par-dessus la scene.
         StudentPaperPlane_DrawFlyingOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawParticles()
-        ; Lumiere de la classe (issue #1200), par-dessus la scene et ses effets
-        ; (DP_MASK de l'original) : voile clair autour de la salle active, puis
-        ; obscurite de la salle.
+        ; Focus sur l'acteur (issue #1200) : voile troue, par-dessus la scene et
+        ; ses effets (DP_FOCUS de l'original).
+        FocusVeil_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Lumiere de la classe (issue #1200), par-dessus le focus (DP_MASK de
+        ; l'original) : voile clair autour de la salle active, puis obscurite de
+        ; la salle.
         ClassLight_DrawSurround($g_tEngine[$ENGINE_LOGICAL_GFX])
         ClassLight_DrawDarkness($g_tEngine[$ENGINE_LOGICAL_GFX])
         HeadTraits_Draw()

@@ -293,6 +293,9 @@ Func StudentAttackAnim_Start($iStudent, $iAttackIndex, $sLogicKey, $iVictim = -1
     ; StudentAttacks_ApplyAttack, le cri part ici, pour toute attaque.
     Sound_PlaySfxEx($SATK_SFX_STUDENT_ATTACK, $SATK_ANNOUNCE_VOLUME)
 
+    ; doStudentAction(start) : setFocus(s) (issue #1200).
+    FocusVeil_FocusStudent($g_iStudentAttackAnimStudent)
+
     Local $aSteps = StudentAttackAnim_BuildSteps($g_iStudentAttackAnimStudent, $g_iStudentAttackAnimIndex, $iAttackId)
     $g_bStudentAttackAnimPlaying = True
     If StudentAttackAnim_NeedsTeacherHold($aSteps) Then StudentAttackAnim_HoldTeacher()

@@ -101,6 +101,8 @@ Func SkillCast_TryStart($iKind, $iSkillIndex, $iSkillId, $iArg1 = -1, $iArg2 = -
 
     Local $aSteps = SkillCast_BuildCutscene($iSkillId, $iArg1)
     TeacherCutscene_Start($aSteps, "SkillCast_OnEnd")
+    ; doTeacherAction(start) : « if( at(Class) ) setFocus(t); » (issue #1200).
+    FocusVeil_FocusTeacher()
     Return True
 EndFunc
 
@@ -201,6 +203,9 @@ Func SkillCast_ArePostAnimationsDone()
 EndFunc
 
 Func SkillCast_OnEnd()
+    ; Fin de l'action de James : « 400; setFocus(true); », le focus passe a toute
+    ; la zone des tables pendant que la classe repond (issue #1200).
+    FocusVeil_ScheduleClass()
     SkillCast_Reset()
     ; De retour au tableau : Teacher_StopSpecialAnimation retombe sur WRITE.
     Teacher_StopSpecialAnimation()

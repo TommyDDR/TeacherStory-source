@@ -313,6 +313,8 @@ Func Scene_SetActiveScene($iSceneType)
     $g_iHomeHoveredValeurId = -1
     $g_bClassWindowHovered = False
     $g_bClassLightSwitchHovered = False
+    ; Le voile du focus ne suit pas James hors de la classe (issue #1200).
+    FocusVeil_Reset()
     ; Changement de scene : masquer toutes les popups (issue #577). Survols de
     ; l'UI hors-jeu + popups d'evenement temporisees (leur minuteur ne tourne
     ; qu'en classe : sans reset elles ressurgissent au retour en cours).
