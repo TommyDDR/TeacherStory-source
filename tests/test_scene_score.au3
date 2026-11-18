@@ -160,7 +160,11 @@ Func Test_SceneScore()
     _ok(StringInStr($sBuySteps, '"SceneScoreBook_Buy"') > 0, "l'achat commence par le geste de TAction.Buy")
     _ok(StringInStr($sBuySteps, '"SceneScoreBook_LivreurHome"') > 0, "le livreur livre a la maison")
     _ok(StringInStr($sBuySteps, '"SceneScoreBook_LivreurStaff"') > 0, "le livreur livre en salle des profs")
-    _ok(StringInStr($sBuySteps, "$NAV_SPOT_ACT_SPOT") = 0, "en classe, James achete sans quitter sa place")
+    ; L_TeacherAction : teacher.goto(ACT_SPOT) avant toute action sauf objet et
+    ; Plus de choix (issue #1251), puis retour au tableau une fois le livreur parti.
+    _ok(StringInStr($sBuySteps, "$NAV_SPOT_ACT_SPOT") > 0, "en classe, James achete devant le tableau (ACT_SPOT)")
+    _ok(StringInStr($sBuySteps, '"Livreur_IsGone"') > 0 And StringInStr($sBuySteps, "$NAV_SPOT_BOARD") > 0, _
+            "... et ne regagne le tableau qu'une fois le livreur reparti")
     _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_StartMoreSlots"), '"SceneScoreBook_MoreSlots"') > 0, _
             "Plus de choix joue le geste de TAction.MoreSlots")
     _ok(StringInStr(_Test_ScsFuncBody("SkillsLogic.au3", "Skills_HandleMoreChoicesAction"), "SceneScore_StartMoreSlots()") > 0, _

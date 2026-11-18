@@ -27,9 +27,10 @@
 ;
 ; La timeline de James est une cinematique TeacherCutscene classique ; le
 ; livreur, lui, est un acteur autonome pilote par Livreur_Update, que la
-; cinematique attend via un step WAIT_CALL. Il survit donc a la fin de la
-; cinematique : James repart au tableau pendant que le livreur remonte le
-; couloir.
+; cinematique attend via un step WAIT_CALL. En classe, James fait l'achat sur
+; la case devant le tableau (ACT_SPOT, comme toute action du prof) et n'y
+; retourne qu'une fois le livreur reparti, comme le cm unique de L_Bought
+; (issue #1251).
 ;
 ; Feuille : assets/images/anim_events/livreur/livreur.png, cellules 26x37,
 ; orientee a DROITE (miroir horizontal pour aller a gauche), 6 lignes :
@@ -65,21 +66,29 @@ Global Const $LIVREUR_WALK_FRAME_MS = $WALK_FRAME_FAST_MS
 ; --- Composite tete / yeux / colis -------------------------------------------
 ; Offsets en px de cellule (coin haut-gauche de la cellule 26x37) : la tete est
 ; posee par-dessus le corps et suit sa direction, elle ne tourne jamais seule.
-Global Const $LIVREUR_HEAD_OFFSET_X = 6
-Global Const $LIVREUR_HEAD_OFFSET_Y = 11
+; Valeurs du clip lib.Livreur de gfx.fla (issue #1251) : par rapport au corps,
+; la tete est 11 px au-dessus, decalee d'1 px vers l'arriere quand il porte le
+; colis (« livreur stand C » : tete en -8, corps en -7) et d'1 px vers l'avant
+; sans (« livreur stand » : tete en -6) ; de dos, 12 px au-dessus.
+Global Const $LIVREUR_HEAD_OFFSET_X = 7
+Global Const $LIVREUR_HEAD_OFFSET_Y = 10
+Global Const $LIVREUR_HEAD_PARCEL_OFFSET_X = 5
+Global Const $LIVREUR_HEAD_PARCEL_OFFSET_Y = 10
 Global Const $LIVREUR_HEAD_BACK_OFFSET_X = 6
-Global Const $LIVREUR_HEAD_BACK_OFFSET_Y = 11
+Global Const $LIVREUR_HEAD_BACK_OFFSET_Y = 9
 ; Yeux fermes, poses sur la tete DE FACE uniquement (les yeux ouverts font
-; deja partie de livreur-tete.png).
-Global Const $LIVREUR_EYES_OFFSET_X = 4
-Global Const $LIVREUR_EYES_OFFSET_Y = 6
+; deja partie de livreur-tete.png) : « yeux clignes livreur » est a (+5, +7)
+; de la tete dans les deux clips.
+Global Const $LIVREUR_EYES_OFFSET_X = 5
+Global Const $LIVREUR_EYES_OFFSET_Y = 7
 Global Const $LIVREUR_BLINK_MIN_MS = 2000
 Global Const $LIVREUR_BLINK_MAX_MS = 6000
 Global Const $LIVREUR_BLINK_DURATION_MS = 120
 
-; Colis tenu a deux mains devant lui (overlay, cf. plus haut).
-Global Const $LIVREUR_PARCEL_OFFSET_X = 11
-Global Const $LIVREUR_PARCEL_OFFSET_Y = 21
+; Colis tenu a deux mains devant lui (overlay, cf. plus haut) : 4 px devant et
+; 2 px au-dessus du corps (coli.png en (-3, -17), corps en (-7, -15)).
+Global Const $LIVREUR_PARCEL_OFFSET_X = 10
+Global Const $LIVREUR_PARCEL_OFFSET_Y = 19
 
 ; --- Trajet dans le couloir ---------------------------------------------------
 ; Meme modele que le prof d'ambiance (CorridorProf) : une seule position
@@ -102,9 +111,12 @@ Global Const $LIVREUR_K_OUT = $SMR_LIVREUR_CORRIDOR_OUT_CELLS * $LIVREUR_K_PER_C
 Global Const $LIVREUR_SPEED_K = Speed_ToAxisK($NAV_SPEED_LIVREUR * $NAV_MOVER_FPS * $NAV_CASE_WORLD_LENGTH)
 
 ; Conversion espace pieds (nodes ScenePath, ligne du sol de James) -> espace
-; ancre, comme les assistants. Cf. [[project_espaces_coordonnees_classe]].
-Global Const $LIVREUR_FEET_TO_ANCHOR_X = -7
-Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -12
+; ancre. Cf. [[project_espaces_coordonnees_classe]]. Calee sur l'original
+; (issue #1251) : l'iso du livreur pose son clip 25 px sous son point (mc.y),
+; celui de James 22 px ; rapporte au point des pieds de James, son corps tombe
+; ici, 1 px plus a gauche et 2 px plus haut que l'ancien (-7, -12).
+Global Const $LIVREUR_FEET_TO_ANCHOR_X = -8
+Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -14
 
 ; --- Porte, fondu et deplacement en salle -------------------------------------
 ; Porte ouverte, puis apparition en fondu cote classe. La porte reste ouverte
@@ -230,6 +242,11 @@ Func Livreur_IsActive()
     Return ($g_iLivreurState <> $LIVREUR_STATE_NONE)
 EndFunc
 
+; Le livreur est reparti (predicat de WAIT_CALL de la cinematique de James).
+Func Livreur_IsGone()
+    Return Not Livreur_IsActive()
+EndFunc
+
 ; Livraison hors classe (maison, salle des profs).
 Func Livreur_IsRoomMode()
     Return ($g_iLivreurPlace <> $LIVREUR_PLACE_CLASS)
@@ -348,6 +365,12 @@ Func Livreur_BuildSteps($iPlace)
     Local $aSteps[16][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
+    ; En classe, toute action du prof (sauf objet et Plus de choix) commence par
+    ; teacher.goto(Const.ACT_SPOT) > end (L_TeacherAction, Manager.hx l. 4985) :
+    ; James quitte le tableau pour la case devant, cote eleves (issue #1251).
+    If $iPlace = $LIVREUR_PLACE_CLASS Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_ACT_SPOT)
+    EndIf
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Buy", $iPlace, $iPyjama)
     Switch $iPlace
         Case $LIVREUR_PLACE_HOME
@@ -362,6 +385,11 @@ Func Livreur_BuildSteps($iPlace)
             SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Livreur_CbBegin")
             SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "Livreur_HasReachedJames", $LIVREUR_WAIT_TIMEOUT_MS)
             SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_LivreurDeliver")
+            ; Le cm de L_Bought deroule aussi le depart du livreur : James garde
+            ; son regard (setDir(0)) jusqu'a ce que la porte se referme, puis
+            ; onBeginTurn le renvoie ecrire au tableau (teacher.goto(BOARD)).
+            SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "Livreur_IsGone", $LIVREUR_WAIT_TIMEOUT_MS)
+            SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
     EndSwitch
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
@@ -873,9 +901,12 @@ Func Livreur_DrawSprite($hGraphics, $fAlpha)
     Local $iDstW = Render_ScaledSize($LIVREUR_FRAME_W)
     Local $iDstH = Render_ScaledSize($LIVREUR_FRAME_H)
 
-    ; Ombre au sol, hors du miroir de flip (issue #690).
-    Render_DrawCharacterShadow($hGraphics, $iScreenX + Render_ScaledOffset(7), _
-            $iScreenY + Render_ScaledOffset(21), $fAlpha)
+    ; Ombre au sol, hors du miroir de flip (issue #690). Iso.setShadow la pose au
+    ; meme point pour tous les acteurs (shadow.y = 22) : la meme place sous les
+    ; pieds que celle de James (issue #1251).
+    Render_DrawCharacterShadow($hGraphics, _
+            $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X - $LIVREUR_FEET_TO_ANCHOR_X), _
+            $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y - $LIVREUR_FEET_TO_ANCHOR_Y), $fAlpha)
 
     ; Feuille orientee a DROITE : miroir horizontal pour regarder a gauche
     ; (autour du centre du sprite, patron des eleves #583).
@@ -892,8 +923,15 @@ Func Livreur_DrawSprite($hGraphics, $fAlpha)
 
     ; Tete posee par-dessus le corps, orientee comme lui.
     Local $iHeadAsset = ($g_bLivreurFacingBack ? $ASSET_LIVREUR_TETE_BACK : $ASSET_LIVREUR_TETE)
-    Local $iHeadOffsetX = ($g_bLivreurFacingBack ? $LIVREUR_HEAD_BACK_OFFSET_X : $LIVREUR_HEAD_OFFSET_X)
-    Local $iHeadOffsetY = ($g_bLivreurFacingBack ? $LIVREUR_HEAD_BACK_OFFSET_Y : $LIVREUR_HEAD_OFFSET_Y)
+    Local $iHeadOffsetX = $LIVREUR_HEAD_OFFSET_X
+    Local $iHeadOffsetY = $LIVREUR_HEAD_OFFSET_Y
+    If $g_bLivreurFacingBack Then
+        $iHeadOffsetX = $LIVREUR_HEAD_BACK_OFFSET_X
+        $iHeadOffsetY = $LIVREUR_HEAD_BACK_OFFSET_Y
+    ElseIf $g_bLivreurHasParcel Then
+        $iHeadOffsetX = $LIVREUR_HEAD_PARCEL_OFFSET_X
+        $iHeadOffsetY = $LIVREUR_HEAD_PARCEL_OFFSET_Y
+    EndIf
     Livreur_BlitAssetFaded($hGraphics, $iHeadAsset, _
             $iDstX + Render_ScaledOffset($iHeadOffsetX), $iDstY + Render_ScaledOffset($iHeadOffsetY), $fAlpha)
 
@@ -901,8 +939,8 @@ Func Livreur_DrawSprite($hGraphics, $fAlpha)
     ; yeux ouverts faisant deja partie de la tete.
     If $g_bLivreurBlinking And Not $g_bLivreurFacingBack Then
         Livreur_BlitAssetFaded($hGraphics, $ASSET_LIVREUR_YEUX, _
-                $iDstX + Render_ScaledOffset($LIVREUR_HEAD_OFFSET_X + $LIVREUR_EYES_OFFSET_X), _
-                $iDstY + Render_ScaledOffset($LIVREUR_HEAD_OFFSET_Y + $LIVREUR_EYES_OFFSET_Y), $fAlpha)
+                $iDstX + Render_ScaledOffset($iHeadOffsetX + $LIVREUR_EYES_OFFSET_X), _
+                $iDstY + Render_ScaledOffset($iHeadOffsetY + $LIVREUR_EYES_OFFSET_Y), $fAlpha)
     EndIf
 
     ; Colis tenu devant lui, tant qu'il ne l'a pas remis.
