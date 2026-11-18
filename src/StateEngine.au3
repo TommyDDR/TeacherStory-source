@@ -148,6 +148,7 @@ EndFunc
 
 #include "StateRuntime.au3"
 #include "StateScripted.au3"
+#include "StateLinks.au3"
 
 Func State_Init()
     ReDim $g_aStateDefinitions[0][$STATE_DEF_MAX]
@@ -434,6 +435,9 @@ Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOver
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_STACKS] = $iStacks
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_FLAGS] = String($sFlags)
     $g_aStudentActiveStates[$iCount][$STATE_ACTIVE_AGE] = 0
+    ; Endormi, KO, Travail personnel : l'eleve perd les etats qu'ils font taire
+    ; (issue #1217). Seulement a une nouvelle pose, comme dans l'original.
+    StateLinks_OnEtatPosed($iStudentId, $iEtatId)
     Student_InvalidateStatusVisuals($iStudentId)
     State_NotifyStateApplied($iStudentId, $iEtatId, True)
 EndFunc
@@ -499,13 +503,32 @@ Func State_RemoveTeacherActiveState($iEtatId)
     Return $bChanged
 EndFunc
 
+; Note un etat retire, et sa source, pour State_DispatchRemovedEtats.
+Func State_NoteRemovedEtat(ByRef $aRemoved, $iRow)
+    Local $iCount = UBound($aRemoved)
+    ReDim $aRemoved[$iCount + 1][2]
+    $aRemoved[$iCount][0] = Int($g_aStudentActiveStates[$iRow][$STATE_ACTIVE_ETAT_ID])
+    $aRemoved[$iCount][1] = Int($g_aStudentActiveStates[$iRow][$STATE_ACTIVE_SOURCE_ID])
+EndFunc
+
+; Suites des retraits (issue #1217, StateLinks.au3) : appele une fois la table des
+; etats reecrite, puisqu'une suite peut retirer d'autres etats. $bCleanup : le
+; retrait vient d'un nettoyage qui touche les critiques.
+Func State_DispatchRemovedEtats($iStudentId, ByRef $aRemoved, $bCleanup)
+    For $i = 0 To UBound($aRemoved) - 1
+        StateLinks_OnEtatRemoved($iStudentId, $aRemoved[$i][0], $aRemoved[$i][1], $bCleanup)
+    Next
+EndFunc
+
 Func State_RemoveActiveState($iStudentId, $iEtatId)
     Local $iWrite = 0
     Local $bChanged = False
+    Local $aRemoved[0][2]
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And $g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID] = $iEtatId Then
             $bChanged = True
+            State_NoteRemovedEtat($aRemoved, $i)
             ContinueLoop
         EndIf
 
@@ -524,17 +547,23 @@ Func State_RemoveActiveState($iStudentId, $iEtatId)
         If $iEtatId = 9 Then
             Student_SpawnReappearSmoke($iStudentId)
         EndIf
+        State_DispatchRemovedEtats($iStudentId, $aRemoved, False)
     EndIf
     Return $bChanged
 EndFunc
 
-Func State_RemoveAllStudentStates($iStudentId)
+; Tous les etats de l'eleve (defaite). $bLinked = False : remise a zero de la
+; classe (nouveau cours), sans suite pour les autres eleves -- ils sont remis a
+; zero eux aussi, un coeur brise pose en route survivrait sinon au changement.
+Func State_RemoveAllStudentStates($iStudentId, $bLinked = True)
     Local $iWrite = 0
     Local $bChanged = False
+    Local $aRemoved[0][2]
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId Then
             $bChanged = True
+            If $bLinked Then State_NoteRemovedEtat($aRemoved, $i)
             ContinueLoop
         EndIf
 
@@ -549,14 +578,19 @@ Func State_RemoveAllStudentStates($iStudentId)
     ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
     If $bChanged Then
         Student_InvalidateStatusVisuals($iStudentId)
+        State_DispatchRemovedEtats($iStudentId, $aRemoved, True)
     EndIf
     Return $bChanged
 EndFunc
 
-Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive)
+; $iKeepPositive : retire les etats negatifs et critiques (un nettoyage qui touche
+; les critiques, issue #1217), sinon les positifs. $bLinked = False : sans suite
+; pour les autres eleves (cloche de fin de cours, toute la classe est nettoyee).
+Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive, $bLinked = True)
     Local $iWrite = 0
     Local $bChanged = False
     Local $bInvisibilityEnded = False
+    Local $aRemoved[0][2]
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         Local $bKeep = True
@@ -569,6 +603,7 @@ Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive)
             EndIf
             If Not $bKeep Then
                 $bChanged = True
+                If $bLinked Then State_NoteRemovedEtat($aRemoved, $i)
                 ; Etat "Invisible" (id 9, issue #658) leve : fumee de reapparition.
                 If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) = 9 Then
                     $bInvisibilityEnded = True
@@ -591,22 +626,27 @@ Func State_RemoveStatesByPredicate($iStudentId, $iKeepPositive)
         If $bInvisibilityEnded Then
             Student_SpawnReappearSmoke($iStudentId)
         EndIf
+        State_DispatchRemovedEtats($iStudentId, $aRemoved, ($iKeepPositive <> 0))
     EndIf
     Return $bChanged
 EndFunc
 
-Func State_RemoveNegativeAndCriticalStates($iStudentId)
-    Return State_RemoveStatesByPredicate($iStudentId, True)
+Func State_RemoveNegativeAndCriticalStates($iStudentId, $bLinked = True)
+    Return State_RemoveStatesByPredicate($iStudentId, True, $bLinked)
 EndFunc
 
+; Retrait direct des etats critiques (Electrochoc) : un Amoureux retire ainsi
+; coupe seulement le lien, l'amoureux n'a pas le coeur brise (issue #1217).
 Func State_RemoveCriticalStates($iStudentId)
     Local $iWrite = 0
     Local $bChanged = False
+    Local $aRemoved[0][2]
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
         If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] = $iStudentId And _
                 State_GetDefinitionType($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) < 0 Then
             $bChanged = True
+            State_NoteRemovedEtat($aRemoved, $i)
             ContinueLoop
         EndIf
 
@@ -621,6 +661,7 @@ Func State_RemoveCriticalStates($iStudentId)
     ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
     If $bChanged Then
         Student_InvalidateStatusVisuals($iStudentId)
+        State_DispatchRemovedEtats($iStudentId, $aRemoved, False)
     EndIf
     Return $bChanged
 EndFunc
@@ -852,7 +893,7 @@ Func State_GetStudentOrdinalPlace($iStudentId, ByRef $iRank, ByRef $iCol)
     Return ($iRank >= 0 And $iCol >= 0)
 EndFunc
 
-Func State_ConditionMatches(ByRef $tEffect, ByRef $tContext)
+Func State_ConditionMatches(ByRef $tSource, ByRef $tEffect, ByRef $tContext)
     Local $sCondition = String($tEffect[$STATE_EFFECT_CONDITION_KEY])
     If $sCondition = "" Then
         Return True
@@ -861,13 +902,18 @@ Func State_ConditionMatches(ByRef $tEffect, ByRef $tContext)
     Switch $sCondition
         Case "if_defeated_by_bomb"
             Return State_ContextHasFlag($tContext, "defeated_by_bomb")
+        Case "if_active"
+            ; L'ennui du tour (Boude, Dans la lune) ne touche qu'un eleve actif, main
+            ; levee NON admise (St, methode 4803 ; issue #1217).
+            If $tSource[$STATE_ENTITY_KIND] <> $STATE_ENTITY_KIND_STUDENT Then Return False
+            Return StudentAttacks_IsActive(Int($tSource[$STATE_ENTITY_ID]), False)
     EndSwitch
 
     Return True
 EndFunc
 
 Func State_ApplyEffect(ByRef $tSource, ByRef $tTarget, ByRef $tEffect, ByRef $tContext)
-    If Not State_ConditionMatches($tEffect, $tContext) Then
+    If Not State_ConditionMatches($tSource, $tEffect, $tContext) Then
         Return ""
     EndIf
 
@@ -1129,6 +1175,7 @@ EndFunc
 Func State_DecrementStudentDurations($iStudentId)
     Local $iWrite = 0
     Local $bChanged = False
+    Local $aRemoved[0][2]
 
     ; Seules les durees en tours sont soldees ici. Le tirage de chute des etats,
     ; passif Crainte compris, est joue par StateTurn_ProcessTurn (issue #1196).
@@ -1140,6 +1187,7 @@ Func State_DecrementStudentDurations($iStudentId)
                 If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_REMAINING]) <= 0 Then
                     $bKeep = False
                     $bChanged = True
+                    State_NoteRemovedEtat($aRemoved, $i)
                     ; Etat "Invisible" (id 9, issue #658) expire : fumee de reapparition.
                     If Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) = 9 Then
                         Student_SpawnReappearSmoke($iStudentId)
@@ -1163,6 +1211,7 @@ Func State_DecrementStudentDurations($iStudentId)
     ReDim $g_aStudentActiveStates[$iWrite][$STATE_ACTIVE_MAX]
     If $bChanged Then
         Student_InvalidateStatusVisuals($iStudentId)
+        State_DispatchRemovedEtats($iStudentId, $aRemoved, False)
     EndIf
 EndFunc
 

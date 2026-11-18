@@ -879,8 +879,8 @@ Func Mission_AreAllStudentsDefeated()
     For $i = 0 To $iTotal - 1
         ; Un exclu est hors-jeu (le cours peut se finir sans lui) : il compte
         ; comme battu. Un eleve en retard reste "a venir" et empeche la victoire
-        ; parfaite tant qu'il n'est pas entre (son entree forcee est declenchee
-        ; par LateStudent_OnTurnAdvance quand plus personne n'est ciblable).
+        ; parfaite tant qu'il n'est pas entre (il est tire pour entrer quand plus
+        ; personne n'est actif : ClassRevive, issue #1217).
         If Student_IsExcluded($i) Then ContinueLoop
         If Student_IsLate($i) Then Return False
         ; Absent aux toilettes (US #735) : il revient, le cours n'est pas fini.

@@ -168,6 +168,9 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
 
     Local $tContext = State_CreateContext()
     For $i = 1 To $iTurnCount
+        ; Plus aucun eleve actif apres l'action de James : l'original en remet un
+        ; en jeu (issue #1217).
+        ClassRevive_Check()
         State_ProcessAllStudentsTiming("turn_end", $tContext)
         State_ProcessTeacherTiming("turn_end", $tContext)
         State_ProcessAllStudentsTiming("next_turn", $tContext)
@@ -191,6 +194,8 @@ Func Scene_ProcessTurnAdvance($iTurnCount)
         Student_ProcessTurnActions()
         LateStudent_OnTurnAdvance(1)
         RaiseHand_OnTurnAdvance(1)
+        ; Meme test apres le tour des etats et des absences (issue #1217).
+        ClassRevive_Check()
         ; Objet au sol (US #745) : l'eleve vise le ramasse si James a joue autre
         ; chose et qu'il est toujours disponible a sa place.
         ClassroomObject_OnTurnAdvance(1)

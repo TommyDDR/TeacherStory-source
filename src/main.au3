@@ -2405,6 +2405,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ExerciseWriting.au3"
 ; L'eleve « Au coin » (rendu d'etat, issue #1135) : sa marche au coin et retour.
 #include "StudentCorner.au3"
+#include "ClassRevive.au3"
 #include "HudOrbFx.au3"
 #include "HudLifeLossFx.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
@@ -2513,6 +2514,7 @@ Func Game_Init()
     State_LoadDefinitions($g_hSaveDb)
     State_LoadEffects($g_hSaveDb)
     StateTurn_LoadRules($g_hSaveDb)
+    StateLinks_LoadPoseRemoves($g_hSaveDb)
     Data_LoadReferenceData()
     Game_CreateWindow()
     Render_CreateTargets()

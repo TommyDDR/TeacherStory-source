@@ -370,12 +370,16 @@ Func Save_LoadStudentActiveStates()
 
     ; Repose en masse : pas de son ni de texte "tap" d'application (US #759).
     $g_bStateFeedbackSuppressed = True
+    ; Les etats sauvegardes sont deja la consequence de leurs poses : les
+    ; reposer ne doit rien retirer (issue #1217).
+    $g_bStateLinksSuppressed = True
     While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
         State_AddActiveState(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[2])), $aRow[3], Int(Number($aRow[4])), String($aRow[5]))
         ; L'anciennete de l'etat (issue #1196) : la pose vient de la remettre a zero.
         State_SetActiveStateAge(Int(Number($aRow[0])), Int(Number($aRow[1])), Int(Number($aRow[6])))
     WEnd
     $g_bStateFeedbackSuppressed = False
+    $g_bStateLinksSuppressed = False
 
     _SQLite_QueryFinalize($hQuery)
     Return True

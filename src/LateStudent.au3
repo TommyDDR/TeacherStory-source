@@ -10,9 +10,9 @@
 ; Un eleve en retard n'occupe aucune place (sa table de depart est liberee) et
 ; n'est ni dessine, ni ciblable, ni attaquant tant qu'il n'est pas entre : voir
 ; Student_IsLate / State_IsStudentActive (StateRuntime.au3). Son compteur
-; $STUDENT_LATE_TURNS decremente a chaque tour ; a 0 il entre en cours. S'il ne
-; reste plus aucun eleve ciblable avant la fin du decompte, il entre quand meme
-; (forcage), pour que le cours reste jouable.
+; $STUDENT_LATE_TURNS decremente a chaque tour ; a 0 il entre en cours. Si plus
+; aucun eleve n'est actif avant la fin du decompte, il peut etre tire pour entrer
+; tout de suite (ClassRevive, issue #1217).
 ;
 ; L'entree en cours est une petite cinematique scriptee (TeacherCutscene) : 3
 ; "toc" au dessus de la porte, ouverture, James rejoint le repere ACT_SPOT et tape
@@ -137,17 +137,6 @@ Func LateStudent_ClearNewbie()
     $g_iLateEntranceGift = -1
 EndFunc
 
-; Appele apres la mise a 0 des PV d'un eleve (Student_HandleDefeat) : si un
-; retardataire attend et que plus aucun eleve n'est ciblable, il entre tout de
-; suite (sans attendre le prochain tour), pour que la salle ne reste pas vide.
-Func LateStudent_OnStudentDefeated()
-    Local $iStudent = LateStudent_FindPending()
-    If $iStudent < 0 Then Return
-    If LateStudent_ShouldForceArrival($iStudent) Then
-        LateStudent_TriggerArrival($iStudent)
-    EndIf
-EndFunc
-
 ; Sort l'eleve $iStudent de la classe : libere sa place (qui lui sera
 ; reattribuee a l'entree) et arme son compteur de tours de retard.
 Func LateStudent_MakeLate($iStudent, $iTurns)
@@ -184,29 +173,12 @@ Func LateStudent_OnTurnAdvance($iTurnCount)
     ; le tour suivant, les etats d'entree etant partages.
     If LateStudent_IsEntranceBusy() Then Return
 
-    ; Forcage : plus aucun eleve ciblable en classe -> il entre tout de suite.
-    If LateStudent_ShouldForceArrival($iStudent) Then
-        LateStudent_TriggerArrival($iStudent)
-        Return
-    EndIf
-
     Local $iRemaining = Int($g_aStudents[$iStudent][$STUDENT_LATE_TURNS]) - $iTurnCount
     If $iRemaining <= 0 Then
         LateStudent_TriggerArrival($iStudent)
     Else
         $g_aStudents[$iStudent][$STUDENT_LATE_TURNS] = $iRemaining
     EndIf
-EndFunc
-
-; True s'il ne reste plus aucun eleve ciblable (hors le retardataire lui-meme) :
-; tous battus, en status critique, en retard ou exclus (State_IsStudentActive
-; couvre deja retard/exclu/battu).
-Func LateStudent_ShouldForceArrival($iLate)
-    For $i = 0 To UBound($g_aStudents) - 1
-        If $i = $iLate Then ContinueLoop
-        If State_IsStudentActive($i) Then Return False
-    Next
-    Return True
 EndFunc
 
 ; Fait entrer l'eleve en retard : reserve une place libre, efface son retard,
