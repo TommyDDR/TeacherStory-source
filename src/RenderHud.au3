@@ -1737,6 +1737,8 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
     Else
         $g_iHudSelectedType = $iType
         $g_iHudSelectedIndex = $iIndex
+        ; Tutoriel (issue #1204) : choix de « Changement de place » (l. 4015).
+        If Hud_IsSwapActionSelected() Then Tutorial_OnSwapSelected($iIndex)
         If Hud_IsSwapActionSelected() Or Hud_IsSeatActionSelected() Or Hud_IsColumnActionSelected() Or Hud_IsRowActionSelected() Then
             $g_tScene[$SCENE_SELECTION_MODE] = 1
         Else

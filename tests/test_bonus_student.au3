@@ -1,5 +1,6 @@
 #include-once
 #include "..\src\BonusStudentRules.au3"
+#include "..\src\HtmlTextMarkup.au3"
 #include "..\src\SceneScoreRules.au3"
 #include "_assert.au3"
 
@@ -61,8 +62,8 @@ Func Test_BonusStudent()
     _eq(BonusStudentRules_AnnounceKey(False), "NewStudentAnnounceMale", "annonce d'un garcon")
     _eq(BonusStudentRules_MessageKey(-1), "NewStudent", "message sans cadeau")
     _eq(BonusStudentRules_MessageKey(2), "NewStudentWithGift", "message avec cadeau")
-    _eq(BonusStudentRules_HtmlToMarkup("A **B** C"), "[0xAFBAC7]A [0xFFFFFF]B[0xAFBAC7] C", "gras de l'original en blanc")
-    _eq(BonusStudentRules_HtmlToMarkup("A<br/>B <font color='0x439ECB'>x</font>."), _
+    _eq(HtmlText_ToColorMarkup("A **B** C", "[0xAFBAC7]", "[0xFFFFFF]"), "[0xAFBAC7]A [0xFFFFFF]B[0xAFBAC7] C", "gras de l'original en blanc")
+    _eq(HtmlText_ToColorMarkup("A<br/>B <font color='0x439ECB'>x</font>.", "[0xAFBAC7]", "[0xFFFFFF]"), _
             "[0xAFBAC7]A" & @LF & "B [0x439ECB]x[0xAFBAC7].", "saut de ligne et couleur de l'original")
 
     ; --- 4 bis. Apparence d'un eleve envoye (isSpecial de l'original) ---------

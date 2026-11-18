@@ -225,6 +225,11 @@ Func Save_EnsureSchema()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.collection_items_unlocked (" & _
             "item_id INTEGER PRIMARY KEY)")
 
+    ; Bulles du tutoriel deja vues (issue #1204) : une ligne par cle de texte
+    ; (« Tuto_Swap2 »), le `checks` de Tutorial.hx. Partie neuve = table vide.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.tutorial_seen (" & _
+            "tuto_key TEXT PRIMARY KEY)")
+
     ; Reglages applicatifs globaux (cle -> valeur), independants du slot de
     ; sauvegarde : volume musique / SFX, etc. (issue #323).
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.app_settings (" & _

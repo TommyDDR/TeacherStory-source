@@ -141,21 +141,3 @@ Func BonusStudentRules_BaseCourses($iMaxRounds, $iBonusCount)
     If $iBase < 1 Then $iBase = 1
     Return $iBase
 EndFunc
-
-; Le texte de message de l'original est en HTML (« <br/> », « <font color=...> »)
-; et met le prenom en gras (« ** ») : on le traduit dans le markup couleur du jeu
-; ([0xRRGGBB] + sauts de ligne). Le gras de l'original est blanc sur fond gris.
-Func BonusStudentRules_HtmlToMarkup($sHtml, $sNormal = "[0xAFBAC7]", $sBold = "[0xFFFFFF]")
-    Local $s = StringRegExpReplace(String($sHtml), "(?i)<br\s*/?>", @LF)
-    $s = StringRegExpReplace($s, "(?i)<font color='0x([0-9A-Fa-f]{6})'>(.*?)</font>", "[0x$1]$2" & $sNormal)
-    Local $aParts = StringSplit($s, "**", 1)
-    Local $sOut = $sNormal
-    For $i = 1 To $aParts[0]
-        If Mod($i, 2) = 0 Then
-            $sOut &= $sBold & $aParts[$i] & $sNormal
-        Else
-            $sOut &= $aParts[$i]
-        EndIf
-    Next
-    Return $sOut
-EndFunc

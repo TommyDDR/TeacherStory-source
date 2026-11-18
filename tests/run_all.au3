@@ -46,6 +46,7 @@
 #include "test_game_feedback.au3"
 #include "test_hourglass.au3"
 #include "test_bonus_student.au3"
+#include "test_tutorial_rules.au3"
 #include "test_student_look.au3"
 #include "test_scene_score.au3"
 #include "test_home_medic.au3"
@@ -132,6 +133,7 @@ Test_StudentAttackRegistry()
 Test_GameFeedback()
 Test_Hourglass()
 Test_BonusStudent()
+Test_TutorialRules()
 Test_StudentLook()
 Test_SceneScore()
 Test_HomeMedic()

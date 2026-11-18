@@ -29,7 +29,7 @@ Global Const $TEST_SAVEDB_REFERENCE_TABLES = "assistant_unlocks,assistants,chara
 Global Const $TEST_SAVEDB_PLAYER_TABLES = "app_settings,character_pet_draws,classroom_student_states," & _
         "classroom_students,classroom_tables,collection_items_unlocked,mission_bonus_students,mission_objectives," & _
         "mission_offer_objectives,mission_offer_students,mission_offers,mission_students,missions," & _
-        "skill_cooldowns,teacher,teacher_active_states,teacher_skill_choices"
+        "skill_cooldowns,teacher,teacher_active_states,teacher_skill_choices,tutorial_seen"
 
 ; Tables du schema $sSchema (hors tables internes sqlite_*), triees, jointes par ",".
 Func _Test_SaveDbTables($sSchema)
