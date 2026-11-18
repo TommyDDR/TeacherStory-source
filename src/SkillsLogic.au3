@@ -93,12 +93,32 @@ Global $g_bSkillsArrivalRoll = False
 Global Const $SKILLS_DEBUG_RANDOM_HAND_PAGE_SIZE = 10
 Global $g_bSkillsDebugRandomHandEnabled = False
 Global $g_iSkillsDebugRandomHandPage = 0
+; Colonne `extra` d'une ligne d'effet 'stat' : le coup part sans le bonus de
+; degats Twinoide / Nuke et ne le consomme pas (« Explications », issue #1212).
+Global Const $SKILL_EFFECT_EXTRA_NO_BONUS = "no_bonus"
+; Vrai le temps d'un tel coup : CourseAssistant_ModifyDirectDamageToStudent
+; rend alors la base telle quelle.
+Global $g_bSkillsDamageWithoutBonus = False
+; « Alzheimer » : baisse de toutes les recharges avant le nouveau tirage.
+Global Const $SKILLS_ALZHEIMER_COOLDOWN_DROP = 2
+; « Sacrifice » : points du coup (Teacher, methode 4904).
+Global Const $SKILLS_SACRIFICE_DAMAGE = 3
 Global Const $SKILLS_STATE_SLEEPING = 0
-; Etats « Attentif » / « Tres attentif » de la table `etats` : les deux formes du
-; meme bonus, l'une excluant l'autre pour qui distribue de l'attention (#854).
+Global Const $SKILLS_STATE_INVISIBLE = 9
+Global Const $SKILLS_STATE_CHAT = 21
+; « Note +1 » que pose « Antisèche ».
+Global Const $SKILLS_STATE_GRADE_UP = 15
+Global Const $SKILLS_CHEAT_SHEET_SKILL_ID = 60
+Global Const $SKILLS_CORNER_SKILL_ID = 69
+; Erreur d'un « Déménageur » refuse (table qui ne peut pas avancer).
+Global Const $SKILLS_ERR_CANT_MOVE_TABLE = "Table non deplacable."
+; Punitions « Au coin » simultanees au plus : une par coin de la classe.
+Global Const $SKILLS_CORNER_MAX_STUDENTS = 2
+; Attaque d'eleve « Papote » (table student_attacks), tentee par un bavard
+; qu'on change de place.
+Global Const $SKILLS_PAPOTE_ATTACK_ID = 55
+; Etat « Attentif » de la table `etats`.
 Global Const $SKILLS_STATE_ATTENTIVE = 22
-Global Const $SKILLS_STATE_VERY_ATTENTIVE = 23
-Global Const $SKILLS_FAVORITE_BELL_ID = 56
 
 Func Skills_LoadCache()
     Local $aSkillRows[0][$SKILL_DEF_MAX]
@@ -246,6 +266,17 @@ Func Skills_SetCooldownRemaining($iSkillId, $iCooldown)
     If $g_aSkillRuntime[$iIndex][$SKILL_RUNTIME_COOLDOWN] < 0 Then
         $g_aSkillRuntime[$iIndex][$SKILL_RUNTIME_COOLDOWN] = 0
     EndIf
+EndFunc
+
+; Baisse de $iDrop toutes les recharges en cours, sans passer sous zero (Teacher,
+; methode 4878).
+Func Skills_ReduceAllCooldowns($iDrop)
+    For $i = 0 To UBound($g_aSkillRuntime) - 1
+        If Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN]) <= 0 Then ContinueLoop
+        $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] = Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN]) - Int($iDrop)
+        If $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] < 0 Then $g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN] = 0
+    Next
+    Skills_InvalidateVisibilityCache()
 EndFunc
 
 Func Skills_ResetAllCooldowns()
@@ -576,9 +607,15 @@ Func Skills_IsColumnTargetRequired($iSkillId)
     Return (StringLower(String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))) = $SKILL_TARGET_COLUMN)
 EndFunc
 
+; Cible « place » (« Déménageur », issue #1212) : une table, occupee ou non.
+Func Skills_IsSeatTargetRequired($iSkillId)
+    Return (StringLower(String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_TYPE, ""))) = $SKILL_TARGET_SEAT)
+EndFunc
+
 Func Skills_IsStudentClickTargetRequired($iSkillId)
     Return (Skills_IsStudentTargetRequired($iSkillId) Or Skills_IsTableTargetRequired($iSkillId) Or _
-            Skills_IsRowTargetRequired($iSkillId) Or Skills_IsColumnTargetRequired($iSkillId))
+            Skills_IsRowTargetRequired($iSkillId) Or Skills_IsColumnTargetRequired($iSkillId) Or _
+            Skills_IsSeatTargetRequired($iSkillId))
 EndFunc
 
 Func Skills_IsFavoriteGrantedActionSkill($iSkillId)
@@ -592,10 +629,6 @@ Func Skills_IsFavoriteGrantedActionSkill($iSkillId)
     Return (StringLeft($sAssetPath, 23) = "images/skills/chouchou/")
 EndFunc
 
-Func Skills_IsFavoriteBellAction($iSkillId)
-    Return (Int($iSkillId) = $SKILLS_FAVORITE_BELL_ID)
-EndFunc
-
 Func Skills_IsSleepingStudent($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return False
@@ -603,44 +636,46 @@ Func Skills_IsSleepingStudent($iStudent)
     Return State_StudentHasEtat($iStudent, $SKILLS_STATE_SLEEPING)
 EndFunc
 
-Func Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent)
-    If Not Skills_IsFavoriteGrantedActionSkill($iSkillId) Then
-        Return False
-    EndIf
-    If Skills_IsFavoriteBellAction($iSkillId) Then
-        Return False
-    EndIf
-    Return Skills_IsSleepingStudent($iStudent)
+;--- Qui un skill vise, qui il touche (issue #1212) ---------------------------
+
+; Present dans la classe au sens de l'original (St, methode 4828) : ni battu, ni
+; exclu, ni hors de la classe (retard, toilettes), ni au coin.
+Func Skills_IsStudentPresent($iStudent)
+    If Not State_IsStudentActive($iStudent) Then Return False
+    Return Not State_StudentHasEtat($iStudent, $STUDENT_ETAT_ID_CORNER)
 EndFunc
 
-Func Skills_FilterFavoriteSleepingTargets($iSkillId, ByRef $aTargetStudents)
-    If Not Skills_IsFavoriteGrantedActionSkill($iSkillId) Or Skills_IsFavoriteBellAction($iSkillId) Then
-        Return (UBound($aTargetStudents) > 0)
-    EndIf
-
-    Local $iWrite = 0
-    For $i = 0 To UBound($aTargetStudents) - 1
-        If Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $aTargetStudents[$i]) Then
-            ContinueLoop
-        EndIf
-        $aTargetStudents[$iWrite] = $aTargetStudents[$i]
-        $iWrite += 1
-    Next
-    ReDim $aTargetStudents[$iWrite]
-    Return ($iWrite > 0)
+; Ciblable (St, methode 4868) : present et pas Invisible.
+Func Skills_IsStudentTargetable($iStudent)
+    If Not Skills_IsStudentPresent($iStudent) Then Return False
+    Return Not State_StudentHasEtat($iStudent, $SKILLS_STATE_INVISIBLE)
 EndFunc
 
-; « Electrochoc » (US #958) : les etats critiques qu'il soigne -- Tetanise, KO,
-; Invisible -- posent eux-memes le flag "untargetable". Le blocage generique de
-; ciblage rendait donc le skill inapplicable sur ses seules cibles utiles. On le
-; leve pour lui, et seulement quand l'eleve a bien un etat critique a perdre :
-; endormi, au coin ou en travail personnel, il reste hors de portee (le skill
-; n'y ferait rien).
-Func Skills_CanBypassUntargetable($iSkillId, $iStudent)
-    If Int($iSkillId) <> $ELECTROSHOCK_SKILL_ID Then
-        Return False
-    EndIf
-    Return State_HasCriticalState($iStudent)
+; L'eleve repond-il a la regle $sRule ($SKILL_RULE_*) ? Actif = St, methode 4833,
+; main levee admise : c'est la forme qu'emploient toutes les actions de James.
+Func Skills_StudentMatchesRule($iStudent, $sRule)
+    Switch $sRule
+        Case $SKILL_RULE_PRESENT
+            Return Skills_IsStudentPresent($iStudent)
+        Case $SKILL_RULE_TARGETABLE
+            Return Skills_IsStudentTargetable($iStudent)
+    EndSwitch
+    Return StudentAttacks_IsActive($iStudent, True)
+EndFunc
+
+; Regle de l'eleve clique (colonne `target_rule`).
+Func Skills_GetTargetRule($iSkillId)
+    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_TARGET_RULE, $SKILL_RULE_ACTIVE))
+EndFunc
+
+; Regle des eleves touches par l'effet de zone (colonne `area_rule`). Un effet
+; sans skill d'origine (-1) touche les eleves actifs.
+Func Skills_GetAreaRule($iSkillId)
+    Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_AREA_RULE, $SKILL_RULE_ACTIVE))
+EndFunc
+
+Func Skills_IsStudentInSkillArea($iSkillId, $iStudent)
+    Return Skills_StudentMatchesRule($iStudent, Skills_GetAreaRule($iSkillId))
 EndFunc
 
 Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
@@ -651,13 +686,7 @@ Func Skills_IsTargetStudentValid($iSkillId, $iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return False
     EndIf
-    If Not State_IsStudentActive($iStudent) Then
-        Return False
-    EndIf
-    If Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent) Then
-        Return False
-    EndIf
-    If State_StudentHasFlag($iStudent, "untargetable") And Not Skills_CanBypassUntargetable($iSkillId, $iStudent) Then
+    If Not Skills_StudentMatchesRule($iStudent, Skills_GetTargetRule($iSkillId)) Then
         Return False
     EndIf
     If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
@@ -711,8 +740,6 @@ Func Skills_ValidateUse($iSkillId, $iTargetStudent = -1, $bRequireImplementation
     If Not Skills_IsTargetStudentValid($iSkillId, $iTargetStudent) Then
         If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iTargetStudent) Then
             $g_sSkillsLastError = L10n_Get("_Err_CantTargetPet")
-        ElseIf Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iTargetStudent) Then
-            $g_sSkillsLastError = L10n_Get("_Err_StudentUnavailable")
         Else
             $g_sSkillsLastError = "Cible invalide."
         EndIf
@@ -989,6 +1016,12 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
         Return False
     EndIf
 
+    ; « Déménageur » sur un eleve : c'est sa place qui est visee (issue #1212).
+    If Skills_IsSeatTargetRequired($iSkillId) Then
+        Return Skills_UseSelectedHudActionSkillOnSeat(Scene_FindTableIndex($g_aStudents[$iStudent][$STUDENT_ROW], _
+                $g_aStudents[$iStudent][$STUDENT_COL]))
+    EndIf
+
     If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Then
         Local $bOk = Skills_UseSkill($iSkillId, $iStudent)
         If $bOk Then
@@ -1082,6 +1115,63 @@ Func Skills_UseSelectedHudActionSkillOnEmptyTable($iTableIndex)
     Return $bOk
 EndFunc
 
+; Clic sur une place, vide ou occupee, avec une action qui vise une place
+; (« Déménageur », issue #1212).
+Func Skills_UseSelectedHudActionSkillOnSeat($iTableIndex)
+    Local $iSkillId = Skills_GetSelectedHudActionSkillId()
+    If $iSkillId < 0 Or Not Skills_IsSeatTargetRequired($iSkillId) Then
+        Return False
+    EndIf
+
+    Local $bOk = Skills_UseSeatSkill($iSkillId, $iTableIndex)
+    If $bOk Then
+        Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    Else
+        ErrorOverlay_Show(($g_sSkillsLastError = $SKILLS_ERR_CANT_MOVE_TABLE) ? "_Err_CantMoveTable" : "_Err_StudentUnavailable")
+    EndIf
+    Return $bOk
+EndFunc
+
+; « Déménageur » (63 ; Solver, methode 4783, issue #1212) : la table visee,
+; occupee ou non, avance d'un rang vers le tableau (MoveTableAnim_CanMoveTable).
+Func Skills_UseSeatSkill($iSkillId, $iTableIndex)
+    Local $iSkillIndex = Skills_GetIndexById($iSkillId)
+    If $iSkillIndex < 0 Then
+        $g_sSkillsLastError = "Skill introuvable."
+        Return False
+    EndIf
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
+        $g_sSkillsLastError = "Place cible invalide."
+        Return False
+    EndIf
+    If Not Skills_ValidateSkillBeforeApplyByIndex($iSkillIndex) Then
+        Return False
+    EndIf
+    If Not MoveTableAnim_CanStart($iTableIndex) Then
+        $g_sSkillsLastError = $SKILLS_ERR_CANT_MOVE_TABLE
+        Return False
+    EndIf
+
+    ; La mise en scene se tourne vers l'eleve assis, s'il y en a un.
+    Local $iOccupant = Int($g_aTables[$iTableIndex][$TABLE_OCCUPANT])
+    If $iOccupant >= UBound($g_aStudents) Then $iOccupant = -1
+    If SkillCast_TryStart($SKILL_CAST_KIND_SEAT, $iSkillIndex, $iSkillId, $iOccupant, $iTableIndex) Then
+        Return True
+    EndIf
+
+    Return Skills_ApplySeatSkillNow($iSkillIndex, $iTableIndex)
+EndFunc
+
+; Corps d'application de Skills_UseSeatSkill, rejoue a la fin de la mise en
+; scene (SkillCast_ApplyPending).
+Func Skills_ApplySeatSkillNow($iSkillIndex, $iTableIndex)
+    If Not MoveTableAnim_TryStart($iTableIndex) Then
+        $g_sSkillsLastError = $SKILLS_ERR_CANT_MOVE_TABLE
+        Return False
+    EndIf
+    Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
+EndFunc
+
 Func Skills_TryUseHudActionSlot($iSlotIndex)
     Local $iSkillId = Skills_GetHudActionSlotSkillId($iSlotIndex)
     If $iSkillId < 0 Then
@@ -1117,29 +1207,26 @@ EndFunc
 
 ; Overlay d'erreur (ErrorOverlay_Show, meme UX que les autres erreurs fonctionnelles)
 ; quand le cast d'un skill sur l'élève cliqué échoue : chouchou visé directement
-; -> _Err_CantTargetPet, « Déménageur » sur une table qui ne peut pas avancer
-; -> _Err_CantMoveTable (US #775), tout autre échec de ciblage
-; -> _Err_StudentUnavailable (issue #717).
+; -> _Err_CantTargetPet, tout autre échec de ciblage -> _Err_StudentUnavailable
+; (issue #717). « Déménageur » a le sien (Skills_UseSelectedHudActionSkillOnSeat).
 Func Skills_ShowTargetError($iSkillId, $iStudent)
     Local $sKey = "_Err_StudentUnavailable"
     If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
         $sKey = "_Err_CantTargetPet"
-    ElseIf Int($iSkillId) = $MOVE_TABLE_SKILL_ID And State_IsStudentActive($iStudent) _
-            And Not MoveTableAnim_CanMoveStudentTable($iStudent) Then
-        $sKey = "_Err_CantMoveTable"
     EndIf
 
     ErrorOverlay_Show($sKey)
 EndFunc
 
-; Changement de place (US #998) : un eleve battu, en retard, exclu ou aux
-; toilettes n'est pas deplacable. Le refus etait muet a tous les etages
-; (Student_ToggleActiveGlowSelection et Skills_ValidatePairTargets se
+; Changement de place (US #998) : seul un eleve actif est deplacable -- ni battu,
+; en retard, exclu ou aux toilettes, ni endormi, KO, tetanise, invisible, en
+; travail personnel ou au coin (Solver, methode 4783 ; issue #1212). Le refus
+; etait muet a tous les etages (Student_ToggleActiveGlowSelection et Skills_ValidatePairTargets se
 ; contentaient de rendre False) ; il passe desormais par l'overlay d'erreur
 ; commun, avec sa propre cle, distincte du _Err_StudentUnavailable des skills
 ; a cible simple.
 Func Skills_ValidateSwapStudentAvailable($iStudent)
-    If State_IsStudentActive($iStudent) Then
+    If StudentAttacks_IsActive($iStudent, True) Then
         Return True
     EndIf
 
@@ -2182,7 +2269,7 @@ Func Skills_IsSupportedScriptedLogic($sLogicKey)
     Switch StringLower(String($sLogicKey))
         Case "event_hand_raise", "event_answer", "pick_up", "buy", "more_choices", "select_favorite", _
                 "swap_students", "counter_attack", "offclass_rest", "offclass_correct_copies", "offclass_share_experience", "offclass_go_to_class", _
-                "offclass_sick_leave", "offclass_change_assistants", "add_actions", "assistant"
+                "offclass_sick_leave", "offclass_change_assistants", "add_actions", "assistant", "move_table"
             Return True
     EndSwitch
     Return False
@@ -2312,6 +2399,9 @@ Func Skills_SequencedRowsDealDirectDamage(ByRef $aEffectRows)
         If StringLower(String($g_aSkillEffects[$iIndex][$SKILL_EFFECT_OPERATOR])) <> "sub" Then
             ContinueLoop
         EndIf
+        If String($g_aSkillEffects[$iIndex][$SKILL_EFFECT_EXTRA]) = $SKILL_EFFECT_EXTRA_NO_BONUS Then
+            ContinueLoop
+        EndIf
         Local $sStat = StringLower(String($g_aSkillEffects[$iIndex][$SKILL_EFFECT_STAT]))
         If $sStat = "life" Or $sStat = "life2" Then
             Return True
@@ -2320,20 +2410,13 @@ Func Skills_SequencedRowsDealDirectDamage(ByRef $aEffectRows)
     Return False
 EndFunc
 
-; Certains effets scriptes savent REFUSER (table deja au premier rang, eleve
-; deja sorti...). Tant qu'ils etaient appliques dans la foulee, leur False
-; refusait la competence et le joueur voyait l'erreur ; enfiles, leur echec
+; Certains effets scriptes savent REFUSER (eleve deja sorti...). Tant qu'ils
+; etaient appliques dans la foulee, leur False refusait la competence et le joueur voyait l'erreur ; enfiles, leur echec
 ; tombe trois frames plus tard, sang-froid et cooldown deja payes. On rejoue
 ; donc leur garde ICI, avant tout enfilage. True par defaut : un effet qui ne
 ; sait pas refuser n'a rien a valider.
 Func Skills_CanApplySequencedRow($iEffectIndex, $iStudent)
     Switch StringLower(String($g_aSkillEffects[$iEffectIndex][$SKILL_EFFECT_TYPE]))
-        Case "move_forward"
-            If Not MoveTableAnim_CanStart($iStudent) Then
-                $g_sSkillsLastError = "Table non deplacable."
-                Return False
-            EndIf
-
         Case "exclude"
             If Not State_IsStudentActive($iStudent) Then
                 $g_sSkillsLastError = "Eleve indisponible."
@@ -2373,13 +2456,10 @@ Func Skills_ApplySequencedEffectRows($iSkillId, $iAnchorStudent, ByRef $aEffectR
     If Not Skills_ResolveSelectedTargets($iSkillId, $iAnchorStudent, $aTargetStudents) Then
         Return False
     EndIf
-    If Not Skills_FilterFavoriteSleepingTargets($iSkillId, $aTargetStudents) Then
-        $g_sSkillsLastError = "Aucune cible valide."
-        Return False
-    EndIf
+    ; Aucun eleve touche (Chut ! sur la table d'un eleve devenu invisible) :
+    ; l'action part quand meme et ne fait rien, comme dans l'original.
     If UBound($aTargetStudents) = 0 Then
-        $g_sSkillsLastError = "Aucune cible valide."
-        Return False
+        Return True
     EndIf
     Skills_OrderSequencedTargets($iSkillId, $iAnchorStudent, $aTargetStudents)
 
@@ -2422,19 +2502,73 @@ Func Skills_ResolveSelectedTargets($iSkillId, $iTargetStudent, ByRef $aTargetStu
         Return False
     EndIf
 
+    ; Les eleves touches suivent la regle de zone du skill (issue #1212) : la
+    ; cible elle-meme n'est comptee que si elle y repond aussi.
+    Local $sRule = Skills_GetAreaRule($iSkillId)
     If Skills_IsTableTargetRequired($iSkillId) Then
-        Return Skills_GetContiguousTableStudents($iTargetStudent, $aTargetStudents)
+        Return Skills_GetTableStudentsByRule($iTargetStudent, $sRule, $aTargetStudents)
     EndIf
     If Skills_IsRowTargetRequired($iSkillId) Then
-        Return Skills_GetRowStudents($iTargetStudent, $aTargetStudents)
+        Return Skills_GetLineStudentsByRule($iTargetStudent, $STUDENT_ROW, $sRule, $aTargetStudents)
     EndIf
     If Skills_IsColumnTargetRequired($iSkillId) Then
-        Return Skills_GetColumnStudents($iTargetStudent, $aTargetStudents)
+        Return Skills_GetLineStudentsByRule($iTargetStudent, $STUDENT_COL, $sRule, $aTargetStudents)
     EndIf
 
     ReDim $aTargetStudents[1]
     $aTargetStudents[0] = $iTargetStudent
     Return True
+EndFunc
+
+; Eleves de la table de $iAnchorStudent qui repondent a $sRule, de gauche a
+; droite (le balayage de Skills_BuildContiguousTableStudents).
+Func Skills_GetTableStudentsByRule($iAnchorStudent, $sRule, ByRef $aTargetStudents)
+    ReDim $aTargetStudents[0]
+    If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+
+    Local $aTable[0]
+    Skills_BuildContiguousTableStudents($iAnchorStudent, True, $aTable, $SKILL_RULE_PRESENT)
+    For $i = 0 To UBound($aTable) - 1
+        If Not Skills_StudentMatchesRule($aTable[$i], $sRule) Then ContinueLoop
+        ReDim $aTargetStudents[UBound($aTargetStudents) + 1]
+        $aTargetStudents[UBound($aTargetStudents) - 1] = $aTable[$i]
+    Next
+    Return True
+EndFunc
+
+; Eleves du rang ($iField = $STUDENT_ROW) ou de la colonne ($STUDENT_COL) de
+; $iAnchorStudent qui repondent a $sRule (Solver, methode 4768).
+Func Skills_GetLineStudentsByRule($iAnchorStudent, $iField, $sRule, ByRef $aTargetStudents)
+    ReDim $aTargetStudents[0]
+    If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
+        $g_sSkillsLastError = "Eleve invalide."
+        Return False
+    EndIf
+
+    Local $iLine = Int($g_aStudents[$iAnchorStudent][$iField])
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$iField]) <> $iLine Then ContinueLoop
+        If Not Skills_StudentMatchesRule($i, $sRule) Then ContinueLoop
+        ReDim $aTargetStudents[UBound($aTargetStudents) + 1]
+        $aTargetStudents[UBound($aTargetStudents) - 1] = $i
+    Next
+    Return True
+EndFunc
+
+; Eleves ACTIFS de la table de $iStudent, lui compris (« Transfert vital » ;
+; Solver, methode 4753, issue #1212) : ses voisins de table ciblables (St,
+; methode 4844), puis le filtre actif sur chacun.
+Func Skills_CountActiveTableStudents($iStudent)
+    Local $aTable[0]
+    Skills_BuildContiguousTableStudents($iStudent, True, $aTable, $SKILL_RULE_TARGETABLE)
+    Local $iCount = 0
+    For $i = 0 To UBound($aTable) - 1
+        If StudentAttacks_IsActive($aTable[$i], True) Then $iCount += 1
+    Next
+    Return $iCount
 EndFunc
 
 Func Skills_GetContiguousTableStudents($iAnchorStudent, ByRef $aTargetStudents)
@@ -2457,7 +2591,9 @@ EndFunc
 ; seule difference avec Skills_GetContiguousTableStudents ci-dessus, et elle
 ; compte : le flux de defaite s'en sert sur l'eleve qui vient d'etre battu, donc
 ; deja inactif (#966).
-Func Skills_BuildContiguousTableStudents($iAnchorStudent, $bIncludeAnchor, ByRef $aTargetStudents)
+; $sRule ($SKILL_RULE_*) filtre les voisins ; vide, ce sont les eleves
+; presents et non battus (State_IsStudentActive).
+Func Skills_BuildContiguousTableStudents($iAnchorStudent, $bIncludeAnchor, ByRef $aTargetStudents, $sRule = "")
     ReDim $aTargetStudents[0]
     If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
         $g_sSkillsLastError = "Eleve invalide."
@@ -2474,7 +2610,7 @@ Func Skills_BuildContiguousTableStudents($iAnchorStudent, $bIncludeAnchor, ByRef
     ; table (allee / bord de salle) arrete le scan. (issue #307)
     Local $iScanCol = $iCol - 1
     While Scene_FindTableIndex($iRow, $iScanCol) >= 0
-        Local $iNeighborStudent = Skills_GetActiveStudentAtSeat($iRow, $iScanCol)
+        Local $iNeighborStudent = Skills_GetActiveStudentAtSeat($iRow, $iScanCol, $sRule)
         If $iNeighborStudent >= 0 Then
             ReDim $aLeftStudents[UBound($aLeftStudents) + 1]
             $aLeftStudents[UBound($aLeftStudents) - 1] = $iNeighborStudent
@@ -2484,7 +2620,7 @@ Func Skills_BuildContiguousTableStudents($iAnchorStudent, $bIncludeAnchor, ByRef
 
     $iScanCol = $iCol + 1
     While Scene_FindTableIndex($iRow, $iScanCol) >= 0
-        Local $iNeighborStudent = Skills_GetActiveStudentAtSeat($iRow, $iScanCol)
+        Local $iNeighborStudent = Skills_GetActiveStudentAtSeat($iRow, $iScanCol, $sRule)
         If $iNeighborStudent >= 0 Then
             ReDim $aRightStudents[UBound($aRightStudents) + 1]
             $aRightStudents[UBound($aRightStudents) - 1] = $iNeighborStudent
@@ -2510,59 +2646,7 @@ Func Skills_BuildContiguousTableStudents($iAnchorStudent, $bIncludeAnchor, ByRef
     Return (UBound($aTargetStudents) > 0)
 EndFunc
 
-Func Skills_GetRowStudents($iAnchorStudent, ByRef $aTargetStudents)
-    ReDim $aTargetStudents[0]
-    If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
-        $g_sSkillsLastError = "Eleve invalide."
-        Return False
-    EndIf
-    If Not State_IsStudentActive($iAnchorStudent) Then
-        $g_sSkillsLastError = "Eleve indisponible."
-        Return False
-    EndIf
-
-    Local $iRow = Int($g_aStudents[$iAnchorStudent][$STUDENT_ROW])
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
-        If Int($g_aStudents[$i][$STUDENT_ROW]) <> $iRow Then
-            ContinueLoop
-        EndIf
-        ReDim $aTargetStudents[UBound($aTargetStudents) + 1]
-        $aTargetStudents[UBound($aTargetStudents) - 1] = $i
-    Next
-
-    Return (UBound($aTargetStudents) > 0)
-EndFunc
-
-Func Skills_GetColumnStudents($iAnchorStudent, ByRef $aTargetStudents)
-    ReDim $aTargetStudents[0]
-    If $iAnchorStudent < 0 Or $iAnchorStudent >= UBound($g_aStudents) Then
-        $g_sSkillsLastError = "Eleve invalide."
-        Return False
-    EndIf
-    If Not State_IsStudentActive($iAnchorStudent) Then
-        $g_sSkillsLastError = "Eleve indisponible."
-        Return False
-    EndIf
-
-    Local $iCol = Int($g_aStudents[$iAnchorStudent][$STUDENT_COL])
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
-        If Int($g_aStudents[$i][$STUDENT_COL]) <> $iCol Then
-            ContinueLoop
-        EndIf
-        ReDim $aTargetStudents[UBound($aTargetStudents) + 1]
-        $aTargetStudents[UBound($aTargetStudents) - 1] = $i
-    Next
-
-    Return (UBound($aTargetStudents) > 0)
-EndFunc
-
-Func Skills_GetActiveStudentAtSeat($iRow, $iCol)
+Func Skills_GetActiveStudentAtSeat($iRow, $iCol, $sRule = "")
     Local $iTableIndex = Scene_FindTableIndex($iRow, $iCol)
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then
         Return -1
@@ -2572,7 +2656,9 @@ Func Skills_GetActiveStudentAtSeat($iRow, $iCol)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return -1
     EndIf
-    If Not State_IsStudentActive($iStudent) Then
+    If $sRule = "" Then
+        If Not State_IsStudentActive($iStudent) Then Return -1
+    ElseIf Not Skills_StudentMatchesRule($iStudent, $sRule) Then
         Return -1
     EndIf
     Return $iStudent
@@ -2801,6 +2887,10 @@ Func Skills_ResolveSequencedEntry($iKind, $iPayload, $iStudent, $iTwinoidBonus, 
     ; est celui de James, sans le bonus Twinoide ; les etats de l'eleve y jouent.
     ; L'Exercice ne peut pas etre resiste, le Travail personnel si.
     If $iKind = $SEQUENCED_KIND_LIFE_LOSS Then
+        ; L'Exercice ne frappe qu'un eleve actif, main levee exclue (Solver,
+        ; methode 4753 ; issue #1212) : endormi, KO ou la main en l'air, il
+        ; laisse passer le tour.
+        If $iSourceEtatId = $STUDENT_ETAT_ID_EXERCISE And Not StudentAttacks_IsActive($iStudent, False) Then Return
         ; Un eleve peut avoir ete battu entre l'enfilage et son tour : la perte est
         ; alors perdue avec lui (Student_TakeHit ne frappe qu'un eleve actif).
         Student_TakeHit($iStudent, $iPayload, Skills_GetTeacherCritChance(), $HIT_STUDENT_RESIST_PCT, _
@@ -2878,71 +2968,6 @@ Func Skills_ClearPendingSequencedAttacks()
     SeqQueue_Clear($g_aPendingSequencedAttacks, $g_fSequencedAttackDelayMs)
 EndFunc
 
-Func Skills_ApplyEffectRow(ByRef $aEffectRow, $iTargetStudent)
-    Local $sTarget = StringLower(String($aEffectRow[$SKILL_EFFECT_TARGET]))
-    Local $sEffectType = StringLower(String($aEffectRow[$SKILL_EFFECT_TYPE]))
-    Local $sStat = StringLower(String($aEffectRow[$SKILL_EFFECT_STAT]))
-    Local $sOperator = StringLower(String($aEffectRow[$SKILL_EFFECT_OPERATOR]))
-    Local $iValue = Int($aEffectRow[$SKILL_EFFECT_VALUE])
-    Local $sExtra = String($aEffectRow[$SKILL_EFFECT_EXTRA])
-    Local $iDurationOverride = -2
-    Local $iDuration = Int($aEffectRow[$SKILL_EFFECT_DURATION])
-    If $iDuration >= 0 Then
-        $iDurationOverride = $iDuration
-    EndIf
-
-    Switch $sEffectType
-        Case "stat"
-            Switch $sTarget
-                Case "selected"
-                    Return Skills_ApplyStatEffectToStudent($iTargetStudent, $sStat, $sOperator, $iValue)
-                Case "self"
-                    Return Skills_ApplyStatEffectToTeacher($sStat, $sOperator, $iValue)
-                Case "all_students"
-                    Return Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue)
-            EndSwitch
-
-        Case "remove_states_by_type"
-            If $sTarget = "selected" And $sStat = "negative" Then
-                Student_ClearNegativeAndCriticalEffects($iTargetStudent)
-                Return True
-            ElseIf $sTarget = "selected" And $sStat = "critical" Then
-                State_RemoveCriticalStates($iTargetStudent)
-                Return True
-            ElseIf $sTarget = "all_students" Then
-                Return Skills_RemoveStateTypeFromAllActiveStudents($sStat)
-            EndIf
-
-        Case "add_state"
-            If $sTarget = "selected" And ($sStat = "state_id" Or $sStat = "") Then
-                State_AddActiveState($iTargetStudent, $iValue, -1, $iDurationOverride)
-                Return True
-            ElseIf $sTarget = "all_students" And ($sStat = "state_id" Or $sStat = "") Then
-                Return Skills_AddStateToAllActiveStudents($iValue, $iDurationOverride)
-            ElseIf $sTarget = "self" And ($sStat = "state_id" Or $sStat = "") Then
-                State_AddTeacherActiveState($iValue, -1, $iDurationOverride)
-                Return True
-            EndIf
-
-        Case "remove_state"
-            If $sTarget = "selected" And ($sStat = "state_id" Or $sStat = "") Then
-                State_RemoveActiveState($iTargetStudent, $iValue)
-                Return True
-            ElseIf $sTarget = "all_students" And ($sStat = "state_id" Or $sStat = "") Then
-                Return Skills_RemoveStateFromAllActiveStudents($iValue)
-            EndIf
-
-        Case "reroll_hand", "life2_to_self_control", "advance_to_front", "move_forward", "exclude", "transfer_boredom", _
-                "defeat_neighbors_state", "defeat_grade_bonus", "defeat_xp_bonus", "anchor_life", "clear_negative_then_random_boredom", _
-                "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had", _
-                "wake_sleeping_students"
-            Return Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra)
-    EndSwitch
-
-    $g_sSkillsLastError = "Ligne d'effet non supportee."
-    Return False
-EndFunc
-
 Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
     If $iEffectIndex < 0 Or $iEffectIndex >= UBound($g_aSkillEffects) Then
         $g_sSkillsLastError = "Ligne d'effet introuvable."
@@ -2961,6 +2986,15 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
         Case "stat"
             Switch $sTarget
                 Case "selected"
+                    ; « Explications » (51) frappe sans le bonus Twinoide / Nuke et ne
+                    ; le consomme pas (Teacher, methode 4904, avecBonus = false ;
+                    ; issue #1212).
+                    If $sExtra = $SKILL_EFFECT_EXTRA_NO_BONUS Then
+                        $g_bSkillsDamageWithoutBonus = True
+                        Local $bDone = Skills_ApplyStatEffectToStudent($iTargetStudent, $sStat, $sOperator, $iValue)
+                        $g_bSkillsDamageWithoutBonus = False
+                        Return $bDone
+                    EndIf
                     Return Skills_ApplyStatEffectToStudent($iTargetStudent, $sStat, $sOperator, $iValue)
                 Case "self"
                     Return Skills_ApplyStatEffectToTeacher($sStat, $sOperator, $iValue)
@@ -2968,15 +3002,21 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
                     Return Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSkillId)
             EndSwitch
 
-        Case "remove_states_by_type"
-            If $sTarget = "selected" And $sStat = "negative" Then
-                Student_ClearNegativeAndCriticalEffects($iTargetStudent)
+        ; « Perd un etat negatif » (issue #1212) : les $iValue etats negatifs les
+        ; plus recents, jamais un critique (St, methode 4863).
+        Case "remove_recent_negative"
+            If $sTarget = "selected" Then
+                State_RemoveRecentNegativeStates($iTargetStudent, $iValue)
                 Return True
-            ElseIf $sTarget = "selected" And $sStat = "critical" Then
-                State_RemoveCriticalStates($iTargetStudent)
+            EndIf
+
+        ; « Chut ! » (68) : l'ennui ($sExtra) ne vient que si un etat est tombe.
+        Case "remove_recent_negative_then_boredom"
+            If $sTarget = "selected" Then
+                If State_RemoveRecentNegativeStates($iTargetStudent, $iValue) Then
+                    Student_ApplyBoredomDelta($iTargetStudent, Int(Number($sExtra)))
+                EndIf
                 Return True
-            ElseIf $sTarget = "all_students" Then
-                Return Skills_RemoveStateTypeFromAllActiveStudents($sStat, $iSkillId)
             EndIf
 
         Case "add_state"
@@ -3005,7 +3045,7 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
                 Return Skills_RemoveStateFromAllActiveStudents($iValue, $iSkillId)
             EndIf
 
-        Case "reroll_hand", "life2_to_self_control", "advance_to_front", "move_forward", "exclude", "transfer_boredom", _
+        Case "reroll_hand", "life2_to_self_control", "advance_to_front", "exclude", "transfer_boredom", _
                 "defeat_neighbors_state", "defeat_grade_bonus", "defeat_xp_bonus", "anchor_life", "clear_negative_then_random_boredom", _
                 "negative_life2_else_life", "life2_to_self_control_from_boredom", "math_whiz", "boredom_state_if_had", _
                 "wake_sleeping_students"
@@ -3024,10 +3064,7 @@ EndFunc
 Func Skills_AddStateToAllActiveStudents($iStateId, $iDurationOverride = -2, $iSourceSkillId = -1)
     Local $aTargets[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
-        If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
+        If Not Skills_IsStudentInSkillArea($iSourceSkillId, $i) Then
             ContinueLoop
         EndIf
         ReDim $aTargets[UBound($aTargets) + 1]
@@ -3061,6 +3098,9 @@ EndFunc
 Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, $sExtra = "", $iSourceSkillId = -1)
     Switch StringLower(String($sEffectType))
         Case "reroll_hand"
+            ; « Alzheimer » (54) : toutes les recharges baissent de 2 avant le
+            ; nouveau tirage (Solver, methode 4783 ; Teacher, methode 4878).
+            Skills_ReduceAllCooldowns($SKILLS_ALZHEIMER_COOLDOWN_DROP)
             Skills_RollTurnHand()
             Return True
 
@@ -3084,9 +3124,6 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
 
         Case "advance_to_front"
             Return Skills_HandleLeaderAction($iSourceSkillId)
-
-        Case "move_forward"
-            Return Skills_HandleMoveTableForward($iTargetStudent)
 
         Case "exclude"
             Return Skills_HandleExcludeStudent($iTargetStudent)
@@ -3142,7 +3179,8 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
             Student_ApplyBoredomDelta($iTargetStudent, -$iValue)
             If $iBoredomBefore > 0 Then
                 Local $iStateId = Int(Number($sExtra))
-                If $iStateId > 0 Then
+                ; Un eleve qui a deja l'etat le garde tel quel (St, methode 4869).
+                If $iStateId > 0 And Not State_StudentHasEtat($iTargetStudent, $iStateId) Then
                     State_AddActiveState($iTargetStudent, $iStateId)
                 EndIf
             EndIf
@@ -3215,10 +3253,7 @@ Func Skills_ApplyStatEffectToAllActiveStudents($sStat, $sOperator, $iValue, $iSo
     ; etalees dans le temps et la classe peut changer entre deux d'entre elles.
     Local $aTargets[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
-        If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
+        If Not Skills_IsStudentInSkillArea($iSourceSkillId, $i) Then
             ContinueLoop
         EndIf
         ReDim $aTargets[UBound($aTargets) + 1]
@@ -3263,29 +3298,11 @@ EndFunc
 Func Skills_RemoveStateFromAllActiveStudents($iStateId, $iSourceSkillId = -1)
     Local $bHadTarget = False
     For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
-        If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
+        If Not Skills_IsStudentInSkillArea($iSourceSkillId, $i) Then
             ContinueLoop
         EndIf
         $bHadTarget = True
         State_RemoveActiveState($i, $iStateId)
-    Next
-    Return $bHadTarget
-EndFunc
-
-Func Skills_RemoveStateTypeFromAllActiveStudents($sStateType, $iSourceSkillId = -1)
-    Local $bHadTarget = False
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
-        If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $i) Then
-            ContinueLoop
-        EndIf
-        $bHadTarget = True
-        Skills_RemoveStateTypeFromStudent($i, $sStateType)
     Next
     Return $bHadTarget
 EndFunc
@@ -3426,6 +3443,10 @@ Func Skills_ApplyScriptedLogicByIndex($iSkillIndex, $iTargetStudent)
             Return StaffRoom_BuyAssistantReroll()
         Case "assistant"
             Return Scene_SummonForeignAssistant()
+        Case "move_table"
+            ; « Déménageur » vise une place, pas un eleve : Skills_UseSeatSkill.
+            $g_sSkillsLastError = "Place requise."
+            Return False
     EndSwitch
 
     $g_sSkillsLastError = "Action scriptée non implemente."
@@ -3492,6 +3513,10 @@ Func Skills_ApplyPairSkillNow($iSkillIndex, $iSourceStudent, $iTargetStudent)
                 $g_sSkillsLastError = "Echange impossible."
                 Return False
             EndIf
+            Local $bSourceChatted = Skills_StopChatOnSeatChange($iSourceStudent)
+            Local $bTargetChatted = Skills_StopChatOnSeatChange($iTargetStudent)
+            If $bSourceChatted Then Skills_QueueChatOnNewSeat($iSourceStudent)
+            If $bTargetChatted Then Skills_QueueChatOnNewSeat($iTargetStudent)
             If Not $bStaged Then SkillCast_PlaySwapSeatFx($iRowA, $iColA, $iRowB, $iColB)
             ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
         Case Else
@@ -3519,7 +3544,7 @@ Func Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
     ; Pendant de Skills_ValidatePairTargets pour le deplacement vers une place
     ; vide (US #998) : sans ce test, un eleve battu partait quand meme s'asseoir
     ; sur la place retenue en 1ere selection.
-    If Not State_IsStudentActive($iSourceStudent) Then
+    If Not StudentAttacks_IsActive($iSourceStudent, True) Then
         $g_sSkillsLastError = "Eleve indisponible."
         Return False
     EndIf
@@ -3567,10 +3592,28 @@ Func Skills_ApplyPairTableSkillNow($iSkillIndex, $iSourceStudent, $iTableIndex)
         $g_sSkillsLastError = "Deplacement impossible."
         Return False
     EndIf
+    If Skills_StopChatOnSeatChange($iSourceStudent) Then Skills_QueueChatOnNewSeat($iSourceStudent)
     If Not $bStaged Then SkillCast_PlaySwapSeatFx($iFromRow, $iFromCol, $iToRow, $iToCol)
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
 
     Return Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
+EndFunc
+
+; « Changement de place » (7 ; Solver, methode 4783, issue #1212) : un eleve
+; deplace qui discutait perd Discute -- ses interlocuteurs sont liberes
+; (StateLinks.au3) --, puis tente aussitot Papote avec un nouveau voisin. Les deux
+; eleves d'un echange perdent Discute avant que l'un ou l'autre ne papote.
+Func Skills_StopChatOnSeatChange($iStudent)
+    If Not State_StudentHasEtat($iStudent, $SKILLS_STATE_CHAT) Then Return False
+    State_RemoveActiveState($iStudent, $SKILLS_STATE_CHAT)
+    Return True
+EndFunc
+
+; L'attaque imposee part des que l'action de James est jouee
+; (StudentAttacks_DispatchPendingTurn) ; elle est perdue si l'eleve ne peut plus
+; la lancer ou n'a pas de voisin libre (StudentAttacks_PopForcedAttack).
+Func Skills_QueueChatOnNewSeat($iStudent)
+    StudentAttacks_QueueForcedAttack($iStudent, $SKILLS_PAPOTE_ATTACK_ID)
 EndFunc
 
 Func Skills_ValidatePairTargets($iSourceStudent, $iTargetStudent)
@@ -3586,7 +3629,8 @@ Func Skills_ValidatePairTargets($iSourceStudent, $iTargetStudent)
         $g_sSkillsLastError = "Deux eleves distincts sont requis."
         Return False
     EndIf
-    If Not State_IsStudentActive($iSourceStudent) Or Not State_IsStudentActive($iTargetStudent) Then
+    ; Les deux eleves doivent etre actifs (Solver, methode 4783 ; issue #1212).
+    If Not StudentAttacks_IsActive($iSourceStudent, True) Or Not StudentAttacks_IsActive($iTargetStudent, True) Then
         $g_sSkillsLastError = "Eleve indisponible."
         Return False
     EndIf
@@ -3596,10 +3640,6 @@ EndFunc
 Func Skills_ValidateFavoriteGrantedDirectTarget($iSkillId, $iStudent)
     If Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent) Then
         $g_sSkillsLastError = L10n_Get("_Err_CantTargetPet")
-        Return False
-    EndIf
-    If Skills_ShouldSkipFavoriteSleepingTarget($iSkillId, $iStudent) Then
-        $g_sSkillsLastError = L10n_Get("_Err_StudentUnavailable")
         Return False
     EndIf
     Return True
@@ -3617,6 +3657,13 @@ Func Skills_IsFavoriteDirectTargetForbidden($iSkillId, $iStudent)
 
     Local $iFavoriteSkillId = Skills_GetFavoriteGrantedSkillId()
     If $iFavoriteSkillId < 0 Then
+        Return False
+    EndIf
+
+    ; Les actions de chouchou sur une table (Même pas drôle, Chut !) ne refusent
+    ; pas le chouchou : l'original ne le teste que sur une cible unique (Solver,
+    ; methode 4783 ; issue #1212).
+    If Skills_IsTableTargetRequired($iSkillId) Then
         Return False
     EndIf
 
@@ -4029,19 +4076,6 @@ Func Skills_GetCurrentHandSize()
     Return $iCount
 EndFunc
 
-; Skill chouchou « Déménageur » (US #775) : c'est la TABLE de l'eleve cible qui
-; avance d'un rang, avec sa chaise et son occupant, vers une case sans table.
-; Le deplacement logique et sa mise en scene (recul de l'eleve, glisse de la
-; table en ease-out, rassise a pied) sont portes par MoveTableAnim.
-Func Skills_HandleMoveTableForward($iStudent)
-    If Not MoveTableAnim_TryStart($iStudent) Then
-        $g_sSkillsLastError = "Table non deplacable."
-        Return False
-    EndIf
-
-    Return True
-EndFunc
-
 Func Skills_HandleLeaderAction($iSourceSkillId = -1)
     Local $iMaxCol = -1
     Local $iMaxRow = -1
@@ -4082,10 +4116,7 @@ Func Skills_HandleLeaderAction($iSourceSkillId = -1)
             EndIf
 
             Local $iStudent = Int($g_aTables[$iSourceTable][$TABLE_OCCUPANT])
-            If $iStudent < 0 Or Not State_IsStudentActive($iStudent) Then
-                ContinueLoop
-            EndIf
-            If Skills_ShouldSkipFavoriteSleepingTarget($iSourceSkillId, $iStudent) Then
+            If $iStudent < 0 Or Not Skills_IsStudentInSkillArea($iSourceSkillId, $iStudent) Then
                 ContinueLoop
             EndIf
 
@@ -4141,9 +4172,8 @@ Func Skills_FindFrontmostFreeSeat($iCurrentRow, $iCurrentCol, $iMaxCol, ByRef $a
     Return -1
 EndFunc
 
-; « Punition generale » (skill 25) : la classe entiere est nettoyee de ses etats
-; negatifs, et chaque eleve a $iChancePercent % de gagner $iBoredomDelta point
-; d'ennui.
+; « Punition generale » (skill 25) : chaque eleve actif perd son etat negatif le
+; plus recent, et a $iChancePercent % de gagner $iBoredomDelta point d'ennui.
 ;
 ; Le nettoyage d'etats est immediat pour tout le monde -- il ne retire ni ne
 ; donne de POINT, la regle des $SEQUENCED_STEP_MS ne le concerne pas, et la
@@ -4158,11 +4188,13 @@ Func Skills_HandleGeneralPunishmentWithChance($iChancePercent, $iBoredomDelta)
     Local $bApplied = False
     Local $aPunished[0]
     For $i = 0 To UBound($g_aStudents) - 1
-        If Not State_IsStudentActive($i) Then
+        ; Eleves actifs seulement ; chacun perd son etat negatif le plus recent
+        ; (Solver, methode 4783 ; issue #1212).
+        If Not StudentAttacks_IsActive($i, True) Then
             ContinueLoop
         EndIf
 
-        Student_ClearNegativeAndCriticalEffects($i)
+        State_RemoveRecentNegativeStates($i, 1)
         If Random(1, 100, 1) <= Int($iChancePercent) And Int($iBoredomDelta) <> 0 Then
             ReDim $aPunished[UBound($aPunished) + 1]
             $aPunished[UBound($aPunished) - 1] = $i
@@ -4246,15 +4278,16 @@ Func Skills_HandleSacrificeAction($iTargetStudent)
         Return False
     EndIf
 
-    Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    Local $iDamage = -Skills_ApplyTeacherDirectLife2Damage($iTargetStudent, 3)
-    Local $iTraversedBoredom = $iDamage
-    If $iTraversedBoredom > $iBoredomBefore Then
-        $iTraversedBoredom = $iBoredomBefore
-    EndIf
-
-    If $iTraversedBoredom > 0 Then
-        Scene_AdjustProfHp($iTraversedBoredom)
+    ; « Sacrifice » (28 ; Solver, methode 4783 ; Teacher, methode 4904) : 3
+    ; points, a travers l'ennui si l'eleve en porte, et James PERD 1 point de
+    ; self-control par point d'ennui que porte l'eleve -- tous, pas seulement
+    ; ceux que le coup traverse (issue #1212).
+    Local $iBoredom = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
+    If $iBoredom > 0 Then
+        Skills_ApplyTeacherDirectLife2Damage($iTargetStudent, $SKILLS_SACRIFICE_DAMAGE)
+        Scene_AdjustProfHp(-$iBoredom)
+    Else
+        Skills_ApplyTeacherDirectLifeDamage($iTargetStudent, $SKILLS_SACRIFICE_DAMAGE)
     EndIf
     Return True
 EndFunc
@@ -4294,8 +4327,9 @@ Func Skills_HandleDefeatTriggersAttentiveNeighbors($iTargetStudent, $iDamage, $i
         ; de sieges de sa rangee, arretee par les allees et les bords de salle --
         ; et non les 8 tables autour, que l'US #962 avait mises la. C'est ce que
         ; disent les descriptions des skills qui portent cet effet.
+        ; Voisins actifs seulement (Solver, methode 4783 ; issue #1212).
         Local $aNeighbors[0]
-        Skills_BuildContiguousTableStudents($iTargetStudent, False, $aNeighbors)
+        Skills_BuildContiguousTableStudents($iTargetStudent, False, $aNeighbors, $SKILL_RULE_ACTIVE)
 
         ; L'etat ne tombe sur PERSONNE avant la fin de l'animation de gain d'XP de
         ; l'eleve battu (#966) : tous les voisins passent donc par la file
@@ -4371,20 +4405,18 @@ Func Skills_HandleMathWhizAction($iTargetStudent)
         Return True
     EndIf
 
-    ; Un « attentif » par point d'ennui, mais au plus UN par eleve : ceux qui sont
-    ; deja attentifs ou tres attentifs n'ont rien a y gagner et ne sont pas tires.
+    ; Un « attentif » par point d'ennui, mais au plus UN par eleve, tire parmi
+    ; les eleves actifs qui ne sont pas deja Attentifs -- un Tres attentif peut
+    ; l'etre (Solver, methode 4783 ; issue #1212).
     Local $aEligibleStudents[0]
     For $i = 0 To UBound($g_aStudents) - 1
         If $i = $iTargetStudent Then
             ContinueLoop
         EndIf
-        If Not State_IsStudentActive($i) Then
+        If Not StudentAttacks_IsActive($i, True) Then
             ContinueLoop
         EndIf
         If State_StudentHasEtat($i, $SKILLS_STATE_ATTENTIVE) Then
-            ContinueLoop
-        EndIf
-        If State_StudentHasEtat($i, $SKILLS_STATE_VERY_ATTENTIVE) Then
             ContinueLoop
         EndIf
         ReDim $aEligibleStudents[UBound($aEligibleStudents) + 1]
@@ -4457,48 +4489,37 @@ Func Skills_HandleTransferBoredom($iTargetStudent)
         Return False
     EndIf
 
-    Local $iBoredom = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-    If $iBoredom <= 0 Then
+    ; « Transfert » (66 ; Solver, methode 4783, issue #1212) : la cible perd la
+    ; moitie arrondie de son ennui ; chaque voisin de TABLE ciblable (St,
+    ; methode 4844) en recoit sa part entiere, le reste est perdu ; sans voisin
+    ; de table, la cible recupere sa moitie. La regle vit dans BoredomShare.au3,
+    ; ou la suite de tests peut l'atteindre.
+    Local $iPot = BoredomShare_GetPot(Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM]))
+    If $iPot <= 0 Then
+        Return True
+    EndIf
+    Student_ApplyBoredomDelta($iTargetStudent, -$iPot)
+
+    Local $aNeighbors[0]
+    Skills_BuildContiguousTableStudents($iTargetStudent, False, $aNeighbors, $SKILL_RULE_TARGETABLE)
+    Local $iNeighborCount = UBound($aNeighbors)
+    If $iNeighborCount = 0 Then
+        Skills_EnqueueSequencedBoredomGain($iTargetStudent, $iPot, 0)
         Return True
     EndIf
 
-    Student_ApplyBoredomDelta($iTargetStudent, -$iBoredom)
-
-    Local $aNeighbors = State_GetNeighborStudentIndices($iTargetStudent)
-    Local $aActiveNeighbors[0]
-    For $i = 0 To UBound($aNeighbors) - 1
-        If Not State_IsStudentActive($aNeighbors[$i]) Then
-            ContinueLoop
-        EndIf
-        ReDim $aActiveNeighbors[UBound($aActiveNeighbors) + 1]
-        $aActiveNeighbors[UBound($aActiveNeighbors) - 1] = $aNeighbors[$i]
-    Next
-
-    If UBound($aActiveNeighbors) = 0 Then
+    Local $iShare = BoredomShare_GetShare($iPot, $iNeighborCount)
+    If $iShare <= 0 Then
         Return True
     EndIf
 
-    ; US #960 : le pot transfere vaut 50 % de l'ennui de la cible ARRONDI AU
-    ; SUPERIEUR, et il est reparti INTEGRALEMENT entre les voisins actifs -- le
-    ; reste de la division part a raison de +1 point aux premiers voisins.
-    ; Ennui 5 pour 2 voisins -> pot 3, donc 2 et 1. Avant l'US, deux arrondis a
-    ; l'inferieur en cascade plus un plancher de 1 point par voisin faisaient
-    ; transferer tantot moins, tantot plus que la moitie annoncee. La regle vit
-    ; dans BoredomShare.au3, ou la suite de tests peut l'atteindre.
-    ;
     ; Les voisins sont servis L'UN APRES L'AUTRE, $SEQUENCED_STEP_MS d'ecart
-    ; (regle generale des effets multi-eleves, #962). Avec les 8 cases autour,
-    ; une seule cible peut en arroser huit -- tout dans la meme frame ne se
-    ; lirait pas. Le premier voisin est enfile comme les autres, a cadence 0 : il
-    ; gagne son ennui juste apres que la cible a perdu le sien, et non dans la
-    ; meme frame.
-    Local $iNeighborCount = UBound($aActiveNeighbors)
-    Local $iPot = BoredomShare_GetPot($iBoredom)
-
+    ; (regle generale des effets multi-eleves, #962). Le premier voisin est
+    ; enfile comme les autres, a cadence 0 : il gagne son ennui juste apres que la
+    ; cible a perdu le sien, et non dans la meme frame.
     Skills_BeginSequencedBatch()
     For $i = 0 To $iNeighborCount - 1
-        Skills_EnqueueSequencedBoredomGain($aActiveNeighbors[$i], BoredomShare_GetShare($iPot, $iNeighborCount, $i), _
-                Skills_GetSequencedBatchCadence($i))
+        Skills_EnqueueSequencedBoredomGain($aNeighbors[$i], $iShare, Skills_GetSequencedBatchCadence($i))
     Next
 
     Return True
@@ -4581,11 +4602,17 @@ Func Skills_IsTargetCompatibleWithSkillLogic($iSkillId, $iStudent)
         Return False
     EndIf
 
-    ; « Déménageur » (US #775) : seule une table qui a une case SANS table
-    ; devant elle peut avancer (l'eleve du 1er rang n'a rien devant lui).
-    If Int($iSkillId) = $MOVE_TABLE_SKILL_ID Then
-        Return MoveTableAnim_CanMoveStudentTable($iStudent)
-    EndIf
+    Switch Int($iSkillId)
+        ; « Antisèche » : refusee sur un eleve qui l'a deja (Solver, methode
+        ; 4783 ; issue #1212).
+        Case $SKILLS_CHEAT_SHEET_SKILL_ID
+            If State_StudentHasEtat($iStudent, $SKILLS_STATE_GRADE_UP) Then Return False
+
+        ; « Au coin ! » : refuse quand deux eleves y sont deja -- l'original
+        ; compte les punitions en cours (issue #1212).
+        Case $SKILLS_CORNER_SKILL_ID
+            If Skills_CountStudentsInCorner() >= $SKILLS_CORNER_MAX_STUDENTS Then Return False
+    EndSwitch
 
     ; « Contre attaque » n'a PLUS de restriction de cible ici (#870) : tout eleve
     ; est ciblable, la mise en scene se joue et le skill se consomme. C'est son
@@ -4594,12 +4621,26 @@ Func Skills_IsTargetCompatibleWithSkillLogic($iSkillId, $iStudent)
     Return True
 EndFunc
 
+; Eleves qui purgent une punition « Au coin ».
+Func Skills_CountStudentsInCorner()
+    Local $iCount = 0
+    For $i = 0 To UBound($g_aStudents) - 1
+        If State_StudentHasEtat($i, $STUDENT_ETAT_ID_CORNER) Then $iCount += 1
+    Next
+    Return $iCount
+EndFunc
+
 Func Skills_RegisterTeacherDamage($iStudent, $iDamage)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
         Return
     EndIf
     $iDamage = Int($iDamage)
     If $iDamage <= 0 Then
+        Return
+    EndIf
+    ; Le premier coup depuis l'action de James est garde : les suivants ne le
+    ; remplacent pas (Solver, methode 4743 ; issue #1212).
+    If $g_iSkillsLastTeacherDamageStudent >= 0 Then
         Return
     EndIf
 

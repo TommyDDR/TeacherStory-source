@@ -12,6 +12,8 @@ Global Enum _
     $SKILL_DEF_LOGIC_KEY, _
     $SKILL_DEF_ASSET_PATH, _
     $SKILL_DEF_ASSET_ID, _
+    $SKILL_DEF_TARGET_RULE, _
+    $SKILL_DEF_AREA_RULE, _
     $SKILL_DEF_MAX
 
 Global Enum _
@@ -78,6 +80,20 @@ Global Const $SKILL_TARGET_TABLE = "table"
 Global Const $SKILL_TARGET_COLUMN = "column"
 Global Const $SKILL_TARGET_ROW = "row"
 Global Const $SKILL_TARGET_ALL_STUDENTS = "all_students"
+; Une place, occupee ou non (« Déménageur », issue #1212).
+Global Const $SKILL_TARGET_SEAT = "seat"
+
+; Qui un skill de James peut viser, et qui son effet de zone touche (issue #1212,
+; Solver methode 4783). Colonnes `target_rule` (l'eleve clique) et `area_rule`
+; (les autres eleves de la table, de la colonne, du rang ou de la classe) de la
+; table `skills` :
+;   active     actif : present, pas au coin, sans Endormi, Tetanise, KO,
+;              Invisible ni Travail personnel (St, methode 4833) ;
+;   targetable ciblable : present, pas au coin, pas Invisible (St, methode 4868) ;
+;   present    present dans la classe, quel que soit son etat.
+Global Const $SKILL_RULE_ACTIVE = "active"
+Global Const $SKILL_RULE_TARGETABLE = "targetable"
+Global Const $SKILL_RULE_PRESENT = "present"
 
 Global Const $SKILL_EFFECT_MODE_DIRECT = "direct"
 Global Const $SKILL_EFFECT_MODE_SCRIPTED = "scripted"

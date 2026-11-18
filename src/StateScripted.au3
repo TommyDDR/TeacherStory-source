@@ -248,18 +248,11 @@ Func State_ScriptTransfertVital(ByRef $tEntity, $sTiming)
         Return
     EndIf
 
-    ; « Transfert vital » compte LES ELEVES DE SA TABLE, LUI COMPRIS -- et non
-    ; ses voisins, qui designent depuis l'US #962 les 8 cases autour. La table
-    ; est la suite contiguë de sieges de sa rangee, arretee par les allees :
-    ; c'est ce que ciblent les skills « les eleves de la table », d'ou le meme
-    ; resolveur qu'eux. Il ne rend que des eleves actifs, et rien du tout si
-    ; l'eleve lui-meme ne l'est pas.
-    Local $aTableStudents[0]
-    If Not Skills_GetContiguousTableStudents(Int($tEntity[$STATE_ENTITY_ID]), $aTableStudents) Then
-        Return
-    EndIf
-
-    Local $iGain = UBound($aTableStudents)
+    ; « Transfert vital » compte LES ELEVES ACTIFS DE SA TABLE, LUI COMPRIS --
+    ; ni endormis, ni KO, ni tetanises (Solver, methode 4753 ; issue #1212). La
+    ; table est la suite contigue de sieges de sa rangee, arretee par les
+    ; allees (St, methode 4844).
+    Local $iGain = Skills_CountActiveTableStudents(Int($tEntity[$STATE_ENTITY_ID]))
     If $iGain > 0 Then
         Scene_AdjustProfHp($iGain)
     EndIf
@@ -276,7 +269,11 @@ Func State_ScriptCorner(ByRef $tEntity, $iEtatId, $sTiming)
         Return
     EndIf
 
+    ; Fin de la punition (Solver, methode 4753 ; issue #1212) : l'eleve perd
+    ; tout son ennui et revient Inoffensif.
     If Int($g_aStudentActiveStates[$iStateIndex][$STATE_ACTIVE_REMAINING]) = 1 Then
+        Student_ApplyBoredomDelta($iStudentId, -Int($g_aStudents[$iStudentId][$STUDENT_BOREDOM]))
+        State_RefreshStudentEntity($tEntity)
         State_AddActiveState($iStudentId, 17)
     EndIf
 EndFunc
@@ -289,8 +286,12 @@ Func State_ScriptReflection(ByRef $tEntity, $iEtatId, $sTiming)
 
     Switch $sTiming
         Case "turn_start"
-            Student_ApplyBoredomDelta($iStudentId, -1)
-            State_RefreshStudentEntity($tEntity)
+            ; L'ennui ne baisse que chez un eleve actif (Solver, methode 4753 ;
+            ; issue #1212) ; « Tres attentif » vient a la fin quoi qu'il arrive.
+            If StudentAttacks_IsActive($iStudentId, True) Then
+                Student_ApplyBoredomDelta($iStudentId, -1)
+                State_RefreshStudentEntity($tEntity)
+            EndIf
 
         Case "turn_end"
             Local $iStateIndex = State_FindActiveStateIndex($iStudentId, $iEtatId)

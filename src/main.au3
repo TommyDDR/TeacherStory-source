@@ -759,18 +759,8 @@ Global Const $HOME_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 3
 Global Enum _
         $SKILL_CAST_KIND_SINGLE = 0, _
         $SKILL_CAST_KIND_PAIR, _
-        $SKILL_CAST_KIND_PAIR_TABLE
-
-; Skill chouchou « Déménageur » (US #775, cf. MoveTableAnim.au3) : declare ici
-; et non dans son module, qui est inclus APRES SkillsLogic.au3 (lequel y fait
-; reference pour valider la cible et choisir le message d'erreur).
-Global Const $MOVE_TABLE_SKILL_ID = 63
-
-; Skill chouchou « Electrochoc » (US #958) : il ne retire que les etats
-; CRITIQUES, or ce sont eux qui posent le flag "untargetable" (Tetanise, KO,
-; Invisible). Sans exception de ciblage, le seul skill qui les soigne ne peut
-; jamais les atteindre -- SkillsLogic.au3 y fait donc reference.
-Global Const $ELECTROSHOCK_SKILL_ID = 58
+        $SKILL_CAST_KIND_PAIR_TABLE, _
+        $SKILL_CAST_KIND_SEAT
 
 ; Ids des skills de James mis en scene par une partition de l'original
 ; (SkillScoreBook.au3, issues #1133 et #1134). Declares ici et non dans leur
@@ -2080,9 +2070,13 @@ Global $g_iCourseAssistantPeggyDefeats = 0
 Global $g_aCourseAssistantTurnDefeated[0]
 Global $g_aCourseAssistantPeggyDefeated[0]
 Global $g_bCourseAssistantNukeBonusPending = False
-; Table surveillee par Dwayne : siege ancre stocke en [rang, colonne] (reutilise
-; la colonne de save course_assistant_watched_students, issue #615).
+; Places surveillees par Dwayne : paires [rang, colonne, rang, colonne...], le
+; siege tire en premier (colonne de save course_assistant_watched_students,
+; issues #615 et #1212). Une table deplacee par « Déménageur » emporte sa place.
 Global $g_aCourseAssistantWatchedStudents[0]
+; Sauvegarde d'avant l'issue #1212 : la liste ne porte que le siege tire, le bloc
+; de tables est retrouve au premier acces (CourseAssistant_GetWatchedSeats).
+Global $g_bCourseAssistantWatchedLegacy = False
 ; Cadence d'emission des particules de la place surveillee par Dwayne (#642).
 Global $g_hDwayneSeatParticleTimer = 0
 Global $g_bTeacherTwinoidDamageActionActive = False
@@ -2234,6 +2228,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Localization.au3"
 ; Geometrie du voisinage (#962), inclus AVANT StateEngine.au3 qui l'utilise.
 #include "ClassNeighborhood.au3"
+#include "StateCleanRules.au3"
 #include "StateEngine.au3"
 #include "ScenePath.au3"
 #include "NavClass.au3"
@@ -6615,7 +6610,7 @@ EndFunc
 
 Func Render_DrawGridSelection()
     If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
-        If Hud_IsSwapActionSelected() Then
+        If Hud_IsSwapActionSelected() Or Hud_IsSeatActionSelected() Then
             For $i = 0 To UBound($g_aTables) - 1
                 If Scene_IsTableOccupiedForMovement($i) Then
                     ContinueLoop

@@ -216,6 +216,7 @@ Func Save_LoadTeacherState()
     $g_bCourseAssistantTizocUsed = (Int(Number($aRow[23])) <> 0)
     $g_bCourseAssistantNukeBonusPending = (Int(Number($aRow[24])) <> 0)
     Save_ParseFlexibleIntList($aRow[25], $g_aCourseAssistantWatchedStudents, -1)
+    $g_bCourseAssistantWatchedLegacy = (UBound($g_aCourseAssistantWatchedStudents) = 2)
     ; Assistant etranger invoque (issue #686) : variant de sprite + PV restants,
     ; restaures tels quels pour survivre a un arret du programme.
     $g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT] = Int(Number($aRow[26]))

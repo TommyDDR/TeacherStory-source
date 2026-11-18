@@ -14,21 +14,15 @@
 ;    consomme-t-il une charge ? » se prend maintenant a l'enfilage, et seules les
 ;    lignes de degats DIRECTS (life/life2 en soustraction) la declenchent -- une
 ;    competence sans degat ne doit pas entamer le twinoide.
-; 2. Les effets scriptes qui savent REFUSER (table deja au premier rang, eleve
-;    deja sorti) voyaient leur False perdu dans la file, trois frames plus tard,
+; 2. Les effets scriptes qui savent REFUSER (eleve deja sorti) voyaient leur False perdu dans la file, trois frames plus tard,
 ;    sang-froid et cooldown deja payes. Leur garde est rejouee avant l'enfilage.
 ;
 ; Ces deux regressions sont muettes : rien ne plante, la competence part et ne
 ; fait rien. D'ou ces tests.
 
-; Bouchons des modules non inclus dans la suite (MoveTableAnim, StateRuntime),
-; pilotes par un global -- convention des dependances externes de la suite.
-Global $g_bTestSerCanMoveTable = True
+; Bouchon du module non inclus dans la suite (StateRuntime), pilote par un
+; global -- convention des dependances externes de la suite.
 Global $g_bTestSerStudentActive = True
-
-Func MoveTableAnim_CanStart($iStudent)
-    Return $g_bTestSerCanMoveTable
-EndFunc
 
 Func State_IsStudentActive($iStudentId)
     Return $g_bTestSerStudentActive
@@ -82,9 +76,16 @@ Func Test_SequencedEffectRows()
     _eq(Skills_SequencedRowsDealDirectDamage($aRows), False, _
             "Twinoide : un retrait d'ennui n'est pas un degat direct")
 
-    $aRows = _Test_SerRows("add_state,exclude,remove_states_by_type|negative")
+    $aRows = _Test_SerRows("add_state,exclude,remove_recent_negative")
     _eq(Skills_SequencedRowsDealDirectDamage($aRows), False, _
             "Twinoide : un lot sans ligne de degat ne consomme pas la charge")
+
+    ; « Explications » (issue #1212) : son coup ne porte pas le bonus et ne le
+    ; consomme pas.
+    $aRows = _Test_SerRows("stat|life|sub")
+    $g_aSkillEffects[0][$SKILL_EFFECT_EXTRA] = $SKILL_EFFECT_EXTRA_NO_BONUS
+    _eq(Skills_SequencedRowsDealDirectDamage($aRows), False, _
+            "Twinoide : un coup sans bonus ne consomme pas la charge")
 
     ; Un lot mixte consomme : c'est le cas courant (degats + etat pose).
     $aRows = _Test_SerRows("add_state,stat|life|sub")
@@ -92,19 +93,6 @@ Func Test_SequencedEffectRows()
             "Twinoide : un lot mixte consomme des qu'une ligne fait des degats")
 
     ; --- Pre-validation des effets qui savent refuser -----------------------
-    ; move_forward (competence 63 « Demenageur ») : table non deplacable.
-    $aRows = _Test_SerRows("move_forward")
-    $g_bTestSerCanMoveTable = True
-    _eq(Skills_CanApplySequencedRow(0, 4), True, _
-            "Validation : move_forward passe quand la table peut avancer")
-
-    $g_bTestSerCanMoveTable = False
-    $g_sSkillsLastError = ""
-    _eq(Skills_CanApplySequencedRow(0, 4), False, _
-            "Validation : move_forward refuse quand la table ne peut pas avancer")
-    _ok($g_sSkillsLastError <> "", "Validation : le refus de move_forward renseigne l'erreur")
-    $g_bTestSerCanMoveTable = True
-
     ; exclude (competence 65) : eleve deja sorti du cours.
     $aRows = _Test_SerRows("exclude")
     $g_bTestSerStudentActive = True

@@ -154,13 +154,8 @@ Func State_ScriptedStateHasFlag($iStudentId, $iEtatId, $sLogicKey, $sFlag)
                 Case "cannot_act", "untargetable"
                     Return True
             EndSwitch
-        Case "reflection"
-            ; Un etat scripted ne lit pas ses lignes etat_effets (voir
-            ; State_StudentHasFlag) : le flag "cannot_act" de la Reflexion
-            ; (US #752) doit donc etre repris ici, comme pour "corner".
-            If StringLower($sFlag) = "cannot_act" Then
-                Return True
-            EndIf
+        ; « Reflexion » n'empeche plus d'agir : dans l'original, l'eleve qui
+        ; reflechit continue de jouer (issue #1212).
     EndSwitch
 
     Return False
@@ -189,26 +184,6 @@ Func State_StudentHasFlag($iStudentId, $sFlag)
         EndIf
 
         If State_StateGrantsFlag($iEtatId, $sFlag) Then
-            Return True
-        EndIf
-    Next
-
-    Return False
-EndFunc
-
-; Vrai si l'eleve porte au moins un etat critique (type < 0). Meme test que
-; State_RemoveCriticalStates (StateEngine.au3) : « l'eleve est-il ciblable par
-; Electrochoc » et « qu'est-ce que le skill retire » ne peuvent pas diverger.
-Func State_HasCriticalState($iStudentId)
-    If $iStudentId < 0 Or $iStudentId >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudentId Then
-            ContinueLoop
-        EndIf
-        If State_GetDefinitionType($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID]) < 0 Then
             Return True
         EndIf
     Next

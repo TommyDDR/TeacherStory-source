@@ -1,10 +1,10 @@
 #include-once
 
-; Skill chouchou « Déménageur » (skill id $MOVE_TABLE_SKILL_ID, US #775) : la
-; table de l'eleve cible avance d'un rang vers le tableau, avec sa chaise et son
-; occupant. La case visee doit etre libre de toute table ; un eleve du 1er rang
-; ou dont la case devant porte deja une table n'est pas une cible valide
-; (message _Err_CantMoveTable, cf. Skills_ShowTargetError).
+; Skill chouchou « Déménageur » (skill 63, US #775, issue #1212) : la table
+; visee, occupee ou non, avance d'un rang vers le tableau, avec sa chaise et son
+; occupant. Le rang de devant doit porter des tables et la case
+; visee doit etre libre (MoveTableAnim_CanMoveTable ; message _Err_CantMoveTable,
+; cf. Skills_UseSelectedHudActionSkillOnSeat).
 ;
 ; Sequence, en machine a etats avancee par frame (et non par une
 ; TeacherCutscene : la mise en scene generique du skill -- SkillCast -- en fait
@@ -27,9 +27,6 @@
 ; elle est dessinee en direct, sans sa chaise (cf. Render_DrawTableGroup).
 
 ;--- Constantes -------------------------------------------------------------
-
-; $MOVE_TABLE_SKILL_ID est declare dans la section d'en-tete de main.au3 :
-; SkillsLogic.au3, inclus avant ce module, y fait reference.
 
 ; L_SwapTable de l'original (Manager.hx l. 5838, issue #1138) : l'eleve se leve
 ; sur place (s.canSit = false), la table glisse en 1800 ms (courbe TBurnIn de
@@ -71,59 +68,83 @@ Func MoveTableAnim_IsActive()
     Return ($g_iMoveTablePhase <> $MOVE_TABLE_PHASE_IDLE)
 EndFunc
 
-; Table de l'eleve si elle peut avancer d'un rang, -1 sinon : eleve indisponible,
-; eleve au 1er rang (rien devant), ou table deja presente sur la case visee.
-Func MoveTableAnim_FindMovableTable($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return -1
-    EndIf
-    If Not State_IsStudentActive($iStudent) Then
-        Return -1
+; La table peut-elle avancer d'un rang (Solver, methode 4783 ; issue #1212) ?
+;   - le rang suivant vers le tableau doit porter des tables : une table du 1er
+;     rang, ou devant laquelle aucun rang ne porte de table, ne bouge pas ;
+;   - la case visee doit etre libre de toute table ;
+;   - un eleve assis dessus doit etre actif -- sauf s'il n'est pas ciblable
+;     (invisible, sorti) : la table part alors avec lui.
+Func MoveTableAnim_CanMoveTable($iTable)
+    If $iTable < 0 Or $iTable >= UBound($g_aTables) Then
+        Return False
     EndIf
 
-    Local $iRow = Int($g_aStudents[$iStudent][$STUDENT_ROW])
-    Local $iCol = Int($g_aStudents[$iStudent][$STUDENT_COL])
-    If $iRow <= 0 Then
-        Return -1
+    Local $iRow = Int($g_aTables[$iTable][$TABLE_ROW])
+    Local $iCol = Int($g_aTables[$iTable][$TABLE_COL])
+    If Not MoveTableAnim_RowHasTables($iRow - 1) Then
+        Return False
     EndIf
     If Scene_FindTableIndex($iRow - 1, $iCol) >= 0 Then
-        Return -1
+        Return False
     EndIf
 
-    Return Scene_FindTableIndex($iRow, $iCol)
+    Local $iOccupant = Int($g_aTables[$iTable][$TABLE_OCCUPANT])
+    If $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) Then
+        If Skills_IsStudentTargetable($iOccupant) And Not StudentAttacks_IsActive($iOccupant, True) Then
+            Return False
+        EndIf
+    EndIf
+    Return True
 EndFunc
 
-Func MoveTableAnim_CanMoveStudentTable($iStudent)
-    Return (MoveTableAnim_FindMovableTable($iStudent) >= 0)
+; Le rang $iRow porte-t-il au moins une table (`lines` de l'original) ?
+Func MoveTableAnim_RowHasTables($iRow)
+    If $iRow < 0 Then
+        Return False
+    EndIf
+    For $i = 0 To UBound($g_aTables) - 1
+        If Int($g_aTables[$i][$TABLE_ROW]) = Int($iRow) Then
+            Return True
+        EndIf
+    Next
+    Return False
 EndFunc
 
-; Predicat pur : le deplacement est-il possible tout de suite ? Extrait de
-; MoveTableAnim_TryStart pour que la file sequencee puisse valider la ligne
-; d'effet AVANT de l'enfiler (#974) -- une fois enfilee, un echec ne remonte
-; plus au joueur et la competence serait payee pour rien.
-Func MoveTableAnim_CanStart($iStudent)
+; Predicat pur : le deplacement est-il possible tout de suite ? Teste avant de
+; lancer la mise en scene : un echec ne doit rien consommer.
+Func MoveTableAnim_CanStart($iTable)
     If Not Scene_IsSchool() Then
         Return False
     EndIf
     If MoveTableAnim_IsActive() Then
         Return False
     EndIf
-    Return (MoveTableAnim_FindMovableTable($iStudent) >= 0)
+    Return MoveTableAnim_CanMoveTable($iTable)
 EndFunc
 
 ; Demarre la sequence. Retourne False si le deplacement est impossible (l'effet
 ; du skill echoue alors sans rien consommer) ou si une sequence tourne deja.
-Func MoveTableAnim_TryStart($iStudent)
-    If Not MoveTableAnim_CanStart($iStudent) Then
+; Seul un eleve assis et present se leve pendant la glisse ; une table vide, ou
+; dont l'eleve est sorti, glisse seule.
+Func MoveTableAnim_TryStart($iTable)
+    If Not MoveTableAnim_CanStart($iTable) Then
         Return False
     EndIf
 
-    Local $iTable = MoveTableAnim_FindMovableTable($iStudent)
+    Local $iStudent = Int($g_aTables[$iTable][$TABLE_OCCUPANT])
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
+        $iStudent = -1
+    ElseIf Not State_IsStudentActive($iStudent) Then
+        $iStudent = -1
+    EndIf
+
     $g_iMoveTableIndex = $iTable
     $g_iMoveTableStudent = $iStudent
     $g_iMoveTablePhase = $MOVE_TABLE_PHASE_HOP
     $g_fMoveTablePhaseMs = 0
-    MoveTableAnim_BeginHop($iStudent)
+    If $iStudent >= 0 Then
+        MoveTableAnim_BeginHop($iStudent)
+    EndIf
     Return True
 EndFunc
 
@@ -234,8 +255,13 @@ Func MoveTableAnim_UpdateSlide()
     EndIf
 
     ; Table arrivee : la chaise reapparait a sa nouvelle place (la table n'est
-    ; plus « en mouvement ») et l'eleve marche tout droit s'y rasseoir.
+    ; plus « en mouvement ») et l'eleve marche tout droit s'y rasseoir. Une table
+    ; vide a fini.
     MoveTableAnim_ClearTableOffsets()
+    If $g_iMoveTableStudent < 0 Then
+        MoveTableAnim_Reset()
+        Return
+    EndIf
     $g_iMoveTablePhase = $MOVE_TABLE_PHASE_SIT
     $g_fMoveTablePhaseMs = 0
     StudentWalk_SitBackDown($g_iMoveTableStudent)
