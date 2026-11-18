@@ -146,8 +146,7 @@ Func Test_AlphaBake()
         Return
     EndIf
 
-    ; Lumiere des fenetres : l'alpha de chacune des trois salles
-    ; (DecorAnimRules_WindowSunAlpha).
+    ; Lumiere des fenetres : trois opacites quelconques de la meme feuille.
     _eq(_Test_AlphaBakeCompare($hSun, 0.85 * 0.277 / (1 - 0.277), 0.85 * 0.277 / (1 - 0.277)), 0, "lumiere des fenetres, salle 0 : memes pixels")
     _eq(_Test_AlphaBakeCompare($hSun, 0.85, 0.85), 0, "lumiere des fenetres, salle 1 : memes pixels")
     _eq(_Test_AlphaBakeCompare($hSun, 0.85 * 0.477 / (1 - 0.477), 0.85 * 0.477 / (1 - 0.477)), 0, "lumiere des fenetres, salle 2 : memes pixels")

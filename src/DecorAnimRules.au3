@@ -7,11 +7,11 @@
 
 ; Lumiere d'une fenetre (lib.Sun, Manager.hx l. 2109) : mc.alpha = 0.85 et
 ; BlendMode.OVERLAY, sur un faisceau teinte en blanc. GDI+ n'a pas de mode
-; overlay : un blanc a l'alpha a en overlay eclaircit un fond b en b + a.b quand
-; b < 0.5 et en b + a.(1 - b) au-dela ; un melange normal donne b + a'.(1 - b).
-; L'alpha equivalent a' est donc cale sur la luminance moyenne du sol de chaque
-; salle, mesuree sur bg_classroom1..3.png.
+; overlay : le faisceau prend la couleur que l'overlay blanc donne au sol de la
+; salle, a cette opacite (LightRules_ClassFloorOverlayRgb, issue #1246).
 Global Const $DECOR_WINDOW_SUN_ALPHA = 0.85
+; Luminance moyenne du sol des trois salles, mesuree sur bg_classroom1..3.png
+; (obscurite de la classe, ClassLight.au3).
 Global Const $DECOR_WINDOW_FLOOR_LUM[3] = [0.277, 0.585, 0.477]
 
 ; Fenetre qu'on ferme : le clip joue de sa 2e a sa 5e image (mc.play() puis
@@ -94,20 +94,6 @@ Func DecorAnimRules_LoopWindowAt($aSteps, $fElapsedMs, ByRef $fFromMs, ByRef $fU
         $iAcc += $aSteps[$i][1]
     Next
     Return $aSteps[$iCount - 1][0]
-EndFunc
-
-; Alpha d'un melange normal qui eclaircit un fond de luminance $fLum comme un
-; blanc a l'alpha $fAlpha en overlay.
-Func DecorAnimRules_OverlayEquivalentAlpha($fAlpha, $fLum)
-    If $fLum >= 0.5 Then Return $fAlpha
-    If $fLum <= 0 Then Return 0
-    Return $fAlpha * $fLum / (1 - $fLum)
-EndFunc
-
-; Alpha de la lumiere des fenetres de la salle $iRoom (0..2).
-Func DecorAnimRules_WindowSunAlpha($iRoom)
-    If $iRoom < 0 Or $iRoom >= UBound($DECOR_WINDOW_FLOOR_LUM) Then Return $DECOR_WINDOW_SUN_ALPHA
-    Return DecorAnimRules_OverlayEquivalentAlpha($DECOR_WINDOW_SUN_ALPHA, $DECOR_WINDOW_FLOOR_LUM[$iRoom])
 EndFunc
 
 ; Colonne de la lumiere d'une fenetre : ouverte, en train de se fermer depuis

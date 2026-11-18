@@ -80,10 +80,8 @@ Func Test_DecorAnims()
     _eq($fFrom & ".." & $fUntil, "0..0", "fenetre : vide sans duree, le lecteur redemande a chaque fois")
 
     ; --- 3. Lumiere des fenetres ------------------------------------------------
-    _eq(DecorAnimRules_OverlayEquivalentAlpha(0.85, 0.6), 0.85, "sol clair : l'overlay eclaircit comme un melange normal")
-    _eq(DecorAnimRules_OverlayEquivalentAlpha(0.8, 0.2), 0.2, "sol sombre : b + a.b = b + a'.(1 - b)")
-    _ok(DecorAnimRules_WindowSunAlpha(0) < DecorAnimRules_WindowSunAlpha(2) And DecorAnimRules_WindowSunAlpha(2) < DecorAnimRules_WindowSunAlpha(1), _
-            "lumiere : la plus douce sur le sol le plus sombre")
+    ; La couleur du faisceau (overlay sur le sol) est testee dans
+    ; tests\test_light_rules.au3 (LightRules_ClassFloorOverlayRgb).
     _eq(DecorAnimRules_WindowSunColumn(True, -1), $DECOR_WINDOW_SUN_COL_OPEN, "fenetre ouverte : faisceau large")
     _eq(DecorAnimRules_WindowSunColumn(False, 40), $DECOR_WINDOW_SUN_COL_CLOSING, "fenetre qu'on ferme : faisceau etroit")
     _eq(DecorAnimRules_WindowSunColumn(False, 120), -1, "fenetre fermee : rien")
