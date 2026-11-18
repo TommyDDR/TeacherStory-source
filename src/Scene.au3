@@ -785,9 +785,12 @@ EndFunc
 ; Tire la vie, l'ennui et l'apparence de l'eleve $i (prenom deja pose : il donne
 ; le sexe). Partage par la generation de la classe et l'eleve recu (issue #1187).
 Func Scene_RollStudentBody($i)
-    $g_aStudents[$i][$STUDENT_HP_MAX] = Random(3, 7, 1)
-    $g_aStudents[$i][$STUDENT_BASE_HP] = Random(1, $g_aStudents[$i][$STUDENT_HP_MAX], 1)
-    $g_aStudents[$i][$STUDENT_HP] = $g_aStudents[$i][$STUDENT_BASE_HP]
+    ; Betise (issue #1260) : iq tire une fois pour toutes, note d'arrivee = note
+    ; posee juste avant par l'appelant ; la betise en decoule a chaque cours.
+    Local $iCharacterId = Int($g_aStudents[$i][$STUDENT_CHARACTER_ID])
+    $g_aStudents[$i][$STUDENT_IQ] = LifeBarRules_RollIq(Random(), Data_GetCharacterModIqById($iCharacterId))
+    $g_aStudents[$i][$STUDENT_FROM_GRADE] = Number($g_aStudents[$i][$STUDENT_GRADE])
+    Student_ApplyCourseLifeBar($i)
     $g_aStudents[$i][$STUDENT_BOREDOM_MAX] = Random(0, 4, 1)
     If $g_aStudents[$i][$STUDENT_BOREDOM_MAX] > 0 Then
         $g_aStudents[$i][$STUDENT_BASE_BOREDOM] = Random(0, $g_aStudents[$i][$STUDENT_BOREDOM_MAX], 1)

@@ -1,5 +1,7 @@
 #include-once
 
+; $STUDENT_IQ / $STUDENT_FROM_GRADE : betise d'un cours a l'autre (issue #1260,
+; LifeBarRules.au3), iq de l'eleve (-3..+3) et sa note a son arrivee.
 Global Enum _
     $STUDENT_NAME = 0, _
     $STUDENT_LAST_NAME, _
@@ -34,6 +36,8 @@ Global Enum _
     $STUDENT_HOSTILE, _
     $STUDENT_LAST_ATTACK, _
     $STUDENT_ATTACK_COOLDOWN, _
+    $STUDENT_IQ, _
+    $STUDENT_FROM_GRADE, _
     $STUDENT_WORLD_X, _
     $STUDENT_WORLD_Y, _
     $STUDENT_MAX

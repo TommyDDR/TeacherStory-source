@@ -24,9 +24,23 @@ Func Student_ShowFloatingText($iStudent, $sText, $iRgb, $iOutlineRgb = -1, _
             $iRisePx, $iDashMs, $iFadeMs, $iDriftPx, $iHoldMs, $bEaseIn)
 EndFunc
 
+; Betise de l'eleve pour le cours qui commence (getNextLifeBar, issue #1260) :
+; elle grandit d'un point par tranche de 3 points de note gagnes depuis son
+; arrivee. Il commence le cours au maximum, comme dans l'original (_St.<init>
+; copie _lf dans la betise et dans son maximum).
+Func Student_ApplyCourseLifeBar($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    Local $iLife = LifeBarRules_Next(Number($g_aStudents[$iStudent][$STUDENT_GRADE]), _
+            Number($g_aStudents[$iStudent][$STUDENT_FROM_GRADE]), Int($g_aStudents[$iStudent][$STUDENT_IQ]), _
+            Data_GetCharacterModKnowById(Int($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID])))
+    $g_aStudents[$iStudent][$STUDENT_HP_MAX] = $iLife
+    $g_aStudents[$iStudent][$STUDENT_BASE_HP] = $iLife
+    $g_aStudents[$iStudent][$STUDENT_HP] = $iLife
+EndFunc
+
 Func Student_ResetForNewCourse()
     For $i = 0 To UBound($g_aStudents) - 1
-        $g_aStudents[$i][$STUDENT_HP] = Int($g_aStudents[$i][$STUDENT_BASE_HP])
+        Student_ApplyCourseLifeBar($i)
         $g_aStudents[$i][$STUDENT_BOREDOM] = Int($g_aStudents[$i][$STUDENT_BASE_BOREDOM])
         State_RemoveAllStudentStates($i, False)
         If $i < UBound($g_aStudentRuntimeFlags) Then

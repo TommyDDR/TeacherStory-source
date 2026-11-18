@@ -258,7 +258,7 @@ Func Data_LoadCharacters()
     EndIf
 
     Local $hQuery = 0
-    If _SQLite_Query($g_hSaveDb, "SELECT id, name, level, hostility, rare, uniqu FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT id, name, level, hostility, rare, uniqu, mod_know, mod_iq FROM characters ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
 
@@ -272,6 +272,8 @@ Func Data_LoadCharacters()
         $g_aCharacters[$iCount][$CHARACTER_DEF_HOSTILITY] = Int(Number($aRow[3]))
         $g_aCharacters[$iCount][$CHARACTER_DEF_RARE] = Int(Number($aRow[4]))
         $g_aCharacters[$iCount][$CHARACTER_DEF_UNIQUE] = Int(Number($aRow[5]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_MOD_KNOW] = Int(Number($aRow[6]))
+        $g_aCharacters[$iCount][$CHARACTER_DEF_MOD_IQ] = Int(Number($aRow[7]))
         $iCount += 1
     WEnd
 
@@ -515,6 +517,20 @@ Func Data_GetCharacterSpecialActionDescById($iCharacterId)
         Return ""
     EndIf
     Return String(Skills_GetCacheValueById($iSkillId, $SKILL_DEF_DESC, ""))
+EndFunc
+
+; Modificateurs de la betise d'un eleve (issue #1260, LifeBarRules.au3) : 0
+; pour un caractere inconnu.
+Func Data_GetCharacterModKnowById($iCharacterId)
+    Local $iIndex = Data_GetCharacterIndexById($iCharacterId)
+    If $iIndex < 0 Then Return 0
+    Return Int($g_aCharacters[$iIndex][$CHARACTER_DEF_MOD_KNOW])
+EndFunc
+
+Func Data_GetCharacterModIqById($iCharacterId)
+    Local $iIndex = Data_GetCharacterIndexById($iCharacterId)
+    If $iIndex < 0 Then Return 0
+    Return Int($g_aCharacters[$iIndex][$CHARACTER_DEF_MOD_IQ])
 EndFunc
 
 Func Data_GetCharacterHostilityById($iCharacterId)

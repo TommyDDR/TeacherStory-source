@@ -98,7 +98,9 @@ Func Save_EnsureSchema()
             "skin_tint INTEGER NOT NULL DEFAULT 0, " & _
             "hostile INTEGER NOT NULL DEFAULT 0, " & _
             "last_attack INTEGER NOT NULL DEFAULT -1, " & _
-            "attack_cooldown INTEGER NOT NULL DEFAULT 0)")
+            "attack_cooldown INTEGER NOT NULL DEFAULT 0, " & _
+            "iq INTEGER NOT NULL DEFAULT 0, " & _
+            "from_grade REAL NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_student_states (" & _
             "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
@@ -1042,53 +1044,55 @@ Func Save_EnsureCharacters()
             "hostility INTEGER NOT NULL," & _
             "rare INTEGER NOT NULL," & _
             "uniqu INTEGER NOT NULL," & _
+            "mod_know INTEGER NOT NULL DEFAULT 0," & _
+            "mod_iq INTEGER NOT NULL DEFAULT 0," & _
             "name TEXT NOT NULL," & _
             "desc TEXT NOT NULL)")
 
     Local $aSql[43] = [ _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (0,  0, 1, -1, 1, 'Appareil dentaire',   'Elocution difficile.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (1,  0, 1, -1, 1, 'Appliqué',            'Bon élève.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (2, 20, 5,  3, 2, 'Brutal',              'Pulsions destructrices. Prudence.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (3, 10, 4,  1, 1, 'Bruyant',             'Fait beaucoup de bruit en classe.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (4,  0, 2,  0, 1, 'Casse-pied',          'Fait du bruit.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (5, 12, 4,  3, 2, 'Coeur tendre',        'Tombe amoureux en sursaut.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (6, 12, 4,  4, 1, 'Collectionneur',      'Adore apporter des trucs à l''école.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (7,  1, 3,  3, 1, 'Cruel',               'Aime faire souffrir.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (8,  0, 2,  0, 1, 'Curieux',             'Aime poser des questions.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (9, 20, 5,  3, 2, 'Démoniaque',          'Pouvoirs surnaturels probables.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (10,  0, 1, -1, 1, 'Energique',           'Doit faire des efforts de comportement.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (11,  7, 5,  3, 2, 'Farceur',             'Obsédé des farces et attrapes. Elève dangereux !');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (12,  0, 3, -1, 1, 'Fourbe',              'Elève retors.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (13,  0, 1,  1, 1, 'Fragile',             'Pas très solide.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (14,  2, 3,  2, 2, 'Gourmand',            'Excellent appétit.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (15,  0, 2,  2, 2, 'Gros dormeur',        'Dort tout le temps.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (16, 10, 3,  4, 1, 'Gros fan',            'Connait toutes les chansons, a tous les goodies.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (17, 12, 5,  0, 1, 'Hyperactif',          'Elève très actif, difficulté à se concentrer.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (18,  8, 3,  2, 1, 'Incontinent',         'Va souvent aux toilettes.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (19, 17, 3,  3, 1, 'Influençable',        'Copie le caractère de ses voisins.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (20,  0, 2,  1, 1, 'Insolent',            'Toujours sur la corde raide.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (21,  0, 3,  3, 1, 'Insomniaque',         'Ne dort jamais. Ses notes s''en ressentent.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (22, 20, 5,  2, 2, 'Insupportable',       'On n''entend que lui.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (23,  0, 2,  2, 2, 'Intello',             'Comprend vite et bien. Attention à l''ego.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (24,  0, 2, -1, 1, 'Intéressé',           'Elève sérieux... la plupart du temps.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (25,  0, 1, -1, 1, 'Jovial',              'Content d''être là.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (26,  0, 2, -1, 1, 'Lent',                'Apprend trèèès lentement.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (27,  0, 1, -1, 1, 'Loquace',             'Sérieux dans l''ensemble, se dissipe vite.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (28, 10, 4,  2, 1, 'Manipulateur',        'Esprit tortueux, apprécie la torture mentale.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (29,  0, 3,  4, 1, 'Musqué',              'Cet élève sent parfois bizarre.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (30,  0, 2, -1, 1, 'Nul',                 'Beaucoup de travail en perspective.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (31,  0, 3, -1, 1, 'Oeil de lynx',        'Bon tireur. Prudence.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (32,  3, 3,  1, 1, 'Pas doué',            'Des difficultés d''apprentissage');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (33,  3, 5,  1, 2, 'Rêveur',              'Toujours dans la lune.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (34,  1, 4,  2, 2, 'Rigolo',              'Toujours prêt pour la rigolade.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (35,  0, 3,  3, 2, 'Sans gêne',           'Aucune considération pour les autres.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (36, 15, 5,  4, 2, 'Sorcier',             'Elève étrange. A surveiller.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (37,  0, 2,  1, 1, 'Tapageur',            'Aime mettre le bazar.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (38,  0, 2,  1, 2, 'Timide',              'Qui ça ?');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (39,  4, 4,  0, 1, 'Tout mou',            'Manque d''entrain, capacités mal exploitées.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (40,  0, 4,  1, 2, 'Très bavard',         'Bavarde tout le temps.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (41,  0, 2,  1, 1, 'Très sérieux',        'Ne rit pas.');", _
-        "INSERT INTO characters (id, level, hostility, rare, uniqu, name, desc) VALUES (42, 10, 4,  2, 1, 'Violent',             'Elève à surveiller.');" _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (0,  0, 1, -1, 1, 0, -1, 'Appareil dentaire',   'Elocution difficile.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (1,  0, 1, -1, 1, 0,  0, 'Appliqué',            'Bon élève.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (2, 20, 5,  3, 2, 0,  0, 'Brutal',              'Pulsions destructrices. Prudence.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (3, 10, 4,  1, 1, 0,  0, 'Bruyant',             'Fait beaucoup de bruit en classe.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (4,  0, 2,  0, 1, 0,  0, 'Casse-pied',          'Fait du bruit.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (5, 12, 4,  3, 2, 0,  0, 'Coeur tendre',        'Tombe amoureux en sursaut.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (6, 12, 4,  4, 1, 0,  0, 'Collectionneur',      'Adore apporter des trucs à l''école.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (7,  1, 3,  3, 1, 0,  0, 'Cruel',               'Aime faire souffrir.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (8,  0, 2,  0, 1, 0,  0, 'Curieux',             'Aime poser des questions.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (9, 20, 5,  3, 2, 0,  0, 'Démoniaque',          'Pouvoirs surnaturels probables.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (10,  0, 1, -1, 1, 0,  0, 'Energique',           'Doit faire des efforts de comportement.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (11,  7, 5,  3, 2, 0,  0, 'Farceur',             'Obsédé des farces et attrapes. Elève dangereux !');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (12,  0, 3, -1, 1, 1,  0, 'Fourbe',              'Elève retors.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (13,  0, 1,  1, 1, 0,  0, 'Fragile',             'Pas très solide.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (14,  2, 3,  2, 2, 0,  0, 'Gourmand',            'Excellent appétit.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (15,  0, 2,  2, 2, 0,  0, 'Gros dormeur',        'Dort tout le temps.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (16, 10, 3,  4, 1, 0,  0, 'Gros fan',            'Connait toutes les chansons, a tous les goodies.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (17, 12, 5,  0, 1, 0,  1, 'Hyperactif',          'Elève très actif, difficulté à se concentrer.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (18,  8, 3,  2, 1, 0,  0, 'Incontinent',         'Va souvent aux toilettes.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (19, 17, 3,  3, 1, 0,  0, 'Influençable',        'Copie le caractère de ses voisins.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (20,  0, 2,  1, 1, 0,  0, 'Insolent',            'Toujours sur la corde raide.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (21,  0, 3,  3, 1, 1,  1, 'Insomniaque',         'Ne dort jamais. Ses notes s''en ressentent.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (22, 20, 5,  2, 2, 0,  0, 'Insupportable',       'On n''entend que lui.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (23,  0, 2,  2, 2, 0, -1, 'Intello',             'Comprend vite et bien. Attention à l''ego.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (24,  0, 2, -1, 1, 0,  0, 'Intéressé',           'Elève sérieux... la plupart du temps.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (25,  0, 1, -1, 1, 0,  0, 'Jovial',              'Content d''être là.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (26,  0, 2, -1, 1, 2,  0, 'Lent',                'Apprend trèèès lentement.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (27,  0, 1, -1, 1, 0, -1, 'Loquace',             'Sérieux dans l''ensemble, se dissipe vite.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (28, 10, 4,  2, 1, 0,  0, 'Manipulateur',        'Esprit tortueux, apprécie la torture mentale.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (29,  0, 3,  4, 1, 0,  0, 'Musqué',              'Cet élève sent parfois bizarre.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (30,  0, 2, -1, 1, 0,  2, 'Nul',                 'Beaucoup de travail en perspective.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (31,  0, 3, -1, 1, 0,  0, 'Oeil de lynx',        'Bon tireur. Prudence.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (32,  3, 3,  1, 1, 1,  1, 'Pas doué',            'Des difficultés d''apprentissage');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (33,  3, 5,  1, 2, 1,  1, 'Rêveur',              'Toujours dans la lune.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (34,  1, 4,  2, 2, 0,  0, 'Rigolo',              'Toujours prêt pour la rigolade.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (35,  0, 3,  3, 2, 0,  0, 'Sans gêne',           'Aucune considération pour les autres.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (36, 15, 5,  4, 2, 0,  0, 'Sorcier',             'Elève étrange. A surveiller.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (37,  0, 2,  1, 1, 0,  0, 'Tapageur',            'Aime mettre le bazar.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (38,  0, 2,  1, 2, 0,  0, 'Timide',              'Qui ça ?');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (39,  4, 4,  0, 1, 1,  1, 'Tout mou',            'Manque d''entrain, capacités mal exploitées.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (40,  0, 4,  1, 2, 1,  1, 'Très bavard',         'Bavarde tout le temps.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (41,  0, 2,  1, 1, 0, -1, 'Très sérieux',        'Ne rit pas.');", _
+        "INSERT INTO characters (id, level, hostility, rare, uniqu, mod_know, mod_iq, name, desc) VALUES (42, 10, 4,  2, 1, 0,  0, 'Violent',             'Elève à surveiller.');" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion characters")
