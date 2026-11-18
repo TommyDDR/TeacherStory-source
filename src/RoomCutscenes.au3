@@ -592,7 +592,8 @@ Func Home_AddLieDownSteps(ByRef $aSteps, ByRef $iRow)
 EndFunc
 
 ; Cinematique de fin de soiree home : marche jusqu'a l'interrupteur, saute
-; sur place, marche au pied du lit et se couche (Home_AddLieDownSteps). Une
+; sur place s'il faut eteindre, marche au pied du lit et se couche
+; (Home_AddLieDownSteps). Une
 ; seconde plus tard, fade scene-wide vers 0x2B1E41 puis transition vers la
 ; scene school (Manager.hx l. 1529 : _sleep(); 1000; fadeOut).
 Global Const $HOME_GO_TO_BED_HOP_HEIGHT = 1
@@ -610,12 +611,19 @@ Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iRow = 0
     SceneScore_AddStep($aSteps, $iRow, $TCS_SET_FLAG, "home_pyjama", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_INTERRUPTEUR)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/54__SFX_click.wav")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $NAV_HOME_SPOT_INTERRUPTEUR, 0, -12, 1, 0)
-    ; La lumiere de la maison s'eteint (HomeLight, issue #1177) : meme voile
-    ; que l'interrupteur clique a la main.
-    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "HomeLight_CbSet", 0)
+    ; « if( homeLight ) { click; « Clic. »; jump; setHomeLight(false); 400; } »
+    ; (Manager.hx l. 1517) : lumiere deja eteinte a la main, James passe par
+    ; l'interrupteur sans y toucher (issue #1242). Les actions sont bloquees
+    ; pendant la cinematique : l'etat lu ici ne change plus.
+    If Not HomeLight_IsOff() Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1)
+        ; SBANK.click().play(0.6).
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "HomeLight_CbClick")
+        SceneScore_AddStep($aSteps, $iRow, $TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $NAV_HOME_SPOT_INTERRUPTEUR, 0, -12, 1, 0)
+        ; La lumiere de la maison s'eteint (HomeLight, issue #1177) : meme voile
+        ; que l'interrupteur clique a la main.
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "HomeLight_CbSet", 0)
+    EndIf
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED)
     Home_AddLieDownSteps($aSteps, $iRow)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
