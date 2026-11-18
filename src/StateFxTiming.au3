@@ -42,6 +42,22 @@ Global Const $STATE_FX_LAUGH_BOB_PX = 1
 Global Const $STATE_FX_CRITERIUM_MIN_MS = 100
 Global Const $STATE_FX_CRITERIUM_MAX_MS = 500
 
+; --- Chantonne : notes qui s'envolent (issue #1201) ---------------------------
+; Student.hx l. 950 : (uid + man.time) % 30 == 0, soit une gerbe par seconde a
+; 30 fps, dephasee par eleve, de 1 a 3 mots tires dans S_SingNoise.
+Global Const $STATE_FX_SING_PERIOD_MS = 1000
+Global Const $STATE_FX_SING_WORDS_MIN = 1
+Global Const $STATE_FX_SING_WORDS_MAX = 3
+
+; Prochaine gerbe de Chantonne strictement apres $fNowMs : la premiere
+; frontiere de periode de l'eleve (dephasee de $iPhaseMs), comme le modulo de
+; l'original, qui ne part qu'aux multiples de 30 frames.
+Func StateFx_NextSingMs($fNowMs, $iPhaseMs = 0)
+    Local $iPeriod = $STATE_FX_SING_PERIOD_MS
+    Local $fShifted = $fNowMs + Mod(Int($iPhaseMs), $iPeriod)
+    Return (Floor($fShifted / $iPeriod) + 1) * $iPeriod - Mod(Int($iPhaseMs), $iPeriod)
+EndFunc
+
 ; --- Courbe de teinte, montee puis descente ----------------------------------
 ; Parametree en ms depuis l'US #1007 : le flash de l'enerve n'est plus que le
 ; premier de ses clients, une mise en scene d'attaque en demande d'autres (autre

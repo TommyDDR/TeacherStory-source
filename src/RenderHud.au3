@@ -56,14 +56,21 @@ Func Render_DrawHud()
 EndFunc
 
 Global Const $TARGETING_TITLE_OUTLINE = 1
-Global Const $TARGETING_TITLE_CURSOR_OFFSET = 10
+; Decalage et zone basse de l'original, en px source (pendingCursor : souris
+; +12/+5, masque sous HEI-60 ; Manager.hx l. 8660).
+Global Const $TARGETING_TITLE_CURSOR_OFFSET_X = 12
+Global Const $TARGETING_TITLE_CURSOR_OFFSET_Y = 5
+Global Const $TARGETING_TITLE_HIDE_BOTTOM = 60
+; L'eponge attend sa cible sous le nom de l'action « Objets » (TAction.UseObject).
+Global Const $TARGETING_TITLE_ITEM_SKILL_ID = 6
 
-; Titre du skill/action selectionne en attente d'une cible eleve (US #437) :
-; suit le curseur (decale de +10px en X et +10px en Y), police "small", texte
-; 0xFFE764, bordure 1px noire. Dessine dans l'espace du bitmap "game view" (cf.
-; RenderOutGameUi_DrawGameView). Uniquement a l'ecole (pas de ciblage ailleurs).
-; Le texte borde ne depend que du skill : on le garde en cache (bitmap) et on se
-; contente de le re-blitter chaque frame a la position du curseur.
+; Titre de l'action en attente de cible (pendingCursor de l'original, US #437,
+; issue #1201) : suit le curseur, police "small", texte 0xFFE864, bordure 1px
+; noire, masque quand le curseur descend sur la barre d'actions. Dessine dans
+; l'espace du bitmap "game view" (cf. RenderOutGameUi_DrawGameView).
+; Uniquement a l'ecole (pas de ciblage ailleurs). Le texte borde ne depend que
+; du skill : on le garde en cache (bitmap) et on se contente de le re-blitter
+; chaque frame a la position du curseur.
 Func Render_DrawTargetingSkillTitleToGraphics($hGraphics)
     ; Slot debug (US #1016) : l'attaque en attente n'est pas un skill, son titre
     ; ne peut pas passer par le cache indexe par id de skill. Le bitmap de texte
@@ -74,23 +81,24 @@ Func Render_DrawTargetingSkillTitleToGraphics($hGraphics)
         Return
     EndIf
 
-    Local $iSkillId = -1
-    If Skills_IsSelectedHudSkillAwaitingStudentTarget() Then
-        $iSkillId = Skills_GetHudSlotSkillId($g_iHudSelectedIndex)
-    ElseIf Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Or _
-            Skills_IsSelectedHudActionSkillAwaitingStudentPairTarget() Then
-        $iSkillId = Skills_GetSelectedHudActionSkillId()
+    ; Toute action selectionnee attend sa cible (eleve, paire, place, rang,
+    ; colonne) : les actions sans cible partent au clic sans selection.
+    Local $iSkillId = Hud_GetSelectedSlotSkillId()
+    If $iSkillId < 0 And Scene_IsSchool() And Hud_IsSpongeSelected() Then
+        $iSkillId = $TARGETING_TITLE_ITEM_SKILL_ID
     EndIf
     If $iSkillId < 0 Then
+        Return
+    EndIf
+
+    Local $iX = 0, $iY = 0
+    If Not Render_GetTargetingTitleCursorPoint($iX, $iY) Then
         Return
     EndIf
 
     If Not Render_EnsureTargetingTitleCache($hGraphics, $iSkillId) Then
         Return
     EndIf
-
-    Local $iX = 0, $iY = 0
-    Render_GetTargetingTitleCursorPoint($iX, $iY)
 
     ; -OUTLINE pour reproduire le placement de Render_DrawSmallOutlinedTextOnGraphics
     ; (le bitmap inclut la bordure et se dessine decale de l'epaisseur de bordure).
@@ -101,8 +109,9 @@ Func Render_DrawTargetingSkillTitleToGraphics($hGraphics)
             $iDrawX, $iDrawY, $g_iTargetingTitleCacheW, $g_iTargetingTitleCacheH)
 EndFunc
 
-; Point de dessin du titre de ciblage : la position du curseur, decalee de
-; $TARGETING_TITLE_CURSOR_OFFSET.
+; Point de dessin du titre de ciblage : la position du curseur, decalee comme
+; dans l'original. False quand le curseur est dans la bande basse de la vue (la
+; barre d'actions) : le titre y est masque.
 ; En vue de jeu, ENGINE_MOUSE_X/Y est deja local au bitmap "game view". Hors vue
 ; de jeu, c'est une coordonnee client (UI plein ecran) : on la ramene dans le
 ; repere du bitmap en retranchant l'origine de la vue.
@@ -113,8 +122,12 @@ Func Render_GetTargetingTitleCursorPoint(ByRef $iX, ByRef $iY)
         $iX -= $g_tEngine[$ENGINE_GAME_VIEW_X]
         $iY -= $g_tEngine[$ENGINE_GAME_VIEW_Y]
     EndIf
-    $iX += $TARGETING_TITLE_CURSOR_OFFSET
-    $iY += $TARGETING_TITLE_CURSOR_OFFSET
+    If $iY > $GAME_VIEW_HEIGHT - Render_HudScaled($TARGETING_TITLE_HIDE_BOTTOM) Then
+        Return False
+    EndIf
+    $iX += Render_HudScaled($TARGETING_TITLE_CURSOR_OFFSET_X)
+    $iY += Render_HudScaled($TARGETING_TITLE_CURSOR_OFFSET_Y)
+    Return True
 EndFunc
 
 ; Titre de l'attaque choisie dans le selecteur debug (US #1016), meme place et
@@ -126,7 +139,9 @@ Func Render_DrawDebugAttackTargetingTitle($hGraphics)
     EndIf
 
     Local $iX = 0, $iY = 0
-    Render_GetTargetingTitleCursorPoint($iX, $iY)
+    If Not Render_GetTargetingTitleCursorPoint($iX, $iY) Then
+        Return
+    EndIf
     Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sTitle, $iX, $iY, $FONT_SMALL, _
             $COLOR_TARGETING_TITLE, $COLOR_BLACK, 1.0, $TARGETING_TITLE_OUTLINE)
 EndFunc

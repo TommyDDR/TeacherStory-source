@@ -142,6 +142,14 @@ Func Scene_IsHome()
     Return ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME)
 EndFunc
 
+; Arrivee en salle des profs ou a la maison : « Choisissez 1 action »
+; (onBeginTurn de l'original, 1er tour hors classe, sauf en arret maladie ;
+; issue #1201).
+Func Scene_AnnounceOffClassFirstTurn()
+    If Mission_IsCurrentSceneSickLeave() Then Return
+    TurnAnnounce_TriggerOneAction()
+EndFunc
+
 ; Vrai si on est dans une scene de pause off-class (salle des profs ou home).
 ; Staff_room et home partagent la meme mecanique : chrono, offres d'assistants,
 ; skills off-class, items de stock unique, etc. Seuls le rendu, les nodes de
@@ -415,6 +423,7 @@ Func Scene_SetActiveScene($iSceneType)
             ; Eddy ou Peggy, d'apres les assistants proposes (issue #1200).
             StaffRoom_RollResident()
             Scene_ApplyStaffRoomLayout($g_tScene)
+            Scene_AnnounceOffClassFirstTurn()
         Case $SCENE_TYPE_HOME
             ; Lumiere allumee a chaque arrivee (setHomeLight(true), issue #1177).
             HomeLight_Reset()
@@ -447,6 +456,7 @@ Func Scene_SetActiveScene($iSceneType)
             $g_bHomeDecoMenuOpen = False
             $g_iHomeDecoPickerCategory = -1
             Scene_ApplyHomeLayout($g_tScene)
+            Scene_AnnounceOffClassFirstTurn()
         Case Else
             Local $bComingFromRest = ($iPreviousSceneType = $SCENE_TYPE_STAFF_ROOM Or $iPreviousSceneType = $SCENE_TYPE_HOME)
             Local $bNewCourse = ($bComingFromRest And Mission_HasActive())

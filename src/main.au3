@@ -228,7 +228,7 @@ Global Const $COLOR_BONUS_REACHED = 0xFF3C8A3C
 Global Const $COLOR_BONUS_FAILED = 0xFFB04040
 Global Const $COLOR_DARK_NAVY = 0xFF1F2540         ; fond sombre (chez soi / monde)
 Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
-Global Const $COLOR_TARGETING_TITLE = 0xFFFFE764   ; titre qui suit le curseur pendant un ciblage
+Global Const $COLOR_TARGETING_TITLE = 0xFFFFE864   ; titre qui suit le curseur pendant un ciblage
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
 Global Const $COLOR_BLACK = 0xFF000000             ; noir opaque (contours de texte, ombres portees)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
@@ -445,6 +445,8 @@ Global Const $STUDENT_ETAT_ID_HARMLESS = 17
 Global Const $STUDENT_ETAT_ID_LAUGHING = 1
 Global Const $STUDENT_ETAT_ID_ANGRY = 7
 Global Const $STUDENT_ETAT_ID_CRITERIUM = 26
+; Etat « Chantonne » (issue #1201) : ses notes sont semees par StudentStateFx.au3.
+Global Const $STUDENT_ETAT_ID_SINGING = 27
 ; Etat « Au coin » de la table `etats` (issue #1135) : declare ici pour la meme
 ; raison -- c'est lui qui envoie l'eleve au coin et l'y tient (StudentCorner.au3).
 Global Const $STUDENT_ETAT_ID_CORNER = 37

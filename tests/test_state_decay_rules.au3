@@ -151,7 +151,7 @@ Func Test_StateDecayRules()
     ; Coups sans tirage, regles particulieres.
     _eq(_Test_SdrRow("Critérium"), "|0|0|0|Tic tic tic|1||0", "Critérium : coup « Tic tic tic » de 1")
     _eq(_Test_SdrRow("Chantonne"), "|0|0|0|Vaninahahaaah !|1||0", "Chantonne : coup « Vaninahahaaah ! » de 1, ne tombe pas seul")
-    _eq(_Test_SdrRow("Supplice vaudou"), "|0|0|0|pique|2||0", "Supplice vaudou : coup « pique » de 2")
+    _eq(_Test_SdrRow("Supplice vaudou"), "|0|0|0|'pique'|2||0", "Supplice vaudou : coup « 'pique' » de 2")
     _eq(_Test_SdrRow("Discute"), "chat|0|0|0||0||0", "Discute : regle de la discussion")
     _eq(_Test_SdrRow("Démotivant"), "demotivate|0|0|0||0||0", "Démotivant : ne tombe pas seul")
     _eq(_Test_SdrRow("Enragé"), "rage|0|0|0|Rage|0||0", "Enragé : lance Rage")

@@ -225,4 +225,16 @@ Func Test_StateFxTiming()
                 StateFx_LoopBobY($afLaugh[$i], $STATE_FX_LAUGH_CYCLE_MS, $STATE_FX_LAUGH_BOB_PX), _
                 "le bond du rire suit la courbe generique a " & $afLaugh[$i] & " ms")
     Next
+
+    ; --- Notes de Chantonne (issue #1201) ------------------------------------
+    ; (uid + time) % 30 == 0 : une gerbe par periode, aux frontieres de l'eleve.
+    Local $iSing = $STATE_FX_SING_PERIOD_MS
+    _eq(StateFx_NextSingMs(0), $iSing, "sans dephasage : premiere gerbe a une periode")
+    _eq(StateFx_NextSingMs($iSing), 2 * $iSing, "strictement apres la frontiere atteinte")
+    _eq(StateFx_NextSingMs($iSing - 1), $iSing, "juste avant la frontiere : la frontiere")
+    _eq(StateFx_NextSingMs(0, 250), $iSing - 250, "dephase de 250 ms : frontiere avancee")
+    _eq(StateFx_NextSingMs($iSing - 250, 250), 2 * $iSing - 250, "dephase : periode suivante")
+    _eq(StateFx_NextSingMs(10, $iSing + 250), StateFx_NextSingMs(10, 250), "dephasage pris modulo la periode")
+    Local $fNext = StateFx_NextSingMs(123456.7, 750)
+    _eq(StateFx_NextSingMs($fNext, 750) - $fNext, $iSing, "une gerbe par periode, loin dans l'horloge")
 EndFunc
