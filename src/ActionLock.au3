@@ -25,9 +25,12 @@ EndFunc
 
 ; Blocage du moment, sans le delai de levee. Memes causes que
 ; Hud_AreInteractionsLocked, moins la roulette de la main : dans l'original, les
-; actions du nouveau tour s'affichent une fois le blocage leve (onBeginTurn).
+; actions du nouveau tour s'affichent une fois le blocage leve (onBeginTurn). Le
+; geste de « Plus de choix » ne bloque pas (Hud_IsTeacherLockingActions) ; la
+; popup d'achat, si (query() pose lockActions = true).
 Func ActionLock_IsRawLocked()
-    If Teacher_HasSpecialAnimation() Then Return True
+    If Hud_IsTeacherLockingActions() Then Return True
+    If BuyPopup_IsOpen() Then Return True
     If $g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0 Then Return True
     If $g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE Then Return True
     If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then Return True

@@ -1761,8 +1761,11 @@ Func Hud_AreInteractionsLocked()
             ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsLockingHud() Or _
             SkillRoulette_IsSlotActive() Or _
             $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Or Skills_IsAwaitingNextTurnHand() Or _
-            $g_iScenePendingTurnDelta > 0)
+            $g_iScenePendingTurnDelta > 0 Or BuyPopup_IsOpen())
 EndFunc
+
+; (La popup d'achat bloque aussi : query() de l'original pose lockActions = true
+; et desactive la barre d'actions tant qu'elle est ouverte.)
 
 ; James occupe par une mise en scene qui bloque les actions. Le geste de « Plus
 ; de choix » n'en est pas : les actions se debloquent des que les nouvelles
