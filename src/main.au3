@@ -253,6 +253,27 @@ Global Const $COLOR_TARGETING_TITLE = 0xFFFFE864   ; titre qui suit le curseur p
 Global Const $COLOR_DECOR_TIP_TEXT = 0xFF86A4B5    ; texte des bulles de decor (<font color='#86A4B5'> de setClick, Iso.hx)
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
 Global Const $COLOR_DETAIL_DONE_TEXT = 0xFFC9E041  ; fiche detail : texte de l'eleve battu (#C9E041 de l'original)
+; Couleurs d'interface du client de l'original (issue #1292), jusque-la relevees
+; a l'oeil. Noms d'etat : getStateColor (Manager.hx l. 3167), selon que l'etat
+; est positif (cleanable > 0), critique (< 0) ou autre.
+Global Const $COLOR_STATE_NAME_POSITIVE = 0xFFBFFE01
+Global Const $COLOR_STATE_NAME_CRITICAL = 0xFFFF5340
+Global Const $COLOR_STATE_NAME_NEUTRAL = 0xFFFFC140
+; Fiche detail d'un eleve : showStudentDetails (l. 3200 a 3260) et les couleurs
+; des textes DetailsPersonality / DetailsLife / DetailsBoredom.
+Global Const $COLOR_DETAIL_NAME = 0xFF59ACFF
+Global Const $COLOR_DETAIL_NOTE = 0xFF395C91
+Global Const $COLOR_DETAIL_TEXT = 0xFFAFBAC7          ; texte courant de message()
+Global Const $COLOR_DETAIL_CHARACTER = 0xFFAF74BE
+Global Const $COLOR_DETAIL_LIFE = 0xFFED3D3D
+Global Const $COLOR_DETAIL_BOREDOM = 0xFFC1A79B
+Global Const $COLOR_DETAIL_PET_NAME = 0xFFF88614
+Global Const $COLOR_DETAIL_PET_DESC = 0xFFDE4F0A
+Global Const $COLOR_DETAIL_PET_UNKNOWN_NAME = 0xFF8F9EAF
+Global Const $COLOR_DETAIL_PET_UNKNOWN_DESC = 0xFF617287
+; Carte de survol d'un eleve : showStudentTip (l. 3371 et 3381).
+Global Const $COLOR_STUDENT_TIP_PET = 0xFFFFC600
+Global Const $COLOR_STUDENT_TIP_HINT = 0xFFE1C6AA
 Global Const $COLOR_BLACK = 0xFF000000             ; noir opaque (contours de texte, ombres portees)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
 ; Bulle de replique (SAY) partagee : James, assistants et Einstein. Definie ici
@@ -287,8 +308,8 @@ Global Const $JAMES_SAY_LEFT_TALL_TEXT_H = 40
 ; d'en-tete, seule place possible pour ces deux-ci (StudentSay.au3 est inclus bien
 ; avant TeacherCutscene.au3). Bordure et couleur de texte, elles, ne changent pas :
 ; les deux pastels gardent leur contraste sur du noir.
-Global Const $TCS_SAY_BG_BOY_COLOR = 0xFFDFF4FF
-Global Const $TCS_SAY_BG_GIRL_COLOR = 0xFFEFDEEF
+Global Const $TCS_SAY_BG_BOY_COLOR = 0xFFCAF3FF
+Global Const $TCS_SAY_BG_GIRL_COLOR = 0xFFFFD5FF
 ; Colonne 6 d'un step SAY : bulle MUETTE, indication destinee au joueur et non
 ; replique de James (sa bouche ne s'anime pas).
 Global Const $TCS_SAY_SILENT = 1

@@ -1716,8 +1716,8 @@ Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = Tru
     If $bDrawMouseHint Then
         Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
     EndIf
-    Render_DrawSmallTextOnGraphics($hGraphics, L10n_Get("MoreInformation"), $iCardX + 22 - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFD2C7AC)
-    Render_DrawSmallTextOnGraphics($hGraphics, $sSpecialAction, $iSpecialActionX - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, 0xFFFFC000)
+    Render_DrawSmallTextOnGraphics($hGraphics, L10n_Get("MoreInformation"), $iCardX + 22 - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, $COLOR_STUDENT_TIP_HINT)
+    Render_DrawSmallTextOnGraphics($hGraphics, $sSpecialAction, $iSpecialActionX - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, $COLOR_STUDENT_TIP_PET)
 
     _GDIPlus_BrushDispose($hBrushBottomBand)
     _GDIPlus_BrushDispose($hBrushPanel)
@@ -1959,11 +1959,11 @@ EndFunc
 Func Render_GetDetailStateNameColor($iEtatType)
     Switch Render_GetDetailStateCategory($iEtatType)
         Case 0
-            Return 0xFFCCD83B
+            Return $COLOR_STATE_NAME_POSITIVE
         Case 2
-            Return 0xFFFF8080
+            Return $COLOR_STATE_NAME_CRITICAL
         Case Else
-            Return 0xFFFFC000
+            Return $COLOR_STATE_NAME_NEUTRAL
     EndSwitch
 EndFunc
 
@@ -2187,8 +2187,8 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Local $iPanelWidth = 324
     Local $iPanelHeight = 292
     Local $iTextLeft = 16
-    Local $iNameColor = 0xFF9DCCFF
-    Local $iValueColor = 0xFFFF585B
+    Local $iNameColor = $COLOR_DETAIL_NAME
+    Local $iValueColor = $COLOR_DETAIL_LIFE
     Local $iGaugeIconX = 0
     Local $iGaugeValueX = 0
     Local $iGaugeY = 0
@@ -2223,11 +2223,11 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Local $mNote[]
     $mNote["n"] = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE])
     Local $sNoteLine = L10n_Get("DetailOverlay_NoteLine", $mNote)
-    Render_DrawBigTextOnGraphics($hGraphics, $sNoteLine, $iTextLeft, $iY, $FONT_MEDIUM, $iNameColor)
+    Render_DrawBigTextOnGraphics($hGraphics, $sNoteLine, $iTextLeft, $iY, $FONT_MEDIUM, $COLOR_DETAIL_NOTE)
     Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_GRADE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sNoteLine, $FONT_MEDIUM) + 8, 18)
     $iY += 20
-    Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
-    Render_DrawBigTextOnGraphics($hGraphics, $sCharacterValue, $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
+    Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, $COLOR_DETAIL_TEXT)
+    Render_DrawBigTextOnGraphics($hGraphics, $sCharacterValue, $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, $COLOR_DETAIL_CHARACTER)
     Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_CHARACTER, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel & $sCharacterValue, $FONT_MEDIUM) + 8, 18)
     $iY += 16
     ; Eleve battu (issue #1286, Manager.hx l. 3213) : plus de betise ni d'ennui a
@@ -2244,7 +2244,7 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
         $iY += $iDoneHeight + 8
     EndIf
     If Not $bDone Then
-        Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+        Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, $COLOR_DETAIL_TEXT)
         $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
         Render_DrawBigTextOnGraphics($hGraphics, $sLifeValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $iValueColor)
         Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_LIFE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sLifeLabel & $sLifeValue, $FONT_MEDIUM) + 28, 16)
@@ -2254,9 +2254,9 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
                     $iGaugeIconX, $iY + 2, 14, 11)
         EndIf
         $iY += 16
-        Render_DrawBigTextOnGraphics($hGraphics, $sBoredomLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+        Render_DrawBigTextOnGraphics($hGraphics, $sBoredomLabel, $iTextLeft, $iY, $FONT_MEDIUM, $COLOR_DETAIL_TEXT)
         $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel, $FONT_MEDIUM)
-        Render_DrawBigTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+        Render_DrawBigTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $COLOR_DETAIL_BOREDOM)
         Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_BOREDOM, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel & $sBoredomValue, $FONT_MEDIUM) + 28, 16)
         If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
             $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sBoredomValue, $FONT_MEDIUM) + 4
@@ -2281,9 +2281,14 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
         _GDIPlus_GraphicsDrawImage($hGraphics, $g_aAssets[$iSkillAsset], $iTextLeft, $iY)
     EndIf
     Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_SPECIAL, $iTextLeft, $iY, 48, 42)
-    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentPetName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, 0xFFF19B2C)
+    ; Action de chouchou connue ou non : chacune ses deux couleurs (Manager.hx
+    ; l. 3249 et 3258).
+    Local $bPetKnown = Data_IsStudentPetKnown($iStudent)
+    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentPetName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, _
+            ($bPetKnown ? $COLOR_DETAIL_PET_NAME : $COLOR_DETAIL_PET_UNKNOWN_NAME))
     $iY += 45
-    Render_DrawInlineTokenizedText($hGraphics, Data_GetStudentPetDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, 0xFFE75200, $iPanelWidth - 15)
+    Render_DrawInlineTokenizedText($hGraphics, Data_GetStudentPetDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, _
+            ($bPetKnown ? $COLOR_DETAIL_PET_DESC : $COLOR_DETAIL_PET_UNKNOWN_DESC), $iPanelWidth - 15)
 
     _GDIPlus_BrushDispose($hBrushLine)
     _GDIPlus_BrushDispose($hBrushPanel)
