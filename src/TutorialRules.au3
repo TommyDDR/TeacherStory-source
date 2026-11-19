@@ -215,6 +215,22 @@ Func TutorialRules_PlaceBox($bCircle, $fX, $fY, $fW, $fH, $iBoxW, $iBoxH, $iScre
     If $iBoxX < 0 Then $iBoxX = 0
 EndFunc
 
+; Colonne d'un rang la plus proche de son milieu ((colonnes - 1) / 2), parmi
+; $aCols. Egalite : la premiere de la liste. -1 : liste vide. Sert au cercle des
+; bulles du changement de place (Tuto_Swap2 a Tuto_Swap4).
+Func TutorialRules_ClosestToRowMiddle($aCols, $iColumns)
+    Local $fMiddle = ($iColumns - 1) / 2
+    Local $iBest = -1, $fBestDist = 0
+    For $i = 0 To UBound($aCols) - 1
+        Local $fDist = Abs(Number($aCols[$i]) - $fMiddle)
+        If $iBest < 0 Or $fDist < $fBestDist Then
+            $iBest = $i
+            $fBestDist = $fDist
+        EndIf
+    Next
+    Return $iBest
+EndFunc
+
 ; Texte de l'original : le « _ » colle devant une icone ({life2}, {boredom}) ou
 ; sa parenthese est une espace (« BETISE_({life2}) » -> « BETISE ({life2}) »).
 Func TutorialRules_ExpandIconMarkers($sText)

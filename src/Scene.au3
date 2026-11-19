@@ -1076,6 +1076,23 @@ Func Scene_GetActiveClassroomGridOrigin(ByRef $iGridOriginX, ByRef $iGridOriginY
     $iGridOriginY = $iRoomY + 111
 EndFunc
 
+; Coin monde d'une table posee a (rang, colonne) de la grille, hors decalage
+; d'animation. La colonne peut etre fractionnaire (milieu theorique d'un rang).
+Func Scene_GridTableWorldPoint($iGridOriginX, $iGridOriginY, $iRow, $fCol, ByRef $fWorldX, ByRef $fWorldY)
+    $fWorldX = $iGridOriginX + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($fCol * $g_tScene[$SCENE_COLUMN_STEP_X]) - 16
+    $fWorldY = $iGridOriginY + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($fCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 38
+EndFunc
+
+; Ancre d'une place de la salle active, qu'une table y soit posee ou non (meme
+; point que Scene_GetSeatAnchor sur une table posee, hors animation).
+Func Scene_GetTheoreticalSeatAnchor($iRow, $fCol, ByRef $fWorldX, ByRef $fWorldY)
+    Local $iGridOriginX = 0, $iGridOriginY = 0
+    Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
+    Scene_GridTableWorldPoint($iGridOriginX, $iGridOriginY, $iRow, $fCol, $fWorldX, $fWorldY)
+    $fWorldX += $CLASSROOM_SEAT_ANCHOR_OFFSET_X
+    $fWorldY += $CLASSROOM_SEAT_ANCHOR_OFFSET_Y
+EndFunc
+
 Func Scene_EnsureTableLayoutCache()
     Local $iTableCount = UBound($g_aTables)
     If Not $g_bTableCacheDirty And $g_iTableCacheClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM] And $g_iTableCacheCount = $iTableCount Then
@@ -1104,8 +1121,8 @@ Func Scene_EnsureTableLayoutCache()
     Local $bAnimOffsets = (UBound($g_aTableAnimOffsetX) = $iTableCount)
 
     For $i = 0 To $iTableCount - 1
-        Local $iWorldX = $iGridOriginX + ($g_aTables[$i][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_X]) + ($g_aTables[$i][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_X]) - 16
-        Local $iWorldY = $iGridOriginY + ($g_aTables[$i][$TABLE_ROW] * $g_tScene[$SCENE_GRID_STEP_Y]) + ($g_aTables[$i][$TABLE_COL] * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 38
+        Local $iWorldX = 0, $iWorldY = 0
+        Scene_GridTableWorldPoint($iGridOriginX, $iGridOriginY, $g_aTables[$i][$TABLE_ROW], $g_aTables[$i][$TABLE_COL], $iWorldX, $iWorldY)
         If $bAnimOffsets Then
             $iWorldX += $g_aTableAnimOffsetX[$i]
             $iWorldY += $g_aTableAnimOffsetY[$i]

@@ -47,7 +47,7 @@ Global Enum $TUT_ANCHOR_NONE = 0, _
         $TUT_ANCHOR_HUD_LIFE, _     ; rayon
         $TUT_ANCHOR_HUD_HOURGLASS, _ ; rayon
         $TUT_ANCHOR_HUD_SLOT, _     ; type de slot, index, rayon
-        $TUT_ANCHOR_CLASS_ROW, _    ; rang ordinal depuis l'avant (-1 = le fond), rayon
+        $TUT_ANCHOR_CLASS_ROW, _    ; rang de la grille (0 = le premier), rayon
         $TUT_ANCHOR_HAND_BUBBLE, _  ; eleve, rayon
         $TUT_ANCHOR_HOME_MENU, _    ; marge
         $TUT_ANCHOR_REPLY_MENU      ; marge
@@ -85,6 +85,9 @@ Global Const $TUT_LOW_LIFE_RATIO = 0.5
 ; d'Iso), soit le point de reference de getGlobalCoords.
 Global Const $TUT_ISO_FROM_FEET_X = -Int($JAMES_FRAME_WIDTH / 2) + $JAMES_ISO_POINT_X
 Global Const $TUT_ISO_FROM_FEET_Y = -$JAMES_FRAME_HEIGHT + 4 + $JAMES_ISO_POINT_Y
+; Cercle d'un rang (Tuto_Swap2 a Tuto_Swap4) : sous la tete de l'eleve retenu,
+; comme la bulle d'un eleve vaincu (Tuto_Done1, pt.y + 20).
+Global Const $TUT_ROW_CENTER_DY = 20
 ; Le canape de la salle des profs : new Iso(0, 7).
 Global Const $TUT_SOFA_CASE_X = 0
 Global Const $TUT_SOFA_CASE_Y = 7
@@ -302,7 +305,7 @@ Func Tutorial_OnSwapSelected($iSlot)
     Tutorial_Show("Tuto_Swap1", $TUT_ANCHOR_HUD_SLOT, $HUD_SLOT_ACTION, $iSlot, $TUT_DEFAULT_RADIUS)
     Tutorial_Show("Tuto_Swap2", $TUT_ANCHOR_CLASS_ROW, 0, 80, 0, 0, "value=" & $g_aGradeBonusByRow[0])
     Tutorial_Show("Tuto_Swap3", $TUT_ANCHOR_CLASS_ROW, 1, 80, 0, 0, "value=" & $g_aGradeBonusByRow[1])
-    Tutorial_Show("Tuto_Swap4", $TUT_ANCHOR_CLASS_ROW, -1, 80)
+    Tutorial_Show("Tuto_Swap4", $TUT_ANCHOR_CLASS_ROW, $CLASSROOM_LAYOUT_ROWS - 1, 80)
     Tutorial_Show("Tuto_Swap5")
 EndFunc
 
@@ -437,33 +440,47 @@ Func Tutorial_GrowBounds(ByRef $fMinX, ByRef $fMinY, ByRef $fMaxX, ByRef $fMaxY,
     If $iY + $iH > $fMaxY Then $fMaxY = $iY + $iH
 EndFunc
 
-; Centre ecran des places d'un rang, compte depuis l'avant parmi les rangs qui
-; portent une table (-1 = le dernier, « ceux du fond »).
-Func Tutorial_ClassRowCenter($iOrdinal, ByRef $fX, ByRef $fY)
-    Local $aRows[0]
-    For $r = 0 To $CLASSROOM_LAYOUT_ROWS - 1
-        If Not CourseAssistant_RowHasTable($r) Then ContinueLoop
-        ReDim $aRows[UBound($aRows) + 1]
-        $aRows[UBound($aRows) - 1] = $r
-    Next
-    If UBound($aRows) = 0 Then Return False
-    If $iOrdinal < 0 Then $iOrdinal = UBound($aRows) - 1
-    If $iOrdinal >= UBound($aRows) Then Return False
-    Local $iRow = $aRows[$iOrdinal]
+; Centre ecran du cercle d'un rang de la grille (0 = le premier, le dernier =
+; le fond), issue #1307 : l'eleve du rang le plus proche du milieu du rang,
+; vaincu ou non ; sans eleve, la table posee la plus proche du milieu ; rang
+; vide, la place theorique du milieu du rang. Toujours resolu en classe.
+Func Tutorial_ClassRowCenter($iRow, ByRef $fX, ByRef $fY)
+    Local $iX = 0, $iY = 0
 
-    Local $fSumX = 0, $fSumY = 0, $iCount = 0
+    ; 1. Eleve assis a ce rang.
+    Local $aStudentCols[0], $aStudentIdx[0]
+    For $i = 0 To UBound($g_aStudents) - 1
+        If Int($g_aStudents[$i][$STUDENT_ROW]) <> $iRow Or Int($g_aStudents[$i][$STUDENT_COL]) < 0 Then ContinueLoop
+        ReDim $aStudentCols[UBound($aStudentCols) + 1]
+        ReDim $aStudentIdx[UBound($aStudentIdx) + 1]
+        $aStudentCols[UBound($aStudentCols) - 1] = Int($g_aStudents[$i][$STUDENT_COL])
+        $aStudentIdx[UBound($aStudentIdx) - 1] = $i
+    Next
+    Local $iPick = TutorialRules_ClosestToRowMiddle($aStudentCols, $CLASSROOM_LAYOUT_COLS)
+    If $iPick >= 0 And Student_GetHeadScreenPoint($aStudentIdx[$iPick], $iX, $iY) Then
+        $fX = $iX
+        $fY = $iY + $TUT_ROW_CENTER_DY
+        Return True
+    EndIf
+
+    ; 2. Table vide de ce rang, sinon 3. place theorique du milieu.
+    Local $aTableCols[0]
     For $i = 0 To UBound($g_aTables) - 1
         If Int($g_aTables[$i][$TABLE_ROW]) <> $iRow Then ContinueLoop
-        Local $iSeatX = 0, $iSeatY = 0
-        If Not Scene_GetSeatAnchor($iRow, Int($g_aTables[$i][$TABLE_COL]), $iSeatX, $iSeatY) Then ContinueLoop
-        ; Meme point qu'un eleve assis (Student_GetHeadScreenPoint).
-        $fSumX += Render_WorldToScreenX($iSeatX) + Render_ScaledOffset(7)
-        $fSumY += Render_WorldToScreenY($iSeatY) + Render_ScaledOffset(1)
-        $iCount += 1
+        ReDim $aTableCols[UBound($aTableCols) + 1]
+        $aTableCols[UBound($aTableCols) - 1] = Int($g_aTables[$i][$TABLE_COL])
     Next
-    If $iCount = 0 Then Return False
-    $fX = $fSumX / $iCount
-    $fY = $fSumY / $iCount
+    $iPick = TutorialRules_ClosestToRowMiddle($aTableCols, $CLASSROOM_LAYOUT_COLS)
+    Local $fSeatX = 0, $fSeatY = 0
+    If $iPick >= 0 And Scene_GetSeatAnchor($iRow, $aTableCols[$iPick], $iX, $iY) Then
+        $fSeatX = $iX
+        $fSeatY = $iY
+    Else
+        Scene_GetTheoreticalSeatAnchor($iRow, ($CLASSROOM_LAYOUT_COLS - 1) / 2, $fSeatX, $fSeatY)
+    EndIf
+    ; Meme point qu'un eleve assis a cette place (Student_GetHeadScreenPoint).
+    $fX = ($fSeatX - Render_GetSnappedCameraX()) * $WORLD_RENDER_SCALE + Render_ScaledOffset(7)
+    $fY = ($fSeatY - Render_GetSnappedCameraY()) * $WORLD_RENDER_SCALE + Render_ScaledOffset(1) + $TUT_ROW_CENTER_DY
     Return True
 EndFunc
 

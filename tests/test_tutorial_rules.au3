@@ -153,6 +153,18 @@ Func Test_TutorialRules()
             "« _ » devant une icone : une espace")
     _eq(TutorialRules_ExpandIconMarkers("a_b"), "a_b", "« _ » ordinaire conserve")
 
+    ; --- 7 bis. Milieu d'un rang (#1307) ---------------------------------------
+    Local $aNone[0]
+    _eq(TutorialRules_ClosestToRowMiddle($aNone, 8), -1, "rang sans place : aucune")
+    Local $aCols1[3] = [0, 6, 2]
+    _eq(TutorialRules_ClosestToRowMiddle($aCols1, 8), 2, "8 colonnes : la colonne 2 est la plus proche de 3,5")
+    Local $aCols2[2] = [4, 3]
+    _eq(TutorialRules_ClosestToRowMiddle($aCols2, 8), 0, "egalite 3 / 4 : la premiere de la liste")
+    Local $aCols3[2] = [6, 1]
+    _eq(TutorialRules_ClosestToRowMiddle($aCols3, 8), 0, "egalite aux deux bouts : la premiere")
+    Local $aCols4[1] = [7]
+    _eq(TutorialRules_ClosestToRowMiddle($aCols4, 8), 0, "une seule place : elle")
+
     ; --- 8. Le cablage ---------------------------------------------------------
     Local $sTuto = FileRead(@ScriptDir & "\..\src\Tutorial.au3")
     Local $sUi = FileRead(@ScriptDir & "\..\lang\fr\ui.txt")
