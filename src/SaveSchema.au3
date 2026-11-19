@@ -269,6 +269,25 @@ Func Save_EnsureSchema()
             "class_name TEXT NOT NULL, " & _
             "grade REAL NOT NULL)")
 
+    ; Forum de l'ecole (issue #1265). Fils generes a la validation d'une mission :
+    ; modele (`forum_templates`), numero de la mission, valeurs resolues a la
+    ; creation (ForumRules_SerializeParams) et etat lu / non lu.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.forum_threads (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "template_id INTEGER NOT NULL, " & _
+            "mission_number INTEGER NOT NULL DEFAULT 0, " & _
+            "params TEXT NOT NULL DEFAULT '', " & _
+            "is_read INTEGER NOT NULL DEFAULT 0)")
+    ; Astuces (`forum_tips`) deja lues.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.forum_tips_read (" & _
+            "tip_id INTEGER PRIMARY KEY)")
+    ; Evenements notes depuis la derniere mission validee (un par type), relus au
+    ; chargement : le fil de la mission les tire a sa validation.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.forum_pending (" & _
+            "event TEXT PRIMARY KEY, " & _
+            "event_key TEXT NOT NULL DEFAULT '', " & _
+            "params TEXT NOT NULL DEFAULT '')")
+
     ; Reglages applicatifs globaux (cle -> valeur), independants du slot de
     ; sauvegarde : volume musique / SFX, etc. (issue #323).
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.app_settings (" & _
@@ -288,6 +307,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureValeurs()
     Save_EnsureXmasHats()
     Save_EnsureRankingTeachers()
+    Save_EnsureForum()
     Save_EnsureAssistants()
     Save_EnsureAssistantUnlocks()
     Save_EnsureEtats()
@@ -644,6 +664,113 @@ Func Save_EnsureRankingTeachers()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion ranking_teachers")
+EndFunc
+
+; Forum de l'ecole (issue #1265) : poids des evenements de partie, modeles de
+; fils et leurs messages, astuces. Les textes sont des cles i18n (lang/fr/ui.txt,
+; placeholders ::nom:: resolus avec les valeurs du fil) ; les auteurs sont les
+; collegues de `ranking_teachers` (0 = James). Un modele a cle d'evenement vide
+; vaut pour tout evenement de son type ; sinon seulement pour cette cle (record
+; battu, place gagnee). Cf. ForumRules.au3.
+Func Save_EnsureForum()
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS forum_events (" & _
+            "event TEXT PRIMARY KEY, " & _
+            "weight INTEGER NOT NULL)")
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS forum_templates (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "event TEXT NOT NULL, " & _
+            "event_key TEXT NOT NULL DEFAULT '', " & _
+            "title_key TEXT NOT NULL)")
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS forum_template_posts (" & _
+            "template_id INTEGER NOT NULL, " & _
+            "post_order INTEGER NOT NULL, " & _
+            "author_id INTEGER NOT NULL, " & _
+            "text_key TEXT NOT NULL, " & _
+            "PRIMARY KEY (template_id, post_order))")
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS forum_tips (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "sort_order INTEGER NOT NULL, " & _
+            "author_id INTEGER NOT NULL, " & _
+            "title_key TEXT NOT NULL, " & _
+            "text_key TEXT NOT NULL, " & _
+            "min_level INTEGER NOT NULL DEFAULT 0, " & _
+            "min_missions INTEGER NOT NULL DEFAULT 0)")
+
+    Local $aSql[71] = [ _
+        "INSERT INTO forum_events (event, weight) VALUES ('month_won', 100);", _
+        "INSERT INTO forum_events (event, weight) VALUES ('month_lost', 40);", _
+        "INSERT INTO forum_events (event, weight) VALUES ('ranking_place', 30);", _
+        "INSERT INTO forum_events (event, weight) VALUES ('record_beaten', 25);", _
+        "INSERT INTO forum_events (event, weight) VALUES ('level_up', 20);", _
+        "INSERT INTO forum_events (event, weight) VALUES ('item_unlocked', 12);", _
+        "INSERT INTO forum_events (event, weight) VALUES ('mission_late', 10);", _
+        "INSERT INTO forum_events (event, weight) VALUES ('mission_done', 6);", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (1, 'mission_done', '', 'Forum_T1_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (1, 1, 2, 'Forum_T1_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (1, 2, 5, 'Forum_T1_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (2, 'mission_done', '', 'Forum_T2_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (2, 1, 3, 'Forum_T2_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (2, 2, 1, 'Forum_T2_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (3, 'mission_done', '', 'Forum_T3_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (3, 1, 4, 'Forum_T3_P1');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (4, 'mission_done', '', 'Forum_T4_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (4, 1, 1, 'Forum_T4_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (4, 2, 3, 'Forum_T4_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (5, 'mission_done', '', 'Forum_T5_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (5, 1, 5, 'Forum_T5_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (5, 2, 4, 'Forum_T5_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (6, 'mission_late', '', 'Forum_T6_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (6, 1, 5, 'Forum_T6_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (6, 2, 2, 'Forum_T6_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (7, 'mission_late', '', 'Forum_T7_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (7, 1, 2, 'Forum_T7_P1');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (8, 'level_up', '', 'Forum_T8_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (8, 1, 3, 'Forum_T8_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (8, 2, 4, 'Forum_T8_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (9, 'level_up', '', 'Forum_T9_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (9, 1, 1, 'Forum_T9_P1');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (10, 'item_unlocked', '', 'Forum_T10_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (10, 1, 2, 'Forum_T10_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (10, 2, 5, 'Forum_T10_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (11, 'item_unlocked', '', 'Forum_T11_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (11, 1, 4, 'Forum_T11_P1');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (12, 'record_beaten', 'in_time_streak', 'Forum_T12_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (12, 1, 3, 'Forum_T12_P1');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (13, 'record_beaten', 'shortest_mission', 'Forum_T13_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (13, 1, 1, 'Forum_T13_P1');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (14, 'record_beaten', 'best_class_average', 'Forum_T14_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (14, 1, 2, 'Forum_T14_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (14, 2, 5, 'Forum_T14_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (15, 'record_beaten', 'max_beaten', 'Forum_T15_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (15, 1, 4, 'Forum_T15_P1');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (16, 'record_beaten', 'max_asleep', 'Forum_T16_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (16, 1, 5, 'Forum_T16_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (16, 2, 1, 'Forum_T16_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (17, 'ranking_place', 'up', 'Forum_T17_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (17, 1, 3, 'Forum_T17_P1');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (18, 'ranking_place', 'first', 'Forum_T18_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (18, 1, 4, 'Forum_T18_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (18, 2, 5, 'Forum_T18_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (19, 'month_won', '', 'Forum_T19_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (19, 1, 1, 'Forum_T19_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (19, 2, 3, 'Forum_T19_P2');", _
+        "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (20, 'month_lost', '', 'Forum_T20_Title');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (20, 1, 2, 'Forum_T20_P1');", _
+        "INSERT INTO forum_template_posts (template_id, post_order, author_id, text_key) VALUES (20, 2, 5, 'Forum_T20_P2');", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (1, 1, 2, 'Forum_Tip1_Title', 'Forum_Tip1_Text', 0, 0);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (2, 2, 1, 'Forum_Tip2_Title', 'Forum_Tip2_Text', 0, 0);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (3, 3, 3, 'Forum_Tip3_Title', 'Forum_Tip3_Text', 0, 1);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (4, 4, 4, 'Forum_Tip4_Title', 'Forum_Tip4_Text', 0, 1);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (5, 5, 2, 'Forum_Tip5_Title', 'Forum_Tip5_Text', 0, 1);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (6, 6, 5, 'Forum_Tip6_Title', 'Forum_Tip6_Text', 0, 2);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (7, 7, 2, 'Forum_Tip7_Title', 'Forum_Tip7_Text', 0, 2);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (8, 8, 1, 'Forum_Tip8_Title', 'Forum_Tip8_Text', 0, 3);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (9, 9, 3, 'Forum_Tip9_Title', 'Forum_Tip9_Text', 0, 3);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (10, 10, 4, 'Forum_Tip10_Title', 'Forum_Tip10_Text', 0, 4);", _
+        "INSERT INTO forum_tips (id, sort_order, author_id, title_key, text_key, min_level, min_missions) VALUES (11, 11, 5, 'Forum_Tip11_Title', 'Forum_Tip11_Text', 0, 5);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion forum")
 EndFunc
 
 Func Save_EnsureAssistants()

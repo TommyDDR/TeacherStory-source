@@ -237,6 +237,10 @@ Func CollectionItems_Unlock($iItemId)
 
     $g_mCollectionItemUnlocked[String($iItemId)] = True
     CollectionItemsDb_InsertUnlocked($iItemId)
+    ; Le forum de l'ecole en parlera peut-etre (issue #1265). Appel par nom : ce
+    ; module est aussi inclus seul par les tests, sans le forum.
+    Local $sForumHook = "Forum_OnItemUnlocked"
+    Call($sForumHook, $iItemId)
     Return True
 EndFunc
 

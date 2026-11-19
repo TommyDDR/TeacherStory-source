@@ -41,6 +41,7 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
             ChezSoi_Exit()
             GrandesVacances_Exit()
             RankingScreen_Exit()
+            ForumScreen_Exit()
             ; Acces au jeu : si aucune mission active ni offre en attente, on
             ; (re)genere des offres pour ouvrir l'ecran de selection de mission.
             ; Exception : le hub post-mission (maison, mission validee) ne relance
@@ -54,12 +55,14 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
             ; Ouvre l'ecran « Chez soi » (issue #249).
             GrandesVacances_Exit()
             RankingScreen_Exit()
+            ForumScreen_Exit()
             ChezSoi_Enter()
         Case $OUT_UI_TOPBAR_CLASSEMENT
             ; Ouvre l'ecran « Classement » (issue #1264).
             RankingScreen_Enter()
         Case $OUT_UI_TOPBAR_FORUMS
-            ; Inactif : « Forums » n'a pas encore d'ecran cible.
+            ; Ouvre l'ecran « Forums » (issue #1265).
+            ForumScreen_Enter()
     EndSwitch
     Return True
 EndFunc
@@ -138,6 +141,8 @@ Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
         $g_aOutUiTopBarIconRects[$i][1] = $iIconTop + $iOffsetY
         $g_aOutUiTopBarIconRects[$i][2] = $iCellW
         $g_aOutUiTopBarIconRects[$i][3] = $iCellH
+        ; Sujets non lus du forum de l'ecole (issue #1265).
+        If $i = $OUT_UI_TOPBAR_FORUMS Then ForumScreen_DrawUnreadBadge($hGraphics, $iX, $iIconTop, $iCellW)
         $iX += $iCellW + $OUT_UI_TOPBAR_GAP
     Next
 
