@@ -1,4 +1,5 @@
 #include-once
+#include "HelperOfferRules.au3"
 
 ; Lumiere et cadrage de l'original (issue #1200) : ce qui se calcule sans le jeu
 ; (tests\test_light_rules.au3). Les calques eux-memes vivent dans
@@ -282,6 +283,28 @@ Func LightRules_PeggyPos($iIndex, ByRef $iCx, ByRef $iCy, ByRef $bFlip)
     $iCx = $aPos[$i][0]
     $iCy = $aPos[$i][1]
     $bFlip = ($aPos[$i][2] = 1)
+EndFunc
+
+;--- Graine du cours (issue #1313) -------------------------------------------------
+
+;     var rseed = new mt.Rand(0); rseed.initSeed(cinit._solverInit._seed);  (Manager)
+;     var rseed = new mt.Rand(0); rseed.initSeed(man.cinit._solverInit._seed); (Peggy)
+; Les deux tirages sortent de la graine du cours, fournie par le serveur. Graine
+; de remplacement : la mission et le nombre de cours joues. Elle ne bouge pas
+; quand on recharge la partie et change d'un inter-cours au suivant.
+Func LightRules_StaffRoomSeed($iMissionId, $iCoursesElapsed)
+    Return (Int($iMissionId) * 1000) + Int($iCoursesElapsed)
+EndFunc
+
+; Tirages de l'arrivee pour la graine $iSeed : les deux jets d'Eddy et de Peggy
+; (0..99, LightRules_StaffRoomResident) et la place de Peggy (0..4). Comme dans
+; l'original, la place repart d'un generateur neuf initialise sur la meme graine.
+Func LightRules_StaffRoomDraws($iSeed, ByRef $iRoll1, ByRef $iRoll2, ByRef $iPeggyPos)
+    Local $iState = HelperOfferRules_RandInit($iSeed)
+    $iRoll1 = HelperOfferRules_RandNext($iState, 100)
+    $iRoll2 = HelperOfferRules_RandNext($iState, 100)
+    Local $iPeggyState = HelperOfferRules_RandInit($iSeed)
+    $iPeggyPos = HelperOfferRules_RandNext($iPeggyState, $STAFF_PEGGY_POS_COUNT)
 EndFunc
 
 ; Point d'arret de James pour une place : sa case, et le pas qui le tourne vers

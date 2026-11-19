@@ -30,9 +30,14 @@ EndFunc
 
 ; Tirage de l'arrivee, apres celui des assistants proposes.
 Func StaffRoom_RollResident()
-    $g_iStaffRoomResident = LightRules_StaffRoomResident(Random(0, 99, 1), Random(0, 99, 1), _
+    ; Graine du cours (issue #1313) : meme resident et meme place de Peggy pour
+    ; tout l'inter-cours, rechargement compris.
+    Local $iRoll1 = 0, $iRoll2 = 0, $iPeggyPos = 0
+    LightRules_StaffRoomDraws(LightRules_StaffRoomSeed($g_tMission[$MISSION_ID], $g_tMission[$MISSION_COURSES_ELAPSED]), _
+            $iRoll1, $iRoll2, $iPeggyPos)
+    $g_iStaffRoomResident = LightRules_StaffRoomResident($iRoll1, $iRoll2, _
             StaffRoom_IsAssistantOffered($STAFF_ROOM_ROSTER_EDDY), StaffRoom_IsAssistantOffered($STAFF_ROOM_ROSTER_PEGGY))
-    $g_iStaffRoomPeggyPos = Random(0, $STAFF_PEGGY_POS_COUNT - 1, 1)
+    $g_iStaffRoomPeggyPos = $iPeggyPos
     ; La case de Peggy ne bloque que si elle est la (NavRoom_Build).
     NavClass_Invalidate()
 EndFunc

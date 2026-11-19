@@ -141,4 +141,20 @@ Func Test_LightRules()
     _eq(LightRules_PeggyMirrored(False, True), False, "Peggy : sans f, a l'endroit quand elle parle")
     _eq(LightRules_PeggyMirrored(True, False), False, "Peggy : f, a l'endroit au repos")
     _eq(LightRules_PeggyMirrored(True, True), True, "Peggy : f, retournee quand elle parle")
+
+    ; --- Graine du cours (issue #1313) ----------------------------------------
+    _eq(LightRules_StaffRoomSeed(12, 3), 12003, "graine : mission et cours joues")
+    Local $iR1 = 0, $iR2 = 0, $iPos = 0, $iR1b = 0, $iR2b = 0, $iPosb = 0
+    LightRules_StaffRoomDraws(12003, $iR1, $iR2, $iPos)
+    LightRules_StaffRoomDraws(12003, $iR1b, $iR2b, $iPosb)
+    _eq($iR1 & "," & $iR2 & "," & $iPos, $iR1b & "," & $iR2b & "," & $iPosb, "graine : memes tirages pour la meme graine")
+    ; Bornes, et les cinq places atteintes sur les cours d'une mission.
+    Local $bInRange = True, $sSeen = ""
+    For $iCourse = 0 To 199
+        LightRules_StaffRoomDraws(LightRules_StaffRoomSeed(7, $iCourse), $iR1, $iR2, $iPos)
+        If $iR1 < 0 Or $iR1 > 99 Or $iR2 < 0 Or $iR2 > 99 Or $iPos < 0 Or $iPos >= $STAFF_PEGGY_POS_COUNT Then $bInRange = False
+        If Not StringInStr($sSeen, "[" & $iPos & "]") Then $sSeen &= "[" & $iPos & "]"
+    Next
+    _ok($bInRange, "graine : jets dans [0, 100[, place dans [0, 5[")
+    _eq(StringLen($sSeen), 3 * $STAFF_PEGGY_POS_COUNT, "graine : les cinq places sont tirees")
 EndFunc
