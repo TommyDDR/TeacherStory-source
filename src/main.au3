@@ -247,6 +247,7 @@ Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_TARGETING_TITLE = 0xFFFFE864   ; titre qui suit le curseur pendant un ciblage
 Global Const $COLOR_DECOR_TIP_TEXT = 0xFF86A4B5    ; texte des bulles de decor (<font color='#86A4B5'> de setClick, Iso.hx)
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
+Global Const $COLOR_DETAIL_DONE_TEXT = 0xFFC9E041  ; fiche detail : texte de l'eleve battu (#C9E041 de l'original)
 Global Const $COLOR_BLACK = 0xFF000000             ; noir opaque (contours de texte, ombres portees)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
 ; Bulle de replique (SAY) partagee : James, assistants et Einstein. Definie ici
