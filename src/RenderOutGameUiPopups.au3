@@ -594,7 +594,7 @@ Func Render_SplitSegmentsOnInlineTokens($aSegs)
 
         Local $aParts = 0
         If $sText <> "" Then
-            $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|\{xp\}|[^{}]+)", 3)
+            $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|\{xp\}|\{buff\}|\{debuff\}|[^{}]+)", 3)
         EndIf
         ; Segment vide ou non decoupable : on le conserve tel quel.
         If Not IsArray($aParts) Then

@@ -445,12 +445,7 @@ Func Student_InvalidateStatusVisuals($iStudent)
     If $iStudent < UBound($g_aStudentBarsStatePacked) Then
         $g_aStudentBarsStatePacked[$iStudent] = -1
     EndIf
-    If $g_tEngine[$ENGINE_HOVER_STUDENT] = $iStudent Then
-        $g_sHoverCardCacheKey = ""
-    EndIf
-    If $g_tEngine[$ENGINE_DETAIL_STUDENT] = $iStudent Then
-        $g_sDetailOverlayCacheKey = ""
-    EndIf
+    StudentInfo_Invalidate($iStudent)
 EndFunc
 
 ; $bLinked = False : sans suite pour les autres eleves (cf.

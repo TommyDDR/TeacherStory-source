@@ -257,25 +257,10 @@ Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_TARGETING_TITLE = 0xFFFFE864   ; titre qui suit le curseur pendant un ciblage
 Global Const $COLOR_DECOR_TIP_TEXT = 0xFF86A4B5    ; texte des bulles de decor (<font color='#86A4B5'> de setClick, Iso.hx)
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
-Global Const $COLOR_DETAIL_DONE_TEXT = 0xFFC9E041  ; fiche detail : texte de l'eleve battu (#C9E041 de l'original)
 ; Couleurs d'interface du client de l'original (issue #1292), jusque-la relevees
-; a l'oeil. Noms d'etat : getStateColor (Manager.hx l. 3167), selon que l'etat
-; est positif (cleanable > 0), critique (< 0) ou autre.
-Global Const $COLOR_STATE_NAME_POSITIVE = 0xFFBFFE01
-Global Const $COLOR_STATE_NAME_CRITICAL = 0xFFFF5340
-Global Const $COLOR_STATE_NAME_NEUTRAL = 0xFFFFC140
-; Fiche detail d'un eleve : showStudentDetails (l. 3200 a 3260) et les couleurs
-; des textes DetailsPersonality / DetailsLife / DetailsBoredom.
-Global Const $COLOR_DETAIL_NAME = 0xFF59ACFF
-Global Const $COLOR_DETAIL_NOTE = 0xFF395C91
+; a l'oeil. Celles de la carte de survol et du detail d'un eleve (noms d'etat,
+; textes de showStudentDetails) sont dans StudentInfoRules.au3 (issue #1315).
 Global Const $COLOR_DETAIL_TEXT = 0xFFAFBAC7          ; texte courant de message()
-Global Const $COLOR_DETAIL_CHARACTER = 0xFFAF74BE
-Global Const $COLOR_DETAIL_LIFE = 0xFFED3D3D
-Global Const $COLOR_DETAIL_BOREDOM = 0xFFC1A79B
-Global Const $COLOR_DETAIL_PET_NAME = 0xFFF88614
-Global Const $COLOR_DETAIL_PET_DESC = 0xFFDE4F0A
-Global Const $COLOR_DETAIL_PET_UNKNOWN_NAME = 0xFF8F9EAF
-Global Const $COLOR_DETAIL_PET_UNKNOWN_DESC = 0xFF617287
 ; Carte de survol d'un eleve : showStudentTip (l. 3371 et 3381).
 Global Const $COLOR_STUDENT_TIP_PET = 0xFFFFC600
 Global Const $COLOR_STUDENT_TIP_HINT = 0xFFE1C6AA
@@ -2023,12 +2008,6 @@ Global $g_hSceneFurnitureLayerBGraphics = 0
 Global $g_iSceneFurnitureLayerWidth = 0
 Global $g_iSceneFurnitureLayerHeight = 0
 Global $g_hSchoolForegroundGraphics = 0
-Global $g_hHoverCardBitmap = 0
-Global $g_hHoverCardGraphics = 0
-Global $g_sHoverCardCacheKey = ""
-Global $g_hDetailOverlayBitmap = 0
-Global $g_hDetailOverlayGraphics = 0
-Global $g_sDetailOverlayCacheKey = ""
 Global $g_hRoomChronoTextBitmap = 0
 Global $g_sRoomChronoTextCacheKey = ""
 Global $g_hOffClassTipBitmap = 0
@@ -2393,6 +2372,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RenderTeacher.au3"
 #include "StudentWalk.au3"
 #include "RenderStudents.au3"
+; Carte de survol et detail d'un eleve (issue #1315).
+#include "StudentInfo.au3"
 #include "StudentGraphicsCache.au3"
 #include "StudentLogic.au3"
 #include "RenderWorld.au3"
@@ -2962,30 +2943,6 @@ Func Render_CreateHudCache()
     $g_sHudCacheKey = ""
 EndFunc
 
-Func Render_CreateDetailOverlayCache()
-    Render_DisposeDetailOverlayCache()
-
-    $g_hDetailOverlayBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hDetailOverlayGraphics)
-    If $g_hDetailOverlayBitmap = 0 Then
-        Return
-    EndIf
-
-    Render_ConfigurePixelArtGraphics($g_hDetailOverlayGraphics, False)
-    $g_sDetailOverlayCacheKey = ""
-EndFunc
-
-Func Render_CreateHoverCardCache()
-    Render_DisposeHoverCardCache()
-
-    $g_hHoverCardBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hHoverCardGraphics)
-    If $g_hHoverCardBitmap = 0 Then
-        Return
-    EndIf
-
-    Render_ConfigurePixelArtGraphics($g_hHoverCardGraphics, False)
-    $g_sHoverCardCacheKey = ""
-EndFunc
-
 Func Render_DisposeHudCache()
     If $g_hHudGraphics <> 0 Then
         _GDIPlus_GraphicsDispose($g_hHudGraphics)
@@ -3000,36 +2957,11 @@ Func Render_DisposeHudCache()
     Render_DisposeHudSandCrops()
 EndFunc
 
-Func Render_DisposeDetailOverlayCache()
-    If $g_hDetailOverlayGraphics <> 0 Then
-        _GDIPlus_GraphicsDispose($g_hDetailOverlayGraphics)
-    EndIf
-    If $g_hDetailOverlayBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hDetailOverlayBitmap)
-    EndIf
-    $g_hDetailOverlayGraphics = 0
-    $g_hDetailOverlayBitmap = 0
-    $g_sDetailOverlayCacheKey = ""
-EndFunc
-
-Func Render_DisposeHoverCardCache()
-    If $g_hHoverCardGraphics <> 0 Then
-        _GDIPlus_GraphicsDispose($g_hHoverCardGraphics)
-    EndIf
-    If $g_hHoverCardBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hHoverCardBitmap)
-    EndIf
-    $g_hHoverCardGraphics = 0
-    $g_hHoverCardBitmap = 0
-    $g_sHoverCardCacheKey = ""
-EndFunc
-
 Func Render_InvalidateAllCaches()
     Scene_InvalidateTableLayoutCache()
     Render_DisposeTableGroupCaches()
     Render_DisposeHudCache()
-    Render_DisposeDetailOverlayCache()
-    Render_DisposeHoverCardCache()
+    StudentInfo_Dispose()
     Render_DisposeRoomPlanOtherCorridor1Cache()
     Render_DisposeRoomPlanOtherBackCache()
     Render_DisposeRoomPlanOtherCorridor2Cache()
@@ -5827,6 +5759,22 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Detail d'un eleve ouvert (message() de l'original, issue #1315) : la zone
+        ; de jeu est verrouillee (interfaceLocked). Un clic, gauche ou droit, ne
+        ; fait que le fermer, et plus rien n'y est survole. Les clics de debug F1
+        ; sur ses lignes le gardent ouvert. La liste de la classe, hors zone de
+        ; jeu, reste utilisable.
+        If StudentInfo_IsDetailOpen() And $bMouseInGameView Then
+            Input_ResetSceneHover()
+            If $bLeftPressed And Debug_HandleDetailOverlayClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                ; Valeurs modifiees en debug : le detail reste ouvert.
+            ElseIf $bLeftPressed Or $bRightPressed Then
+                StudentInfo_CloseDetail()
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         If $g_bSceneZoneDebugEnabled And $bEnterNow And Not $bEnterDown Then
             SceneZoneDebug_CommitCurrentPoint()
         EndIf
@@ -5894,7 +5842,8 @@ Func Input_HandleMouse()
                 $g_sClassDecorHoverName = ""
                 $g_sHomeDecorHoverName = ""
                 RenderOutGameUi_UpdateHover($iUiMouseX, $iUiMouseY)
-                $g_tEngine[$ENGINE_HOVER_STUDENT] = $g_iOutUiHoveredStudent
+                ; studentover de l'original : ignore tant que le detail est ouvert.
+                $g_tEngine[$ENGINE_HOVER_STUDENT] = (StudentInfo_IsDetailOpen() ? -1 : $g_iOutUiHoveredStudent)
             EndIf
         EndIf
 
@@ -5937,17 +5886,20 @@ Func Input_HandleMouse()
                 ; Mode F1 : clic droit sur la note d'un eleve (panneau gauche) = -1 (issue #343).
                 If RenderOutGameUi_HandleClassListGradeDebugClick($iUiMouseX, $iUiMouseY, -1) Then
                     ; Ajustement de note en debug : on n'ouvre pas le detail.
-                ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
-                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
-                Else
-                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                ElseIf $g_iOutUiHoveredStudent >= 0 Then
+                    ; jsCall("studentinfo") : detail de l'eleve de la liste, le
+                    ; meme eleve le referme (issue #1315).
+                    StudentInfo_ToggleDetailFromList($g_iOutUiHoveredStudent)
                 EndIf
             EndIf
         ElseIf Scene_IsSchool() Then
+            ; MAJ + clic gauche = clic droit (onClick de l'original, issue #1315).
+            If $bLeftPressed And (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1)) Then
+                $bLeftPressed = False
+                $bRightPressed = True
+            EndIf
             If $bLeftPressed Then
-                If Debug_HandleDetailOverlayClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
-                    ; Keep the detail overlay open while tweaking values in debug mode.
-                ElseIf RaiseHand_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+                If RaiseHand_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     ; Bulle « leve la main » (US #735) : elle flotte au-dessus de
                     ; la classe, elle prime donc sur les cibles de la scene.
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
@@ -5975,12 +5927,10 @@ Func Input_HandleMouse()
                 EndIf
             EndIf
 
-            If $bRightPressed Then
-                If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
-                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = $g_tEngine[$ENGINE_HOVER_STUDENT]
-                Else
-                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
-                EndIf
+            ; onRightClick : detail de l'eleve survole (le detail ouvert, lui, a
+            ; deja consomme le clic plus haut).
+            If $bRightPressed And $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+                StudentInfo_OpenDetail($g_tEngine[$ENGINE_HOVER_STUDENT])
             EndIf
         Else
             $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
@@ -7072,14 +7022,10 @@ EndFunc
 
 ; Detail de l'eleve (clic droit) ou sa carte de survol : par-dessus toutes les
 ; bulles de dialogue (James, eleves, assistant), y compris celles en fondu de
-; sortie (issue #1179).
+; sortie (issue #1179). Le detail s'affiche aussi hors classe, ouvert depuis la
+; liste de la classe (issue #1315).
 Func Render_DrawStudentDetailOverlays()
-    If Not Scene_IsSchool() Then Return
-    If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then
-        Render_DrawDetailOverlay($g_tEngine[$ENGINE_DETAIL_STUDENT])
-    ElseIf $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
-        Render_DrawHoverCard($g_tEngine[$ENGINE_HOVER_STUDENT])
-    EndIf
+    StudentInfo_Draw()
 EndFunc
 
 Func Render_DrawOverlays()
@@ -7195,8 +7141,7 @@ Func Render_RegisterEngineDisposers()
     Render_RegisterDisposer("SkillsUi_DisposePopupCache")
     Render_RegisterDisposer("ValeurTableau_DisposeHoverNameCache")
     Render_RegisterDisposer("ChezSoi_DisposePageCache")
-    Render_RegisterDisposer("Render_DisposeHoverCardCache")
-    Render_RegisterDisposer("Render_DisposeDetailOverlayCache")
+    Render_RegisterDisposer("StudentInfo_Dispose")
     Render_RegisterDisposer("Render_DisposeGameViewTarget")
     Render_RegisterDisposer("RenderOutGameUi_DisposeCache")
     Render_RegisterDisposer("AssistantComposit_Dispose")

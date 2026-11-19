@@ -353,12 +353,6 @@ PeggyTriggered=Hi hi ! Bravo monsieur James !
 # --- Passe un truc (US #745) : onomatopee du lanceur ---
 S_Oops=Oops !
 
-# --- Overlay de detail d'un eleve (clic droit) : libelles simples ---
-DetailOverlay_CharacterLabel=Caractère :
-DetailOverlay_LifeLabel=Bêtise :
-DetailOverlay_BoredomLabel=Ennui :
-DetailOverlay_NoteLine=Note : ::n::/20
-
 # --- Missions : niveaux de classe ---
 ClassLevel_Sixieme=Sixième
 ClassLevel_Cinquieme=Cinquième
