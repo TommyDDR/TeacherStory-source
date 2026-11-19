@@ -1142,6 +1142,12 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSe
     Local $bDrawChair = True
     If $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) And StudentWalk_IsStandingInFrontOfChair($iOccupant) Then
         $bDrawChair = False
+        ; Son cartable est deja a sa table pendant qu'il attend debout : dans
+        ; l'original, « stuff » (trousse et cartable, iso/Student.hx l. 114) est
+        ; un objet pose a la table des la creation de l'eleve, et l'arrivee en
+        ; classe ne le cache pas -- seuls le font l'entree d'un retardataire, la
+        ; sonnerie et les changements de place (setStuffVisibility(false)).
+        $iBagStudent = $iOccupant
     EndIf
 
     ; Deplacement de table (« Déménageur », US #775) : rendue en direct (hors
