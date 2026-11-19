@@ -6797,14 +6797,13 @@ Func Render_DrawScene()
     ; Resolution d'occlusion unique par frame (issue #721) : glows et popups en
     ; aval lisent le cache $g_iStaffRoomHoverKind au lieu de recalculer chacun.
     Scene_UpdateStaffRoomHover()
+    ; Peggy triee contre James (issue #688) et, depuis qu'elle a cinq places,
+    ; contre le bloc reunion (issue #1286) : quatre tranches possibles dans la
+    ; frame, une seule la dessine (Render_GetStaffRoomPeggySlot).
+    Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_BEHIND_ALL)
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], False)
     Render_DrawStaffRoomInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
-    ; Peggy triee contre James (issue #688) : si James est devant elle, elle passe
-    ; en couche arriere (avant James) ; sinon elle est dessinee apres la couche
-    ; avant du bloc reunion pour rester devant la table.
-    If Render_IsTeacherInFrontOfPeggy() Then
-        Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
-    EndIf
+    Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_BEFORE_TEACHER)
     Perf_End($PERF_SECTION_CLASSROOM)
     Perf_Begin($PERF_SECTION_FOREGROUND)
     ; Le livreur (issue #1211), trie contre James.
@@ -6812,13 +6811,12 @@ Func Render_DrawScene()
     Render_DrawTeacher()
     Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], True)
     Render_DrawStaffRoomOpenDoorToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_AFTER_TEACHER)
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
     ; Eddy toujours par-dessus le bloc reunion (issue #696) : dessine apres la
     ; couche avant du bloc, qui peut passer devant lui selon le tri de James.
     Render_DrawStaffRoomEddy($g_tEngine[$ENGINE_LOGICAL_GFX])
-    If Not Render_IsTeacherInFrontOfPeggy() Then
-        Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
-    EndIf
+    Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_FRONT)
     Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_FOREGROUND)
     Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])

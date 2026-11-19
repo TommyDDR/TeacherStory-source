@@ -1240,6 +1240,13 @@ Global $g_iStaffRoomPeggySayCount = 0
 Global $g_hStaffRoomPeggyBlinkTimer = 0
 Global $g_bStaffRoomPeggyBlinking = False
 Global $g_iStaffRoomPeggyBlinkNextMs = 0
+; Coin haut-gauche du sprite pour la place du passage (issue #1286), memoise par
+; indice de place. $STAFF_ROOM_PEGGY_OFFSET_X/Y valent pour la place (5, 9).
+Global $g_iStaffRoomPeggyOffsetPos = -1
+Global $g_iStaffRoomPeggyOffsetX = $STAFF_ROOM_PEGGY_OFFSET_X
+Global $g_iStaffRoomPeggyOffsetY = $STAFF_ROOM_PEGGY_OFFSET_Y
+; Tranches de dessin de Peggy dans la frame (Render_GetStaffRoomPeggySlot).
+Global Enum $PEGGY_SLOT_BEHIND_ALL = 0, $PEGGY_SLOT_BEFORE_TEACHER, $PEGGY_SLOT_AFTER_TEACHER, $PEGGY_SLOT_FRONT
 
 ; Replique active ? Expire paresseusement la bulle a l'echeance de sa duree.
 Func StaffRoom_IsPeggySaying()
@@ -1293,15 +1300,92 @@ EndFunc
 ; Peggy est toujours devant le bloc reunion (ses pieds sont plus bas / plus pres
 ; que la table), mais le bloc bascule en couche avant quand James est derriere
 ; lui : on trie donc Peggy comme un acteur, contre le segment au sol de James
+; Coin haut-gauche du sprite de Peggy, relatif au coin de rendu de la salle. Le
+; calage d'origine est celui de la place (5, 9) ; les quatre autres places de
+; l'original (issue #1286) s'en deduisent par l'ecart de cases.
+Func StaffRoom_GetPeggyOffset(ByRef $iOffsetX, ByRef $iOffsetY)
+    Local $iPos = StaffRoom_GetPeggyPos()
+    If $iPos <> $g_iStaffRoomPeggyOffsetPos Then
+        Local $iCx = 0, $iCy = 0, $bFlip = False
+        LightRules_PeggyPos($iPos, $iCx, $iCy, $bFlip)
+        Local $fRefX = 0, $fRefY = 0, $fX = 0, $fY = 0
+        NavGrid_CaseToFeet($NAV_STAFF_PEGGY_X, $NAV_STAFF_PEGGY_Y, 0, 0, $fRefX, $fRefY)
+        NavGrid_CaseToFeet($iCx, $iCy, 0, 0, $fX, $fY)
+        $g_iStaffRoomPeggyOffsetX = $STAFF_ROOM_PEGGY_OFFSET_X + Round($fX - $fRefX)
+        $g_iStaffRoomPeggyOffsetY = $STAFF_ROOM_PEGGY_OFFSET_Y + Round($fY - $fRefY)
+        $g_iStaffRoomPeggyOffsetPos = $iPos
+    EndIf
+    $iOffsetX = $g_iStaffRoomPeggyOffsetX
+    $iOffsetY = $g_iStaffRoomPeggyOffsetY
+EndFunc
+
+; Coin haut-gauche du sprite de Peggy, en monde.
+Func StaffRoom_GetPeggyWorld(ByRef $iWorldX, ByRef $iWorldY)
+    Local $iOffsetX = 0, $iOffsetY = 0
+    StaffRoom_GetPeggyOffset($iOffsetX, $iOffsetY)
+    $iWorldX = $STAFF_ROOM_RENDER_X + $iOffsetX
+    $iWorldY = $STAFF_ROOM_RENDER_Y + $iOffsetY
+EndFunc
+
+; Pieds de Peggy, en monde : milieu du bas de son sprite.
+Func StaffRoom_GetPeggyFeet(ByRef $iFeetX, ByRef $iFeetY)
+    StaffRoom_GetPeggyWorld($iFeetX, $iFeetY)
+    $iFeetX += Int($STAFF_ROOM_PEGGY_FRAME_W / 2)
+    $iFeetY += $STAFF_ROOM_PEGGY_FRAME_H
+EndFunc
+
+; Sprite de Peggy a cette frame : retournee ou a l'endroit, selon sa place et
+; selon qu'elle parle a James (LightRules_PeggyMirrored).
+Func StaffRoom_GetPeggyAsset()
+    Local $iCx = 0, $iCy = 0, $bFlip = False
+    StaffRoom_GetPeggyCell($iCx, $iCy, $bFlip)
+    If $g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And LightRules_PeggyMirrored($bFlip, StaffRoom_IsTeacherTalkingToPeggy()) Then
+        Return $ASSET_PEGGY_FLIP
+    EndIf
+    Return $ASSET_PEGGY
+EndFunc
+
 ; (issue #688). True => James devant Peggy (Peggy dessinee AVANT James, en couche
 ; arriere) ; False => Peggy devant James (dessinee APRES la couche avant du bloc).
 Func Render_IsTeacherInFrontOfPeggy()
     Render_EnsureTeacherSortCache()
-    Local $iFeetX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X + Int($STAFF_ROOM_PEGGY_FRAME_W / 2)
-    Local $iFeetY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y + $STAFF_ROOM_PEGGY_FRAME_H
+    Local $iFeetX = 0, $iFeetY = 0
+    StaffRoom_GetPeggyFeet($iFeetX, $iFeetY)
     Return (Render_CompareGroundSegments( _
             $g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], _
             $iFeetX - 5, $iFeetY, $iFeetX + 7, $iFeetY) >= 0)
+EndFunc
+
+; Peggy devant le bloc reunion (table et chaises) ? Meme tri que James contre le
+; bloc. Vrai a sa place d'origine (5, 9) ; faux aux places (2, 7) et (1, 2), a
+; gauche et au fond de la table.
+Func Render_IsPeggyInFrontOfMeetingBlock()
+    Render_EnsureMeetingBlockSortCache()
+    Local $iFeetX = 0, $iFeetY = 0
+    StaffRoom_GetPeggyFeet($iFeetX, $iFeetY)
+    Return (Render_CompareGroundSegments($iFeetX - 5, $iFeetY, $iFeetX + 7, $iFeetY, _
+            $g_iMeetingBlockSortCache[0], $g_iMeetingBlockSortCache[1], $g_iMeetingBlockSortCache[2], $g_iMeetingBlockSortCache[3]) >= 0)
+EndFunc
+
+; Tranche de la frame ou dessiner Peggy, d'apres ses deux tris : contre le bloc
+; reunion (fixe pour une place) et contre James (issue #1286).
+;   devant le bloc, James devant elle   : juste avant James ;
+;   devant le bloc, elle devant James   : apres la couche avant du bloc ;
+;   derriere le bloc, James devant elle : avant tout, bloc compris ;
+;   derriere le bloc, elle devant James : entre James et la couche avant du bloc.
+Func Render_GetStaffRoomPeggySlot()
+    Local $bTeacherInFront = Render_IsTeacherInFrontOfPeggy()
+    If Render_IsPeggyInFrontOfMeetingBlock() Then
+        Return $bTeacherInFront ? $PEGGY_SLOT_BEFORE_TEACHER : $PEGGY_SLOT_FRONT
+    EndIf
+    Return $bTeacherInFront ? $PEGGY_SLOT_BEHIND_ALL : $PEGGY_SLOT_AFTER_TEACHER
+EndFunc
+
+; Dessine Peggy si $iSlot est sa tranche a cette frame.
+Func Render_DrawStaffRoomPeggyInSlot($hGraphics, $iSlot)
+    If Not StaffRoom_IsPeggyPresent() Then Return
+    If Render_GetStaffRoomPeggySlot() <> $iSlot Then Return
+    Render_DrawStaffRoomPeggy($hGraphics)
 EndFunc
 
 ; James est-il venu parler a Peggy ? Vrai pendant sa replique, ou tant qu'il se
@@ -1310,8 +1394,8 @@ Func StaffRoom_IsTeacherTalkingToPeggy()
     If StaffRoom_IsPeggySaying() Then
         Return True
     EndIf
-    Local $iFeetX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X + Int($STAFF_ROOM_PEGGY_FRAME_W / 2)
-    Local $iFeetY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y + $STAFF_ROOM_PEGGY_FRAME_H
+    Local $iFeetX = 0, $iFeetY = 0
+    StaffRoom_GetPeggyFeet($iFeetX, $iFeetY)
     Local $iDx = Int($g_tScene[$SCENE_PROF_X]) - $iFeetX
     Local $iDy = Int($g_tScene[$SCENE_PROF_Y]) - $iFeetY
     Return (($iDx * $iDx + $iDy * $iDy) <= $STAFF_ROOM_PEGGY_TALK_DISTANCE * $STAFF_ROOM_PEGGY_TALK_DISTANCE)
@@ -1319,7 +1403,10 @@ EndFunc
 
 ; Dessine une feuille de sprites (frame $iFrame) a l'echelle monde, ancree a la
 ; position monde donnee. Mutualise le dessin de la bouche et du clin.
-Func Render_DrawStaffRoomPeggySheetFrame($hGraphics, $iAsset, $iFrame, $iFrameW, $iFrameH, $iWorldX, $iWorldY)
+; $bMirror : la frame est dessinee en miroir dans son propre rectangle (bouche de
+; Peggy retournee, issue #1286) ; le miroir est defait par son inverse exact, comme
+; celui de la tete des eleves.
+Func Render_DrawStaffRoomPeggySheetFrame($hGraphics, $iAsset, $iFrame, $iFrameW, $iFrameH, $iWorldX, $iWorldY, $bMirror = False)
     If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Or $g_aAssets[$iAsset] = 0 Then
         Return
     EndIf
@@ -1327,9 +1414,18 @@ Func Render_DrawStaffRoomPeggySheetFrame($hGraphics, $iAsset, $iFrame, $iFrameW,
     Local $iScreenY = Render_WorldToScreenY($iWorldY)
     Local $iDstW = $iFrameW * $WORLD_RENDER_SCALE
     Local $iDstH = $iFrameH * $WORLD_RENDER_SCALE
+    Local $iMirrorX = ($iScreenX * 2) + $iDstW
+    If $bMirror Then
+        _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorX, 0)
+        _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+    EndIf
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], _
             $iFrame * $iFrameW, 0, $iFrameW, $iFrameH, _
             $iScreenX, $iScreenY, $iDstW, $iDstH)
+    If $bMirror Then
+        _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
+        _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iMirrorX, 0)
+    EndIf
 EndFunc
 
 ; Dessin de Peggy : glow de survol (cache, glow de selection generique), sprite de
@@ -1345,13 +1441,15 @@ Func Render_DrawStaffRoomPeggy($hGraphics)
 
     StaffRoom_UpdatePeggyBlink()
 
-    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X
-    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y
+    Local $iWorldX = 0, $iWorldY = 0
+    StaffRoom_GetPeggyWorld($iWorldX, $iWorldY)
 
-    ; Peggy est flippee par defaut ; a l'endroit quand James vient lui parler. La
-    ; bouche ne s'anime que pendant la replique (donc toujours a l'endroit) et le
-    ; clin, centre sur le visage, est symetrique : leurs offsets restent valables.
-    Local $iBaseAsset = ($g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And Not StaffRoom_IsTeacherTalkingToPeggy()) ? $ASSET_PEGGY_FLIP : $ASSET_PEGGY
+    ; A sa place d'origine Peggy est flippee par defaut, et a l'endroit quand James
+    ; vient lui parler ; aux places « f » de l'original c'est l'inverse (issue
+    ; #1286). La bouche, qui ne s'anime que pendant la replique, suit le sens du
+    ; sprite (Render_DrawStaffRoomPeggyAt) ; le clin, centre sur le visage, est
+    ; symetrique : son offset reste valable.
+    Local $iBaseAsset = StaffRoom_GetPeggyAsset()
     Local $iMouthFrame = -1
     If StaffRoom_IsPeggySaying() Then
         $iMouthFrame = Mod(Int(TimerDiff($g_hStaffRoomPeggySayTimer) / $STAFF_ROOM_PEGGY_MOUTH_FRAME_MS), $STAFF_ROOM_PEGGY_MOUTH_FRAME_COUNT)
@@ -1375,9 +1473,13 @@ Func Render_DrawStaffRoomPeggyAt($hGraphics, $iWorldX, $iWorldY, $iBaseAsset, $b
     Render_DrawAssetWorldToGraphics($hGraphics, $iBaseAsset, $iWorldX, $iWorldY)
 
     If $iMouthFrame >= 0 Then
+        ; Sprite retourne : la bouche passe de l'autre cote du cadre, en miroir.
+        Local $bMouthMirror = ($iBaseAsset = $ASSET_PEGGY_FLIP)
+        Local $iMouthX = $STAFF_ROOM_PEGGY_MOUTH_OFFSET_X
+        If $bMouthMirror Then $iMouthX = $STAFF_ROOM_PEGGY_FRAME_W - $STAFF_ROOM_PEGGY_MOUTH_OFFSET_X - $STAFF_ROOM_PEGGY_MOUTH_FRAME_W
         Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_PEGGY_MOUTH, $iMouthFrame, _
                 $STAFF_ROOM_PEGGY_MOUTH_FRAME_W, $STAFF_ROOM_PEGGY_MOUTH_FRAME_H, _
-                $iWorldX + $STAFF_ROOM_PEGGY_MOUTH_OFFSET_X, $iWorldY + $STAFF_ROOM_PEGGY_MOUTH_OFFSET_Y)
+                $iWorldX + $iMouthX, $iWorldY + $STAFF_ROOM_PEGGY_MOUTH_OFFSET_Y, $bMouthMirror)
     EndIf
 
     If $bBlink Then
@@ -1398,8 +1500,8 @@ Func Render_DrawStaffRoomPeggySayBubble($hGfx)
         Return
     EndIf
 
-    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_PEGGY_OFFSET_X
-    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_PEGGY_OFFSET_Y
+    Local $iWorldX = 0, $iWorldY = 0
+    StaffRoom_GetPeggyWorld($iWorldX, $iWorldY)
     Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_PEGGY) / 2))
     Local $iAnchorY = Render_WorldToScreenY($iWorldY)
     Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomPeggySayText, _
@@ -1574,8 +1676,9 @@ Func Scene_BuildStaffRoomHitCandidates()
         __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_EDDY, $ASSET_EDDY, $iRX + $STAFF_ROOM_EDDY_OFFSET_X, $iRY + $STAFF_ROOM_EDDY_OFFSET_Y, True)
     EndIf
     If StaffRoom_IsPeggyPresent() Then
-        Local $iPeggyAsset = ($g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And Not StaffRoom_IsTeacherTalkingToPeggy()) ? $ASSET_PEGGY_FLIP : $ASSET_PEGGY
-        __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_PEGGY, $iPeggyAsset, $iRX + $STAFF_ROOM_PEGGY_OFFSET_X, $iRY + $STAFF_ROOM_PEGGY_OFFSET_Y, True)
+        Local $iPeggyOffsetX = 0, $iPeggyOffsetY = 0
+        StaffRoom_GetPeggyOffset($iPeggyOffsetX, $iPeggyOffsetY)
+        __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_PEGGY, StaffRoom_GetPeggyAsset(), $iRX + $iPeggyOffsetX, $iRY + $iPeggyOffsetY, True)
     EndIf
     __StaffRoomAddDecorCand($aCand, $iRow, 8) ; papiers 189,64 (couche avant fixe, le plus en avant)
 

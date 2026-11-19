@@ -16,6 +16,9 @@ Global Const $STAFF_ROOM_ROSTER_EDDY = 1
 Global Const $STAFF_ROOM_ROSTER_PEGGY = 4
 ; $STAFF_RESIDENT_*, -1 = pas encore tire (partie rechargee en salle des profs).
 Global $g_iStaffRoomResident = -1
+; Place de Peggy parmi les cinq de l'original (LightRules_PeggyPos, issue
+; #1286), tiree avec le resident. -1 = pas encore tiree.
+Global $g_iStaffRoomPeggyPos = -1
 
 ; Vrai si l'assistant $iRosterIndex est propose.
 Func StaffRoom_IsAssistantOffered($iRosterIndex)
@@ -29,8 +32,20 @@ EndFunc
 Func StaffRoom_RollResident()
     $g_iStaffRoomResident = LightRules_StaffRoomResident(Random(0, 99, 1), Random(0, 99, 1), _
             StaffRoom_IsAssistantOffered($STAFF_ROOM_ROSTER_EDDY), StaffRoom_IsAssistantOffered($STAFF_ROOM_ROSTER_PEGGY))
+    $g_iStaffRoomPeggyPos = Random(0, $STAFF_PEGGY_POS_COUNT - 1, 1)
     ; La case de Peggy ne bloque que si elle est la (NavRoom_Build).
     NavClass_Invalidate()
+EndFunc
+
+; Place de Peggy pour ce passage en salle des profs (0..4).
+Func StaffRoom_GetPeggyPos()
+    If $g_iStaffRoomPeggyPos < 0 Then StaffRoom_RollResident()
+    Return $g_iStaffRoomPeggyPos
+EndFunc
+
+; Case de Peggy et sens (« f » de l'original).
+Func StaffRoom_GetPeggyCell(ByRef $iCx, ByRef $iCy, ByRef $bFlip)
+    LightRules_PeggyPos(StaffRoom_GetPeggyPos(), $iCx, $iCy, $bFlip)
 EndFunc
 
 Func StaffRoom_GetResident()
