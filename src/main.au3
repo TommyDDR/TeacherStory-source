@@ -2372,6 +2372,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RenderMissionEnd.au3"
 #include "ChezSoi.au3"
 #include "GrandesVacances.au3"
+; Classement : professeur du mois, records, tableau d'honneur (issue #1264).
+#include "RankingScreen.au3"
 #include "TeacherCutscene.au3"
 #include "CourseArrivalBanner.au3"
 #include "GoodMorningSplash.au3"
@@ -2568,6 +2570,8 @@ Func Game_Init()
     Valeurs_LoadDefinitions()
     ; Chapeaux de Noel de l'encart « Chapeaux » (issue #1268).
     XmasHats_LoadDefinitions()
+    ; Collegues du classement « professeur du mois » (issue #1264).
+    Ranking_LoadDefinitions()
     ; Table de progression prechargee comme les autres modeles (issue #737) :
     ; elle etait le dernier a interroger SQLite a la lecture, jusqu'a deux
     ; requetes par frame au survol de la barre d'XP.
@@ -5693,6 +5697,17 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Ecran « Classement » (issue #1264) : lecture seule, seuls les onglets
+        ; reagissent ; meme priorite que « Chez soi ».
+        If RankingScreen_IsActive() Then
+            RankingScreen_UpdateHover($iUiMouseX, $iUiMouseY)
+            If $bLeftPressed Then
+                RankingScreen_HandleClick($iUiMouseX, $iUiMouseY)
+            EndIf
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         If SkillChoice_IsActive() Then
             SkillChoice_UpdateHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
@@ -5971,8 +5986,9 @@ Func Game_Update()
 
     ; Ecran « Chez soi » (issue #249) : la home est un decor read-only fige,
     ; aucune simulation ne tourne tant qu'il est ouvert. Idem pour l'ecran
-    ; « Grandes vacances » (issue #391), statique tant qu'il est affiche.
-    If ChezSoi_IsActive() Or GrandesVacances_IsActive() Then
+    ; « Grandes vacances » (issue #391), statique tant qu'il est affiche, et pour
+    ; l'ecran « Classement » (issue #1264).
+    If ChezSoi_IsActive() Or GrandesVacances_IsActive() Or RankingScreen_IsActive() Then
         Return
     EndIf
 
@@ -6307,7 +6323,7 @@ Func Render_Frame()
     ; l'UI hors-jeu sans toucher sa cle de cache : on l'invalide tant qu'ils sont
     ; affiches pour forcer un redraw complet au retour dans la scene (sinon seule
     ; la zone de jeu est redessinee et l'overlay reste visible) (issue #347).
-    If ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Or GrandesVacances_IsActive() Then
+    If ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Or GrandesVacances_IsActive() Or RankingScreen_IsActive() Then
         RenderOutGameUi_RequestRedraw()
     EndIf
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_LAYOUT)
@@ -6333,6 +6349,15 @@ Func Render_Frame()
         ChezSoi_DrawSkillPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Popup d'objet de collection au survol, meme principe (US #783).
         ChezSoi_DrawCollectionPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_Present()
+        Show_Fps()
+        Return
+    EndIf
+    If RankingScreen_IsActive() Then
+        ; Ecran « Classement » (issue #1264) : meme strategie que Chez soi (page
+        ; defilante en cache, bandeau et popups du bloc XP par-dessus).
+        RankingScreen_Render()
+        RankingScreen_DrawPopups($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_Present()
         Show_Fps()
         Return
@@ -7027,6 +7052,9 @@ Func Game_WMMouseWheel($hWnd, $iMsg, $wParam, $lParam)
         Return 0
     EndIf
     If ChezSoi_HandleScroll($iWheelDelta) Then
+        Return 0
+    EndIf
+    If RankingScreen_HandleScroll($iWheelDelta) Then
         Return 0
     EndIf
     If SkillChoice_HandleScroll($iWheelDelta) Then

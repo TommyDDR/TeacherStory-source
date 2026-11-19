@@ -319,7 +319,7 @@ EndFunc
 ;  - SAY  : James commente sur place (mini-cutscene SAY, cle "say"). Range-dossiers
 ;           + casier jaune (#477), distributeur et piles de copies (#618).
 ;  - WALK : James se deplace devant l'objet (mini-cutscene MOVE_NODE + FACE), sans
-;           replique. Tableau de liege (#618, futur ecran de classement).
+;           replique. Tableau de liege (#618), qui ouvre ensuite le classement (#1264).
 ; Meme cartouche texte au survol (cle L10n "hover") que la machine a cafe (#475).
 ; Table des objets, une ligne par element :
 ;   {offsetX, offsetY, asset, cleHover, action, cleSay, dureeSayMs, injecteNom}

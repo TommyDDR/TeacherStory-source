@@ -951,16 +951,17 @@ EndFunc
 
 ; Clic sur le tableau de liege (issue #618) : James se rend devant le panneau
 ; (mini-cutscene MOVE_NODE vers le node RANKING) et se tourne vers le mur pour le
-; consulter (STAND_BACK). Pas de replique : le futur ecran de classement s'ouvrira
-; a partir de la. Ignoree si une cutscene tourne deja.
+; consulter (STAND_BACK), puis l'ecran « Classement » s'ouvre (issue #1264).
+; Ignoree si une cutscene tourne deja.
 Func StaffRoom_StartRankingBoardWalk()
     If TeacherCutscene_IsActive() Then
         Return False
     EndIf
 
-    Local $aSteps[3][$TCS_COLS] = [ _
+    Local $aSteps[4][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_RANKING, 0, 0, 0], _
             [$TCS_FACE, 1, 1, 0, 0, 0], _
+            [$TCS_CALL, "RankingScreen_OpenFromBoard", 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     ; Bip de retour au clic sur un item interactif (issue #603).

@@ -24,11 +24,11 @@
 ; aussi : son placement est une decision, pas un detail.
 Global Const $TEST_SAVEDB_REFERENCE_TABLES = "assistant_unlocks,assistants,character_attacks,character_pet_skills," & _
         "characters,collection_items,common_attacks,course_types,etat_attacks,etat_effets,etat_pose_removes,etat_turn_rules,etats,items,mission_base_grade_weights," & _
-        "mission_class_size_rules,noms,passive_skills,prenoms,skill_availability,skill_effects,skill_unlocks," & _
+        "mission_class_size_rules,noms,passive_skills,prenoms,ranking_teachers,skill_availability,skill_effects,skill_unlocks," & _
         "skills,student_attacks,teacher_progression,valeurs,xmas_hats"
 Global Const $TEST_SAVEDB_PLAYER_TABLES = "app_settings,character_pet_draws,classroom_student_states," & _
-        "classroom_students,classroom_tables,collection_items_unlocked,hats_unlocked,mission_bonus_students,mission_objectives," & _
-        "mission_offer_objectives,mission_offer_students,mission_offers,mission_students,missions," & _
+        "classroom_students,classroom_tables,collection_items_unlocked,hats_unlocked,honor_roll,mission_bonus_students,mission_objectives," & _
+        "mission_offer_objectives,mission_offer_students,mission_offers,mission_students,missions,ranking_scores,ranking_state,records," & _
         "skill_cooldowns,teacher,teacher_active_states,teacher_skill_choices,tutorial_seen"
 
 ; Tables du schema $sSchema (hors tables internes sqlite_*), triees, jointes par ",".

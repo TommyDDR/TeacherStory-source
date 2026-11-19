@@ -40,6 +40,7 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
             ; vacances » s'ils etaient ouverts.
             ChezSoi_Exit()
             GrandesVacances_Exit()
+            RankingScreen_Exit()
             ; Acces au jeu : si aucune mission active ni offre en attente, on
             ; (re)genere des offres pour ouvrir l'ecran de selection de mission.
             ; Exception : le hub post-mission (maison, mission validee) ne relance
@@ -52,9 +53,13 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
         Case $OUT_UI_TOPBAR_CHEZ_SOI
             ; Ouvre l'ecran « Chez soi » (issue #249).
             GrandesVacances_Exit()
+            RankingScreen_Exit()
             ChezSoi_Enter()
-        Case $OUT_UI_TOPBAR_CLASSEMENT, $OUT_UI_TOPBAR_FORUMS
-            ; Inactifs : « Classement » / « Forums » n'ont pas encore d'ecran cible.
+        Case $OUT_UI_TOPBAR_CLASSEMENT
+            ; Ouvre l'ecran « Classement » (issue #1264).
+            RankingScreen_Enter()
+        Case $OUT_UI_TOPBAR_FORUMS
+            ; Inactif : « Forums » n'a pas encore d'ecran cible.
     EndSwitch
     Return True
 EndFunc

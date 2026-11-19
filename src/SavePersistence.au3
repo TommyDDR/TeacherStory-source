@@ -86,6 +86,8 @@ Func Save_LoadGame()
     Tutorial_LoadFromDb()
     ; Chapeaux de Noel obtenus (issue #1268).
     XmasHats_LoadOwned()
+    ; Scores du classement « professeur du mois » (issue #1264).
+    Ranking_Load()
 
     Return ($bHasTeacher And $bHasClassroom)
 EndFunc

@@ -440,6 +440,8 @@ Func State_AddActiveState($iStudentId, $iEtatId, $iSourceId = -1, $iDurationOver
     StateLinks_OnEtatPosed($iStudentId, $iEtatId)
     Student_InvalidateStatusVisuals($iStudentId)
     State_NotifyStateApplied($iStudentId, $iEtatId, True)
+    ; Record d'eleves endormis en meme temps (issue #1264).
+    Ranking_OnStudentEtatPosed($iEtatId)
 EndFunc
 
 Func State_FindTeacherActiveStateIndex($iEtatId)
