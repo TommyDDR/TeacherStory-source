@@ -42,6 +42,12 @@
 ; et un z-order faux en moins. hudOver n'est donc dessine qu'une fois, la ou il
 ; doit l'etre : dans le cache du HUD (cf. Render_RebuildHudCache).
 ;
+; ANCRAGE : dans l'original l'effet est enregistre dans le conteneur du HUD
+; (`fx.orb(hud, ...)`), pas dans celui de la scene. Les effets de la couche etant
+; fixes dans le MONDE depuis l'issue #1179, l'emission est encadree par
+; Engine_BeginScreenAnchored / Engine_EndScreenAnchored : ses particules ne sont pas
+; decalees quand la camera bouge (issue #1303).
+;
 ; CADENCE : une emission par pas de simulation (30 Hz), la cadence a laquelle le
 ; SWF appelait l'effet -- reglable par $HUD_ORB_FX_PERIOD_MS. Consequence de ce
 ; bouillonnement permanent, quelle que soit la cadence retenue : tant qu'une
@@ -122,5 +128,9 @@ Func HudOrbFx_Update()
         $fFill = 1
     EndIf
 
+    ; fx.orb(hud, ...) (Manager.hx l. 8876) : les particules vont dans le conteneur
+    ; du HUD, elles restent donc fixes a l'ecran quand la camera bouge (issue #1303).
+    Engine_BeginScreenAnchored()
     Fx_Orb(HudOrbFx_GetLayerCenterX(), HudOrbFx_GetLayerCenterY(), $fFill)
+    Engine_EndScreenAnchored()
 EndFunc
