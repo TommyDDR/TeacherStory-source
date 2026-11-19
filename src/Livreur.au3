@@ -1022,22 +1022,18 @@ Func Livreur_GetAssetSize($iAsset, $hImage, ByRef $iW, ByRef $iH)
     Return ($iW > 0 And $iH > 0)
 EndFunc
 
-; Bulle de replique, hors tri de profondeur (couche des textes flottants), sur
-; le meme patron que celle de l'assistant de cours.
-Func Livreur_DrawOverlays($hGraphics)
-    If $hGraphics = 0 Or $g_sLivreurSayText = "" Then
-        Return
-    EndIf
+; Bulle de replique (SpeechBubble_DrawAll) : l.ambiant(str), a gauche du
+; livreur, au point de son sprite (pieds - 24), headY = 0.
+Func Livreur_SubmitSayBubble()
+    If $g_sLivreurSayText = "" Then Return
     If TimerDiff($g_hLivreurSayTimer) >= $g_iLivreurSayMs Then
         $g_sLivreurSayText = ""
         Return
     EndIf
-    If Not Livreur_IsInRoom() Then
-        Return
-    EndIf
-
-    Local $iAnchorX = Render_WorldToScreenX($g_fLivreurX) + Render_ScaledOffset(7)
-    Local $iAnchorY = Render_WorldToScreenY($g_fLivreurY) + Render_ScaledOffset(21 - $LIVREUR_FRAME_H)
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY - 4, $g_sLivreurSayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
+    If Not Livreur_IsInRoom() Then Return
+    Local $fFeetX = 0, $fFeetY = 0
+    Livreur_GetFeetWorld($fFeetX, $fFeetY)
+    SpeechBubble_Submit("livreur", $g_hLivreurSayTimer, $BUBBLE_KIND_AMBIANT, $g_sLivreurSayText, _
+            $BUBBLE_SPEECH_DEFAULT_RGB, -1, True, Scene_IsSchool(), _
+            Render_WorldToScreenX($fFeetX), Render_WorldToScreenY($fFeetY - $BUBBLE_SPRITE_ABOVE_FEET), $BUBBLE_HEAD_Y_DEFAULT)
 EndFunc

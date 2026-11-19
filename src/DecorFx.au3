@@ -143,17 +143,19 @@ Func DecorFx_IsSkullyJawOpen()
     Return (Mod(Int($fElapsed / $DECORFX_SKULLY_JAW_FRAME_MS), 2) = 0)
 EndFunc
 
-; Bulle de la replique, au-dessus de la tete de Skully (meme cartouche que les
-; bulles des assistants).
-Func DecorFx_DrawSkullySayBubble($hGraphics)
-    If $hGraphics = 0 Or $g_hDecorFxSkullySayTimer = 0 Then Return
+; Bulle de la replique de Skully (SpeechBubble_DrawAll) : iso.Skully.say.
+Func DecorFx_SubmitSkullySayBubble()
+    If $g_hDecorFxSkullySayTimer = 0 Or Not Scene_IsSchool() Then Return
     If Not DecorFx_IsSkullyInActiveRoom() Then Return
     If TimerDiff($g_hDecorFxSkullySayTimer) >= $g_iDecorFxSkullySayMs Then Return
 
+    ; Iso de Skully : sa figure est posee sur ses pieds (mc.y = getFeet().y), le
+    ; point du sprite est 24 unites au-dessus. headY = 0, speechColor par defaut.
     Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
     Render_GetSkullyScreenBounds($iLeft, $iTop, $iRight, $iBottom)
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, Int(($iLeft + $iRight) / 2), $iTop - 4, $g_sDecorFxSkullySayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
+    SpeechBubble_Submit("skully", $g_hDecorFxSkullySayTimer, $BUBBLE_KIND_SAY, $g_sDecorFxSkullySayText, _
+            $BUBBLE_SPEECH_DEFAULT_RGB, -1, False, True, _
+            Int(($iLeft + $iRight) / 2), $iBottom - Render_ScaledSize($BUBBLE_SPRITE_ABOVE_FEET), $BUBBLE_HEAD_Y_DEFAULT)
 EndFunc
 
 Func DecorFx_TriggerBonaparteHop()

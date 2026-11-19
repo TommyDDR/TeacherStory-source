@@ -26,16 +26,6 @@
 ; Les choix purs sont dans HomeMedicRules.au3. Rien n'est persiste.
 ; ============================================================================
 
-; Bulle de l'infirmiere : Iso.ambiant(str, left = true) de l'original, a GAUCHE
-; d'elle, pointeur sur le bord droit. Pointe a 16 px a gauche du point de son
-; Iso (spr.x = -w - 20, pointe 4 px plus loin) ; la bulle monte depuis la
-; pointe, qui est a 10 px de son bas (ay = h - 10). Unites monde.
-; Hauteur : a celle de sa tete sur la feuille (yeux a la ligne 10 de la case,
-; origine a la ligne 6) ; le headY = 20 de iso/Medic.hx, pris tel quel, tombait
-; au niveau de ses hanches (retour de jeu, issue #1179).
-Global Const $MEDIC_BUBBLE_TIP_DX = -16
-Global Const $MEDIC_BUBBLE_TIP_DY = 4
-Global Const $MEDIC_BUBBLE_POINTER_FROM_BOTTOM = 10
 ; Calage de l'infirmiere sur le lit de James (retour de jeu, issue #1177).
 Global Const $MEDIC_DRAW_NUDGE_X = -4
 Global Const $MEDIC_DRAW_NUDGE_Y = 2
@@ -74,6 +64,9 @@ Global $g_iHomeMedicPullMs = 0
 Global $g_fHomeMedicPullElapsedMs = 0
 ; Parole : bulle, « talking » et bouche.
 Global $g_sHomeMedicSayText = ""
+; Tampon de la replique (SpeechBubble_Submit) : « ... » dit deux fois de suite
+; reste deux bulles.
+Global $g_iHomeMedicSayStamp = 0
 Global $g_fHomeMedicSayLeftMs = 0
 Global $g_fHomeMedicTalkLeftMs = 0
 Global $g_iHomeMedicMouth = 0
@@ -313,9 +306,12 @@ Func HomeMedic_Say($sText)
         $g_sHomeMedicSayText = ""
         $g_fHomeMedicSayLeftMs = 0
         $g_fHomeMedicTalkLeftMs = 0
+        ; ambiant() : la bulle s'efface sans fondu.
+        SpeechBubble_Kill("medic")
         Return
     EndIf
     $g_sHomeMedicSayText = $sText
+    $g_iHomeMedicSayStamp = SpeechBubble_NewStamp()
     $g_fHomeMedicSayLeftMs = HomeMedicRules_BubbleMs($sText)
     $g_fHomeMedicTalkLeftMs = HomeMedicRules_TalkMs($sText)
 EndFunc
@@ -429,14 +425,13 @@ EndFunc
 ; a gauche de l'infirmiere, pointeur sur son bord droit. Comme dans l'original,
 ; la bulle vit hors du sprite : elle reste pendant le fondu, jusqu'a sa fin de
 ; vie ou la destruction de l'infirmiere.
-Func HomeMedic_DrawOverlays($hGraphics)
-    If $hGraphics = 0 Or $g_sHomeMedicSayText = "" Then Return
-    If Not $g_bHomeMedicActive Then Return
+Func HomeMedic_SubmitSayBubble()
+    If $g_sHomeMedicSayText = "" Or Not $g_bHomeMedicActive Then Return
+    If Not Scene_IsHome() Then Return
+    ; m.ambiant(str) : a gauche de l'infirmiere, headY = 20, depuis son Iso.
     Local $fX = 0, $fY = 0
     HomeMedic_GetIsoWorldPoint($fX, $fY)
-    Local $iAnchorX = Render_WorldToScreenX(Floor($fX) + $MEDIC_BUBBLE_TIP_DX)
-    Local $iAnchorY = Render_WorldToScreenY(Floor($fY) + $MEDIC_BUBBLE_TIP_DY)
-    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $g_sHomeMedicSayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, 0, 220, False, 0, _
-            $POPUP_POINTER_RIGHT, Render_ScaledSize($MEDIC_BUBBLE_POINTER_FROM_BOTTOM))
+    SpeechBubble_Submit("medic", $g_iHomeMedicSayStamp, $BUBBLE_KIND_AMBIANT, $g_sHomeMedicSayText, _
+            $BUBBLE_SPEECH_DEFAULT_RGB, -1, True, False, _
+            Render_WorldToScreenX(Floor($fX)), Render_WorldToScreenY(Floor($fY)), $BUBBLE_HEAD_Y_MEDIC)
 EndFunc

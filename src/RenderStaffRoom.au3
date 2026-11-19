@@ -1143,20 +1143,15 @@ EndFunc
 ; Bulle de replique d'Einstein, ancree au-dessus de sa tete (meme cartouche que
 ; les bulles SAY de James / des assistants). Overlay hors calque, dessine apres
 ; James dans le pipeline de la salle des profs.
-Func Render_DrawStaffRoomEinsteinSayBubble($hGfx)
-    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then
-        Return
-    EndIf
-    If Not StaffRoom_IsEinsteinSaying() Then
-        Return
-    EndIf
-
-    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X
-    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y
-    Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2))
-    Local $iAnchorY = Render_WorldToScreenY($iWorldY)
-    Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomEinsteinSayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
+Func StaffRoom_SubmitEinsteinSayBubble()
+    If Not Scene_IsStaffRoom() Or Not StaffRoom_IsEinsteinSaying() Then Return
+    ; ambiant(str, false) : a droite d'Einstein, headY = 10. Point du sprite :
+    ; 24 unites au-dessus de ses pieds, le milieu du bas de son image.
+    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2)
+    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y + Render_GetAssetHeight($ASSET_EINSTEIN) - $BUBBLE_SPRITE_ABOVE_FEET
+    SpeechBubble_Submit("einstein", $g_hStaffRoomEinsteinSayTimer, $BUBBLE_KIND_AMBIANT, $g_sStaffRoomEinsteinSayText, _
+            $BUBBLE_SPEECH_DEFAULT_RGB, -1, False, False, _
+            Render_WorldToScreenX($iWorldX), Render_WorldToScreenY($iWorldY), $BUBBLE_HEAD_Y_STAFF)
 EndFunc
 
 ; Popup "nom" au survol d'Einstein (cle L10n "AskEinstein"). Reprend a l'identique
@@ -1492,20 +1487,14 @@ EndFunc
 ; Bulle de replique de Peggy, ancree au-dessus de sa tete (meme cartouche que les
 ; bulles SAY de James / des assistants). Overlay hors calque, dessine apres James
 ; dans le pipeline de la salle des profs.
-Func Render_DrawStaffRoomPeggySayBubble($hGfx)
-    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then
-        Return
-    EndIf
-    If Not StaffRoom_IsPeggySaying() Then
-        Return
-    EndIf
-
-    Local $iWorldX = 0, $iWorldY = 0
-    StaffRoom_GetPeggyWorld($iWorldX, $iWorldY)
-    Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_PEGGY) / 2))
-    Local $iAnchorY = Render_WorldToScreenY($iWorldY)
-    Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomPeggySayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
+Func StaffRoom_SubmitPeggySayBubble()
+    If Not Scene_IsStaffRoom() Or Not StaffRoom_IsPeggySaying() Then Return
+    ; ambiant(r, false) : a droite de Peggy, headY = 10, depuis ses pieds - 24.
+    Local $iFeetX = 0, $iFeetY = 0
+    StaffRoom_GetPeggyFeet($iFeetX, $iFeetY)
+    SpeechBubble_Submit("peggy", $g_hStaffRoomPeggySayTimer, $BUBBLE_KIND_AMBIANT, $g_sStaffRoomPeggySayText, _
+            $BUBBLE_SPEECH_DEFAULT_RGB, -1, False, False, _
+            Render_WorldToScreenX($iFeetX), Render_WorldToScreenY($iFeetY - $BUBBLE_SPRITE_ABOVE_FEET), $BUBBLE_HEAD_Y_STAFF)
 EndFunc
 
 ; Popup "nom" au survol de Peggy (cle L10n "AskPeggy"). Reprend a l'identique le
@@ -1553,6 +1542,10 @@ Global Const $STAFF_ROOM_EDDY_FRAME_W = 28
 Global Const $STAFF_ROOM_EDDY_FRAME_H = 26
 Global Const $STAFF_ROOM_EDDY_OFFSET_X = 125
 Global Const $STAFF_ROOM_EDDY_OFFSET_Y = 46
+; Case de l'Iso d'Eddy dans l'original (iso/Eddy.hx : cx = 3, cy = 4) : sa bulle
+; s'y accroche (issue #1309).
+Global Const $STAFF_ROOM_EDDY_ISO_CX = 3
+Global Const $STAFF_ROOM_EDDY_ISO_CY = 4
 ; Eddy n'a pas d'ombre au sol (issue #814) : il est assis derriere son bureau.
 ; Bouche animee (feuille de 4 frames de 6x3), offset relatif au coin haut-gauche.
 Global Const $STAFF_ROOM_EDDY_MOUTH_FRAME_W = 6
@@ -1819,20 +1812,16 @@ EndFunc
 ; Bulle de replique d'Eddy, ancree au-dessus de sa tete (meme cartouche que les
 ; bulles SAY de James / des assistants). Overlay hors calque, dessine apres James
 ; dans le pipeline de la salle des profs.
-Func Render_DrawStaffRoomEddySayBubble($hGfx)
-    If $hGfx = 0 Or Not Scene_IsStaffRoom() Then
-        Return
-    EndIf
-    If Not StaffRoom_IsEddySaying() Then
-        Return
-    EndIf
-
-    Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EDDY_OFFSET_X
-    Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EDDY_OFFSET_Y
-    Local $iAnchorX = Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EDDY) / 2))
-    Local $iAnchorY = Render_WorldToScreenY($iWorldY)
-    Render_DrawSimpleHelperPopupToGraphics($hGfx, $iAnchorX, $iAnchorY - 4, $g_sStaffRoomEddySayText, _
-            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
+Func StaffRoom_SubmitEddySayBubble()
+    If Not Scene_IsStaffRoom() Or Not StaffRoom_IsEddySaying() Then Return
+    ; ambiant(r, false) : a droite d'Eddy, headY = 10. Il est assis derriere son
+    ; bureau : son Iso est celui de sa case de l'original (3, 4), pieds - 24.
+    Local $fOriginX = 0, $fOriginY = 0, $fFeetX = 0, $fFeetY = 0
+    NavRoom_GetOrigin($SCENE_TYPE_STAFF_ROOM, $fOriginX, $fOriginY)
+    NavGrid_CaseToFeet($STAFF_ROOM_EDDY_ISO_CX, $STAFF_ROOM_EDDY_ISO_CY, $fOriginX, $fOriginY, $fFeetX, $fFeetY)
+    SpeechBubble_Submit("eddy", $g_hStaffRoomEddySayTimer, $BUBBLE_KIND_AMBIANT, $g_sStaffRoomEddySayText, _
+            $BUBBLE_SPEECH_DEFAULT_RGB, -1, False, False, _
+            Render_WorldToScreenX(Round($fFeetX)), Render_WorldToScreenY(Round($fFeetY) - $BUBBLE_SPRITE_ABOVE_FEET), $BUBBLE_HEAD_Y_STAFF)
 EndFunc
 
 ; Popup "nom" au survol d'Eddy (cle L10n "AskEddy"). Reprend a l'identique le

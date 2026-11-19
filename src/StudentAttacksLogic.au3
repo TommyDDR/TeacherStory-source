@@ -3,17 +3,21 @@
 #include "StudentAttackRules.au3"
 #include "StudentTurn.au3"
 
+; Duree pendant laquelle le nom de l'attaque retient la suite du tour.
 Global Const $STUDENT_ATTACK_POPUP_DURATION_MS = 2000
-; Quand la popup d'attaque part en dessous du point d'ancrage, on la descend
-; de ce decalage supplementaire pour que l'eleve reste visible au-dessus.
-Global Const $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y = 40
 Global $g_iAttackPopupAttacker = -1
 Global $g_sAttackPopupName = ""
 Global $g_iAttackPopupRemainingMs = 0
-; Fond de la bulle (s.event(str, col) de l'original) : le rouge du nom d'attaque
-; par defaut, une autre couleur pour l'annonce d'un eleve recu (issue #1187).
-Global Const $STUDENT_ATTACK_POPUP_BG = 0xFF871A00
+; Fond de la bulle (s.event(data.name, 0xDD2100) de l'original, Manager.hx
+; l. 8150) : le rouge du nom d'attaque par defaut, une autre couleur pour
+; l'annonce d'un eleve recu (issue #1187). Borne a la valeur 0,5 au dessin.
+Global Const $STUDENT_ATTACK_POPUP_BG = 0xFFDD2100
 Global $g_iAttackPopupBgColor = $STUDENT_ATTACK_POPUP_BG
+; La bulle elle-meme vit le temps d'Iso.event (1200 ms + 50 par caractere), puis
+; part dans son fondu (issue #1309). Tampon : SpeechBubble_Submit.
+Global $g_hAttackPopupBubbleTimer = 0
+Global $g_iAttackPopupBubbleMs = 0
+Global $g_iAttackPopupStamp = 0
 Global $g_iPendingStudentTurns = 0
 ; Attaques imposees a un eleve, jouees AVANT l'action normale du tour. Une ligne
 ; = (eleve, id d'attaque). Servies une par une comme les tours en file :
@@ -739,6 +743,9 @@ Func StudentAttacks_ShowPopup($iAttacker, $sName, $iBgColor = $STUDENT_ATTACK_PO
     $g_sAttackPopupName = $sName
     $g_iAttackPopupBgColor = $iBgColor
     $g_iAttackPopupRemainingMs = $iMs
+    $g_hAttackPopupBubbleTimer = TimerInit()
+    $g_iAttackPopupBubbleMs = BubbleRules_EventMs($sName)
+    $g_iAttackPopupStamp = SpeechBubble_NewStamp()
 EndFunc
 
 Func StudentAttacks_QueueTurn()
@@ -962,22 +969,20 @@ Func StudentAttacks_ResetPopup()
     $g_iAttackPopupAttacker = -1
     $g_sAttackPopupName = ""
     $g_iAttackPopupRemainingMs = 0
+    $g_hAttackPopupBubbleTimer = 0
 EndFunc
 
-Func StudentAttacks_DrawPopupOverlay($hGraphics)
-    If $g_iAttackPopupRemainingMs <= 0 Then Return
-    If $g_iAttackPopupAttacker < 0 Or $g_iAttackPopupAttacker >= UBound($g_aStudents) Then Return
-    If Int($g_aStudents[$g_iAttackPopupAttacker][$STUDENT_HP]) <= 0 Then Return
-
-    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$g_iAttackPopupAttacker][$STUDENT_WORLD_X])
-    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$g_iAttackPopupAttacker][$STUDENT_WORLD_Y])
-    Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
-    Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
-    ; Meme popup au meme endroit : son calque est repose tel quel, sans refaire
-    ; son dessin a chaque frame (issue #1193).
-    Local $sKey = $g_sAttackPopupName & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $g_iAttackPopupBgColor
-    If PopupAnim_ReuseLayer($hGraphics, "student_attack", $sKey, False) Then Return
-    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "student_attack")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sAttackPopupName, $g_iAttackPopupBgColor, True, $COLOR_WHITE, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
-    PopupAnim_EndLayer($hGraphics, "student_attack", False, $sKey)
+; s.event(nom de l'attaque) au-dessus du lanceur (SpeechBubble_DrawAll). Meme
+; personnage que sa replique (StudentSay) : la plus recente des deux l'emporte.
+Func StudentAttacks_SubmitPopupBubble()
+    If $g_hAttackPopupBubbleTimer = 0 Or $g_sAttackPopupName = "" Then Return
+    If TimerDiff($g_hAttackPopupBubbleTimer) >= $g_iAttackPopupBubbleMs Then Return
+    Local $iStudent = $g_iAttackPopupAttacker
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then Return
+    Local $iX = 0, $iY = 0
+    If Not StudentSay_GetSpriteScreenPoint($iStudent, $iX, $iY) Then Return
+    SpeechBubble_Submit("student:" & $iStudent, $g_iAttackPopupStamp, $BUBBLE_KIND_EVENT, $g_sAttackPopupName, _
+            StudentSay_GetSpeechRgb($iStudent), BitAND($g_iAttackPopupBgColor, 0xFFFFFF), False, True, _
+            $iX, $iY, $BUBBLE_HEAD_Y_STUDENT)
 EndFunc

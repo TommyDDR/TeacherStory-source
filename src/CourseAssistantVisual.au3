@@ -90,9 +90,6 @@ Global Const $ASSIST_VISUAL_IDLE_FRAME_MS = 170
 Global Const $ASSIST_VISUAL_TIPPEX_IDLE_FRAME_MS = 100
 ; Filet de la mise en scene qui tient l'assistant (sauvetage de Tizoc, #1138).
 Global Const $ASSIST_VISUAL_SCENE_HOLD_TIMEOUT_MS = 15000
-; helper.event (issue #1138) : le fond bleu des bulles d'evenement de l'original,
-; celui de t.event ($SKS_EVENT_BG_COLOR, SkillScore.au3, inclus apres ce module).
-Global Const $ASSIST_VISUAL_EVENT_BG_COLOR = 0xFF1B597D
 
 ; Crotte de nez d'Eddy, a l'arret.
 Global Const $ASSIST_VISUAL_EDDY_BOOGER_MIN_MS = 30000
@@ -1262,8 +1259,9 @@ Func AssistVisual_DrawSpriteAt($hGraphics, $hSheet, $fX, $fY, $fHopY, $iLine, $i
     EndIf
 EndFunc
 
-; Overlays hors tri de profondeur (projectile + bulle de replique). A appeler
-; apres le rendu de la classe, dans la couche des textes flottants.
+; Overlays hors tri de profondeur (projectile). A appeler apres le rendu de la
+; classe, dans la couche des textes flottants. La bulle de replique passe par
+; AssistVisual_SubmitSayBubble.
 Func AssistVisual_DrawOverlays($hGraphics)
     If $hGraphics = 0 Or Not Scene_IsSchool() Then
         Return
@@ -1284,22 +1282,30 @@ Func AssistVisual_DrawOverlays($hGraphics)
                     $iDstX, $iDstY, Render_ScaledSize($ASSIST_VISUAL_BOGER_FRAME_W), Render_ScaledSize($ASSIST_VISUAL_BOGER_FRAME_H))
         EndIf
     EndIf
+EndFunc
 
-    ; Bulle de replique au-dessus de la tete de l'assistant.
-    If $g_sAssistVisualSayText <> "" Then
-        If TimerDiff($g_hAssistVisualSayTimer) >= $g_iAssistVisualSayMs Then
-            $g_sAssistVisualSayText = ""
-        ElseIf AssistVisual_IsVisible() Then
-            Local $iAnchorX = Render_WorldToScreenX($g_fAssistVisualX) + Render_ScaledOffset(7)
-            Local $iAnchorY = Render_WorldToScreenY($g_fAssistVisualY + AssistVisual_GetHopOffsetY()) _
-                    + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H)
-            ; helper.event (issue #1138) : la bulle d'evenement, fond bleu.
-            Local $iSayBg = ($g_bAssistVisualSayEvent ? $ASSIST_VISUAL_EVENT_BG_COLOR : $TCS_SAY_BG_COLOR)
-            Local $iSayText = ($g_bAssistVisualSayEvent ? $COLOR_WHITE : $TCS_SAY_TEXT_COLOR)
-            Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY - 4, $g_sAssistVisualSayText, _
-                    $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
-        EndIf
+; Bulle de l'assistant (SpeechBubble_DrawAll) : helper.say ou helper.event, au
+; point de son sprite (pieds - 24). headY : 10 pour Peggy, 12 pour le chien,
+; 0 pour les autres (iso/h).
+Func AssistVisual_SubmitSayBubble()
+    If $g_sAssistVisualSayText = "" Then Return
+    If TimerDiff($g_hAssistVisualSayTimer) >= $g_iAssistVisualSayMs Then
+        $g_sAssistVisualSayText = ""
+        Return
     EndIf
+    Local $iFeetX = 0, $iFeetY = 0, $iHeight = 0
+    If Not AssistVisual_GetDisplayFeet($iFeetX, $iFeetY, $iHeight) Then Return
+    Local $iHeadY = $BUBBLE_HEAD_Y_DEFAULT
+    Switch Int($g_iAssistVisualRoster)
+        Case $COURSE_ASSISTANT_PEGGY
+            $iHeadY = $BUBBLE_HEAD_Y_HELPER_PEGGY
+        Case $COURSE_ASSISTANT_TIPPEX
+            $iHeadY = $BUBBLE_HEAD_Y_HELPER_DOG
+    EndSwitch
+    Local $iKind = $g_bAssistVisualSayEvent ? $BUBBLE_KIND_EVENT : $BUBBLE_KIND_SAY
+    SpeechBubble_Submit("assistant", $g_hAssistVisualSayTimer, $iKind, $g_sAssistVisualSayText, _
+            $BUBBLE_SPEECH_DEFAULT_RGB, -1, False, True, _
+            Render_WorldToScreenX($iFeetX), Render_WorldToScreenY($iFeetY - $BUBBLE_SPRITE_ABOVE_FEET), $iHeadY)
 EndFunc
 
 ; ============================================================================

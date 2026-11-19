@@ -610,13 +610,6 @@ Func RaiseHand_HandleClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
-; Bulle de replique de l'eleve. Dessinee au meme rang que les autres popups de
-; classe (par-dessus l'overlay de detail), contrairement a la bulle souris.
-Func RaiseHand_DrawBubbleOverlay($hGraphics)
-    If $hGraphics = 0 Then Return
-    StudentSay_Draw($hGraphics)
-EndFunc
-
 ; Bulles souris en attente de clic. Dessinees AVANT l'overlay de detail (issue
 ; #826) : elle appartient a la classe, elle doit donc passer sous le voile et le
 ; panneau de detail, pas par-dessus.

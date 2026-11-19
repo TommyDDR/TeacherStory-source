@@ -7,34 +7,23 @@
 ; de tout echange : la bulle vit donc ici, avec un locuteur EXPLICITE, et
 ; RaiseHand n'en est plus qu'un appelant parmi d'autres.
 ;
-; REGLE GENERALE portee par ce module : le fond de la bulle suit le SEXE de
-; l'eleve qui parle -- bleu pour un garcon, rose pour une fille, les deux teintes
-; des noms a la correction des copies ($TCS_SAY_BG_BOY_COLOR /
-; $TCS_SAY_BG_GIRL_COLOR, en-tete de main.au3). C'est la SEULE resolution de
-; couleur de bulle d'eleve du jeu : tout nouveau site d'appel l'obtient sans rien
-; demander. Les bulles des autres parlants (James, assistants, Einstein, Peggy,
-; Eddy, le livreur) passent chacune $TCS_SAY_BG_COLOR depuis leur propre rendu et
-; ne sont pas concernees.
+; Une bulle PAR eleve (issue #1309) : dans l'original, chaque Iso porte la sienne,
+; plusieurs eleves parlent en meme temps. Un nouveau Show pour le meme eleve
+; remplace sa replique.
 ;
-; Une seule bulle a la fois, comme avant : un nouveau Show ecrase le precedent.
-
-;--- Constantes -------------------------------------------------------------
-
-; Plancher de duree d'affichage : une replique de deux mots resterait sinon a
-; l'ecran le temps d'un clignement (la duree nominale vient du nombre de mots, cf.
-; TeacherCutscene_SayDurationMs).
-Global Const $STUDENT_SAY_MIN_MS = 900
+; REGLE GENERALE portee par ce module : le fond de la bulle suit le SEXE de
+; l'eleve qui parle (speechColor de Student.hx l. 147 : 0xCAF3FF pour un garcon,
+; 0xFFD5FF pour une fille). C'est la SEULE resolution de couleur de bulle
+; d'eleve du jeu : tout nouveau site d'appel l'obtient sans rien demander.
 
 ;--- Etat -------------------------------------------------------------------
 
-; La replique affichee et son horloge. La bulle « en attente » ($sPending) est le
-; report d'affichage : la premiere replique d'une main levee ne doit pas se
-; superposer a la popup du nom de l'attaque, ancree au meme endroit.
-Global $g_iStudentSaySpeaker = -1
-Global $g_sStudentSayText = ""
-Global $g_fStudentSayMs = 0
-Global $g_sStudentSayPending = ""
-Global $g_fStudentSayDelayMs = 0
+; Une ligne par eleve qui parle ou va parler : eleve, replique affichee, temps
+; restant, replique en attente, delai restant, tampon de la bulle. La bulle « en
+; attente » est le report d'affichage : la premiere replique d'une main levee ne
+; doit pas se superposer a la popup du nom de l'attaque, ancree au meme endroit.
+Global Enum $SSAY_STUDENT = 0, $SSAY_TEXT, $SSAY_MS, $SSAY_PENDING, $SSAY_DELAY, $SSAY_STAMP, $SSAY_COLS
+Global $g_aStudentSays[0][$SSAY_COLS]
 
 ;--- API --------------------------------------------------------------------
 
@@ -42,41 +31,44 @@ Global $g_fStudentSayDelayMs = 0
 ; ce delai, mais le locuteur est retenu des maintenant.
 Func StudentSay_Show($iStudent, $sText, $iDelayMs = 0)
     If $sText = "" Then Return
-    $g_iStudentSaySpeaker = Int($iStudent)
-    $g_sStudentSayPending = $sText
-    $g_fStudentSayDelayMs = $iDelayMs
-    $g_sStudentSayText = ""
-    $g_fStudentSayMs = 0
-    If $iDelayMs <= 0 Then StudentSay_Commit()
+    Local $i = StudentSay__Row(Int($iStudent), True)
+    $g_aStudentSays[$i][$SSAY_PENDING] = $sText
+    $g_aStudentSays[$i][$SSAY_DELAY] = $iDelayMs
+    $g_aStudentSays[$i][$SSAY_TEXT] = ""
+    $g_aStudentSays[$i][$SSAY_MS] = 0
+    If $iDelayMs <= 0 Then StudentSay_Commit($i)
 EndFunc
 
 ; Fin du report : la replique passe a l'affichage et son horloge demarre.
-Func StudentSay_Commit()
-    $g_sStudentSayText = $g_sStudentSayPending
-    $g_sStudentSayPending = ""
-    $g_fStudentSayDelayMs = 0
-    ; s.say : 800 ms + 50 par caractere, toujours au-dessus du plancher.
-    $g_fStudentSayMs = BubbleRules_SayMs($g_sStudentSayText)
-    If $g_fStudentSayMs < $STUDENT_SAY_MIN_MS Then $g_fStudentSayMs = $STUDENT_SAY_MIN_MS
+Func StudentSay_Commit($i)
+    $g_aStudentSays[$i][$SSAY_TEXT] = $g_aStudentSays[$i][$SSAY_PENDING]
+    $g_aStudentSays[$i][$SSAY_PENDING] = ""
+    $g_aStudentSays[$i][$SSAY_DELAY] = 0
+    ; s.say : 800 ms + 50 par caractere.
+    $g_aStudentSays[$i][$SSAY_MS] = BubbleRules_SayMs($g_aStudentSays[$i][$SSAY_TEXT])
+    $g_aStudentSays[$i][$SSAY_STAMP] = SpeechBubble_NewStamp()
 EndFunc
 
 ; Vrai quand plus rien n'est affiche NI en attente : c'est le predicat des steps
 ; $TCS_WAIT_CALL qui rendent une replique d'eleve synchrone.
 Func StudentSay_IsDone()
-    Return ($g_fStudentSayDelayMs <= 0 And $g_fStudentSayMs <= 0)
+    Return (UBound($g_aStudentSays) = 0)
 EndFunc
 
-; Duree totale restante, delai d'apparition compris.
+; Duree totale restante, delai d'apparition compris (la plus longue).
 Func StudentSay_GetRemainingMs()
-    Return $g_fStudentSayDelayMs + $g_fStudentSayMs
+    Local $fMax = 0
+    For $i = 0 To UBound($g_aStudentSays) - 1
+        Local $fLeft = $g_aStudentSays[$i][$SSAY_DELAY] + $g_aStudentSays[$i][$SSAY_MS]
+        If $fLeft > $fMax Then $fMax = $fLeft
+    Next
+    Return $fMax
 EndFunc
 
+; s.say() : toutes les bulles d'eleve s'effacent, sans fondu.
 Func StudentSay_Reset()
-    $g_iStudentSaySpeaker = -1
-    $g_sStudentSayText = ""
-    $g_fStudentSayMs = 0
-    $g_sStudentSayPending = ""
-    $g_fStudentSayDelayMs = 0
+    ReDim $g_aStudentSays[0][$SSAY_COLS]
+    SpeechBubble_KillPrefix("student:")
 EndFunc
 
 ;--- Mise a jour par frame --------------------------------------------------
@@ -84,51 +76,79 @@ EndFunc
 ; La bulle vit hors de toute cinematique : elle apparait des que la main se leve,
 ; avant tout clic, et survit a la fin des steps qui l'ont posee.
 Func StudentSay_Update($fDeltaMs)
-    If $g_fStudentSayDelayMs > 0 Then
-        $g_fStudentSayDelayMs -= $fDeltaMs
-        If $g_fStudentSayDelayMs <= 0 Then StudentSay_Commit()
-    ElseIf $g_fStudentSayMs > 0 Then
-        $g_fStudentSayMs -= $fDeltaMs
-        If $g_fStudentSayMs <= 0 Then
-            $g_fStudentSayMs = 0
-            $g_sStudentSayText = ""
+    For $i = UBound($g_aStudentSays) - 1 To 0 Step -1
+        If $g_aStudentSays[$i][$SSAY_DELAY] > 0 Then
+            $g_aStudentSays[$i][$SSAY_DELAY] -= $fDeltaMs
+            If $g_aStudentSays[$i][$SSAY_DELAY] <= 0 Then StudentSay_Commit($i)
+        ElseIf $g_aStudentSays[$i][$SSAY_MS] > 0 Then
+            $g_aStudentSays[$i][$SSAY_MS] -= $fDeltaMs
+            If $g_aStudentSays[$i][$SSAY_MS] <= 0 Then StudentSay__RemoveRow($i)
+        Else
+            StudentSay__RemoveRow($i)
         EndIf
-    EndIf
+    Next
 EndFunc
 
 ;--- Rendu ------------------------------------------------------------------
 
-; Fond de la bulle selon le sexe du locuteur (US #893). Memes deux lignes que la
-; correction des copies (cf. Teacher_SpawnCorrectCopiesNames) : le sexe est une
-; colonne de l'eleve, il n'y a rien a memoriser au moment de la replique.
-Func StudentSay_GetBgColor($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return $TCS_SAY_BG_COLOR
-    If Int($g_aStudents[$iStudent][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE Then Return $TCS_SAY_BG_GIRL_COLOR
-    Return $TCS_SAY_BG_BOY_COLOR
+; speechColor de l'eleve, selon son sexe : le sexe est une colonne de l'eleve,
+; il n'y a rien a memoriser au moment de la replique.
+Func StudentSay_GetSpeechRgb($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return $BUBBLE_SPEECH_DEFAULT_RGB
+    If Int($g_aStudents[$iStudent][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE Then Return $BUBBLE_SPEECH_GIRL_RGB
+    Return $BUBBLE_SPEECH_BOY_RGB
 EndFunc
 
-; Dessinee au meme rang que les autres popups de classe (par-dessus l'overlay de
-; detail), contrairement a la bulle souris de « leve la main ».
-Func StudentSay_Draw($hGraphics)
-    If $hGraphics = 0 Then Return
-    If $g_sStudentSayText = "" Then Return
+; Point du sprite de l'eleve (l'Iso de l'original) en pixels de la vue : sa tete
+; (Gfx_GetStudentAnchorWorldPoint, decalage de la mise en scene compris) moins
+; headY = 12.
+Func StudentSay_GetSpriteScreenPoint($iStudent, ByRef $iX, ByRef $iY)
+    Local $iWorldX = 0, $iWorldY = 0
+    If Not Gfx_GetStudentAnchorWorldPoint($iStudent, $iWorldX, $iWorldY) Then Return False
+    Local $fPullX = 0, $fPullY = 0
+    SkillScore_GetStudentPullWorld($iStudent, $fPullX, $fPullY)
+    $iX = Render_WorldToScreenX($iWorldX + SkillHop_RoundSigned($fPullX))
+    $iY = Render_WorldToScreenY($iWorldY + SkillHop_RoundSigned($fPullY) - $BUBBLE_HEAD_Y_STUDENT)
+    Return True
+EndFunc
 
-    Local $iStudent = $g_iStudentSaySpeaker
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+; Bulles des eleves (SpeechBubble_DrawAll).
+Func StudentSay_SubmitBubbles()
+    For $i = 0 To UBound($g_aStudentSays) - 1
+        If $g_aStudentSays[$i][$SSAY_TEXT] = "" Then ContinueLoop
+        Local $iStudent = $g_aStudentSays[$i][$SSAY_STUDENT]
+        Local $iX = 0, $iY = 0
+        If Not StudentSay_GetSpriteScreenPoint($iStudent, $iX, $iY) Then ContinueLoop
+        SpeechBubble_Submit("student:" & $iStudent, $g_aStudentSays[$i][$SSAY_STAMP], $BUBBLE_KIND_SAY, _
+                $g_aStudentSays[$i][$SSAY_TEXT], StudentSay_GetSpeechRgb($iStudent), -1, False, True, _
+                $iX, $iY, $BUBBLE_HEAD_Y_STUDENT)
+    Next
+EndFunc
 
-    Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
-    Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
-    Local $iAnchorX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT + Int($STUDENT_COMPOSITE_WIDTH / 2))
-    Local $iAnchorY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) - 4
+;--- Interne ----------------------------------------------------------------
 
-    ; Meme replique au meme endroit : le calque de la bulle est repose tel quel,
-    ; sans refaire son dessin a chaque frame (issue #1193).
-    Local $iBgColor = StudentSay_GetBgColor($iStudent)
-    Local $sKey = $g_sStudentSayText & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $iBgColor
-    If PopupAnim_ReuseLayer($hGraphics, "student_say", $sKey, False) Then Return
-    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "student_say")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $g_sStudentSayText, _
-            $iBgColor, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, _
-            $STUDENT_ATTACK_POPUP_BELOW_EXTRA_Y)
-    PopupAnim_EndLayer($hGraphics, "student_say", False, $sKey)
+Func StudentSay__Row($iStudent, $bCreate)
+    For $i = 0 To UBound($g_aStudentSays) - 1
+        If $g_aStudentSays[$i][$SSAY_STUDENT] = $iStudent Then Return $i
+    Next
+    If Not $bCreate Then Return -1
+    Local $iRow = UBound($g_aStudentSays)
+    ReDim $g_aStudentSays[$iRow + 1][$SSAY_COLS]
+    $g_aStudentSays[$iRow][$SSAY_STUDENT] = $iStudent
+    $g_aStudentSays[$iRow][$SSAY_TEXT] = ""
+    $g_aStudentSays[$iRow][$SSAY_MS] = 0
+    $g_aStudentSays[$iRow][$SSAY_PENDING] = ""
+    $g_aStudentSays[$iRow][$SSAY_DELAY] = 0
+    $g_aStudentSays[$iRow][$SSAY_STAMP] = 0
+    Return $iRow
+EndFunc
+
+Func StudentSay__RemoveRow($iRow)
+    Local $iCount = UBound($g_aStudentSays)
+    For $i = $iRow To $iCount - 2
+        For $c = 0 To $SSAY_COLS - 1
+            $g_aStudentSays[$i][$c] = $g_aStudentSays[$i + 1][$c]
+        Next
+    Next
+    ReDim $g_aStudentSays[$iCount - 1][$SSAY_COLS]
 EndFunc

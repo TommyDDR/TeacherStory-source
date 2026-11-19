@@ -266,6 +266,20 @@ Func Teacher_GetSickBedIsoWorldPoint(ByRef $fX, ByRef $fY)
     $fY = Int($g_tScene[$SCENE_PROF_Y]) - $JAMES_FRAME_HEIGHT + 4 + $JAMES_SICK_BED_OFFSET_Y + $JAMES_ISO_POINT_Y
 EndFunc
 
+; Point de l'Iso de James (sprite.x, sprite.y de l'original), en coordonnees
+; monde, decalage de la mise en scene compris : la bulle de dialogue s'y accroche
+; (updateBubbles, issue #1309). Alite, le point du lit.
+Func Teacher_GetIsoWorldPoint(ByRef $fX, ByRef $fY)
+    If Teacher_IsDrawnSickInBed() Then
+        Teacher_GetSickBedIsoWorldPoint($fX, $fY)
+        Return
+    EndIf
+    Local $iDx = 0, $iDy = 0
+    SkillScore_GetTeacherRenderOffset($iDx, $iDy)
+    $fX = Int($g_tScene[$SCENE_PROF_X]) - Int($JAMES_FRAME_WIDTH / 2) + $JAMES_ISO_POINT_X + $iDx
+    $fY = Int($g_tScene[$SCENE_PROF_Y]) - $JAMES_FRAME_HEIGHT + 4 + $JAMES_ISO_POINT_Y + $iDy
+EndFunc
+
 ; Point d'ancrage au centre du corps de James (pour les effets qui l'enveloppent,
 ; ex. le nuage de fumee de la transition pyjama, issue #539).
 Func Teacher_GetBodyCenterScreenPoint(ByRef $iX, ByRef $iY)

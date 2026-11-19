@@ -722,6 +722,12 @@ Func RenderOutGameUi_DrawGameView()
     ; les voiles des cinematiques, qui les couvrent avec la scene.
     CineBands_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
     TeacherCutscene_DrawUnderHudOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Bulles de dialogue (gscroller de l'original, issue #1309) : au-dessus de la
+    ; scene et de ses voiles, sous le HUD et le fondu enchaine. Elles suivent
+    ; le tremblement de la scene, comme les sprites qui les portent.
+    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
+    SpeechBubble_DrawAll($g_tEngine[$ENGINE_LOGICAL_GFX])
+    _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
     If $bPerf Then Perf_End($PERF_SECTION_RE_UNDER_HUD)
 
     Perf_Begin($PERF_SECTION_HUD)
@@ -755,6 +761,10 @@ Func RenderOutGameUi_DrawGameView()
     ; ecran suivants (ValeurTableau, BuyPopup, ErrorOverlay...) quoi qu'aient fait
     ; les miroirs de sprite dans les overlays de scene (#703).
     _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
+
+    ; Fondu enchaine (fx.crossFade, DP_INTERF) : par-dessus la scene, ses bulles
+    ; et le HUD (issue #1309).
+    TeacherCutscene_DrawCrossFade($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Overlay tableau "valeur" (clic sur un cadre de la chambre, issue #429) :
     ; par-dessus toute la zone de jeu et le HUD, sans subir le shake.

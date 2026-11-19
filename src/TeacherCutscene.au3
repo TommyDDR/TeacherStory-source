@@ -87,8 +87,7 @@ Global Enum _
         $TCS_SHOCKWAVE_AT_POINT, _
         $TCS_SHOCKWAVE_AT_NODE
 
-; $TCS_SAY_BG_COLOR / _BORDER_COLOR / _TEXT_COLOR : deplaces dans l'en-tete de
-; main.au3 (references par des fichiers inclus avant TeacherCutscene.au3).
+; Habillage de la bulle de James : BubbleStyleRules.au3, dessin SpeechBubble.au3.
 Global Const $TCS_SPLASH_DEFAULT_COLOR = 0xFFD64C42
 Global Const $TCS_SPLASH_OUTLINE_COLOR = $COLOR_BLACK
 Global Const $TCS_SPLASH_FONT_SIZE = 3    ; niveau de font ($FONT_LARGE+1 ~= 48px)
@@ -152,7 +151,11 @@ Global $g_fTeacherCutsceneTalkMs = 0
 ; Un step SAY peut imposer un fond (col 4) et une couleur de texte (col 5),
 ; cf. l'annonce d'objet de collection (US #745).
 Global $g_iTeacherCutsceneSayBgColor = 0
-Global $g_iTeacherCutsceneSayTextColor = 0
+; Type de la bulle ($BUBBLE_KIND_*) : say, ambiant (au tableau) ou event (bulle
+; muette ou d'evenement). Le tampon distingue deux repliques successives
+; identiques (SpeechBubble_Submit).
+Global $g_iTeacherCutsceneSayKind = $BUBBLE_KIND_SAY
+Global $g_iTeacherCutsceneSayStamp = 0
 ; Bulle muette (col 6 = $TCS_SAY_SILENT) : indication pour le joueur, James ne
 ; prononce rien, sa bouche reste donc immobile.
 Global $g_bTeacherCutsceneSaySilent = False
@@ -328,10 +331,14 @@ Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs, $bEvent = False, $bLeft
     ; Habillage par defaut : une bulle posee hors script ne doit pas heriter des
     ; couleurs d'un step SAY precedent.
     $g_iTeacherCutsceneSayBgColor = 0
-    $g_iTeacherCutsceneSayTextColor = 0
     $g_bTeacherCutsceneSaySilent = False
     TeacherCutscene_SetSayText($sLine, Not $bEvent)
     $g_bTeacherCutsceneSayLeft = $bLeft
+    If $bEvent Then
+        $g_iTeacherCutsceneSayKind = $BUBBLE_KIND_EVENT
+    ElseIf $bLeft Then
+        $g_iTeacherCutsceneSayKind = $BUBBLE_KIND_AMBIANT
+    EndIf
     $g_iTeacherCutsceneSayDurationMs = $iDurationMs
     $g_hTeacherCutsceneSayTimer = TimerInit()
 EndFunc
@@ -348,6 +355,8 @@ Func TeacherCutscene_SetSayText($sLine, $bSpoken)
     ; cd "talking" de l'original).
     $g_fTeacherCutsceneTalkMs = $bSpoken ? BubbleRules_TalkMs($sLine) : 0
     $g_bTeacherCutsceneSayLeft = False
+    $g_iTeacherCutsceneSayKind = $BUBBLE_KIND_SAY
+    $g_iTeacherCutsceneSayStamp = SpeechBubble_NewStamp()
 EndFunc
 
 ; Marmonnement qui remplace un mot sous le casque du templier.
@@ -384,7 +393,7 @@ Func TeacherCutscene_Stop()
     $g_hTeacherCutsceneSayTimer = 0
     $g_iTeacherCutsceneSayDurationMs = 0
     $g_iTeacherCutsceneSayBgColor = 0
-    $g_iTeacherCutsceneSayTextColor = 0
+    $g_iTeacherCutsceneSayKind = $BUBBLE_KIND_SAY
     $g_bTeacherCutsceneSaySilent = False
     $g_sTeacherCutsceneSplashText = ""
     $g_hTeacherCutsceneSplashTimer = 0
@@ -1192,13 +1201,14 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             Scene_AdjustProfHp(Int($g_aTeacherCutsceneSteps[$iIdx][1]))
 
         Case $TCS_SAY
-            ; col 4 = couleur de fond, col 5 = couleur de texte (0 = defaut),
-            ; col 6 = bulle muette ($TCS_SAY_SILENT).
+            ; col 4 = couleur de fond (0 = defaut), col 6 = bulle muette
+            ; ($TCS_SAY_SILENT) : t.event, une indication et non une parole. Le
+            ; texte prend la couleur de l'original (BubbleStyle_TextRgb).
             $g_bTeacherCutsceneSaySilent = (Int($g_aTeacherCutsceneSteps[$iIdx][6]) <> 0)
             TeacherCutscene_SetSayText(String($g_aTeacherCutsceneSteps[$iIdx][1]), Not $g_bTeacherCutsceneSaySilent)
+            If $g_bTeacherCutsceneSaySilent Then $g_iTeacherCutsceneSayKind = $BUBBLE_KIND_EVENT
             $g_iTeacherCutsceneSayDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][2])
             $g_iTeacherCutsceneSayBgColor = Int($g_aTeacherCutsceneSteps[$iIdx][4])
-            $g_iTeacherCutsceneSayTextColor = Int($g_aTeacherCutsceneSteps[$iIdx][5])
             $g_hTeacherCutsceneSayTimer = TimerInit()
 
         Case $TCS_SPLASH_SCREEN
@@ -1763,6 +1773,21 @@ Func TeacherCutscene_SayDurationMs($sText)
     Return BubbleRules_SayMs($sText)
 EndFunc
 
+; Bulle de James (SpeechBubble_DrawAll). Fond par defaut : speechColor de
+; Teacher (say) ; un fond impose garde sa couleur, une bulle d'evenement la
+; borne (BubbleStyle_BgRgb). Au lit, headY passe de 6 a -4 (Manager.hx l. 1283).
+Func TeacherCutscene_SubmitSayBubble()
+    If $g_sTeacherCutsceneSayText = "" Then Return
+    Local $fX = 0, $fY = 0
+    Teacher_GetIsoWorldPoint($fX, $fY)
+    Local $iBg = -1
+    If $g_iTeacherCutsceneSayBgColor <> 0 Then $iBg = BitAND($g_iTeacherCutsceneSayBgColor, 0xFFFFFF)
+    Local $iHeadY = Teacher_IsDrawnSickInBed() ? $BUBBLE_HEAD_Y_TEACHER_IN_BED : $BUBBLE_HEAD_Y_TEACHER
+    SpeechBubble_Submit("teacher", $g_iTeacherCutsceneSayStamp, $g_iTeacherCutsceneSayKind, $g_sTeacherCutsceneSayText, _
+            $BUBBLE_SPEECH_TEACHER_RGB, $iBg, $g_bTeacherCutsceneSayLeft, Scene_IsSchool(), _
+            Render_WorldToScreenX($fX), Render_WorldToScreenY($fY), $iHeadY)
+EndFunc
+
 ; Lance le fondu enchaine (fx.crossFade). $iRgb : couleur RGB du voile.
 Func TeacherCutscene_StartCrossFade($iRgb, $iFadeMs, $iGapMs)
     $g_iTeacherCutsceneCrossFadeColor = BitAND(Int($iRgb), 0x00FFFFFF)
@@ -1808,13 +1833,19 @@ Func TeacherCutscene_DrawUnderHudOverlays($hGraphics)
     If TeacherCutscene_GetOverlay($TCS_OVERLAY_UNDER_HUD, $fAlpha, $iColor) Then
         TeacherCutscene_FillLogicalOverlay($hGraphics, $fAlpha, $iColor)
     EndIf
+EndFunc
+
+; Fondu enchaine (fx.crossFade) : ajoute en DP_INTERF dans l'original, il couvre
+; la scene, ses bulles ET l'interface (issue #1309).
+Func TeacherCutscene_DrawCrossFade($hGraphics)
+    If $hGraphics = 0 Then Return
     Local $fCrossFade = TeacherCutscene_GetCrossFadeAlpha()
     If $fCrossFade > 0 Then TeacherCutscene_FillLogicalOverlay($hGraphics, $fCrossFade, $g_iTeacherCutsceneCrossFadeColor)
 EndFunc
 
-; Dessine les overlays SAY (popup au-dessus de James) et SPLASH_SCREEN
-; (gros texte centre sans fond). A appeler en fin de pipeline de rendu, par
-; dessus le HUD.
+; Dessine l'overlay SPLASH_SCREEN (gros texte centre sans fond). A appeler en
+; fin de pipeline de rendu, par dessus le HUD. La bulle de James, elle, passe
+; sous le HUD avec les autres (TeacherCutscene_SubmitSayBubble).
 Func TeacherCutscene_DrawOverlays($hGraphics)
     If $hGraphics = 0 Then Return
 
@@ -1832,45 +1863,6 @@ Func TeacherCutscene_DrawOverlays($hGraphics)
     Local $iOverlayColor = 0
     If TeacherCutscene_GetOverlay($TCS_OVERLAY_OVER_HUD, $fOverlayAlpha, $iOverlayColor) Then
         TeacherCutscene_FillLogicalOverlay($hGraphics, $fOverlayAlpha, $iOverlayColor)
-    EndIf
-
-    If $g_sTeacherCutsceneSayText <> "" Then
-        Local $iAnchorX = 0
-        Local $iAnchorY = 0
-        If Teacher_GetHeadAnchorScreenPoint($iAnchorX, $iAnchorY) Then
-            Local $iSayBg = ($g_iTeacherCutsceneSayBgColor <> 0 ? $g_iTeacherCutsceneSayBgColor : $TCS_SAY_BG_COLOR)
-            Local $iSayText = ($g_iTeacherCutsceneSayTextColor <> 0 ? $g_iTeacherCutsceneSayTextColor : $TCS_SAY_TEXT_COLOR)
-            ; Au lit, l'ancre est decalee a droite (retour de jeu, issue #1179).
-            If Teacher_IsDrawnSickInBed() Then $iAnchorX += Render_ScaledOffset($JAMES_SICK_BED_SAY_DX)
-            ; Tant que James dit la meme chose au meme endroit, la bulle n'est pas
-            ; redessinee (issue #1193) : son calque porte deja l'image, et le dessin
-            ; -- une mesure et un trace par mot -- faisait chuter les FPS le temps de
-            ; chaque replique. La cle couvre tout ce que lit le dessin ci-dessous.
-            Local $sSayKey = $g_sTeacherCutsceneSayText & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $iSayBg & "|" & $iSayText & _
-                    "|" & ($g_bTeacherCutsceneSayLeft ? 1 : 0)
-            If Not PopupAnim_ReuseLayer($hGraphics, "teacher_say", $sSayKey, False) Then
-                Local $hLayer = PopupAnim_BeginLayer($hGraphics, "teacher_say")
-                If $g_bTeacherCutsceneSayLeft Then
-                    ; Iso.ambiant(str, left = true) : a gauche de la tete, pointe a
-                    ; hauteur du visage, 10 px au-dessus du bas de la bulle, qui monte
-                    ; depuis elle ; au-dela de 3 lignes (textHeight > 60), la pointe
-                    ; remonte et la bulle s'etend aussi vers le bas. Largeur : celle de
-                    ; l'original, bornee a la place laissee a gauche de James -- la
-                    ; bulle s'allonge en hauteur au lieu d'etre recadree sur lui.
-                    Local $iTipX = $iAnchorX + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DX)
-                    Local $iMaxTextW = $iTipX - $POPUP_POINTER_H - $POPUP_MARGIN - 2 * 2
-                    If $iMaxTextW > $JAMES_SAY_LEFT_MAX_W Then $iMaxTextW = $JAMES_SAY_LEFT_MAX_W
-                    If $iMaxTextW < $JAMES_SAY_LEFT_MIN_W Then $iMaxTextW = $JAMES_SAY_LEFT_MIN_W
-                    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iTipX, _
-                            $iAnchorY + Render_ScaledOffset($JAMES_SAY_LEFT_TIP_DY), $g_sTeacherCutsceneSayText, $iSayBg, True, _
-                            $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, 0, $iMaxTextW, False, 0, _
-                            $POPUP_POINTER_RIGHT, Render_ScaledSize(10), $JAMES_SAY_LEFT_TALL_TEXT_H)
-                Else
-                    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY-4, $g_sTeacherCutsceneSayText, $iSayBg, True, $TCS_SAY_BORDER_COLOR, True, $iSayText, 2, $TCS_SAY_BELOW_EXTRA_Y)
-                EndIf
-                PopupAnim_EndLayer($hGraphics, "teacher_say", False, $sSayKey)
-            EndIf
-        EndIf
     EndIf
 
     If $g_sTeacherCutsceneSplashText <> "" Then
