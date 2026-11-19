@@ -38,8 +38,10 @@ Global Const $NAV_HOME_FLOOR_Y0 = -4
 ; (0, 9) : sa case bloque, et James lui parle depuis sa droite.
 Global Const $NAV_STAFF_EINSTEIN_X = 1
 Global Const $NAV_STAFF_EINSTEIN_Y = 9
-; Peggy : la position {cx:5, cy:9, f:false} de iso/Peggy.hx (celle ou son
-; sprite est cale), point d'arret (1, 0) ; elle bloque sa case (collides).
+; Peggy : la position {cx:5, cy:9, f:false} de iso/Peggy.hx est celle ou son
+; sprite est cale. Sa place du passage est tiree parmi cinq (issue #1286,
+; StaffRoom_GetPeggyCell) : sa case bloque (collides), et son point d'arret
+; suit (NavRoom_SpotRow, NavRoom_StandFacing).
 Global Const $NAV_STAFF_PEGGY_X = 5
 Global Const $NAV_STAFF_PEGGY_Y = 9
 
@@ -99,7 +101,7 @@ Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         [6, 1, -999, -999, 0], _  ; COFFEE : point d'arret de la machine (6, 0)
         [1, 4, -999, -999, 0], _  ; RANKING : point d'arret du liege (0, 4)
         [2, 9, -999, -999, 0], _  ; EINSTEIN : a sa droite
-        [6, 9, -999, -999, 0], _  ; PEGGY : point d'arret (1, 0), a sa droite (issue #1179)
+        [6, 9, -999, -999, 0], _  ; PEGGY : point d'arret de la place (5, 9) ; remplace par celui de la place tiree
         [3, 3, -999, -999, 0], _  ; EDDY : devant sa chaise (3, 4)
         [4, 3, -999, -999, 0] _   ; LIVREUR : (EXIT.x, EXIT.y + 2) de la livraison (issue #1211)
         ]
@@ -118,7 +120,8 @@ Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
 
 ; Teacher.onArrive : sur le point d'arret d'un meuble, James se tourne vers lui
 ; (getStandDir). Case du point d'arret, pas vers le meuble.
-Global $g_aNavStaffStandDirs[7][4] = [[3, 1, -1, 0], [1, 4, -1, 0], [6, 1, 0, -1], [5, 1, 0, -1], [1, 7, -1, 0], [2, 9, -1, 0], [6, 9, -1, 0]]
+; Le point d'arret de Peggy n'y est pas : il depend de sa place et de sa presence.
+Global $g_aNavStaffStandDirs[6][4] = [[3, 1, -1, 0], [1, 4, -1, 0], [6, 1, 0, -1], [5, 1, 0, -1], [1, 7, -1, 0], [2, 9, -1, 0]]
 Global $g_aNavHomeStandDirs[4][4] = [[3, 1, 1, 0], [5, 1, -1, 0], [6, 1, -1, 0], [1, 4, -1, 0]]
 
 ; Repere au sol du clic (fx.moveFeedBack : cercle aplati qui grossit et
@@ -148,8 +151,13 @@ Func NavRoom_Build($iSceneType)
     EndIf
     NavGrid_BuildStaffRoom()
     NavGrid_SetBlocked($NAV_STAFF_EINSTEIN_X, $NAV_STAFF_EINSTEIN_Y, True)
-    ; Peggy n'est pas toujours la (issue #1200).
-    If StaffRoom_IsPeggyPresent() Then NavGrid_SetBlocked($NAV_STAFF_PEGGY_X, $NAV_STAFF_PEGGY_Y, True)
+    ; Peggy n'est pas toujours la (issue #1200), ni toujours a la meme place
+    ; (issue #1286).
+    If StaffRoom_IsPeggyPresent() Then
+        Local $iPeggyX = 0, $iPeggyY = 0, $bPeggyFlip = False
+        StaffRoom_GetPeggyCell($iPeggyX, $iPeggyY, $bPeggyFlip)
+        NavGrid_SetBlocked($iPeggyX, $iPeggyY, True)
+    EndIf
 EndFunc
 
 ; Coin de rendu de la piece, en monde.
@@ -197,6 +205,13 @@ Func NavRoom_SpotRow($iSceneType, $iSpot, ByRef $aRow)
     If $iSpotInt < 0 Or $iSpotInt >= $NAV_STAFF_SPOT_COUNT Then Return False
     Local $aStaff[5] = [$g_aNavStaffSpots[$iSpotInt][0], $g_aNavStaffSpots[$iSpotInt][1], _
             $g_aNavStaffSpots[$iSpotInt][2], $g_aNavStaffSpots[$iSpotInt][3], $g_aNavStaffSpots[$iSpotInt][4]]
+    ; Peggy : le point d'arret de sa place du passage (issue #1286).
+    If $iSpotInt = $NAV_STAFF_SPOT_PEGGY Then
+        Local $iStandX = 0, $iStandY = 0, $iFaceDx = 0, $iFaceDy = 0
+        LightRules_PeggyStand(StaffRoom_GetPeggyPos(), $iStandX, $iStandY, $iFaceDx, $iFaceDy)
+        $aStaff[0] = $iStandX
+        $aStaff[1] = $iStandY
+    EndIf
     $aRow = $aStaff
     Return True
 EndFunc
@@ -242,8 +257,18 @@ EndFunc
 ; d'arret d'un meuble.
 Func NavRoom_StandFacing($iSceneType, $iX, $iY, ByRef $iDx, ByRef $iDy)
     If $iSceneType = $SCENE_TYPE_HOME Then Return NavRoom_FindStandDir($g_aNavHomeStandDirs, $iX, $iY, $iDx, $iDy)
-    If $iSceneType = $SCENE_TYPE_STAFF_ROOM Then Return NavRoom_FindStandDir($g_aNavStaffStandDirs, $iX, $iY, $iDx, $iDy)
-    Return False
+    If $iSceneType <> $SCENE_TYPE_STAFF_ROOM Then Return False
+    ; Point d'arret de Peggy, quand elle est la (issue #1286).
+    If StaffRoom_IsPeggyPresent() Then
+        Local $iStandX = 0, $iStandY = 0, $iFaceDx = 0, $iFaceDy = 0
+        LightRules_PeggyStand(StaffRoom_GetPeggyPos(), $iStandX, $iStandY, $iFaceDx, $iFaceDy)
+        If $iStandX = $iX And $iStandY = $iY Then
+            $iDx = $iFaceDx
+            $iDy = $iFaceDy
+            Return True
+        EndIf
+    EndIf
+    Return NavRoom_FindStandDir($g_aNavStaffStandDirs, $iX, $iY, $iDx, $iDy)
 EndFunc
 
 Func NavRoom_FindStandDir(ByRef $aDirs, $iX, $iY, ByRef $iDx, ByRef $iDy)

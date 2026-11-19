@@ -2230,31 +2230,46 @@ Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
     Render_DrawBigTextOnGraphics($hGraphics, $sCharacterValue, $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, 0xFFB66DBA)
     Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_CHARACTER, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel & $sCharacterValue, $FONT_MEDIUM) + 8, 18)
     $iY += 16
-    Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
-    $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
-    Render_DrawBigTextOnGraphics($hGraphics, $sLifeValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $iValueColor)
-    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_LIFE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sLifeLabel & $sLifeValue, $FONT_MEDIUM) + 28, 16)
-    If $sLifeValue > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
-        $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sLifeValue, $FONT_MEDIUM) + 4
-        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 0, 0, 14, 11, _
-                $iGaugeIconX, $iY + 2, 14, 11)
+    ; Eleve battu (issue #1286, Manager.hx l. 3213) : plus de betise ni d'ennui a
+    ; lire, ni d'etats ; l'original ecrit a la place que l'eleve a progresse.
+    Local $bDone = (Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0)
+    If $bDone Then
+        Local $sDoneKey = (Int($g_aStudents[$iStudent][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE) ? "DetailsDoneFemale" : "DetailsDoneMale"
+        $iY += 12
+        Local $iDoneHeight = Render_DrawInlineTokenizedText($hGraphics, L10n_Get($sDoneKey), $iTextLeft, $iY, $FONT_MEDIUM, _
+                $COLOR_DETAIL_DONE_TEXT, $iPanelWidth - 15 - $iTextLeft)
+        ; Le clic de debug sur la ligne de betise reste possible sur ce texte.
+        Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_LIFE, $iTextLeft, $iY, $iPanelWidth - 15 - $iTextLeft, $iDoneHeight)
+        Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_BOREDOM, 0, 0, 0, 0)
+        $iY += $iDoneHeight + 8
     EndIf
-    $iY += 16
-    Render_DrawBigTextOnGraphics($hGraphics, $sBoredomLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
-    $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel, $FONT_MEDIUM)
-    Render_DrawBigTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
-    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_BOREDOM, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel & $sBoredomValue, $FONT_MEDIUM) + 28, 16)
-    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
-        $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sBoredomValue, $FONT_MEDIUM) + 4
-        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 14, 0, 12, 11, _
-                $iGaugeIconX, $iY + 2, 12, 11)
-    EndIf
-    $iY += 20
+    If Not $bDone Then
+        Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+        $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
+        Render_DrawBigTextOnGraphics($hGraphics, $sLifeValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $iValueColor)
+        Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_LIFE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sLifeLabel & $sLifeValue, $FONT_MEDIUM) + 28, 16)
+        If $sLifeValue > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
+            $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sLifeValue, $FONT_MEDIUM) + 4
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 0, 0, 14, 11, _
+                    $iGaugeIconX, $iY + 2, 14, 11)
+        EndIf
+        $iY += 16
+        Render_DrawBigTextOnGraphics($hGraphics, $sBoredomLabel, $iTextLeft, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+        $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel, $FONT_MEDIUM)
+        Render_DrawBigTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iY, $FONT_MEDIUM, 0xFFF7F7F7)
+        Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_BOREDOM, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel & $sBoredomValue, $FONT_MEDIUM) + 28, 16)
+        If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
+            $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sBoredomValue, $FONT_MEDIUM) + 4
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 14, 0, 12, 11, _
+                    $iGaugeIconX, $iY + 2, 12, 11)
+        EndIf
+        $iY += 20
 
-    If StudentTurn_IsHostile($iStudent) Then Render_DrawDetailHostileEntry($hGraphics, $iTextLeft, $iY, $iPanelWidth - 15)
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 0, $iTextLeft, $iY, $iPanelWidth - 15)
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 1, $iTextLeft, $iY, $iPanelWidth - 15)
-    Render_DrawDetailStateSection($hGraphics, $iStudent, 2, $iTextLeft, $iY, $iPanelWidth - 15)
+        If StudentTurn_IsHostile($iStudent) Then Render_DrawDetailHostileEntry($hGraphics, $iTextLeft, $iY, $iPanelWidth - 15)
+        Render_DrawDetailStateSection($hGraphics, $iStudent, 0, $iTextLeft, $iY, $iPanelWidth - 15)
+        Render_DrawDetailStateSection($hGraphics, $iStudent, 1, $iTextLeft, $iY, $iPanelWidth - 15)
+        Render_DrawDetailStateSection($hGraphics, $iStudent, 2, $iTextLeft, $iY, $iPanelWidth - 15)
+    EndIf
 
     $iY += 10
 

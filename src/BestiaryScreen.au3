@@ -615,7 +615,7 @@ Func BestiaryScreen_DrawDecorBuddy($hGfx, $bSkully, $sAnim, $fMs, $fFx, $fFy)
     EndIf
     If $bSkully Then
         Render_DrawAssetWorldToGraphics($hGfx, $ASSET_SKULLY_SHADOW, $fX, $fY)
-        Render_DrawSkullyToGraphics($hGfx, $fX, $fY, 0, $iHopY, ($sAnim = "Flipped") ? 1 : 0)
+        Render_DrawSkullyToGraphics($hGfx, $fX, $fY, 0, $iHopY, ($sAnim = "Flipped") ? 1 : 0, 0)
     Else
         Render_DrawBonaparteToGraphics($hGfx, $fX, $fY, 0, $iHopY, ($sAnim = "AltHead") ? 1 : 0)
     EndIf

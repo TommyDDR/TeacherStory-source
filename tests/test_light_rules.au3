@@ -121,4 +121,24 @@ Func Test_LightRules()
     _eq(LightRules_StaffRoomResident(80, 10, False, True), $STAFF_RESIDENT_NONE, "salle des profs : Peggy proposee, Eddy absent -> personne")
     _eq(LightRules_StaffRoomResident(10, 10, True, True), $STAFF_RESIDENT_NONE, "salle des profs : les deux proposes -> personne")
     _eq(LightRules_StaffRoomResident(80, 80, False, False), $STAFF_RESIDENT_NONE, "salle des profs : deux tirages rates -> personne")
+
+    ; --- Place de Peggy (issue #1286) ----------------------------------------
+    Local $iCx = 0, $iCy = 0, $bFlip = False
+    Local $aExpected[5][3] = [[5, 5, False], [2, 7, True], [1, 2, True], [5, 7, False], [5, 9, False]]
+    For $i = 0 To $STAFF_PEGGY_POS_COUNT - 1
+        LightRules_PeggyPos($i, $iCx, $iCy, $bFlip)
+        _eq($iCx & "," & $iCy & "," & $bFlip, $aExpected[$i][0] & "," & $aExpected[$i][1] & "," & $aExpected[$i][2], _
+                "Peggy : place " & $i & " de l'original")
+    Next
+    LightRules_PeggyPos(7, $iCx, $iCy, $bFlip)
+    _eq($iCx & "," & $iCy, "1,2", "Peggy : indice replie sur les cinq places")
+    Local $iSx = 0, $iSy = 0, $iDx = 0, $iDy = 0
+    LightRules_PeggyStand(4, $iSx, $iSy, $iDx, $iDy)
+    _eq($iSx & "," & $iSy & "," & $iDx & "," & $iDy, "6,9,-1,0", "Peggy : place sans f, James a sa droite, tourne vers elle")
+    LightRules_PeggyStand(1, $iSx, $iSy, $iDx, $iDy)
+    _eq($iSx & "," & $iSy & "," & $iDx & "," & $iDy, "2,8,0,-1", "Peggy : place f, James devant elle, tourne vers elle")
+    _eq(LightRules_PeggyMirrored(False, False), True, "Peggy : sans f, retournee au repos")
+    _eq(LightRules_PeggyMirrored(False, True), False, "Peggy : sans f, a l'endroit quand elle parle")
+    _eq(LightRules_PeggyMirrored(True, False), False, "Peggy : f, a l'endroit au repos")
+    _eq(LightRules_PeggyMirrored(True, True), True, "Peggy : f, retournee quand elle parle")
 EndFunc

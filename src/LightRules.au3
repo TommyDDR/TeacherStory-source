@@ -263,3 +263,46 @@ Func LightRules_StaffRoomResident($iRoll1, $iRoll2, $bEddyOffered, $bPeggyOffere
     If Int($iRoll2) < 50 And Not $bPeggyOffered Then Return $STAFF_RESIDENT_PEGGY
     Return $STAFF_RESIDENT_NONE
 EndFunc
+
+;--- Place de Peggy en salle des profs (iso/Peggy.hx) -----------------------------
+
+;     var pos = [{cx:5, cy:5, f:false}, {cx:2, cy:7, f:true}, {cx:1, cy:2, f:true},
+;                {cx:5, cy:7, f:false}, {cx:5, cy:9, f:false}];
+;     var pt = pos[rseed.random(pos.length)];
+;     if( flip ) setStandPoint(0,1); else setStandPoint(1,0);
+; Cinq places, tirees a l'arrivee. « f » retourne Peggy et deplace le point d'arret
+; de James : devant elle (0, 1) au lieu d'a sa droite (1, 0).
+Global Const $STAFF_PEGGY_POS_COUNT = 5
+
+; Place $iIndex (repliee sur 0..4). Case de Peggy et sens.
+Func LightRules_PeggyPos($iIndex, ByRef $iCx, ByRef $iCy, ByRef $bFlip)
+    Local $aPos[$STAFF_PEGGY_POS_COUNT][3] = [[5, 5, 0], [2, 7, 1], [1, 2, 1], [5, 7, 0], [5, 9, 0]]
+    Local $i = Mod(Int($iIndex), $STAFF_PEGGY_POS_COUNT)
+    If $i < 0 Then $i += $STAFF_PEGGY_POS_COUNT
+    $iCx = $aPos[$i][0]
+    $iCy = $aPos[$i][1]
+    $bFlip = ($aPos[$i][2] = 1)
+EndFunc
+
+; Point d'arret de James pour une place : sa case, et le pas qui le tourne vers
+; Peggy une fois arrive (getStandDir).
+Func LightRules_PeggyStand($iIndex, ByRef $iStandX, ByRef $iStandY, ByRef $iFaceDx, ByRef $iFaceDy)
+    Local $iCx = 0, $iCy = 0, $bFlip = False
+    LightRules_PeggyPos($iIndex, $iCx, $iCy, $bFlip)
+    If $bFlip Then
+        $iStandX = $iCx
+        $iStandY = $iCy + 1
+    Else
+        $iStandX = $iCx + 1
+        $iStandY = $iCy
+    EndIf
+    $iFaceDx = $iCx - $iStandX
+    $iFaceDy = $iCy - $iStandY
+EndFunc
+
+; Peggy est-elle dessinee retournee ? Au repos elle l'est aux places sans « f »
+; (mc.scaleX = flip ? 1 : -1), et elle se tourne quand elle parle a James
+; (update : mc.scaleX = flip ? -1 : 1).
+Func LightRules_PeggyMirrored($bFlip, $bTalking)
+    Return (($bFlip ? True : False) = ($bTalking ? True : False))
+EndFunc

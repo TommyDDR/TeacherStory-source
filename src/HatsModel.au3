@@ -77,8 +77,19 @@ Func Hats_IsIconUnlocked($iSlot)
     Return $iSlot <= Hats_GetGradeUnlockedCount()
 EndFunc
 
-; Touche « c » : fait defiler le chapeau porte parmi [tete nue] + [debloques],
-; puis reboucle. Persiste immediatement.
+; Touche « c ». Sans aucun chapeau debloque, l'original le dit (Manager.hx
+; l. 8698 : SBANK.error01().play(); message(Tx.NoHat), issue #1286) ; sinon le
+; chapeau porte defile.
+Func Hats_OnCycleKey()
+    If UBound(Hats_GetUnlockedKeys()) = 0 Then
+        If Not ErrorOverlay_IsOpen() Then ErrorOverlay_Show("NoHat")
+        Return
+    EndIf
+    Hats_CycleSelected()
+EndFunc
+
+; Fait defiler le chapeau porte parmi [tete nue] + [debloques], puis reboucle.
+; Persiste immediatement.
 Func Hats_CycleSelected()
     Local $sNext = XmasHatRules_NextHat(Hats_GetUnlockedKeys(), $g_sSelectedHat)
     If $sNext == $g_sSelectedHat Then Return

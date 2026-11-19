@@ -1595,12 +1595,14 @@ EndFunc
 ;     closeDoor() ; 200 ; teacher.gotoXY(cx, cy + 8) (il descend le couloir).
 ; James sorti, il eteint les neons s'ils sont allumes : « if(
 ; lightSources.get("neon") ) { setNeon(false); 300; } » (issue #1200).
+; Dernier temps, en salle de sciences : « if( Std.random(100)<10 &&
+; iso.Skully.CURRENT!=null ) { saySomething(); 3500; } » (issue #1286).
 Func School_BuildCourseEndCutscene($iCause)
     Local $iWin = ($iCause = $MISSION_END_CAUSE_VICTORY_PERFECT) ? 1 : 0
     Local $iOutsideX = NavClass_SpotFeetX($NAV_SPOT_DOOR_OUTSIDE)
     Local $iOutsideY = NavClass_SpotFeetY($NAV_SPOT_DOOR_OUTSIDE)
 
-    Local $aSteps[26][$TCS_COLS]
+    Local $aSteps[28][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingStart", $iWin)
@@ -1619,6 +1621,10 @@ Func School_BuildCourseEndCutscene($iCause)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "NavClass_ResolveTeacherCellOffset", 0, $SMR_COURSE_END_CORRIDOR_CELLS)
+    If DecorFx_RollSkullySay() Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "DecorFx_SkullySaySomething")
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $DECORFX_SKULLY_SAY_WAIT_MS)
+    EndIf
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
@@ -1648,6 +1654,9 @@ EndFunc
 ; descend d'une case a x 0.5, porte refermee. Maison : sur EXIT, il avance
 ; jusqu'a (EXIT.x + 2, EXIT.y). Pas d'entree en arret maladie ni pendant une
 ; autre cinematique.
+; Le nom du lieu s'annonce comme dans l'original (announcePlace, issue #1286) :
+; a l'ouverture de la porte en salle des profs, une seconde apres le depart a la
+; maison.
 Func Room_BeginEntrance()
     If TeacherCutscene_IsActive() Then Return
     If Scene_IsHome() Then
@@ -1655,7 +1664,8 @@ Func Room_BeginEntrance()
         NavClass_TeacherPlaceCell($NAV_HOME_EXIT_X, $NAV_HOME_EXIT_Y)
         $g_tScene[$SCENE_PROF_FACING_BACK] = NavClass_StepGoesUp(1, 0)
         $g_tScene[$SCENE_PROF_FLIP_X] = Not NavClass_StepGoesRight(1, 0)
-        Local $aHomeSteps[2][$TCS_COLS] = [ _
+        Local $aHomeSteps[3][$TCS_COLS] = [ _
+                [$TCS_CALL, "CourseArrivalBanner_TriggerHome", 0, 0, 0, 0], _
                 [$TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_SPAWN, 0, 0, 0], _
                 [$TCS_END, 0, 0, 0, 0, 0] _
                 ]
@@ -1664,11 +1674,12 @@ Func Room_BeginEntrance()
     EndIf
     If Not Scene_IsStaffRoom() Then Return
     NavClass_TeacherPlaceCell($NAV_STAFF_EXIT_X, $NAV_STAFF_EXIT_Y)
-    Local $aSteps[8][$TCS_COLS] = [ _
+    Local $aSteps[9][$TCS_COLS] = [ _
             [$TCS_FADE, $TCS_FADE_OUT, 0, 0, 0, 0], _
             [$TCS_WAIT, 1500, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
             [$TCS_WAIT, 200, 0, 0, 0, 0], _
+            [$TCS_CALL, "CourseArrivalBanner_TriggerStaffRoom", 0, 0, 0, 0], _
             [$TCS_FADE, $TCS_FADE_IN, 250, 0, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_SPAWN, 0, 0.5, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 0, 0, 0, 0], _

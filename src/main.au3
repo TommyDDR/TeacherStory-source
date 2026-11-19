@@ -247,6 +247,7 @@ Global Const $COLOR_HIGHLIGHT_YELLOW = 0xFFFDE389  ; bloc de surbrillance jaune
 Global Const $COLOR_TARGETING_TITLE = 0xFFFFE864   ; titre qui suit le curseur pendant un ciblage
 Global Const $COLOR_DECOR_TIP_TEXT = 0xFF86A4B5    ; texte des bulles de decor (<font color='#86A4B5'> de setClick, Iso.hx)
 Global Const $COLOR_WHITE = 0xFFFFFFFF             ; blanc opaque (fonds de blocs d'infos)
+Global Const $COLOR_DETAIL_DONE_TEXT = 0xFFC9E041  ; fiche detail : texte de l'eleve battu (#C9E041 de l'original)
 Global Const $COLOR_BLACK = 0xFF000000             ; noir opaque (contours de texte, ombres portees)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
 ; Bulle de replique (SAY) partagee : James, assistants et Einstein. Definie ici
@@ -1163,6 +1164,7 @@ Global Enum _
     $ASSET_SKULLY_HEAD_1, _
     $ASSET_SKULLY_HEAD_1_FLIP, _
     $ASSET_SKULLY_HEAD_2, _
+    $ASSET_SKULLY_HEAD_2_FLIP, _
     $ASSET_BONAPARTE_HAT, _
     $ASSET_TABLE_1, _
     $ASSET_TABLE_2, _
@@ -3336,6 +3338,10 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_SKULLY_HEAD_1_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_SKULLY_HEAD_1], Render_GetAssetWidth($ASSET_SKULLY_HEAD_1), Render_GetAssetHeight($ASSET_SKULLY_HEAD_1))
     EndIf
     $g_aAssets[$ASSET_SKULLY_HEAD_2] = Render_LoadImage("assets/images/bonaparte/skully-tete2.png")
+    ; Machoire ouverte, tete tournee : replique de Skully en fin de cours (issue #1286).
+    If $g_aAssets[$ASSET_SKULLY_HEAD_2] <> 0 Then
+        $g_aAssets[$ASSET_SKULLY_HEAD_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_SKULLY_HEAD_2], Render_GetAssetWidth($ASSET_SKULLY_HEAD_2), Render_GetAssetHeight($ASSET_SKULLY_HEAD_2))
+    EndIf
     $g_aAssets[$ASSET_BONAPARTE_HAT] = Render_LoadImage("assets/images/bonaparte/bonaparte-chapeau.png")
     $g_aAssets[$ASSET_TABLE_1] = Render_LoadImage("assets/images/classroom/table1.png")
     $g_aAssets[$ASSET_TABLE_2] = Render_LoadImage("assets/images/classroom/table2.png")
@@ -6594,6 +6600,12 @@ Func Render_DrawMouseTips($hGraphics)
     If Scene_IsHome() Then
         OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
     ElseIf Scene_IsSchool() Then
+        ; Objet au sol (iso/DroppedObject.hx l. 26, issue #1286) : pose devant le
+        ; decor, son infobulle passe avant celles du decor.
+        If ClassroomObject_IsHoverTipVisible() Then
+            Render_DrawDecorNameTip($hGraphics, "PickUp")
+            Return
+        EndIf
         Render_DrawClassWindowTip()
         Render_DrawDecorNameTip($hGraphics, $g_sClassDecorHoverName)
         ; Popup nom + description de l'assistant de cours (US #739).
@@ -6739,6 +6751,8 @@ Func Render_DrawScene()
         ; Overlays de l'assistant de cours (issue #615) : projectile crotte de
         ; nez + bulle de replique, dans la couche des textes flottants.
         AssistVisual_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Replique de Skully en fin de cours (issue #1286), meme couche.
+        DecorFx_DrawSkullySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Bulle du livreur (US #830), meme couche que celle de l'assistant.
         Livreur_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawGridSelection()
@@ -6783,14 +6797,13 @@ Func Render_DrawScene()
     ; Resolution d'occlusion unique par frame (issue #721) : glows et popups en
     ; aval lisent le cache $g_iStaffRoomHoverKind au lieu de recalculer chacun.
     Scene_UpdateStaffRoomHover()
+    ; Peggy triee contre James (issue #688) et, depuis qu'elle a cinq places,
+    ; contre le bloc reunion (issue #1286) : quatre tranches possibles dans la
+    ; frame, une seule la dessine (Render_GetStaffRoomPeggySlot).
+    Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_BEHIND_ALL)
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], False)
     Render_DrawStaffRoomInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
-    ; Peggy triee contre James (issue #688) : si James est devant elle, elle passe
-    ; en couche arriere (avant James) ; sinon elle est dessinee apres la couche
-    ; avant du bloc reunion pour rester devant la table.
-    If Render_IsTeacherInFrontOfPeggy() Then
-        Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
-    EndIf
+    Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_BEFORE_TEACHER)
     Perf_End($PERF_SECTION_CLASSROOM)
     Perf_Begin($PERF_SECTION_FOREGROUND)
     ; Le livreur (issue #1211), trie contre James.
@@ -6798,13 +6811,12 @@ Func Render_DrawScene()
     Render_DrawTeacher()
     Livreur_DrawInRoom($g_tEngine[$ENGINE_LOGICAL_GFX], True)
     Render_DrawStaffRoomOpenDoorToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_AFTER_TEACHER)
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
     ; Eddy toujours par-dessus le bloc reunion (issue #696) : dessine apres la
     ; couche avant du bloc, qui peut passer devant lui selon le tri de James.
     Render_DrawStaffRoomEddy($g_tEngine[$ENGINE_LOGICAL_GFX])
-    If Not Render_IsTeacherInFrontOfPeggy() Then
-        Render_DrawStaffRoomPeggy($g_tEngine[$ENGINE_LOGICAL_GFX])
-    EndIf
+    Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_FRONT)
     Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_FOREGROUND)
     Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
