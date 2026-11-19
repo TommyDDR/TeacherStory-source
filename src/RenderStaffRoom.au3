@@ -1569,11 +1569,6 @@ Global Const $STAFF_ROOM_EDDY_OFFSET_Y = 46
 ; s'y accroche (issue #1309).
 Global Const $STAFF_ROOM_EDDY_ISO_CX = 3
 Global Const $STAFF_ROOM_EDDY_ISO_CY = 4
-; Case ou Eddy est assis a l'ecran, relevee sur la grille F8 (issue #1311) : son
-; tri contre James. Dans l'original, zpriority = 2 le fait passer devant James
-; jusqu'a cx + cy = 9 ; ecart voulu, James en (4, 4) doit passer devant lui.
-Global Const $STAFF_ROOM_EDDY_SORT_CX = 3
-Global Const $STAFF_ROOM_EDDY_SORT_CY = 3
 ; Eddy n'a pas d'ombre au sol (issue #814) : il est assis derriere son bureau.
 ; Bouche animee (feuille de 4 frames de 6x3), offset relatif au coin haut-gauche.
 Global Const $STAFF_ROOM_EDDY_MOUTH_FRAME_W = 6
@@ -1815,14 +1810,16 @@ Func Render_DrawStaffRoomEddy($hGraphics)
     Render_DrawStaffRoomEddyAt($hGraphics, $iWorldX, $iWorldY, ($g_iStaffRoomHoverKind = $SR_HIT_EDDY), $iMouthFrame, $g_bStaffRoomEddyBlinking)
 EndFunc
 
-; James devant Eddy ? Somme des cases comparee a celle d'Eddy (issue #1311). La
+; James devant Eddy ? Somme des cases comparee a celle ou Eddy est assis a
+; l'ecran (issue #1311). Dans l'original, zpriority = 2 le fait passer devant
+; James jusqu'a cx + cy = 9 ; ecart voulu, James en (4, 4) passe devant lui. La
 ; correction des copies garde son entrelacement propre avec le bloc reunion :
 ; Eddy reste alors devant.
 Func Render_IsTeacherInFrontOfEddy()
     If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT Then Return False
     Local $fX = 0, $fY = 0
     NavClass_GetTeacherCase($fX, $fY)
-    Return (($fX + $fY) > ($STAFF_ROOM_EDDY_SORT_CX + $STAFF_ROOM_EDDY_SORT_CY))
+    Return (($fX + $fY) > ($NAV_STAFF_EDDY_X + $NAV_STAFF_EDDY_Y))
 EndFunc
 
 Func Render_GetStaffRoomEddySlot()

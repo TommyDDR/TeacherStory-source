@@ -44,6 +44,13 @@ Global Const $NAV_STAFF_EINSTEIN_Y = 9
 ; suit (NavRoom_SpotRow, NavRoom_StandFacing).
 Global Const $NAV_STAFF_PEGGY_X = 5
 Global Const $NAV_STAFF_PEGGY_Y = 9
+; Eddy : assis a l'ecran sur la case (3, 3), relevee sur la grille F8 (issue
+; #1311), ou l'original le pose en (3, 4). Sa case bloque quand il est la, et
+; James lui parle depuis (4, 3), tourne vers lui.
+Global Const $NAV_STAFF_EDDY_X = 3
+Global Const $NAV_STAFF_EDDY_Y = 3
+Global Const $NAV_STAFF_EDDY_STAND_X = 4
+Global Const $NAV_STAFF_EDDY_STAND_Y = 3
 
 ; Reperes de la salle des profs.
 Global Enum _
@@ -102,7 +109,7 @@ Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         [1, 4, -999, -999, 0], _  ; RANKING : point d'arret du liege (0, 4)
         [2, 9, -999, -999, 0], _  ; EINSTEIN : a sa droite
         [6, 9, -999, -999, 0], _  ; PEGGY : point d'arret de la place (5, 9) ; remplace par celui de la place tiree
-        [3, 3, -999, -999, 0], _  ; EDDY : devant sa chaise (3, 4)
+        [4, 3, -999, -999, 0], _  ; EDDY : a sa droite (issue #1311)
         [4, 3, -999, -999, 0] _   ; LIVREUR : (EXIT.x, EXIT.y + 2) de la livraison (issue #1211)
         ]
 Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
@@ -158,6 +165,7 @@ Func NavRoom_Build($iSceneType)
         StaffRoom_GetPeggyCell($iPeggyX, $iPeggyY, $bPeggyFlip)
         NavGrid_SetBlocked($iPeggyX, $iPeggyY, True)
     EndIf
+    If StaffRoom_IsEddyPresent() Then NavGrid_SetBlocked($NAV_STAFF_EDDY_X, $NAV_STAFF_EDDY_Y, True)
 EndFunc
 
 ; Coin de rendu de la piece, en monde.
@@ -267,6 +275,12 @@ Func NavRoom_StandFacing($iSceneType, $iX, $iY, ByRef $iDx, ByRef $iDy)
             $iDy = $iFaceDy
             Return True
         EndIf
+    EndIf
+    ; Point d'arret d'Eddy, quand il est la : tourne vers lui (issue #1311).
+    If StaffRoom_IsEddyPresent() And $iX = $NAV_STAFF_EDDY_STAND_X And $iY = $NAV_STAFF_EDDY_STAND_Y Then
+        $iDx = $NAV_STAFF_EDDY_X - $NAV_STAFF_EDDY_STAND_X
+        $iDy = $NAV_STAFF_EDDY_Y - $NAV_STAFF_EDDY_STAND_Y
+        Return True
     EndIf
     Return NavRoom_FindStandDir($g_aNavStaffStandDirs, $iX, $iY, $iDx, $iDy)
 EndFunc

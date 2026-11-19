@@ -1110,9 +1110,11 @@ Func StaffRoom_EddySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
         Return
     EndIf
 
-    ; James fait face a Eddy (a sa gauche a l'ecran) pendant qu'il parle.
-    $g_tScene[$SCENE_PROF_FACING_BACK] = False
-    $g_tScene[$SCENE_PROF_FLIP_X] = True
+    ; James fait face a Eddy, de son point d'arret vers sa case (issue #1311).
+    Local $iDx = $NAV_STAFF_EDDY_X - $NAV_STAFF_EDDY_STAND_X
+    Local $iDy = $NAV_STAFF_EDDY_Y - $NAV_STAFF_EDDY_STAND_Y
+    $g_tScene[$SCENE_PROF_FACING_BACK] = NavClass_StepGoesUp($iDx, $iDy)
+    $g_tScene[$SCENE_PROF_FLIP_X] = Not NavClass_StepGoesRight($iDx, $iDy)
 
     $g_sStaffRoomEddySayText = $sLine
     $g_hStaffRoomEddySayTimer = TimerInit()
