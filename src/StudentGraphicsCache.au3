@@ -723,8 +723,8 @@ Func Student_DrawStandingToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $bLookR
     EndIf
 EndFunc
 
-; Composite de l'eleve debout, a blitter en 1:1 a l'ancre du composite
-; ($STUDENT_COMPOSITE_LEFT/TOP), ou 0 quand le dessin doit rester direct :
+; Composite de l'eleve debout, a blitter en 1:1 au coin de sa boite
+; ($STUDENT_STANDING_BOX_LEFT/TOP), ou 0 quand le dessin doit rester direct :
 ;   - tete deplacee par une animation (bond, decalage libre) : le dessin direct
 ;     n'est pas borne a la boite du composite, le bitmap le rognerait ;
 ;   - cuisson impossible.
@@ -755,7 +755,7 @@ Func Student_EnsureStandingComposite($iIndex, $bLookRight)
     EndIf
 
     Local $hGraphics = 0
-    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $hGraphics)
+    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_STANDING_BOX_WIDTH), Render_ScaledSize($STUDENT_STANDING_BOX_HEIGHT), $hGraphics)
     If $hBitmap = 0 Then Return 0
     Render_ConfigurePixelArtGraphics($hGraphics)
     ; Un composite est un CACHE : il se cuit opaque et non grise, quel que soit
@@ -764,8 +764,8 @@ Func Student_EnsureStandingComposite($iIndex, $bLookRight)
     Local $bWalkDefeated = $g_bStudentWalkDrawDefeated
     $g_fStudentWalkDrawAlpha = 1.0
     $g_bStudentWalkDrawDefeated = False
-    Student_DrawStandingToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), _
-            Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP), $bLookRight)
+    Student_DrawStandingToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_STANDING_BOX_LEFT), _
+            Render_ScaledOffset(-$STUDENT_STANDING_BOX_TOP), $bLookRight)
     $g_fStudentWalkDrawAlpha = $fWalkAlpha
     $g_bStudentWalkDrawDefeated = $bWalkDefeated
     _GDIPlus_GraphicsDispose($hGraphics)

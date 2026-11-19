@@ -56,6 +56,51 @@ Func Test_SceneMoveRules()
     _eq(SceneMoveRules_SitPullMs(1), 699, "... jamais 700")
     _eq(SceneMoveRules_SitPullMs(0.5), 350, "assise : au milieu, 350 ms")
 
+    ; Glissement d'assise (issue #1295) : pull TBurnIn + recalage dans la case.
+    ; Recalage d'Iso.update, une valeur par image de l'original : 0.5 -> 0.578,
+    ; 0.656, 0.734, 0.812, puis saut a 0.95. Il reste donc a faire :
+    Local $fFrameMs = 1000 / 30
+    _eq(SceneMoveRules_SitRecalFrames(), 5, "recalage : cinq images de l'original")
+    _eq(SceneMoveRules_SitRecalLeft(0), 0.45, "recalage : 0.45 case au depart")
+    _ok(Abs(SceneMoveRules_SitRecalLeft($fFrameMs) - 0.372) < 0.0001, "recalage : image 1, reste 0.372")
+    _ok(Abs(SceneMoveRules_SitRecalLeft(2 * $fFrameMs) - 0.294) < 0.0001, "recalage : image 2, reste 0.294")
+    _ok(Abs(SceneMoveRules_SitRecalLeft(3 * $fFrameMs) - 0.216) < 0.0001, "recalage : image 3, reste 0.216")
+    _ok(Abs(SceneMoveRules_SitRecalLeft(4 * $fFrameMs) - 0.138) < 0.0001, "recalage : image 4, reste 0.138")
+    _eq(SceneMoveRules_SitRecalLeft(5 * $fFrameMs + 0.001), 0, "recalage : image 5, arrive (saut au but)")
+    _ok(Abs(SceneMoveRules_SitRecalLeft(4.5 * $fFrameMs) - 0.069) < 0.0001, "recalage : entre les images 4 et 5, a mi-chemin du saut")
+    _eq(SceneMoveRules_SitRecalLeft(1000), 0, "recalage : fini pour de bon")
+
+    _eq(SceneMoveRules_SitPullLeft(0, 400), 1, "pull : entier au depart")
+    _eq(SceneMoveRules_SitPullLeft(400, 400), 0, "pull : rendu a la fin")
+    _eq(SceneMoveRules_SitPullLeft(200, 400), 0.125, "pull : TBurnIn, 1 - (1 - 0.5^3) a mi-duree")
+    _eq(SceneMoveRules_SitPullLeft(0, 0), 0, "pull de 0 ms : rendu d'un coup")
+
+    ; Decalage a l'ecran, en pixels de l'original. Au depart : la position de
+    ; l'attente debout, (11, 3) pixels apres la place assise
+    ; ($SCHOOL_ARRIVAL_STAND_OFFSET_X/Y) -- l'eleve ne saute pas en s'asseyant.
+    Local $iDx = 0, $iDy = 0
+    SceneMoveRules_SitSlideOffset(0, 400, $iDx, $iDy)
+    _eq($iDx & "," & $iDy, "11,3", "assise : part de la position debout")
+    SceneMoveRules_SitSlideOffset(400, 400, $iDx, $iDy)
+    _eq($iDx & "," & $iDy, "0,0", "assise : finit a sa place")
+    SceneMoveRules_SitSlideOffset(5000, 400, $iDx, $iDy)
+    _eq($iDx & "," & $iDy, "0,0", "assise : y reste")
+    ; Pull de 0 ms : le pull disparait d'un coup, il ne reste que le recalage --
+    ; (0, -0.45) case, soit 6.3 pixels a droite et 3.15 au-dessus.
+    SceneMoveRules_SitSlideOffset(0, 0, $iDx, $iDy)
+    _eq($iDx & "," & $iDy, "7,-3", "pull de 0 ms : il ne reste que le recalage")
+    ; Pas une ligne droite : a l'image 5 d'un pull long le recalage est fini, le
+    ; pull a peine entame. Reste (0.6, 0.3) x (1 - t)^3 avec t = 5 / 21.
+    SceneMoveRules_SitSlideOffset(5 * $fFrameMs + 0.001, 700, $iDx, $iDy)
+    _eq($iDx & "," & $iDy, "2,2", "pull de 700 ms, image 5 : recalage fini, pull en cours")
+    ; Sur une ligne droite de (11, 3) a (0, 0), x = 2 irait avec y = 0 ou 1.
+    _ok($iDy * 11 > $iDx * 3, "le glissement n'est pas une ligne droite")
+
+    _ok(Not SceneMoveRules_SitSlideDone(399, 400), "assise : pas finie tant que le pull court")
+    _ok(SceneMoveRules_SitSlideDone(400, 400), "assise : finie avec le pull quand il est le plus long")
+    _ok(Not SceneMoveRules_SitSlideDone(100, 0), "pull de 0 ms : le recalage court encore a 100 ms")
+    _ok(SceneMoveRules_SitSlideDone(5 * $fFrameMs + 0.001, 0), "pull de 0 ms : fini apres cinq images")
+
     ; --- Livreur -------------------------------------------------------------
     SceneMoveRules_LivreurDeliverCell(6, 10, $iX, $iY)
     _eq($iX & "," & $iY, "5,10", "livreur : la case a gauche de James")

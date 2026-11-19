@@ -1765,6 +1765,17 @@ Global $g_aStudentCompositeLowerKo[0]
 ; pieds, bras, groupe tete -- cuit en un bitmap, a part des composites de la
 ; pose assise ci-dessus qu'il ne touche pas. Cle = tout ce que lit ce dessin.
 ; Cf. Student_EnsureStandingComposite.
+; Sa boite, en unites monde depuis l'ancre de l'eleve : celle des composites
+; assis ($STUDENT_COMPOSITE_*), elargie a gauche. Tete tournee a droite, les
+; cheveux en miroir depassent la boite assise -- jusqu'a 4 px pour certaines
+; coiffures -- et le dessin couche par couche, lui, n'etait borne par rien.
+; Mesuree sur tous les looks (deux sexes, toutes les coiffures, tetes, bras,
+; KO, les deux regards) : le dessin tient dans x -8..18, y -6..19. Un pixel de
+; marge de chaque cote.
+Global Const $STUDENT_STANDING_BOX_LEFT = -9
+Global Const $STUDENT_STANDING_BOX_TOP = -7
+Global Const $STUDENT_STANDING_BOX_WIDTH = 29
+Global Const $STUDENT_STANDING_BOX_HEIGHT = 28
 Global $g_aStudentStandingBitmap[0]
 Global $g_aStudentStandingKey[0]
 Global $g_aStudentGlowBitmap[0]

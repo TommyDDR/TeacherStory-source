@@ -697,18 +697,18 @@ Func Render_DrawWalkingStudent($iIndex)
         ;     dessous, pas un bitmap fondu d'un bloc ;
         ;   - l'eleve battu : grise couche par couche, il differe d'un cran sur
         ;     quelques pixels de bord du composite grise d'un bloc ;
-        ;   - une position qui ne tombe pas sur un pixel (le glissement vers la
-        ;     chaise a l'assise) : l'agrandissement de chaque couche et le blit
-        ;     du composite n'arrondissent pas toujours du meme cote ;
+        ;   - une position qui ne tombe pas sur un pixel (eleve arrete en cours
+        ;     de trajet) : l'agrandissement de chaque couche et le blit du
+        ;     composite n'arrondissent pas toujours du meme cote ;
         ;   - une tete deplacee (cf. Student_EnsureStandingComposite).
         Local $hStanding = 0
         If $g_fStudentWalkDrawAlpha >= 0.995 And Not $bDefeated And $iScrX = Int($iScrX) And $iScrY = Int($iScrY) Then
             $hStanding = Student_EnsureStandingComposite($iIndex, $g_bStudentArrivalHeadLookRight)
         EndIf
         If $hStanding <> 0 Then
-            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hStanding, $iScrX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), _
-                    $iScrY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), _
-                    Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT))
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hStanding, $iScrX + Render_ScaledOffset($STUDENT_STANDING_BOX_LEFT), _
+                    $iScrY + Render_ScaledOffset($STUDENT_STANDING_BOX_TOP), _
+                    Render_ScaledSize($STUDENT_STANDING_BOX_WIDTH), Render_ScaledSize($STUDENT_STANDING_BOX_HEIGHT))
         Else
             ; Battu (US #912) : tout le sprite est dessine couche par couche ici, le
             ; grisage passe donc par le drapeau et non par des attributs d'appelant.

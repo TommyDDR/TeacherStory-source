@@ -1222,8 +1222,9 @@ Func School_ArrivalStandAllStudents()
 EndFunc
 
 ; Rassoit tous les eleves debout depuis School_ArrivalStandAllStudents : le
-; cours commence vraiment (issue #652). Chacun glisse sur sa chaise en
-; s.pull(0, 0, Std.random(700)) (US #1161, StudentSit_EnqueueAll).
+; cours commence vraiment (issue #652). « s.canSit = true; s.pull(0, 0,
+; Std.random(700)); s.updatePose(); » : chacun prend sa pose assise aussitot et
+; glisse jusqu'a sa place (US #1161, issue #1295, StudentSit_EnqueueAll).
 Func School_ArrivalSeatAllStudents($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     StudentSit_EnqueueAll()
 EndFunc

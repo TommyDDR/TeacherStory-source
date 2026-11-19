@@ -326,6 +326,13 @@ Func SkillAnim_RegisterAll()
     ; rien -- elle survit de loin a la defaite qui l'a posee.
     SkillAnim_RegisterModule("GroundGlow", $g_aSkillAnimNoIds, _
             "", "", "GroundGlow_Reset", "GroundGlow_Update")
+    ; L'assise des eleves a l'arrivee en classe (StudentWalk.au3, issue #1295) :
+    ; l'eleve, deja assis, glisse jusqu'a sa place -- un decalage de son corps
+    ; dans le groupe de sa table, d'ou ce seul hook de mouvement. Sa file avance
+    ; avec les marcheurs (StudentWalk_Update), rien d'autre a tenir ici. Apres
+    ; « SkillScore » : une partition qui bouge le meme eleve garde la main.
+    SkillAnim_RegisterModule("StudentSit", $g_aSkillAnimNoIds, _
+            "", "", "", "", "", "", "", "StudentSit_GetTableMoveOffset", "StudentSit_IsTableMoveActive")
 
     ; La pose d'ecriture de l'etat « Exercice » (ExerciseWriting.au3) : plus une
     ; mise en scene, un rendu d'etat. Mise a jour HORS du bloc "ecole" pour que le

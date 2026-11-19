@@ -154,7 +154,13 @@ Func Test_WalkIndex()
     Next
     _eq($iReDims, 3, "trois gestes redimensionnent le registre (ajout, retrait, vidage)")
     _eq($iCovered, $iReDims, "chacun tient l'index a jour")
-    _ok(StringInStr($sSource, "Return WalkIndex_Get($iStudent)") > 0, "StudentWalk_FindWalkerIndex lit l'index")
+    ; StudentWalk_FindWalkerIndex lit l'index, puis relit la ligne dans le registre
+    ; avant de la rendre : un index perime ne doit jamais sortir du tableau.
+    Local $iFunc = StringInStr($sSource, "Func StudentWalk_FindWalkerIndex(")
+    Local $sBody = StringMid($sSource, $iFunc, StringInStr($sSource, "EndFunc", 1, 1, $iFunc) - $iFunc)
+    _ok($iFunc > 0 And StringInStr($sBody, "WalkIndex_Get($iStudent)") > 0, "StudentWalk_FindWalkerIndex lit l'index")
+    _ok(StringInStr($sBody, "$iRow < UBound($g_aStudentWalkers)") > 0, "... verifie que la ligne existe")
+    _ok(StringInStr($sBody, "[$iRow][$SWALK_STUDENT]) = Int($iStudent)") > 0, "... et qu'elle est bien celle de l'eleve")
     ; Le registre n'est redimensionne nulle part ailleurs dans le jeu.
     Local $hSearch = FileFindFirstFile(@ScriptDir & "\..\src\*.au3")
     Local $sOthers = ""

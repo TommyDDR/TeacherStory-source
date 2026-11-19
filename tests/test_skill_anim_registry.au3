@@ -172,9 +172,10 @@ Func Test_SkillAnimRegistry()
             $sTakesArg &= " " & $sActive
         EndIf
     Next
-    ; Un seul depuis l'issue #1136 : les partitions (SkillScore), celles des skills
-    ; de James comme celles des attaques d'eleves, tiennent tous les mouvements de
-    ; table.
+    ; Depuis l'issue #1136 les partitions (SkillScore), celles des skills de James
+    ; comme celles des attaques d'eleves, tiennent tous les mouvements de table des
+    ; mises en scene ; s'y ajoute le glissement d'assise de l'arrivee en classe
+    ; (StudentSit, issue #1295).
     _ok($iMovers >= 1, "au moins 1 module deplace une table (" & $iMovers & ")")
     _eq($sNoActive, "", "tout mover declare son prefiltre (sans :" & $sNoActive & ")")
     _eq($sTakesArg, "", "tout prefiltre s'ecrit sans parametre (fautifs :" & $sTakesArg & ")")
