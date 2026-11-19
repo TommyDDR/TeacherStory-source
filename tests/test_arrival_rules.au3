@@ -48,6 +48,16 @@ Func Test_ArrivalRules()
         _ok(StringInStr($aBuild[0], "ArrivalRules_StartSayGroup(") > 0, "la replique suit la matiere du cours")
         _ok(StringInStr($aBuild[0], "TeacherSuitcase_Set(") > 0, "la mallette suit le moment de la journee")
     EndIf
+    ; --- Couleurs de la banniere (issue #1292) -------------------------------
+    _eq(Hex(ArrivalRules_BannerSubjectRgb($COURSE_TYPE_HISTORY_GEO), 6), "99BD09", "banniere : histoire-geo")
+    _eq(Hex(ArrivalRules_BannerSubjectRgb($COURSE_TYPE_SCIENCES), 6), "5EEACA", "banniere : sciences")
+    _eq(Hex(ArrivalRules_BannerSubjectRgb($COURSE_TYPE_MATHS), 6), "EFB358", "banniere : maths")
+    _eq(Hex(ArrivalRules_BannerSubjectRgb(99), 6), "FFFFFF", "banniere : matiere inconnue en blanc")
+    _eq(Hex(ArrivalRules_BannerGlowRgb(0xFFFFFF), 6), "666666", "contour : blanc a 40 %")
+    _eq(Hex(ArrivalRules_BannerGlowRgb(0x99BD09), 6), "526604", "contour : la plus forte composante vaut 0x66")
+    _eq(Hex(ArrivalRules_BannerGlowRgb(0xB7C5D5), 6), "575E66", "contour : ligne de la salle")
+    _eq(ArrivalRules_BannerGlowRgb(0x000000), 0, "contour : noir reste noir")
+
     Local $aBegin = StringRegExp($sSource, "(?is)Func\s+School_BeginCourseArrival\s*\(.*?\r?\nEndFunc", 3)
     _eq(UBound($aBegin), 1, "School_BeginCourseArrival est definie une fois")
     If UBound($aBegin) = 1 Then

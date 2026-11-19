@@ -31,20 +31,16 @@
 
 Global Const $COURSE_ARRIVAL_BANNER_SUBJECT_FONT = 3
 Global Const $COURSE_ARRIVAL_BANNER_PLACE_FONT = 2
-Global Const $COURSE_ARRIVAL_BANNER_SUBJECT_COLOR = 0xFF99AC08
-Global Const $COURSE_ARRIVAL_BANNER_SUBJECT_OUTLINE = 0xFF565D00
-Global Const $COURSE_ARRIVAL_BANNER_PLACE_COLOR = 0xFFB6C0CE
-Global Const $COURSE_ARRIVAL_BANNER_PLACE_OUTLINE = 0xFF535D6D
 Global Const $COURSE_ARRIVAL_BANNER_TOP_Y = 5
 Global Const $COURSE_ARRIVAL_BANNER_LINE_GAP = 2
 Global Const $COURSE_ARRIVAL_BANNER_ENTER_MS = 250
 Global Const $COURSE_ARRIVAL_BANNER_HOLD_MS = 2000
 Global Const $COURSE_ARRIVAL_BANNER_EXIT_MS = 1000
 Global Const $COURSE_ARRIVAL_BANNER_PLACE_DELAY_MS = 1000 ; "Salle 42" entre 1 s apres la matiere
-; Lieu hors classe : blanc de l'original, contour a 40 % de luminosite comme le
-; GlowFilter de placeName (Color.setLuminosityInt(col, 0.4)).
-Global Const $COURSE_ARRIVAL_BANNER_ROOM_COLOR = $COLOR_WHITE
-Global Const $COURSE_ARRIVAL_BANNER_ROOM_OUTLINE = 0xFF666666
+; Couleurs : celles de announcePlace (ArrivalRules.au3, issue #1292). Une couleur
+; par matiere, une pour la salle, blanc pour un lieu hors classe ; le contour de
+; chaque ligne est sa couleur a 40 % de luminosite, comme le GlowFilter de
+; placeName.
 ; Entree a la maison : « 1000 >> announcePlace() » (Manager.hx l. 1361).
 Global Const $COURSE_ARRIVAL_BANNER_HOME_DELAY_MS = 1000
 
@@ -52,8 +48,8 @@ Global $g_hCourseArrivalBannerTimer = 0    ; TimerInit() de l'anim, 0 = inactif
 Global $g_sCourseArrivalBannerSubject = "" ; texte matiere, fige au declenchement
 Global $g_sCourseArrivalBannerPlace = ""   ; texte salle, fige au declenchement ("" : pas de 2e ligne)
 ; Couleurs de la premiere ligne et retard de depart, figes au declenchement.
-Global $g_iCourseArrivalBannerSubjectColor = $COURSE_ARRIVAL_BANNER_SUBJECT_COLOR
-Global $g_iCourseArrivalBannerSubjectOutline = $COURSE_ARRIVAL_BANNER_SUBJECT_OUTLINE
+Global $g_iCourseArrivalBannerSubjectColor = $COLOR_WHITE
+Global $g_iCourseArrivalBannerSubjectOutline = $COLOR_BLACK
 Global $g_iCourseArrivalBannerDelayMs = 0
 
 ; Arme la banniere avec la matiere de la mission en cours et le nom de la salle.
@@ -62,8 +58,7 @@ Func CourseArrivalBanner_Trigger($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If Anim_IsDisabled() Then Return
     $g_sCourseArrivalBannerSubject = Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
     $g_sCourseArrivalBannerPlace = L10n_Get("PlaceNameClass")
-    $g_iCourseArrivalBannerSubjectColor = $COURSE_ARRIVAL_BANNER_SUBJECT_COLOR
-    $g_iCourseArrivalBannerSubjectOutline = $COURSE_ARRIVAL_BANNER_SUBJECT_OUTLINE
+    CourseArrivalBanner_SetSubjectRgb(ArrivalRules_BannerSubjectRgb($g_tMission[$MISSION_COURSE_TYPE]))
     $g_iCourseArrivalBannerDelayMs = 0
     $g_hCourseArrivalBannerTimer = TimerInit()
 EndFunc
@@ -74,10 +69,19 @@ Func CourseArrivalBanner_TriggerRoom($sPlaceKey, $iDelayMs = 0)
     If Anim_IsDisabled() Then Return
     $g_sCourseArrivalBannerSubject = L10n_Get($sPlaceKey)
     $g_sCourseArrivalBannerPlace = ""
-    $g_iCourseArrivalBannerSubjectColor = $COURSE_ARRIVAL_BANNER_ROOM_COLOR
-    $g_iCourseArrivalBannerSubjectOutline = $COURSE_ARRIVAL_BANNER_ROOM_OUTLINE
+    CourseArrivalBanner_SetSubjectRgb($ARRIVAL_BANNER_RGB_ROOM)
     $g_iCourseArrivalBannerDelayMs = Int($iDelayMs)
     $g_hCourseArrivalBannerTimer = TimerInit()
+EndFunc
+
+; Couleur de la premiere ligne et son contour.
+Func CourseArrivalBanner_SetSubjectRgb($iRgb)
+    $g_iCourseArrivalBannerSubjectColor = CourseArrivalBanner_Opaque($iRgb)
+    $g_iCourseArrivalBannerSubjectOutline = CourseArrivalBanner_Opaque(ArrivalRules_BannerGlowRgb($iRgb))
+EndFunc
+
+Func CourseArrivalBanner_Opaque($iRgb)
+    Return BitOR(0xFF000000, BitAND(Int($iRgb), 0x00FFFFFF))
 EndFunc
 
 ; Salle des profs : pas de cinematique (signature de $TCS_CALL).
@@ -179,6 +183,6 @@ Func CourseArrivalBanner_Draw($hGraphics)
     If CourseArrivalBanner_ComputeLinePhase($iElapsed - $COURSE_ARRIVAL_BANNER_PLACE_DELAY_MS, $iOffscreenDistance, $fPlaceOffsetY, $fPlaceAlpha) Then
         Local $iPlaceX = Int(($GAME_VIEW_WIDTH - $iPlaceWidth) / 2)
         Local $iPlaceY = Int($iPlaceTargetY + $fPlaceOffsetY)
-        Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $g_sCourseArrivalBannerPlace, $iPlaceX, $iPlaceY, $COURSE_ARRIVAL_BANNER_PLACE_FONT, $COURSE_ARRIVAL_BANNER_PLACE_COLOR, $COURSE_ARRIVAL_BANNER_PLACE_OUTLINE, $fPlaceAlpha, CourseArrivalBanner_GetOutlineThickness($COURSE_ARRIVAL_BANNER_PLACE_FONT))
+        Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $g_sCourseArrivalBannerPlace, $iPlaceX, $iPlaceY, $COURSE_ARRIVAL_BANNER_PLACE_FONT, CourseArrivalBanner_Opaque($ARRIVAL_BANNER_RGB_PLACE), CourseArrivalBanner_Opaque(ArrivalRules_BannerGlowRgb($ARRIVAL_BANNER_RGB_PLACE)), $fPlaceAlpha, CourseArrivalBanner_GetOutlineThickness($COURSE_ARRIVAL_BANNER_PLACE_FONT))
     EndIf
 EndFunc

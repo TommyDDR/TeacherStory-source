@@ -77,3 +77,49 @@ Func ArrivalRules_StartSayGroup($iCourseType)
     EndSwitch
     Return "m_start_native"
 EndFunc
+
+;--- Banniere d'arrivee : couleurs (announcePlace, l. 1058 a 1076) ----------------
+
+;     switch(subject) {
+;         case S_History : c = 0x99BD09; txt = Tx.History;
+;         case S_Science : c = 0x5EEACA; txt = Tx.Science;
+;         case S_Math : c = 0xEFB358; txt = Tx.Math;
+;     }
+;     placeName(txt, c, 2);
+;     delayer.add(function() { placeName(Tx.PlaceNameClass, 0xB7C5D5, 1, 28); }, 1000);
+Global Const $ARRIVAL_BANNER_RGB_HISTORY = 0x99BD09
+Global Const $ARRIVAL_BANNER_RGB_SCIENCES = 0x5EEACA
+Global Const $ARRIVAL_BANNER_RGB_MATHS = 0xEFB358
+Global Const $ARRIVAL_BANNER_RGB_PLACE = 0xB7C5D5
+Global Const $ARRIVAL_BANNER_RGB_ROOM = 0xFFFFFF
+; placeName : GlowFilter(Color.setLuminosityInt(col, 0.4), ...).
+Global Const $ARRIVAL_BANNER_GLOW_LUMINOSITY = 0.4
+
+; Couleur du nom de la matiere (issue #1292). Blanc hors des trois matieres.
+Func ArrivalRules_BannerSubjectRgb($iCourseType)
+    Switch Int($iCourseType)
+        Case $COURSE_TYPE_HISTORY_GEO
+            Return $ARRIVAL_BANNER_RGB_HISTORY
+        Case $COURSE_TYPE_SCIENCES
+            Return $ARRIVAL_BANNER_RGB_SCIENCES
+        Case $COURSE_TYPE_MATHS
+            Return $ARRIVAL_BANNER_RGB_MATHS
+    EndSwitch
+    Return $ARRIVAL_BANNER_RGB_ROOM
+EndFunc
+
+; Couleur du contour d'une ligne de banniere : sa couleur ramenee a 40 % de
+; luminosite. La « luminosite » de mt.deepnight.Color est la plus forte des trois
+; composantes (teinte et saturation gardees) : les trois sont donc reduites dans
+; la meme proportion, jusqu'a ce que la plus forte vaille 0,4.
+Func ArrivalRules_BannerGlowRgb($iRgb)
+    Local $iR = BitAND(BitShift(Int($iRgb), 16), 0xFF)
+    Local $iG = BitAND(BitShift(Int($iRgb), 8), 0xFF)
+    Local $iB = BitAND(Int($iRgb), 0xFF)
+    Local $iMax = $iR
+    If $iG > $iMax Then $iMax = $iG
+    If $iB > $iMax Then $iMax = $iB
+    If $iMax = 0 Then Return 0
+    Local $fScale = ($ARRIVAL_BANNER_GLOW_LUMINOSITY * 255) / $iMax
+    Return BitOR(BitShift(Int($iR * $fScale), -16), BitShift(Int($iG * $fScale), -8), Int($iB * $fScale))
+EndFunc
