@@ -677,6 +677,15 @@ Func Render_DrawStaffRoomMeetingPaperGlowToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
 EndFunc
 
+; Tranche de la frame ou dessiner Eddy (issue #1311). Il est toujours dessine
+; par-dessus le bloc reunion (ses pieds sont sur la table) :
+;   FRONT        : devant James, apres la couche avant du bloc ;
+;   BEFORE       : James devant lui et devant le bloc, juste avant James ;
+;   SPLIT        : James devant lui mais derriere le bloc (cycle). Avant James :
+;                  le bloc limite au rectangle d'Eddy, puis Eddy ; apres James :
+;                  la couche avant du bloc hors de ce rectangle.
+Global Enum $EDDY_SLOT_FRONT = 0, $EDDY_SLOT_BEFORE_TEACHER, $EDDY_SLOT_SPLIT
+
 Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
     If $hGraphics = 0 Then
         Return
@@ -717,8 +726,22 @@ Func Render_DrawStaffRoomMeetingLayerToGraphics($hGraphics, $bFrontLayer)
         Return
     EndIf
 
-    ; Bloc non anime : 1 blit du calque mobilier au lieu de ~8 draws par frame
-    ; (issue #565). Fallback en dessin direct si le calque n'existe pas.
+    ; James devant Eddy mais derriere le bloc (issue #1311) : la partie du bloc
+    ; sous Eddy est deja dessinee avant James, la couche avant l'evite.
+    Local $bExcludeEddy = ($bFrontLayer And StaffRoom_IsEddyPresent() And Render_GetStaffRoomEddySlot() = $EDDY_SLOT_SPLIT)
+    If $bExcludeEddy Then
+        Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+        Render_GetStaffRoomEddyScreenRect($iX, $iY, $iW, $iH)
+        ; Mode 4 : CombineModeExclude.
+        _GDIPlus_GraphicsSetClipRect($hGraphics, $iX, $iY, $iW, $iH, 4)
+    EndIf
+    Render_DrawStaffRoomMeetingBlockLayer($hGraphics)
+    If $bExcludeEddy Then _GDIPlus_GraphicsResetClip($hGraphics)
+EndFunc
+
+; Bloc reunion non anime : 1 blit du calque mobilier au lieu de ~8 draws par
+; frame (issue #565). Fallback en dessin direct si le calque n'existe pas.
+Func Render_DrawStaffRoomMeetingBlockLayer($hGraphics)
     If Not Render_DrawSceneFurnitureLayerToGraphics($hGraphics, $g_hSceneFurnitureLayerABitmap) Then
         Render_DrawStaffRoomMeetingBlockToGraphics($hGraphics)
     EndIf
@@ -1785,6 +1808,51 @@ Func Render_DrawStaffRoomEddy($hGraphics)
         $iMouthFrame = Mod(Int(TimerDiff($g_hStaffRoomEddySayTimer) / $STAFF_ROOM_EDDY_MOUTH_FRAME_MS), $STAFF_ROOM_EDDY_MOUTH_FRAME_COUNT)
     EndIf
     Render_DrawStaffRoomEddyAt($hGraphics, $iWorldX, $iWorldY, ($g_iStaffRoomHoverKind = $SR_HIT_EDDY), $iMouthFrame, $g_bStaffRoomEddyBlinking)
+EndFunc
+
+; James devant Eddy ? Somme des cases comparee a celle ou Eddy est assis a
+; l'ecran (issue #1311). Dans l'original, zpriority = 2 le fait passer devant
+; James jusqu'a cx + cy = 9 ; ecart voulu, James en (4, 4) passe devant lui. La
+; correction des copies garde son entrelacement propre avec le bloc reunion :
+; Eddy reste alors devant.
+Func Render_IsTeacherInFrontOfEddy()
+    If $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_CORRECT Then Return False
+    Local $fX = 0, $fY = 0
+    NavClass_GetTeacherCase($fX, $fY)
+    Return (($fX + $fY) > ($NAV_STAFF_EDDY_X + $NAV_STAFF_EDDY_Y))
+EndFunc
+
+Func Render_GetStaffRoomEddySlot()
+    If Not Render_IsTeacherInFrontOfEddy() Then Return $EDDY_SLOT_FRONT
+    If Render_IsTeacherInFrontOfMeetingBlock() Then Return $EDDY_SLOT_BEFORE_TEACHER
+    Return $EDDY_SLOT_SPLIT
+EndFunc
+
+; Rectangle ecran du sprite d'Eddy.
+Func Render_GetStaffRoomEddyScreenRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    $iX = Render_WorldToScreenX($STAFF_ROOM_RENDER_X + $STAFF_ROOM_EDDY_OFFSET_X)
+    $iY = Render_WorldToScreenY($STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EDDY_OFFSET_Y)
+    $iW = $STAFF_ROOM_EDDY_FRAME_W * $WORLD_RENDER_SCALE
+    $iH = $STAFF_ROOM_EDDY_FRAME_H * $WORLD_RENDER_SCALE
+EndFunc
+
+; Dessine Eddy si $iSlot est sa tranche a cette frame. La tranche SPLIT se
+; dessine a l'appel BEFORE_TEACHER : le bloc sous Eddy d'abord, Eddy ensuite.
+Func Render_DrawStaffRoomEddyInSlot($hGraphics, $iSlot)
+    If $hGraphics = 0 Or Not StaffRoom_IsEddyPresent() Then Return
+    Local $iActual = Render_GetStaffRoomEddySlot()
+    If $iActual = $EDDY_SLOT_SPLIT Then
+        If $iSlot <> $EDDY_SLOT_BEFORE_TEACHER Then Return
+        Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+        Render_GetStaffRoomEddyScreenRect($iX, $iY, $iW, $iH)
+        _GDIPlus_GraphicsSetClipRect($hGraphics, $iX, $iY, $iW, $iH)
+        Render_DrawStaffRoomMeetingBlockLayer($hGraphics)
+        _GDIPlus_GraphicsResetClip($hGraphics)
+        Render_DrawStaffRoomEddy($hGraphics)
+        Return
+    EndIf
+    If $iActual <> $iSlot Then Return
+    Render_DrawStaffRoomEddy($hGraphics)
 EndFunc
 
 ; Eddy pose en ($iWorldX, $iWorldY) : glow de survol, sprite, bouche ($iMouthFrame,

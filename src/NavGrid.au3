@@ -204,6 +204,32 @@ Func NavGrid_IsBlocked($iX, $iY, $iActor = $NAV_ACTOR_OTHER)
     Return ($iActor = $NAV_ACTOR_TEACHER And $g_aNavBlockTeacher[$i])
 EndFunc
 
+; Etat des cases du rectangle pour James, un caractere par case : 1 bloquee,
+; 2 siege occupe, 0 libre. Sert de cle au cache de la grille de debug (F8,
+; issue #1311) : lecture directe des tableaux, sans appel par case.
+Func NavGrid_TeacherStateSignature($iX0, $iY0, $iX1, $iY1)
+    Local $sSig = ""
+    For $y = $iY0 To $iY1
+        Local $iGy = $y + $NAV_PAD
+        For $x = $iX0 To $iX1
+            Local $iGx = $x + $NAV_PAD
+            If $iGx < 0 Or $iGy < 0 Or $iGx >= $g_iNavGw Or $iGy >= $g_iNavGh Then
+                $sSig &= "1"
+                ContinueLoop
+            EndIf
+            Local $i = $iGx + $iGy * $g_iNavGw
+            If $g_aNavBlockAll[$i] Or $g_aNavBlockTeacher[$i] Then
+                $sSig &= "1"
+            ElseIf $g_aNavSeat[$i] Then
+                $sSig &= "2"
+            Else
+                $sSig &= "0"
+            EndIf
+        Next
+    Next
+    Return $sSig
+EndFunc
+
 ; Case occupee par un eleve assis (cout 8).
 Func NavGrid_SetSeat($iX, $iY, $bOccupied)
     Local $i = NavGrid_Index($iX, $iY)

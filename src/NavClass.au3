@@ -53,6 +53,8 @@ Global Const $NAV_DEBUG_BLOCKED_COLOR = 0x99E03030
 Global Const $NAV_DEBUG_FREE_COLOR = 0x33FFFF66
 Global Const $NAV_DEBUG_SEAT_COLOR = 0x8830A0FF
 Global Const $NAV_DEBUG_PATH_COLOR = 0xCC40FF60
+; Police des coordonnees de case (issue #1311).
+Global Const $NAV_DEBUG_LABEL_FONT = 1
 
 ; Grille construite pour cette disposition (salle active + tables).
 Global $g_sNavClassSignature = ""
@@ -63,6 +65,14 @@ Global $g_iNavClassTeacherMover = -1
 ; Affichage de debug de la grille (#if debug de l'original).
 Global $g_bNavClassDebug = False
 Global $g_bNavClassDebugKeyDown = False
+; Calque en cache de la grille de debug (issue #1311) : bitmap, cle, point monde
+; de son coin haut-gauche et taille a l'ecran.
+Global $g_hNavDebugGridBmp = 0
+Global $g_sNavDebugGridKey = ""
+Global $g_iNavDebugGridWorldX = 0
+Global $g_iNavDebugGridWorldY = 0
+Global $g_iNavDebugGridW = 0
+Global $g_iNavDebugGridH = 0
 
 ; ============================================================================
 ; Construction de la grille
@@ -627,45 +637,126 @@ Func NavClass_DrawDebug($hGraphics)
     If Not NavClass_IsDebugVisible() Or $hGraphics = 0 Then Return
     NavClass_EnsureGrid()
     NavClass_RefreshSeatCosts()
-    Local $hBlocked = Render_CreateSolidBrush($NAV_DEBUG_BLOCKED_COLOR)
-    Local $hSeat = Render_CreateSolidBrush($NAV_DEBUG_SEAT_COLOR)
-    Local $hPathBrush = Render_CreateSolidBrush($NAV_DEBUG_PATH_COLOR)
-    Local $hFreePen = _GDIPlus_PenCreate($NAV_DEBUG_FREE_COLOR, 1)
-    For $x = -3 To $g_iNavRwid + 3
-        For $y = -3 To $g_iNavRhei + 3
-            Local $aPts = NavClass_DebugCellPolygon($x, $y)
-            If NavGrid_IsBlocked($x, $y, $NAV_ACTOR_TEACHER) Then
-                _GDIPlus_GraphicsFillPolygon($hGraphics, $aPts, $hBlocked)
-            ElseIf NavGrid_MoveCost($x, $y, $NAV_ACTOR_TEACHER) > $NAV_COST_STEP Then
-                _GDIPlus_GraphicsFillPolygon($hGraphics, $aPts, $hSeat)
-            Else
-                _GDIPlus_GraphicsDrawPolygon($hGraphics, $aPts, $hFreePen)
-            EndIf
-        Next
-    Next
+    ; Cases et coordonnees : un seul blit du calque en cache (issue #1311).
+    NavClass_EnsureDebugGridCache()
+    If $g_hNavDebugGridBmp <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hNavDebugGridBmp, _
+                Render_WorldToScreenX($g_iNavDebugGridWorldX), Render_WorldToScreenY($g_iNavDebugGridWorldY), _
+                $g_iNavDebugGridW, $g_iNavDebugGridH)
+    EndIf
     ; Chemin restant de James.
+    Local $hPathBrush = Render_CreateSolidBrush($NAV_DEBUG_PATH_COLOR)
     Local $iMover = NavClass_GetTeacherMover()
     Local $iCount = $g_aNavMovers[$iMover][$NAVM_PATH_COUNT]
     For $i = $g_aNavMovers[$iMover][$NAVM_PATH_INDEX] To $iCount - 1
         Local $aPathPts = NavClass_DebugCellPolygon($g_aNavMovers[$iMover][$NAVM_PATH_BASE + 2 * $i], $g_aNavMovers[$iMover][$NAVM_PATH_BASE + 2 * $i + 1], 0.25)
         _GDIPlus_GraphicsFillPolygon($hGraphics, $aPathPts, $hPathBrush)
     Next
-    _GDIPlus_BrushDispose($hBlocked)
-    _GDIPlus_BrushDispose($hSeat)
     _GDIPlus_BrushDispose($hPathBrush)
-    _GDIPlus_PenDispose($hFreePen)
 EndFunc
 
-; Losange d'une case a l'ecran ($fHalf : demi-taille, 0.5 = la case entiere).
-Func NavClass_DebugCellPolygon($iX, $iY, $fHalf = 0.5)
+; Calque de la grille de debug (cases et coordonnees), a l'echelle de l'ecran,
+; ancre sur un point monde. Refait seulement quand la piece, son origine ou
+; l'etat d'une case change : redessiner chaque frame ~400 losanges et ~250
+; textes faisait tomber le jeu a 18 fps (issue #1311).
+Func NavClass_EnsureDebugGridCache()
+    Local $iX0 = -3, $iY0 = -3, $iX1 = $g_iNavRwid + 3, $iY1 = $g_iNavRhei + 3
+    Local $iOx = 0, $iOy = 0
+    NavClass_GetOrigin($iOx, $iOy)
+    Local $sKey = Int($g_tScene[$SCENE_ACTIVE_TYPE]) & "|" & $iOx & "|" & $iOy & "|" & $g_iNavRwid & "|" & $g_iNavRhei & "|" & _
+            NavGrid_TeacherStateSignature($iX0, $iY0, $iX1, $iY1)
+    If $g_hNavDebugGridBmp <> 0 And $sKey == $g_sNavDebugGridKey Then Return
+    NavClass_DisposeDebugGridCache()
+
+    ; Emprise monde : les coins extremes de la grille, plus une marge pour le
+    ; texte et l'estrade.
+    Local $fMinX = 1e9, $fMinY = 1e9, $fMaxX = -1e9, $fMaxY = -1e9
+    Local $aCorners[4][2] = [[$iX0 - 0.5, $iY0 - 0.5], [$iX1 + 0.5, $iY0 - 0.5], [$iX0 - 0.5, $iY1 + 0.5], [$iX1 + 0.5, $iY1 + 0.5]]
+    Local $fWx = 0, $fWy = 0
+    For $i = 0 To 3
+        NavClass_CaseToFeet($aCorners[$i][0], $aCorners[$i][1], $fWx, $fWy)
+        If $fWx < $fMinX Then $fMinX = $fWx
+        If $fWy < $fMinY Then $fMinY = $fWy
+        If $fWx > $fMaxX Then $fMaxX = $fWx
+        If $fWy > $fMaxY Then $fMaxY = $fWy
+    Next
+    Local $iMargin = 16
+    Local $iWorldX = Floor($fMinX) - $iMargin
+    Local $iWorldY = Floor($fMinY) - $iMargin
+    Local $iW = (Ceiling($fMaxX) + $iMargin - $iWorldX) * $WORLD_RENDER_SCALE
+    Local $iH = (Ceiling($fMaxY) + $iMargin - $iWorldY) * $WORLD_RENDER_SCALE
+    Local $hG = 0
+    Local $hBmp = Render_CreateOffscreenBitmap($iW, $iH, $hG)
+    If $hBmp = 0 Then Return
+    Render_ConfigurePixelArtGraphics($hG)
+
+    Local $hBlocked = Render_CreateSolidBrush($NAV_DEBUG_BLOCKED_COLOR)
+    Local $hSeat = Render_CreateSolidBrush($NAV_DEBUG_SEAT_COLOR)
+    Local $hFreePen = _GDIPlus_PenCreate($NAV_DEBUG_FREE_COLOR, 1)
+    For $x = $iX0 To $iX1
+        For $y = $iY0 To $iY1
+            Local $aPts = NavClass_DebugCellPolygon($x, $y, 0.5, True, $iWorldX, $iWorldY)
+            If NavGrid_IsBlocked($x, $y, $NAV_ACTOR_TEACHER) Then
+                _GDIPlus_GraphicsFillPolygon($hG, $aPts, $hBlocked)
+            ElseIf NavGrid_MoveCost($x, $y, $NAV_ACTOR_TEACHER) > $NAV_COST_STEP Then
+                _GDIPlus_GraphicsFillPolygon($hG, $aPts, $hSeat)
+            Else
+                _GDIPlus_GraphicsDrawPolygon($hG, $aPts, $hFreePen)
+            EndIf
+        Next
+    Next
+    _GDIPlus_BrushDispose($hBlocked)
+    _GDIPlus_BrushDispose($hSeat)
+    _GDIPlus_PenDispose($hFreePen)
+
+    ; Coordonnees "x,y" de chaque case de la piece, pour relever une case en
+    ; jeu. Texte non traduit, comme le reste de la grille. Ombre noire puis
+    ; texte blanc.
+    For $x = 0 To $g_iNavRwid - 1
+        For $y = 0 To $g_iNavRhei - 1
+            Local $sLabel = $x & "," & $y
+            Local $aSize = Render_MeasureSmallText($hG, $sLabel, $NAV_DEBUG_LABEL_FONT)
+            If Not IsArray($aSize) Then ExitLoop 2
+            NavClass_CaseToFeet($x, $y, $fWx, $fWy)
+            Local $iLx = Int(($fWx - $iWorldX) * $WORLD_RENDER_SCALE) - Int($aSize[0] / 2)
+            Local $iLy = Int(($fWy - $iWorldY) * $WORLD_RENDER_SCALE) - Int($aSize[1] / 2)
+            Render_DrawSmallTextOnGraphics($hG, $sLabel, $iLx + 1, $iLy + 1, $NAV_DEBUG_LABEL_FONT, $COLOR_BLACK, $aSize[0], $aSize[1])
+            Render_DrawSmallTextOnGraphics($hG, $sLabel, $iLx, $iLy, $NAV_DEBUG_LABEL_FONT, $COLOR_WHITE, $aSize[0], $aSize[1])
+        Next
+    Next
+    _GDIPlus_GraphicsDispose($hG)
+
+    $g_hNavDebugGridBmp = $hBmp
+    $g_sNavDebugGridKey = $sKey
+    $g_iNavDebugGridWorldX = $iWorldX
+    $g_iNavDebugGridWorldY = $iWorldY
+    $g_iNavDebugGridW = $iW
+    $g_iNavDebugGridH = $iH
+    Render_RegisterDisposer("NavClass_DisposeDebugGridCache")
+EndFunc
+
+Func NavClass_DisposeDebugGridCache()
+    If $g_hNavDebugGridBmp <> 0 Then _GDIPlus_BitmapDispose($g_hNavDebugGridBmp)
+    $g_hNavDebugGridBmp = 0
+    $g_sNavDebugGridKey = ""
+EndFunc
+
+; Losange d'une case ($fHalf : demi-taille, 0.5 = la case entiere), a l'ecran ou,
+; avec $bLocal, dans un calque ancre au point monde ($iWorldX, $iWorldY).
+Func NavClass_DebugCellPolygon($iX, $iY, $fHalf = 0.5, $bLocal = False, $iWorldX = 0, $iWorldY = 0)
     Local $aPts[5][2]
     $aPts[0][0] = 4
     Local $aCorner[4][2] = [[-$fHalf, -$fHalf], [$fHalf, -$fHalf], [$fHalf, $fHalf], [-$fHalf, $fHalf]]
     Local $fWx = 0, $fWy = 0
     For $i = 0 To 3
         NavClass_CaseToFeet($iX + $aCorner[$i][0], $iY + $aCorner[$i][1], $fWx, $fWy)
-        $aPts[$i + 1][0] = Render_WorldToScreenX($fWx)
-        $aPts[$i + 1][1] = Render_WorldToScreenY($fWy)
+        If $bLocal Then
+            $aPts[$i + 1][0] = ($fWx - $iWorldX) * $WORLD_RENDER_SCALE
+            $aPts[$i + 1][1] = ($fWy - $iWorldY) * $WORLD_RENDER_SCALE
+        Else
+            $aPts[$i + 1][0] = Render_WorldToScreenX($fWx)
+            $aPts[$i + 1][1] = Render_WorldToScreenY($fWy)
+        EndIf
     Next
     Return $aPts
 EndFunc

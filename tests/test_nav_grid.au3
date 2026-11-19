@@ -73,6 +73,17 @@ Func Test_NavGrid()
     _ok(Not NavGrid_IsBlocked(31, 31), "derniere case de la marge")
     _ok(NavGrid_IsBlocked(32, 31), "au-dela de la marge")
 
+    ; --- Signature de la grille de debug F8 (#1311) ------------------------
+    ; Ligne y = 0 (mur), puis y = 1 avec une case reservee a James et un siege.
+    _eq(NavGrid_TeacherStateSignature(4, 0, 6, 0), "111", "signature : mur du fond")
+    _eq(NavGrid_TeacherStateSignature(4, 1, 6, 1), "000", "signature : cases libres")
+    NavGrid_SetBlocked(5, 1, True, True)
+    NavGrid_SetSeat(6, 1, True)
+    _eq(NavGrid_TeacherStateSignature(4, 1, 6, 1), "012", "signature : bloquee pour James, siege")
+    _eq(NavGrid_TeacherStateSignature(-21, 1, -21, 1), "1", "signature : hors grille")
+    NavGrid_SetBlocked(5, 1, False, True)
+    NavGrid_SetSeat(6, 1, False)
+
     ; --- Hors classe : tout est bloque sauf la salle -------------------------
     NavGrid_Init(7, 11, 4, 1, True)
     _ok(NavGrid_IsBlocked(-2, 5), "fillAll : la marge est bloquee")
