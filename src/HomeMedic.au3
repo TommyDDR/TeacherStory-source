@@ -371,11 +371,15 @@ EndFunc
 
 ; Case courante de la feuille.
 Func HomeMedic_GetCell()
+    Return HomeMedic_GetCellAt($g_iHomeMedicAnim, $g_fHomeMedicAnimMs, $g_iHomeMedicMouth)
+EndFunc
+
+; Case de la pose $iAnim, $fAnimMs apres son debut, bouche $iMouth.
+Func HomeMedic_GetCellAt($iAnim, $fAnimMs, $iMouth)
     HomeMedic_EnsureClipSteps()
-    Local $iAnim = $g_iHomeMedicAnim
     Local $bLoop = ($g_aMedicClipDefs[$iAnim][2] = $MEDIC_CLIP_MODE_LOOP)
-    Local $iCol = HomeMedicRules_ColumnAt($g_aHomeMedicClipSteps[$iAnim], $bLoop, $g_fHomeMedicAnimMs)
-    Return HomeMedicRules_CellIndex($iCol, $g_aMedicClipDefs[$iAnim][3] = 1, $g_iHomeMedicMouth, $MEDIC_MOUTH_FRAME_COUNT)
+    Local $iCol = HomeMedicRules_ColumnAt($g_aHomeMedicClipSteps[$iAnim], $bLoop, $fAnimMs)
+    Return HomeMedicRules_CellIndex($iCol, $g_aMedicClipDefs[$iAnim][3] = 1, $iMouth, $MEDIC_MOUTH_FRAME_COUNT)
 EndFunc
 
 ; Point de l'Iso de l'infirmiere (sprite.x, sprite.y de l'original), en monde :
@@ -402,14 +406,20 @@ Func HomeMedic_Draw($hGraphics)
     If $hSheet = 0 Then Return
     Local $fX = 0, $fY = 0
     HomeMedic_GetIsoWorldPoint($fX, $fY)
+    HomeMedic_DrawCellAt($hGraphics, $fX, $fY, $g_iHomeMedicAnim, HomeMedic_GetCell(), HomeMedic_GetAlpha())
+EndFunc
+
+; Case $iCell de la pose $iAnim, le point de l'Iso en ($fX, $fY) monde. Partage
+; par la visite et le bestiaire du forum (issue #1266).
+Func HomeMedic_DrawCellAt($hGraphics, $fX, $fY, $iAnim, $iCell, $fAlpha)
+    Local $hSheet = $g_aAssets[$ASSET_MEDIC]
+    If $hSheet = 0 Then Return
     Local $iDstX = Render_WorldToScreenX(Floor($fX) - $MEDIC_CELL_ORIGIN_X)
     Local $iDstY = Render_WorldToScreenY(Floor($fY) - $MEDIC_CELL_ORIGIN_Y)
-    Local $iCell = HomeMedic_GetCell()
-    Local $fAlpha = HomeMedic_GetAlpha()
     Local $hAttributes = 0
     ; Handle partage (issue #737), ne pas disposer.
     If $fAlpha < 0.995 Then $hAttributes = Render_ApplyFadeImageAttributes($fAlpha)
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iCell * $MEDIC_CELL_WIDTH, $g_iHomeMedicAnim * $MEDIC_CELL_HEIGHT, _
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iCell * $MEDIC_CELL_WIDTH, $iAnim * $MEDIC_CELL_HEIGHT, _
             $MEDIC_CELL_WIDTH, $MEDIC_CELL_HEIGHT, $iDstX, $iDstY, Render_ScaledSize($MEDIC_CELL_WIDTH), Render_ScaledSize($MEDIC_CELL_HEIGHT), _
             $hAttributes)
 EndFunc

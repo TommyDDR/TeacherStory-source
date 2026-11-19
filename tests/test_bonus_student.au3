@@ -73,7 +73,7 @@ Func Test_BonusStudent()
     _eq(BonusStudentRules_PickSpecialHairColor(0), 0xAB0C0C, "premiere couleur vive")
     _eq(BonusStudentRules_PickSpecialHairColor(0.9999), 0x8ED7D5, "derniere couleur vive")
     _eq($BONUS_HAIR_NORMAL_MAX, 13, "eleves ordinaires : coiffures 0..13")
-    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\Scene.au3"), "Random(0, $BONUS_HAIR_NORMAL_MAX, 1)") > 0, "la classe ne tire que les coiffures ordinaires")
+    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\StudentLook.au3"), "Random(0, $BONUS_HAIR_NORMAL_MAX, 1)") > 0, "la classe ne tire que les coiffures ordinaires (StudentLook_Roll, #1266)")
 
     ; --- 5. Frise ----------------------------------------------------------------
     _eq(BonusStudentRules_BaseCourses(6, 2), 4, "6 cours dont 2 bonus : 4 d'origine")

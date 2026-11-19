@@ -1698,14 +1698,17 @@ Func Render_DrawRoomsToGraphics($hGraphics, $bIncludeDynamicTables = True, $iMax
     EndIf
 EndFunc
 
-Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffsetX = 0, $iScreenOffsetY = 0)
+; $iAltHead / $iFlip ci-dessous : -1 = l'etat de la scene, 0 / 1 = impose (bestiaire
+; du forum, issue #1266).
+Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffsetX = 0, $iScreenOffsetY = 0, $iAltHead = -1)
     Local $iBodyAsset = $ASSET_BONAPARTE_BODY
     Local $iHeadAsset = $ASSET_SKULLY_HEAD_1
     Local $iHatAsset = $ASSET_BONAPARTE_HAT
     Local $iBodyX = Render_WorldToScreenX($iWorldX) + $iScreenOffsetX
     Local $iBodyY = Render_WorldToScreenY($iWorldY) + $iScreenOffsetY
 
-    If $g_tScene[$SCENE_BONAPARTE_ALT_HEAD] Then
+    If $iAltHead < 0 Then $iAltHead = ($g_tScene[$SCENE_BONAPARTE_ALT_HEAD] ? 1 : 0)
+    If $iAltHead = 1 Then
         $iHeadAsset = $ASSET_SKULLY_HEAD_2
     EndIf
 
@@ -1719,7 +1722,7 @@ Func Render_DrawBonaparteToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffs
     Render_DrawAssetScreenToGraphics($hGraphics, $iHatAsset, $iHatX, $iHatY, $WORLD_RENDER_SCALE)
 EndFunc
 
-Func Render_DrawSkullyToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffsetX = 0, $iScreenOffsetY = 0)
+Func Render_DrawSkullyToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffsetX = 0, $iScreenOffsetY = 0, $iFlip = -1)
     Local $iBodyAsset = $ASSET_SKULLY_BODY
     Local $iHeadAsset = $ASSET_SKULLY_HEAD_1
     Local $iBodyX = Render_WorldToScreenX($iWorldX) + $iScreenOffsetX
@@ -1727,7 +1730,8 @@ Func Render_DrawSkullyToGraphics($hGraphics, $iWorldX, $iWorldY, $iScreenOffsetX
     Local $iHeadOffsetX = 4
     Local $iBodyOffsetX = 0
 
-    If $g_tScene[$SCENE_SKULLY_FLIP] Then
+    If $iFlip < 0 Then $iFlip = ($g_tScene[$SCENE_SKULLY_FLIP] ? 1 : 0)
+    If $iFlip = 1 Then
         $iBodyAsset = $ASSET_SKULLY_BODY_FLIP
         $iHeadAsset = $ASSET_SKULLY_HEAD_1_FLIP
         $iHeadOffsetX = Render_GetAssetWidth($ASSET_SKULLY_BODY) - Render_GetAssetWidth($ASSET_SKULLY_HEAD_1) - $iHeadOffsetX

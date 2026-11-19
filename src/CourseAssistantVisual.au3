@@ -1197,17 +1197,26 @@ Func AssistVisual_Draw()
     If $iFrame < 0 Or $iFrame >= $iFrameCount Then
         $iFrame = 0
     EndIf
+    AssistVisual_DrawSpriteAt($g_tEngine[$ENGINE_LOGICAL_GFX], $hSheet, $g_fAssistVisualX, $g_fAssistVisualY, AssistVisual_GetHopOffsetY(), _
+            $g_iAssistVisualAnimLine, $iFrame, Not $g_bAssistVisualFacingRight, AssistVisual_GetAlpha(), _
+            AssistVisual_GetBlinkFactor(), $g_iAssistVisualBlinkRgb)
+EndFunc
+
+; Assistant a l'ancre monde ($fX, $fY), souleve de $fHopY : image $iFrame de la
+; ligne $iLine de $hSheet, regard a gauche ($bFlip), opacite $fAlpha, teinte de
+; clignotement $fBlink de couleur $iBlinkRgb. Partage par la classe et le
+; bestiaire du forum (issue #1266).
+Func AssistVisual_DrawSpriteAt($hGraphics, $hSheet, $fX, $fY, $fHopY, $iLine, $iFrame, $bFlip, $fAlpha, $fBlink, $iBlinkRgb)
     Local $iSrcX = $iFrame * $ASSIST_VISUAL_FRAME_W
-    Local $iSrcY = $g_iAssistVisualAnimLine * $ASSIST_VISUAL_FRAME_H
+    Local $iSrcY = $iLine * $ASSIST_VISUAL_FRAME_H
 
     ; Sprite cale sur l'ancre comme le composite eleve : centre en ancre+7,
     ; bas du sprite en ancre+21.
-    Local $hGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
-    Local $iScreenX = Render_WorldToScreenX($g_fAssistVisualX)
-    Local $iScreenY = Render_WorldToScreenY($g_fAssistVisualY)
+    Local $iScreenX = Render_WorldToScreenX($fX)
+    Local $iScreenY = Render_WorldToScreenY($fY)
     Local $iDstX = $iScreenX + Render_ScaledOffset(7 - Int($ASSIST_VISUAL_FRAME_W / 2))
     ; helper.jump (issue #1138) : le sprite decolle, l'ombre reste au sol.
-    Local $iDstY = Render_WorldToScreenY($g_fAssistVisualY + AssistVisual_GetHopOffsetY()) _
+    Local $iDstY = Render_WorldToScreenY($fY + $fHopY) _
             + Render_ScaledOffset(21 - $ASSIST_VISUAL_FRAME_H)
     Local $iDstW = Render_ScaledSize($ASSIST_VISUAL_FRAME_W)
     Local $iDstH = Render_ScaledSize($ASSIST_VISUAL_FRAME_H)
@@ -1217,23 +1226,20 @@ Func AssistVisual_Draw()
     Render_DrawCharacterShadow($hGraphics, _
             $iScreenX + Render_ScaledOffset(7 + $ASSIST_VISUAL_OMBRE_OFFSET_X), _
             $iScreenY + Render_ScaledOffset(21 + $ASSIST_VISUAL_OMBRE_OFFSET_Y), _
-            AssistVisual_GetAlpha())
+            $fAlpha)
 
     ; Feuilles orientees a DROITE : miroir horizontal pour regarder a gauche
     ; (autour du centre du sprite, patron des eleves #583).
-    Local $bFlip = (Not $g_bAssistVisualFacingRight)
     Local $iMirrorTranslateX = ($iDstX * 2) + $iDstW
     If $bFlip Then
         _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorTranslateX, 0)
         _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
     EndIf
 
-    Local $fAlpha = AssistVisual_GetAlpha()
-    Local $fBlink = AssistVisual_GetBlinkFactor()
     If $fBlink > 0 Then
         ; fx.blink (issue #1138) : la teinte monte et retombe a chaque pulsation.
         ; Handle partage (issue #737), ne pas disposer.
-        Local $hBlinkAttributes = Render_ApplyColorizeImageAttributes($g_iAssistVisualBlinkRgb, $fBlink, $fAlpha)
+        Local $hBlinkAttributes = Render_ApplyColorizeImageAttributes($iBlinkRgb, $fBlink, $fAlpha)
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $iDstX, $iDstY, $iDstW, $iDstH, $hBlinkAttributes)
     ElseIf $fAlpha >= 0.995 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, $iSrcX, $iSrcY, $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, $iDstX, $iDstY, $iDstW, $iDstH)

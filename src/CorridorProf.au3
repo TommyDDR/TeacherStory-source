@@ -257,10 +257,6 @@ Func CorridorProf_Draw($hGraphics)
     If $g_iCorridorProfState <> $CORRIDOR_PROF_STATE_WALKING Then
         Return
     EndIf
-    Local $hSheet = CorridorProf_GetSheet()
-    If $hSheet = 0 Then
-        Return
-    EndIf
 
     ; Origine de la ligne (k = 0) = repere DOOR_OUTSIDE, resolu a chaque frame, puis
     ; deplacement de k unites le long de l'axe iso.
@@ -269,6 +265,17 @@ Func CorridorProf_Draw($hGraphics)
     Local $fWorldX = $fLineX + ($g_fCorridorProfK * $CORRIDOR_PROF_AXIS_DX)
     Local $fWorldY = $fLineY + ($g_fCorridorProfK * $CORRIDOR_PROF_AXIS_DY)
 
+    CorridorProf_DrawAt($hGraphics, $fWorldX, $fWorldY, $g_aCorridorProfWalkCycle[$g_iCorridorProfBodyStep], $g_iCorridorProfHead)
+EndFunc
+
+; Prof pose a l'ancre monde ($fWorldX, $fWorldY) : image $iBodyFrame du corps, tete
+; $iHead (gauche / milieu / droite). Partage par le couloir et le bestiaire du
+; forum (issue #1266).
+Func CorridorProf_DrawAt($hGraphics, $fWorldX, $fWorldY, $iBodyFrame, $iHead)
+    Local $hSheet = CorridorProf_GetSheet()
+    If $hSheet = 0 Then
+        Return
+    EndIf
     Local $iScreenX = Render_WorldToScreenX($fWorldX)
     Local $iScreenY = Render_WorldToScreenY($fWorldY)
     Local $iDstX = $iScreenX + Render_ScaledOffset(7 - Int($CORRIDOR_PROF_FRAME_W / 2))
@@ -277,13 +284,12 @@ Func CorridorProf_Draw($hGraphics)
     Local $iDstH = Render_ScaledSize($CORRIDOR_PROF_FRAME_H)
 
     ; Corps (frame de marche) puis tete (posee par-dessus, meme position).
-    Local $iBodyFrame = $g_aCorridorProfWalkCycle[$g_iCorridorProfBodyStep]
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, _
             $iBodyFrame * $CORRIDOR_PROF_FRAME_W, $CORRIDOR_PROF_ROW_BODY * $CORRIDOR_PROF_FRAME_H, _
             $CORRIDOR_PROF_FRAME_W, $CORRIDOR_PROF_FRAME_H, _
             $iDstX, $iDstY, $iDstW, $iDstH)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hSheet, _
-            $g_iCorridorProfHead * $CORRIDOR_PROF_FRAME_W, $CORRIDOR_PROF_ROW_HEAD * $CORRIDOR_PROF_FRAME_H, _
+            $iHead * $CORRIDOR_PROF_FRAME_W, $CORRIDOR_PROF_ROW_HEAD * $CORRIDOR_PROF_FRAME_H, _
             $CORRIDOR_PROF_FRAME_W, $CORRIDOR_PROF_FRAME_H, _
             $iDstX, $iDstY, $iDstW, $iDstH)
 EndFunc

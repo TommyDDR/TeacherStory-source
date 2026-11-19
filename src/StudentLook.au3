@@ -1,7 +1,10 @@
 #include-once
+#include "BonusStudentRules.au3"
 
 ; Apparence des eleves fidele a l'original (issue #1187) : palettes et calculs de
-; couleur, purs (tests\test_student_look.au3).
+; couleur, purs (tests\test_student_look.au3). Depuis #1266, le look complet d'un
+; eleve est aussi une donnee pure (StudentLook_Roll) : la classe et l'editeur de
+; skin du forum le tirent de la meme facon.
 ;
 ; iso/Student.hx (initSkin) colore chaque eleve ainsi :
 ;   - peau : Color.getColorizeMatrixFilter(skinColor, 0.6, 0.4) sur le torse, les
@@ -37,6 +40,84 @@ Global Const $LOOK_PALETTE_LIGHTEN = 100
 Global Const $LOOK_TIP_MAX_SAT = 0.9
 Global Const $LOOK_TIP_MAX_VAL = 0.4
 Global Const $LOOK_TIP_ALPHA = 0.6
+
+; --- Look complet d'un eleve (issue #1266) ------------------------------------
+; Une ligne par champ : sexe, cases des feuilles (tete, coiffure, haut, bas, yeux,
+; bouche au repos) et les quatre teintes RGB.
+Global Enum $SLOOK_SEX = 0, $SLOOK_HEAD, $SLOOK_HAIR, $SLOOK_TOP, $SLOOK_BOTTOM, $SLOOK_EYES, $SLOOK_MOUTH, _
+        $SLOOK_SKIN_TINT, $SLOOK_HAIR_TINT, $SLOOK_TOP_TINT, $SLOOK_BOTTOM_TINT, $SLOOK_FIELD_COUNT
+
+; Nombre de cases de chaque feuille (assets\images\students).
+Global Const $SLOOK_HEAD_COUNT = 4      ; head.png, 12 px
+Global Const $SLOOK_TOP_COUNT = 12      ; hauts.png, 13 px
+Global Const $SLOOK_BOTTOM_COUNT = 5    ; bas.png, 11 px
+Global Const $SLOOK_EYES_COUNT = 15     ; yeux.png, 8 px
+Global Const $SLOOK_MOUTH_COUNT = 20    ; bouche.png, 7 px
+
+; Bouches au repos, tirees a la creation de l'eleve et persistees en base
+; (mouth_idle_id).
+Global Const $STUDENT_MOUTH_IDLE_FIRST = 9
+Global Const $STUDENT_MOUTH_IDLE_LAST = 19
+; Colonnes tirables a la creation d'un eleve (US #938). C'est une LISTE et non une
+; plage : les regards trop marques restent la signature de ce qui les pose, un
+; eleve lambda ne doit pas naitre avec les yeux de l'endormi (1), du ramolli (3),
+; de l'etonne (10), du KO (11) ni du drogue (14). Les colonnes 12 et 13 sont
+; ecartees pour la meme raison. Les colonnes 2 et 9 y sont en revanche gardees :
+; elles se lisent comme des regards ordinaires.
+Global Const $STUDENT_EYES_IDLE_POOL[8] = [0, 2, 4, 5, 6, 7, 8, 9]
+
+; Tire le look d'un eleve de sexe $iSex (0 garcon, 1 fille), dans l'ordre des
+; tirages de la classe : tete, bas, coiffure, haut, bouche, yeux, puis les
+; teintes du bas, des cheveux, du haut et de la peau.
+Func StudentLook_Roll($iSex)
+    Local $aLook[$SLOOK_FIELD_COUNT]
+    $aLook[$SLOOK_SEX] = Int($iSex)
+    $aLook[$SLOOK_HEAD] = Random(0, $SLOOK_HEAD_COUNT - 1, 1)
+    $aLook[$SLOOK_BOTTOM] = Random(0, $SLOOK_BOTTOM_COUNT - 1, 1)
+    ; Coiffures 0..13 : les suivantes sont reservees aux eleves envoyes (#1187).
+    $aLook[$SLOOK_HAIR] = Random(0, $BONUS_HAIR_NORMAL_MAX, 1)
+    $aLook[$SLOOK_TOP] = Random(0, $SLOOK_TOP_COUNT - 1, 1)
+    $aLook[$SLOOK_MOUTH] = Random($STUDENT_MOUTH_IDLE_FIRST, $STUDENT_MOUTH_IDLE_LAST, 1)
+    $aLook[$SLOOK_EYES] = $STUDENT_EYES_IDLE_POOL[Random(0, UBound($STUDENT_EYES_IDLE_POOL) - 1, 1)]
+    ; Couleurs de l'original (iso/Student.hx, initSkin).
+    $aLook[$SLOOK_BOTTOM_TINT] = StudentLook_PickTrousers(Random())
+    $aLook[$SLOOK_HAIR_TINT] = StudentLook_PickHair(Random())
+    $aLook[$SLOOK_TOP_TINT] = StudentLook_PickShirt($aLook[$SLOOK_SEX] = 1, Random())
+    $aLook[$SLOOK_SKIN_TINT] = StudentLook_PickSkin(Random())
+    Return $aLook
+EndFunc
+
+; Derniere coiffure de la feuille pour un sexe : les eleves envoyes en ont plus.
+Func StudentLook_HairMax($iSex)
+    Return (Int($iSex) = 1) ? $BONUS_HAIR_SPECIAL_MAX_FEMALE : $BONUS_HAIR_SPECIAL_MAX_MALE
+EndFunc
+
+; Couleurs de cheveux de l'editeur : celles de la classe puis celles des eleves
+; envoyes (HAIR_COLORS puis HAIR_COLORS_SPECIAL de l'original).
+Func StudentLook_HairPalette()
+    Local $iNormal = UBound($LOOK_HAIR_COLORS)
+    Local $aColors[$iNormal + UBound($BONUS_HAIR_COLORS_SPECIAL)]
+    For $i = 0 To $iNormal - 1
+        $aColors[$i] = $LOOK_HAIR_COLORS[$i]
+    Next
+    For $i = 0 To UBound($BONUS_HAIR_COLORS_SPECIAL) - 1
+        $aColors[$iNormal + $i] = $BONUS_HAIR_COLORS_SPECIAL[$i]
+    Next
+    Return $aColors
+EndFunc
+
+Func StudentLook_ShirtPalette($iSex)
+    If Int($iSex) = 1 Then Return $LOOK_SHIRT_COLORS_F
+    Return $LOOK_SHIRT_COLORS_M
+EndFunc
+
+; Rang de $iRgb dans $aColors (0 s'il n'y est pas).
+Func StudentLook_IndexOf($aColors, $iRgb)
+    For $i = 0 To UBound($aColors) - 1
+        If BitAND($aColors[$i], 0xFFFFFF) = BitAND($iRgb, 0xFFFFFF) Then Return $i
+    Next
+    Return 0
+EndFunc
 
 ; Element au hasard d'une palette ($fRand dans [0, 1[).
 Func StudentLook_Pick($aColors, $fRand)

@@ -889,13 +889,21 @@ EndFunc
 ; (clignement, de face seulement) et colis. Le sprite est cale sur l'ancre comme
 ; le composite eleve : centre en ancre+7, bas du sprite en ancre+21.
 Func Livreur_DrawSprite($hGraphics, $fAlpha)
+    Livreur_DrawSpriteAt($hGraphics, $g_fLivreurX, $g_fLivreurY, Livreur_ResolveRow(), $g_iLivreurWalkFrame, _
+            $g_bLivreurFacingBack, $g_bLivreurHasParcel, $g_bLivreurBlinking, Not $g_bLivreurFacingRight, $fAlpha)
+EndFunc
+
+; Composite du livreur a l'ancre monde ($fX, $fY) : ligne $iRow de la feuille,
+; image $iFrame, de dos ou de face, avec ou sans colis, yeux fermes, regard a
+; gauche ($bFlip). Partage par la livraison et le bestiaire du forum (#1266).
+Func Livreur_DrawSpriteAt($hGraphics, $fX, $fY, $iRow, $iFrame, $bFacingBack, $bHasParcel, $bBlinking, $bFlip, $fAlpha)
     Local $hSheet = Livreur_GetSheet()
     If $hSheet = 0 Or $fAlpha <= 0.01 Then
         Return
     EndIf
 
-    Local $iScreenX = Render_WorldToScreenX($g_fLivreurX)
-    Local $iScreenY = Render_WorldToScreenY($g_fLivreurY)
+    Local $iScreenX = Render_WorldToScreenX($fX)
+    Local $iScreenY = Render_WorldToScreenY($fY)
     Local $iDstX = $iScreenX + Render_ScaledOffset(7 - Int($LIVREUR_FRAME_W / 2))
     Local $iDstY = $iScreenY + Render_ScaledOffset(21 - $LIVREUR_FRAME_H)
     Local $iDstW = Render_ScaledSize($LIVREUR_FRAME_W)
@@ -910,25 +918,23 @@ Func Livreur_DrawSprite($hGraphics, $fAlpha)
 
     ; Feuille orientee a DROITE : miroir horizontal pour regarder a gauche
     ; (autour du centre du sprite, patron des eleves #583).
-    Local $bFlip = (Not $g_bLivreurFacingRight)
     Local $iMirrorTranslateX = ($iDstX * 2) + $iDstW
     If $bFlip Then
         _GDIPlus_GraphicsTranslateTransform($hGraphics, $iMirrorTranslateX, 0)
         _GDIPlus_GraphicsScaleTransform($hGraphics, -1, 1)
     EndIf
 
-    Local $iRow = Livreur_ResolveRow()
-    Livreur_BlitFaded($hGraphics, $hSheet, $g_iLivreurWalkFrame * $LIVREUR_FRAME_W, $iRow * $LIVREUR_FRAME_H, _
+    Livreur_BlitFaded($hGraphics, $hSheet, $iFrame * $LIVREUR_FRAME_W, $iRow * $LIVREUR_FRAME_H, _
             $LIVREUR_FRAME_W, $LIVREUR_FRAME_H, $iDstX, $iDstY, $iDstW, $iDstH, $fAlpha)
 
     ; Tete posee par-dessus le corps, orientee comme lui.
-    Local $iHeadAsset = ($g_bLivreurFacingBack ? $ASSET_LIVREUR_TETE_BACK : $ASSET_LIVREUR_TETE)
+    Local $iHeadAsset = ($bFacingBack ? $ASSET_LIVREUR_TETE_BACK : $ASSET_LIVREUR_TETE)
     Local $iHeadOffsetX = $LIVREUR_HEAD_OFFSET_X
     Local $iHeadOffsetY = $LIVREUR_HEAD_OFFSET_Y
-    If $g_bLivreurFacingBack Then
+    If $bFacingBack Then
         $iHeadOffsetX = $LIVREUR_HEAD_BACK_OFFSET_X
         $iHeadOffsetY = $LIVREUR_HEAD_BACK_OFFSET_Y
-    ElseIf $g_bLivreurHasParcel Then
+    ElseIf $bHasParcel Then
         $iHeadOffsetX = $LIVREUR_HEAD_PARCEL_OFFSET_X
         $iHeadOffsetY = $LIVREUR_HEAD_PARCEL_OFFSET_Y
     EndIf
@@ -937,14 +943,14 @@ Func Livreur_DrawSprite($hGraphics, $fAlpha)
 
     ; Yeux fermes pendant un clignement : uniquement sur la tete de face, les
     ; yeux ouverts faisant deja partie de la tete.
-    If $g_bLivreurBlinking And Not $g_bLivreurFacingBack Then
+    If $bBlinking And Not $bFacingBack Then
         Livreur_BlitAssetFaded($hGraphics, $ASSET_LIVREUR_YEUX, _
                 $iDstX + Render_ScaledOffset($iHeadOffsetX + $LIVREUR_EYES_OFFSET_X), _
                 $iDstY + Render_ScaledOffset($iHeadOffsetY + $LIVREUR_EYES_OFFSET_Y), $fAlpha)
     EndIf
 
     ; Colis tenu devant lui, tant qu'il ne l'a pas remis.
-    If $g_bLivreurHasParcel Then
+    If $bHasParcel Then
         Livreur_BlitAssetFaded($hGraphics, $ASSET_LIVREUR_COLI, _
                 $iDstX + Render_ScaledOffset($LIVREUR_PARCEL_OFFSET_X), _
                 $iDstY + Render_ScaledOffset($LIVREUR_PARCEL_OFFSET_Y), $fAlpha)

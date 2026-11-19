@@ -48,9 +48,56 @@ Func Test_StudentLook()
 
     ; --- 5. Cablage --------------------------------------------------------------
     Local $sScene = FileRead(@ScriptDir & "\..\src\Scene.au3")
-    _ok(StringInStr($sScene, "StudentLook_PickSkin(") > 0 And StringInStr($sScene, "StudentLook_PickHair(") > 0, "la classe tire ses couleurs dans les palettes de l'original")
+    _ok(StringInStr($sScene, "StudentLook_Roll(") > 0, "la classe tire son look par StudentLook_Roll (#1266)")
+    Local $sLook = FileRead(@ScriptDir & "\..\src\StudentLook.au3")
+    _ok(StringInStr($sLook, "StudentLook_PickSkin(") > 0 And StringInStr($sLook, "StudentLook_PickHair(") > 0, "le tirage prend ses couleurs dans les palettes de l'original")
     Local $sCache = FileRead(@ScriptDir & "\..\src\StudentGraphicsCache.au3")
     _ok(StringInStr($sCache, "Render_CreatePaletteLayer(") > 0, "vetements et cheveux repeints comme l'original")
     _ok(StringInStr($sCache, "Render_CreateTintedLayer(") = 0, "plus de teinte multiplicative")
-    _ok(StringInStr($sCache, "Student_GetSkinRgb($iIndex))") > 0, "les couches de peau passent au filtre")
+    _ok(StringInStr($sCache, "Student_GetSkinRgb($iIndex)") > 0, "les couches de peau passent au filtre")
+
+    ; --- 6. Tirage du look (#1266) ----------------------------------------------
+    For $iTry = 1 To 40
+        Local $iSex = Mod($iTry, 2)
+        Local $aLook = StudentLook_Roll($iSex)
+        If UBound($aLook) <> $SLOOK_FIELD_COUNT Then
+            _ok(False, "look : " & $SLOOK_FIELD_COUNT & " champs")
+            ExitLoop
+        EndIf
+        Local $bOk = ($aLook[$SLOOK_SEX] = $iSex)
+        $bOk = $bOk And $aLook[$SLOOK_HEAD] >= 0 And $aLook[$SLOOK_HEAD] < $SLOOK_HEAD_COUNT
+        $bOk = $bOk And $aLook[$SLOOK_BOTTOM] >= 0 And $aLook[$SLOOK_BOTTOM] < $SLOOK_BOTTOM_COUNT
+        $bOk = $bOk And $aLook[$SLOOK_TOP] >= 0 And $aLook[$SLOOK_TOP] < $SLOOK_TOP_COUNT
+        $bOk = $bOk And $aLook[$SLOOK_HAIR] >= 0 And $aLook[$SLOOK_HAIR] <= $BONUS_HAIR_NORMAL_MAX
+        $bOk = $bOk And $aLook[$SLOOK_MOUTH] >= $STUDENT_MOUTH_IDLE_FIRST And $aLook[$SLOOK_MOUTH] <= $STUDENT_MOUTH_IDLE_LAST
+        Local $bEyes = False
+        For $e = 0 To UBound($STUDENT_EYES_IDLE_POOL) - 1
+            If $aLook[$SLOOK_EYES] = $STUDENT_EYES_IDLE_POOL[$e] Then $bEyes = True
+        Next
+        $bOk = $bOk And $bEyes
+        $bOk = $bOk And _TestLook_ColorRank($LOOK_SKIN_COLORS, $aLook[$SLOOK_SKIN_TINT]) >= 0
+        $bOk = $bOk And _TestLook_ColorRank(StudentLook_ShirtPalette($iSex), $aLook[$SLOOK_TOP_TINT]) >= 0
+        $bOk = $bOk And _TestLook_ColorRank($LOOK_HAIR_COLORS, $aLook[$SLOOK_HAIR_TINT]) >= 0
+        $bOk = $bOk And _TestLook_ColorRank($LOOK_TROUSERS_COLORS, $aLook[$SLOOK_BOTTOM_TINT]) >= 0
+        If Not $bOk Then
+            _ok(False, "look tire hors des plages de la classe (essai " & $iTry & ")")
+            ExitLoop
+        EndIf
+        If $iTry = 40 Then _ok(True, "40 looks tires dans les plages de la classe")
+    Next
+    _eq(StudentLook_HairMax(0), $BONUS_HAIR_SPECIAL_MAX_MALE, "coiffures de garcon jusqu'aux envoyes")
+    _eq(StudentLook_HairMax(1), $BONUS_HAIR_SPECIAL_MAX_FEMALE, "coiffures de fille jusqu'aux envoyees")
+    Local $aHair = StudentLook_HairPalette()
+    _eq(UBound($aHair), UBound($LOOK_HAIR_COLORS) + UBound($BONUS_HAIR_COLORS_SPECIAL), "editeur : cheveux de la classe puis des envoyes")
+    _eq($aHair[UBound($LOOK_HAIR_COLORS)], $BONUS_HAIR_COLORS_SPECIAL[0], "premiere couleur d'envoye apres la classe")
+    _eq(StudentLook_IndexOf($LOOK_SKIN_COLORS, BitOR(0xFF000000, $LOOK_SKIN_COLORS[3])), 3, "rang d'une teinte ARGB")
+    _eq(StudentLook_IndexOf($LOOK_SKIN_COLORS, 0x123456), 0, "teinte absente : premier rang")
+EndFunc
+
+; Rang de $iRgb dans $aColors, -1 si absent.
+Func _TestLook_ColorRank($aColors, $iRgb)
+    For $i = 0 To UBound($aColors) - 1
+        If $aColors[$i] = $iRgb Then Return $i
+    Next
+    Return -1
 EndFunc

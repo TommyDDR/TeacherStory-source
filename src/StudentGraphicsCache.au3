@@ -81,18 +81,34 @@ Func Student_BuildTintLayers()
 
     For $i = 0 To UBound($g_aStudents) - 1
         Local $iSexRow = $g_aStudents[$i][$STUDENT_SEX]
-        $g_aStudentTintLayers[$i][0] = Render_CreatePaletteLayer($ASSET_STUDENT_BAS, $g_aStudents[$i][$STUDENT_BOTTOM_ID] * 11, $iSexRow * 6, 11, 6, $g_aStudents[$i][$STUDENT_BOTTOM_TINT], 0)
-        $g_aStudentTintLayers[$i][1] = Render_CreatePaletteLayer($ASSET_STUDENT_TOPS, $g_aStudents[$i][$STUDENT_TOP_ID] * 13, $iSexRow * 11, 13, 11, $g_aStudents[$i][$STUDENT_TOP_TINT], 0)
-        $g_aStudentTintLayers[$i][2] = Render_CreatePaletteLayer($ASSET_STUDENT_HAIR, $g_aStudents[$i][$STUDENT_HAIR_ID] * 23, $iSexRow * 19, 23, 19, $g_aStudents[$i][$STUDENT_HAIR_TINT], Student_GetSkinRgb($i))
-        $g_aStudentTintWidths[$i][0] = 11
-        $g_aStudentTintWidths[$i][1] = 13
-        $g_aStudentTintWidths[$i][2] = 23
-        $g_aStudentTintHeights[$i][0] = 6
-        $g_aStudentTintHeights[$i][1] = 11
-        $g_aStudentTintHeights[$i][2] = 19
+        $g_aStudentTintLayers[$i][$STUDENT_TINT_BOTTOM] = Student_CreateLookTintLayer($STUDENT_TINT_BOTTOM, $iSexRow, $g_aStudents[$i][$STUDENT_BOTTOM_ID], $g_aStudents[$i][$STUDENT_BOTTOM_TINT], 0)
+        $g_aStudentTintLayers[$i][$STUDENT_TINT_TOP] = Student_CreateLookTintLayer($STUDENT_TINT_TOP, $iSexRow, $g_aStudents[$i][$STUDENT_TOP_ID], $g_aStudents[$i][$STUDENT_TOP_TINT], 0)
+        $g_aStudentTintLayers[$i][$STUDENT_TINT_HAIR] = Student_CreateLookTintLayer($STUDENT_TINT_HAIR, $iSexRow, $g_aStudents[$i][$STUDENT_HAIR_ID], $g_aStudents[$i][$STUDENT_HAIR_TINT], Student_GetSkinRgb($i))
+        For $j = 0 To 2
+            $g_aStudentTintWidths[$i][$j] = $STUDENT_TINT_LAYER_W[$j]
+            $g_aStudentTintHeights[$i][$j] = $STUDENT_TINT_LAYER_H[$j]
+        Next
     Next
 
     Student_RebuildCompositeCache()
+EndFunc
+
+; Calque repeint d'un look (issue #1266) : $iLayer = $STUDENT_TINT_BOTTOM / TOP /
+; HAIR, $iCell la case de la feuille, $iTint la couleur (RGB ou ARGB). Les cheveux,
+; enfants de la tete, prennent en plus le filtre de peau $iSkinRgb. Bitmap a
+; liberer par l'appelant.
+Func Student_CreateLookTintLayer($iLayer, $iSex, $iCell, $iTint, $iSkinRgb)
+    Local $iW = $STUDENT_TINT_LAYER_W[$iLayer]
+    Local $iH = $STUDENT_TINT_LAYER_H[$iLayer]
+    Switch $iLayer
+        Case $STUDENT_TINT_BOTTOM
+            Return Render_CreatePaletteLayer($ASSET_STUDENT_BAS, $iCell * $iW, $iSex * $iH, $iW, $iH, $iTint, 0)
+        Case $STUDENT_TINT_TOP
+            Return Render_CreatePaletteLayer($ASSET_STUDENT_TOPS, $iCell * $iW, $iSex * $iH, $iW, $iH, $iTint, 0)
+        Case $STUDENT_TINT_HAIR
+            Return Render_CreatePaletteLayer($ASSET_STUDENT_HAIR, $iCell * $iW, $iSex * $iH, $iW, $iH, $iTint, $iSkinRgb)
+    EndSwitch
+    Return 0
 EndFunc
 
 Func Student_DisposeTintLayers()
@@ -581,11 +597,44 @@ Func Student_CreateCompositeUpperBitmap($iIndex)
     Return $hBitmap
 EndFunc
 
+; --- Couches d'un look (issue #1266) -----------------------------------------
+; Seul endroit ou vivent l'ordre et la place des couches du sprite eleve. Les
+; fonctions par index ci-dessous resolvent l'etat de jeu de l'eleve (KO, marche,
+; expression...) puis les appellent ; l'editeur de skin du forum les appelle sur
+; un look libre (BestiaryScreen.au3).
+
+; Corps : jambes et torse (peau), haut puis bas repeints.
+Func Student_DrawLookBodyToGraphics($hGraphics, $iSkinRgb, $hTopLayer, $hBottomLayer, $iDstX, $iDstY)
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_Y), $iSkinRgb)
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_Y), $iSkinRgb)
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hTopLayer, $STUDENT_TINT_LAYER_W[$STUDENT_TINT_TOP], $STUDENT_TINT_LAYER_H[$STUDENT_TINT_TOP], $iDstX + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_Y))
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hBottomLayer, $STUDENT_TINT_LAYER_W[$STUDENT_TINT_BOTTOM], $STUDENT_TINT_LAYER_H[$STUDENT_TINT_BOTTOM], $iDstX + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_Y))
+EndFunc
+
+; Pieds : image $iFootFrame de foot.png.
+Func Student_DrawLookFeetToGraphics($hGraphics, $iFootFrame, $iDstX, $iDstY)
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_Y))
+EndFunc
+
+; Bras : colonne $iArms de bras.png.
+Func Student_DrawLookArmsToGraphics($hGraphics, $iSex, $iArms, $iSkinRgb, $iDstX, $iDstY)
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArms * 17, $iSex * 19, 17, 19, $iDstX + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_Y), $iSkinRgb)
+EndFunc
+
+; Groupe tete : tete, yeux, bouche ($STUDENT_MOUTH_NONE : sautee), cheveux.
+; $iFaceShakeX (px ecran) ne decale que les yeux et la bouche.
+Func Student_DrawLookHeadToGraphics($hGraphics, $iSex, $iHeadId, $iEyesId, $iMouthId, $hHairLayer, $iSkinRgb, $iFaceShakeX, $iDstX, $iDstY)
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $iHeadId * $STUDENT_HEAD_WIDTH, 0, $STUDENT_HEAD_WIDTH, 10, $iDstX + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_Y), $iSkinRgb)
+    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, $iEyesId * 8, 0, 8, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_Y), $iSkinRgb)
+    If $iMouthId <> $STUDENT_MOUTH_NONE Then
+        Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $iMouthId * 7, $iSex * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y), $iSkinRgb)
+    EndIf
+    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $hHairLayer, $STUDENT_TINT_LAYER_W[$STUDENT_TINT_HAIR], $STUDENT_TINT_LAYER_H[$STUDENT_TINT_HAIR], $iDstX + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_Y))
+EndFunc
+
 Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_LEGS, 0, 0, 8, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_LEGS_OFFSET_Y), Student_GetSkinRgb($iIndex))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_TORSO, 0, 0, 10, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_TORSO_OFFSET_Y), Student_GetSkinRgb($iIndex))
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][1], $g_aStudentTintWidths[$iIndex][1], $g_aStudentTintHeights[$iIndex][1], $iDstX + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_TOP_OFFSET_Y))
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][0], $g_aStudentTintWidths[$iIndex][0], $g_aStudentTintHeights[$iIndex][0], $iDstX + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_BOTTOM_OFFSET_Y))
+    Student_DrawLookBodyToGraphics($hGraphics, Student_GetSkinRgb($iIndex), $g_aStudentTintLayers[$iIndex][$STUDENT_TINT_TOP], _
+            $g_aStudentTintLayers[$iIndex][$STUDENT_TINT_BOTTOM], $iDstX, $iDstY)
 
     ; Eleve KO (US #858) : ses bras sont dessines avec le BAS du sprite, donc
     ; derriere le plateau de sa table (intercale entre le bas et le haut par
@@ -609,7 +658,7 @@ Func Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
         $iFootFrame = WalkCadence_StudentFootFrame(Student_GetWalkStep($iIndex))
         If $iFootFrame < 0 Then Return
     EndIf
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_FOOT, $iFootFrame * 11, 0, 11, 5, $iDstX + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_X), $iDstY + Render_ScaledSize($STUDENT_LAYER_FOOT_OFFSET_Y))
+    Student_DrawLookFeetToGraphics($hGraphics, $iFootFrame, $iDstX, $iDstY)
 EndFunc
 
 ; $iArmsIndex = -1 : pose deduite de l'etat de l'eleve (Student_GetCurrentArmsIndex).
@@ -643,8 +692,7 @@ Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArms
     If $iArmsIndex < 0 Then
         $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
     EndIf
-    Local $iSexRow = $g_aStudents[$iIndex][$STUDENT_SEX]
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_ARMS, $iArmsIndex * 17, $iSexRow * 19, 17, 19, $iDstX + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_ARMS_OFFSET_Y), Student_GetSkinRgb($iIndex))
+    Student_DrawLookArmsToGraphics($hGraphics, $g_aStudents[$iIndex][$STUDENT_SEX], $iArmsIndex, Student_GetSkinRgb($iIndex), $iDstX, $iDstY)
 EndFunc
 
 ; Image de l'animation « walk » d'un eleve qui marche (marcheur, ou retardataire
@@ -740,14 +788,10 @@ Func Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
     ; d'un tour de tete le decalage part de l'autre cote (la transformation vaut
     ; pour tout le groupe) : aucune animation ne combine les deux aujourd'hui.
     Local $iFaceShakeX = Render_ScaledOffset(Student_GetFaceShakeX($iIndex))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_HEAD, $g_aStudents[$iIndex][$STUDENT_HEAD_ID] * $STUDENT_HEAD_WIDTH, 0, $STUDENT_HEAD_WIDTH, 10, $iDstX + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HEAD_OFFSET_Y), Student_GetSkinRgb($iIndex))
-    Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_EYES, Student_GetCurrentEyesId($iIndex) * 8, 0, 8, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_EYES_OFFSET_Y), Student_GetSkinRgb($iIndex))
-    ; Bouche absente (eleve KO) : la couche est sautee, pas dessinee en colonne 0.
-    Local $iMouthId = Student_GetCurrentMouthId($iIndex)
-    If $iMouthId <> $STUDENT_MOUTH_NONE Then
-        Render_DrawStudentLayerToGraphics($hGraphics, $ASSET_STUDENT_MOUTH, $iMouthId * 7, $iSexRow * 5, 7, 5, $iDstX + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_X) + $iFaceShakeX, $iDstY + Render_ScaledOffset($STUDENT_LAYER_MOUTH_OFFSET_Y), Student_GetSkinRgb($iIndex))
-    EndIf
-    Render_DrawStudentBitmapLayerSizedToGraphics($hGraphics, $g_aStudentTintLayers[$iIndex][2], $g_aStudentTintWidths[$iIndex][2], $g_aStudentTintHeights[$iIndex][2], $iDstX + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_X), $iDstY + Render_ScaledOffset($STUDENT_LAYER_HAIR_OFFSET_Y))
+    ; Bouche absente (eleve KO) : $STUDENT_MOUTH_NONE, la couche est sautee.
+    Student_DrawLookHeadToGraphics($hGraphics, $iSexRow, $g_aStudents[$iIndex][$STUDENT_HEAD_ID], Student_GetCurrentEyesId($iIndex), _
+            Student_GetCurrentMouthId($iIndex), $g_aStudentTintLayers[$iIndex][$STUDENT_TINT_HAIR], Student_GetSkinRgb($iIndex), _
+            $iFaceShakeX, $iDstX, $iDstY)
     $g_iStudentHeadTintDrawStep = 0
     $g_iStudentHeadTintDrawRgb = 0
 EndFunc
