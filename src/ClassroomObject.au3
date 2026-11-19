@@ -437,6 +437,12 @@ Func ClassroomObject_UpdateHover($iMouseX, $iMouseY)
     $g_bClassObjectHovered = ClassroomObject_IsPointOnObject($iMouseX, $iMouseY)
 EndFunc
 
+; L'infobulle « Ramasser et confisquer » de l'original (setClick(..., Tx.PickUp),
+; issue #1286) : tant que l'objet est survole et ramassable.
+Func ClassroomObject_IsHoverTipVisible()
+    Return ($g_bClassObjectHovered And Not $g_bClassObjectPickupActive)
+EndFunc
+
 ; L'objet n'est cliquable qu'au tour de James, hors mise en scene en cours.
 Func ClassroomObject_CanBePickedUp()
     If Not ClassroomObject_IsOnGround() Then Return False

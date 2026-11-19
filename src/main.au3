@@ -6600,6 +6600,12 @@ Func Render_DrawMouseTips($hGraphics)
     If Scene_IsHome() Then
         OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
     ElseIf Scene_IsSchool() Then
+        ; Objet au sol (iso/DroppedObject.hx l. 26, issue #1286) : pose devant le
+        ; decor, son infobulle passe avant celles du decor.
+        If ClassroomObject_IsHoverTipVisible() Then
+            Render_DrawDecorNameTip($hGraphics, "PickUp")
+            Return
+        EndIf
         Render_DrawClassWindowTip()
         Render_DrawDecorNameTip($hGraphics, $g_sClassDecorHoverName)
         ; Popup nom + description de l'assistant de cours (US #739).
