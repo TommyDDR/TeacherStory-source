@@ -154,6 +154,7 @@ EndFunc
 Func BugReportUi_GetScreenName()
     If GrandesVacances_IsActive() Then Return "grandes vacances"
     If ChezSoi_IsActive() Then Return "chez soi"
+    If RankingScreen_IsActive() Then Return "classement"
     If SkillChoice_IsActive() Then Return "choix de competence"
     If MissionEnd_IsActive() Then Return "bilan"
     If Mission_ShouldChooseOffer() Then Return "choix de mission"

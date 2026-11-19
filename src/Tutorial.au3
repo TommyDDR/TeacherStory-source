@@ -196,7 +196,7 @@ EndFunc
 Func Tutorial_IsSceneReady()
     If Not (Scene_IsSchool() Or Scene_IsStaffRoom() Or Scene_IsHome()) Then Return False
     If MissionEnd_IsActive() Or SkillChoice_IsActive() Then Return False
-    If ChezSoi_IsActive() Or GrandesVacances_IsActive() Then Return False
+    If ChezSoi_IsActive() Or GrandesVacances_IsActive() Or RankingScreen_IsActive() Then Return False
     If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then Return False
     Return True
 EndFunc

@@ -65,6 +65,7 @@
 #include "test_collection_item_weights.au3"
 #include "test_xmas_gift_rules.au3"
 #include "test_xmas_hats.au3"
+#include "test_ranking_rules.au3"
 #include "test_hit_rules.au3"
 #include "test_arrival_rules.au3"
 #include "test_pet_skill_rules.au3"
@@ -189,6 +190,7 @@ Test_ValeursHats()
 Test_DebugAttackPicker()
 Test_XmasGiftRules()
 Test_XmasHats()
+Test_RankingRules()
 
 _Test_CloseSharedSeededDb()
 _SQLite_Shutdown()

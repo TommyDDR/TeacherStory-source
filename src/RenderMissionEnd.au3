@@ -158,6 +158,8 @@ Func MissionEnd_Trigger($iCause)
     If $iCause = $MISSION_END_CAUSE_GAMEOVER Then
         Mission_RecordDefeatedCourseCell(RenderOutGameUi_GetActiveTimelineCell())
     EndIf
+    ; Record d'eleves battus en un cours (issue #1264).
+    Ranking_OnCourseEnded()
 
     ; Palier atteint PENDANT le cours (issue #379) : on intercale le choix de
     ; skill AVANT le bilan. La capture se fait avant MissionEnd_ApplyRewards pour
@@ -422,6 +424,10 @@ Func Mission_ValidateAndGoHome()
     ; Cadeau de Noel (issue #1271) : une mission terminee pendant Noel en rapporte
     ; un, annonce au recap ; la sauvegarde complete ci-dessous l'enregistre.
     Local $iGifts = XmasGift_GrantForMission()
+    ; Classement (issue #1264) : professeur du mois, records et tableau d'honneur,
+    ; tant que la mission et ses eleves sont encore en memoire. Le budget d'un
+    ; titre de professeur du mois part avec la sauvegarde complete ci-dessous.
+    Ranking_OnMissionValidated()
     $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_COMPLETED
     Save_PersistMissionStatusUpdate()
     ; Une mission de plus est terminee : le compteur (deblocages deco) doit se

@@ -238,6 +238,37 @@ Func Save_EnsureSchema()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.hats_unlocked (" & _
             "chapeau TEXT PRIMARY KEY)")
 
+    ; Classement (issue #1264). Scores du « professeur du mois » de la periode en
+    ; cours : une ligne par professeur (0 = James, sinon id de `ranking_teachers`),
+    ; avec ses titres gagnes et son dernier gain (affiche a cote du score).
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.ranking_scores (" & _
+            "teacher_id INTEGER PRIMARY KEY, " & _
+            "score INTEGER NOT NULL DEFAULT 0, " & _
+            "titles INTEGER NOT NULL DEFAULT 0, " & _
+            "last_gain INTEGER NOT NULL DEFAULT 0)")
+    ; Une seule ligne (slot 1) : periodes closes, missions de la periode en cours,
+    ; serie de missions finies dans les temps et dernier professeur du mois.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.ranking_state (" & _
+            "slot INTEGER PRIMARY KEY, " & _
+            "period INTEGER NOT NULL DEFAULT 0, " & _
+            "missions_in_period INTEGER NOT NULL DEFAULT 0, " & _
+            "in_time_streak INTEGER NOT NULL DEFAULT 0, " & _
+            "last_winner INTEGER NOT NULL DEFAULT -1)")
+    ; Records personnels : une ligne par record deja etabli ($RANKING_RECORD_*).
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.records (" & _
+            "record_key TEXT PRIMARY KEY, " & _
+            "value REAL NOT NULL)")
+    ; Tableau d'honneur : eleves notes a la validation d'une mission, elagues aux
+    ; meilleurs et aux pires ($RANKING_HONOR_SIZE de chaque).
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.honor_roll (" & _
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, " & _
+            "mission_id INTEGER NOT NULL, " & _
+            "first_name TEXT NOT NULL, " & _
+            "last_name TEXT NOT NULL DEFAULT '', " & _
+            "character_id INTEGER NOT NULL, " & _
+            "class_name TEXT NOT NULL, " & _
+            "grade REAL NOT NULL)")
+
     ; Reglages applicatifs globaux (cle -> valeur), independants du slot de
     ; sauvegarde : volume musique / SFX, etc. (issue #323).
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.app_settings (" & _
@@ -256,6 +287,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureCollectionItems()
     Save_EnsureValeurs()
     Save_EnsureXmasHats()
+    Save_EnsureRankingTeachers()
     Save_EnsureAssistants()
     Save_EnsureAssistantUnlocks()
     Save_EnsureEtats()
@@ -581,6 +613,37 @@ Func Save_EnsureXmasHats()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion xmas_hats")
+EndFunc
+
+; Collegues du classement « professeur du mois » (issue #1264). A chaque mission
+; validee, un collegue gagne l'XP pleine de la mission x un facteur (en %) tire
+; entre factor_min et factor_max, decales de `trend` par periode close et bornes
+; a [factor_floor, factor_ceil] ; avec jackpot_pct % de chances, le facteur est
+; multiplie par jackpot_mult %. Cf. RankingRules.au3.
+Func Save_EnsureRankingTeachers()
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS ranking_teachers (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "sort_order INTEGER NOT NULL, " & _
+            "name TEXT NOT NULL, " & _
+            "profile TEXT NOT NULL, " & _
+            "sprite TEXT NOT NULL, " & _
+            "factor_min INTEGER NOT NULL, " & _
+            "factor_max INTEGER NOT NULL, " & _
+            "trend INTEGER NOT NULL DEFAULT 0, " & _
+            "factor_floor INTEGER NOT NULL, " & _
+            "factor_ceil INTEGER NOT NULL, " & _
+            "jackpot_pct INTEGER NOT NULL DEFAULT 0, " & _
+            "jackpot_mult INTEGER NOT NULL DEFAULT 100)")
+
+    Local $aSql[5] = [ _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (1, 1, 'Einstein', 'En fin de carrière', 'assets/images/www/ranking/einstein.png', 110, 130, -10, 50, 130, 0, 100);", _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (2, 2, 'Monsieur Ledru', 'Régulier', 'assets/images/www/ranking/prof_couloir.png', 90, 110, 0, 90, 110, 0, 100);", _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (3, 3, 'Peggy Douz', 'Jeune ambitieuse', 'assets/images/assistants/assist_peggy.png', 50, 70, 10, 50, 130, 0, 100);", _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (4, 4, 'Monsieur Nuke', 'En dents de scie', 'assets/images/assistants/assist_nuke.png', 40, 160, 0, 40, 160, 0, 100);", _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (5, 5, 'Eddy Throttle', 'Fumiste', 'assets/images/assistants/assist_eddy.png', 30, 90, 0, 30, 90, 10, 200);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion ranking_teachers")
 EndFunc
 
 Func Save_EnsureAssistants()
