@@ -13,9 +13,12 @@
 ;   - Astuces : fils fixes debloques par la progression.
 ; Chaque onglet liste ses sujets ; un clic ouvre le sujet (messages des
 ; collegues) et le marque lu, « Retour aux sujets » revient a la liste.
+; Deux onglets de plus forment le bestiaire (issue #1266, BestiaryScreen.au3) :
+;   - PNJ : tous les personnages du jeu, animes ;
+;   - Eleves : l'editeur de skin des eleves.
 ; ============================================================================
 
-Global Enum $FORUM_TAB_THREADS = 0, $FORUM_TAB_TIPS, $FORUM_TAB_COUNT
+Global Enum $FORUM_TAB_THREADS = 0, $FORUM_TAB_TIPS, $FORUM_TAB_NPCS, $FORUM_TAB_STUDENTS, $FORUM_TAB_COUNT
 
 Global Const $FORUM_TAB_H = 30
 Global Const $FORUM_TAB_GAP = 8
@@ -85,6 +88,7 @@ Func ForumScreen_Enter()
     EndIf
     Forum_RefreshUnread()
     ForumScreen_LoadImages()
+    BestiaryScreen_Init()
     Local $iTab = Int(Save_GetSetting($FORUM_SETTING_TAB, String($FORUM_TAB_THREADS)))
     If $iTab < 0 Or $iTab >= $FORUM_TAB_COUNT Then $iTab = $FORUM_TAB_THREADS
     $g_iForumTab = $iTab
@@ -155,6 +159,7 @@ EndFunc
 Func ForumScreen_Dispose()
     ForumScreen_DisposeImages()
     ForumScreen_DisposePageCache()
+    BestiaryScreen_Dispose()
 EndFunc
 
 Func ForumScreen_DisposePageCache()
@@ -223,6 +228,7 @@ Func ForumScreen_Render()
     Local $sKey = ForumScreen_BuildCacheKey()
     If $g_hForumPageCache <> 0 And $sKey == $g_sForumCacheKey Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hForumPageCache, 0, 0, $iLogicalW, $iLogicalH)
+        ForumScreen_DrawAnimated($hGfx)
         RenderOutGameUi_DrawTopBar($hGfx, -$g_iForumScrollY)
         Return
     EndIf
@@ -274,7 +280,19 @@ Func ForumScreen_Render()
     If $g_hForumPageCache <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hForumPageCache, 0, 0, $iLogicalW, $iLogicalH)
     EndIf
+    ForumScreen_DrawAnimated($hGfx)
     RenderOutGameUi_DrawTopBar($hGfx, -$g_iForumScrollY)
+EndFunc
+
+; Personnages animes des onglets du bestiaire, par-dessus la page en cache et
+; sous le bandeau.
+Func ForumScreen_DrawAnimated($hGfx)
+    If Not ForumScreen_IsBestiaryTab($g_iForumTab) Then Return
+    BestiaryScreen_DrawAnimated($hGfx, ($g_iForumTab = $FORUM_TAB_NPCS), $g_iForumScrollY)
+EndFunc
+
+Func ForumScreen_IsBestiaryTab($iTab)
+    Return ($iTab = $FORUM_TAB_NPCS Or $iTab = $FORUM_TAB_STUDENTS)
 EndFunc
 
 ; Popups de survol du bloc XP, hors cache (comme RankingScreen_DrawPopups).
@@ -303,6 +321,7 @@ Func ForumScreen_BuildCacheKey()
     $sKey &= "|h" & $g_iForumHoverRow & "|u" & Forum_GetUnreadCount()
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
     $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE]) & "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
+    If ForumScreen_IsBestiaryTab($g_iForumTab) Then $sKey &= "|" & BestiaryScreen_GetCacheKey()
     Return $sKey
 EndFunc
 
@@ -328,7 +347,7 @@ Func ForumScreen_DrawScrollBar($hGfx)
     RenderOutGameUi_FillRect($hGfx, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
-; Onglets (meme dessin que RankingScreen_DrawTabs, sur deux colonnes).
+; Onglets (meme dessin que RankingScreen_DrawTabs, une colonne par onglet).
 Func ForumScreen_DrawTabs($hGfx, $iX, $iY, $iW, $iContentH)
     Local $iTabW = Int(($iW - ($FORUM_TAB_GAP * ($FORUM_TAB_COUNT - 1))) / $FORUM_TAB_COUNT)
     Local $iBoxY = $iY + $FORUM_TAB_H
@@ -349,7 +368,7 @@ Func ForumScreen_DrawTabs($hGfx, $iX, $iY, $iW, $iContentH)
     RenderOutGameUi_FillRect($hGfx, $iX + $iW - 1, $iBoxY, 1, $iBoxH, $COLOR_LIGHT_GREY)
     RenderOutGameUi_FillRect($hGfx, $iX, $iBoxY + $iBoxH - 1, $iW, 1, $COLOR_LIGHT_GREY)
 
-    Local $aKeys[$FORUM_TAB_COUNT] = ["Forum_TabThreads", "Forum_TabTips"]
+    Local $aKeys[$FORUM_TAB_COUNT] = ["Forum_TabThreads", "Forum_TabTips", "Forum_TabNpcs", "Forum_TabStudents"]
     For $i = 0 To $FORUM_TAB_COUNT - 1
         Local $iTabX = $iX + ($i * ($iTabW + $FORUM_TAB_GAP))
         Local $iFg = (($g_iForumTab = $i) ? $COLOR_BRAND_ORANGE : $COLOR_BRAND_TEAL_DARK)
@@ -368,6 +387,7 @@ EndFunc
 ; Sujets non lus d'un onglet.
 Func ForumScreen_GetTabUnreadCount($iTab)
     Local $iCount = 0
+    If ForumScreen_IsBestiaryTab($iTab) Then Return 0
     If $iTab = $FORUM_TAB_TIPS Then
         Local $aTips = Forum_GetUnlockedTipRows()
         For $i = 0 To UBound($aTips) - 1
@@ -384,6 +404,8 @@ EndFunc
 ; Vue active : liste des sujets de l'onglet, ou sujet ouvert. Mesure ($bDraw =
 ; False) et dessin partagent le meme code ; renvoie la hauteur.
 Func ForumScreen_LayoutView($hGfx, $iX, $iY, $iW, $bDraw)
+    If $g_iForumTab = $FORUM_TAB_NPCS Then Return BestiaryScreen_LayoutNpcs($hGfx, $iX, $iY, $iW, $bDraw)
+    If $g_iForumTab = $FORUM_TAB_STUDENTS Then Return BestiaryScreen_LayoutStudents($hGfx, $iX, $iY, $iW, $bDraw)
     If $g_iForumOpen >= 0 Then Return ForumScreen_LayoutOpen($hGfx, $iX, $iY, $iW, $bDraw)
     Return ForumScreen_LayoutList($hGfx, $iX, $iY, $iW, $bDraw)
 EndFunc
@@ -621,7 +643,8 @@ Func ForumScreen_GetRowAt($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
-; Clic : onglets, sujet de la liste, lien de retour. Renvoie True si consomme.
+; Clic : onglets, sujet de la liste, lien de retour, bestiaire. Renvoie True si
+; consomme.
 Func ForumScreen_HandleClick($iMouseX, $iMouseY)
     For $i = 0 To $FORUM_TAB_COUNT - 1
         Local $iW = Int($g_aForumTabRects[$i][2])
@@ -632,6 +655,9 @@ Func ForumScreen_HandleClick($iMouseX, $iMouseY)
             Return True
         EndIf
     Next
+    If ForumScreen_IsBestiaryTab($g_iForumTab) Then
+        Return BestiaryScreen_HandleClick(($g_iForumTab = $FORUM_TAB_NPCS), $iMouseX, $iMouseY, $g_iForumScrollY)
+    EndIf
     If $g_iForumOpen >= 0 Then
         If $g_aForumBackRect[2] > 0 And HitTest_PointInRectWH($iMouseX, $iMouseY, $g_aForumBackRect[0], $g_aForumBackRect[1], _
                 $g_aForumBackRect[2], $g_aForumBackRect[3]) Then

@@ -2474,6 +2474,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
 ; l'etat (scene, mission, son, saisie).
 #include "BugReportUi.au3"
+; Bestiaire du forum (issue #1266) : apres tous les modules dont il dessine les
+; personnages (il lit leurs constantes).
+#include "BestiaryScreen.au3"
 ; Coupure des animations, touche A (US #1075) : en dernier, il pilote les mises
 ; en scene de tous les modules ci-dessus.
 #include "AnimToggle.au3"
