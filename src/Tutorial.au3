@@ -47,7 +47,6 @@ Global Enum $TUT_ANCHOR_NONE = 0, _
         $TUT_ANCHOR_HUD_LIFE, _     ; rayon
         $TUT_ANCHOR_HUD_HOURGLASS, _ ; rayon
         $TUT_ANCHOR_HUD_SLOT, _     ; type de slot, index, rayon
-        $TUT_ANCHOR_CLASS_ROW, _    ; rang ordinal depuis l'avant (-1 = le fond), rayon
         $TUT_ANCHOR_HAND_BUBBLE, _  ; eleve, rayon
         $TUT_ANCHOR_HOME_MENU, _    ; marge
         $TUT_ANCHOR_REPLY_MENU      ; marge
@@ -85,6 +84,15 @@ Global Const $TUT_LOW_LIFE_RATIO = 0.5
 ; d'Iso), soit le point de reference de getGlobalCoords.
 Global Const $TUT_ISO_FROM_FEET_X = -Int($JAMES_FRAME_WIDTH / 2) + $JAMES_ISO_POINT_X
 Global Const $TUT_ISO_FROM_FEET_Y = -$JAMES_FRAME_HEIGHT + 4 + $JAMES_ISO_POINT_Y
+; Rangs de la classe montres au changement de place (Manager.hx, l. 4018-4020) :
+; points fixes de l'ecran 680x390, rayon 80. Le premier rang, le second, le fond.
+Global Const $TUT_SWAP_ROW_RADIUS = 80
+Global Const $TUT_SWAP_ROW1_X = 280
+Global Const $TUT_SWAP_ROW1_Y = 175
+Global Const $TUT_SWAP_ROW2_X = 355
+Global Const $TUT_SWAP_ROW2_Y = 130
+Global Const $TUT_SWAP_ROW3_X = 410
+Global Const $TUT_SWAP_ROW3_Y = 100
 ; Le canape de la salle des profs : new Iso(0, 7).
 Global Const $TUT_SOFA_CASE_X = 0
 Global Const $TUT_SOFA_CASE_Y = 7
@@ -300,9 +308,11 @@ EndFunc
 Func Tutorial_OnSwapSelected($iSlot)
     If Not Scene_IsSchool() Then Return
     Tutorial_Show("Tuto_Swap1", $TUT_ANCHOR_HUD_SLOT, $HUD_SLOT_ACTION, $iSlot, $TUT_DEFAULT_RADIUS)
-    Tutorial_Show("Tuto_Swap2", $TUT_ANCHOR_CLASS_ROW, 0, 80, 0, 0, "value=" & $g_aGradeBonusByRow[0])
-    Tutorial_Show("Tuto_Swap3", $TUT_ANCHOR_CLASS_ROW, 1, 80, 0, 0, "value=" & $g_aGradeBonusByRow[1])
-    Tutorial_Show("Tuto_Swap4", $TUT_ANCHOR_CLASS_ROW, -1, 80)
+    Tutorial_Show("Tuto_Swap2", $TUT_ANCHOR_CIRCLE, $TUT_SWAP_ROW1_X, $TUT_SWAP_ROW1_Y, $TUT_SWAP_ROW_RADIUS, 0, _
+            "value=" & $g_aGradeBonusByRow[0])
+    Tutorial_Show("Tuto_Swap3", $TUT_ANCHOR_CIRCLE, $TUT_SWAP_ROW2_X, $TUT_SWAP_ROW2_Y, $TUT_SWAP_ROW_RADIUS, 0, _
+            "value=" & $g_aGradeBonusByRow[1])
+    Tutorial_Show("Tuto_Swap4", $TUT_ANCHOR_CIRCLE, $TUT_SWAP_ROW3_X, $TUT_SWAP_ROW3_Y, $TUT_SWAP_ROW_RADIUS)
     Tutorial_Show("Tuto_Swap5")
 EndFunc
 
@@ -437,36 +447,6 @@ Func Tutorial_GrowBounds(ByRef $fMinX, ByRef $fMinY, ByRef $fMaxX, ByRef $fMaxY,
     If $iY + $iH > $fMaxY Then $fMaxY = $iY + $iH
 EndFunc
 
-; Centre ecran des places d'un rang, compte depuis l'avant parmi les rangs qui
-; portent une table (-1 = le dernier, « ceux du fond »).
-Func Tutorial_ClassRowCenter($iOrdinal, ByRef $fX, ByRef $fY)
-    Local $aRows[0]
-    For $r = 0 To $CLASSROOM_LAYOUT_ROWS - 1
-        If Not CourseAssistant_RowHasTable($r) Then ContinueLoop
-        ReDim $aRows[UBound($aRows) + 1]
-        $aRows[UBound($aRows) - 1] = $r
-    Next
-    If UBound($aRows) = 0 Then Return False
-    If $iOrdinal < 0 Then $iOrdinal = UBound($aRows) - 1
-    If $iOrdinal >= UBound($aRows) Then Return False
-    Local $iRow = $aRows[$iOrdinal]
-
-    Local $fSumX = 0, $fSumY = 0, $iCount = 0
-    For $i = 0 To UBound($g_aTables) - 1
-        If Int($g_aTables[$i][$TABLE_ROW]) <> $iRow Then ContinueLoop
-        Local $iSeatX = 0, $iSeatY = 0
-        If Not Scene_GetSeatAnchor($iRow, Int($g_aTables[$i][$TABLE_COL]), $iSeatX, $iSeatY) Then ContinueLoop
-        ; Meme point qu'un eleve assis (Student_GetHeadScreenPoint).
-        $fSumX += Render_WorldToScreenX($iSeatX) + Render_ScaledOffset(7)
-        $fSumY += Render_WorldToScreenY($iSeatY) + Render_ScaledOffset(1)
-        $iCount += 1
-    Next
-    If $iCount = 0 Then Return False
-    $fX = $fSumX / $iCount
-    $fY = $fSumY / $iCount
-    Return True
-EndFunc
-
 ; Zone de la bulle affichee, au moment ou elle s'affiche. False : sans zone.
 Func Tutorial_ResolveAnchor($hGfx, ByRef $iShape, ByRef $fX, ByRef $fY, ByRef $fW, ByRef $fH)
     $iShape = $TUT_SHAPE_NONE
@@ -525,10 +505,6 @@ Func Tutorial_ResolveAnchor($hGfx, ByRef $iShape, ByRef $fX, ByRef $fY, ByRef $f
             Hud_GetSlotRect(Int($v1), Int($v2), $iX, $iY, $iW, $iH)
             If $iX < -100 Then Return False
             Tutorial_SetCircle($iShape, $fX, $fY, $fW, $fH, $iX + $iW / 2, $iY + $iH / 2, $v3)
-
-        Case $TUT_ANCHOR_CLASS_ROW
-            If Not Tutorial_ClassRowCenter(Int($v1), $fPx, $fPy) Then Return False
-            Tutorial_SetCircle($iShape, $fX, $fY, $fW, $fH, $fPx, $fPy, $v2)
 
         Case $TUT_ANCHOR_HAND_BUBBLE
             If Not RaiseHand_GetBubbleRect(Int($v1), $iX, $iY, $iW, $iH) Then Return False
