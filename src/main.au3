@@ -375,10 +375,8 @@ Global Const $STUDENT_MOUTH_EFFRAYE = 8
 ; est prise dans la plage des bouches au repos ci-dessous, ou elle se lit deja
 ; comme une moue -- d'ou l'index hors des huit expressions jouables.
 Global Const $STUDENT_MOUTH_BORED = 18
-; Colonnes suivantes = bouches au repos, tirees au hasard a la creation de
-; l'eleve (comme les cheveux / les yeux) et persistees en base (mouth_idle_id).
-Global Const $STUDENT_MOUTH_IDLE_FIRST = 9
-Global Const $STUDENT_MOUTH_IDLE_LAST = 19
+; Colonnes suivantes = bouches au repos : $STUDENT_MOUTH_IDLE_FIRST..LAST
+; (StudentLook.au3, tirage du look).
 ; Aucune bouche a dessiner (US #856) : rendu par Student_GetCurrentMouthId pour
 ; l'eleve KO, la couche bouche est alors simplement sautee.
 Global Const $STUDENT_MOUTH_NONE = -1
@@ -423,13 +421,8 @@ Global Const $STUDENT_EYES_BORED = 7
 ; « Regard obsedant » et « Eclair ». Ecarte du tirage de creation ci-dessous,
 ; comme les autres regards trop marques.
 Global Const $STUDENT_EYES_REGARD_OBSEDENT = 12
-; Colonnes tirables a la creation d'un eleve (US #938). C'est une LISTE et non une
-; plage : les regards trop marques restent la signature de ce qui les pose, un
-; eleve lambda ne doit pas naitre avec les yeux de l'endormi (1), du ramolli (3),
-; de l'etonne (10), du KO (11) ni du drogue (14). Les colonnes 12 et 13 sont
-; ecartees pour la meme raison. Les colonnes 2 et 9 y sont en revanche gardees :
-; elles se lisent comme des regards ordinaires.
-Global Const $STUDENT_EYES_IDLE_POOL[8] = [0, 2, 4, 5, 6, 7, 8, 9]
+; Colonnes tirables a la creation d'un eleve : $STUDENT_EYES_IDLE_POOL
+; (StudentLook.au3, tirage du look).
 ; Etat « KO » de la table `etats` : declare ici (et non dans un module) parce
 ; qu'il est lu par le rendu comme par la logique d'attaques.
 Global Const $STUDENT_ETAT_ID_KO = 6
@@ -1654,6 +1647,11 @@ Global $g_aStudentFirstNameSexes[0] ; sexe associe a chaque prenom (meme ordre q
 Global $g_aStudentLastNames[0]
 Global $g_bReferenceDataLoaded = False
 Global $g_aStudentTintLayers[0][3]
+; Calques repeints d'un eleve (colonne de $g_aStudentTintLayers) et taille de leur
+; case dans la feuille (bas.png, hauts.png, cheveux.png).
+Global Enum $STUDENT_TINT_BOTTOM = 0, $STUDENT_TINT_TOP, $STUDENT_TINT_HAIR
+Global Const $STUDENT_TINT_LAYER_W[3] = [11, 13, 23]
+Global Const $STUDENT_TINT_LAYER_H[3] = [6, 11, 19]
 Global $g_aStudentTintWidths[0][3]
 Global $g_aStudentTintHeights[0][3]
 Global $g_aStudentCompositeLower[0]

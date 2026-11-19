@@ -801,18 +801,25 @@ Func Scene_RollStudentBody($i)
     StudentTurn_InitStudent($i)
     $g_aStudents[$i][$STUDENT_SPRITE_ID] = Mod($i, 8)
     $g_aStudents[$i][$STUDENT_SEX] = BonusStudent_SexForFirstName($g_aStudents[$i][$STUDENT_NAME])
-    $g_aStudents[$i][$STUDENT_HEAD_ID] = Random(0, 3, 1)
-    $g_aStudents[$i][$STUDENT_BOTTOM_ID] = Random(0, 4, 1)
-    ; Coiffures 0..13 : les suivantes sont reservees aux eleves envoyes (#1187).
-    $g_aStudents[$i][$STUDENT_HAIR_ID] = Random(0, $BONUS_HAIR_NORMAL_MAX, 1)
-    $g_aStudents[$i][$STUDENT_TOP_ID] = Random(0, 11, 1)
-    $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = Random($STUDENT_MOUTH_IDLE_FIRST, $STUDENT_MOUTH_IDLE_LAST, 1)
-    $g_aStudents[$i][$STUDENT_EYES_ID] = $STUDENT_EYES_IDLE_POOL[Random(0, UBound($STUDENT_EYES_IDLE_POOL) - 1, 1)]
-    ; Couleurs de l'original (iso/Student.hx, initSkin), cf. StudentLook.au3.
-    $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = BitOR(0xFF000000, StudentLook_PickTrousers(Random()))
-    $g_aStudents[$i][$STUDENT_HAIR_TINT] = BitOR(0xFF000000, StudentLook_PickHair(Random()))
-    $g_aStudents[$i][$STUDENT_TOP_TINT] = BitOR(0xFF000000, StudentLook_PickShirt(Int($g_aStudents[$i][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE, Random()))
-    $g_aStudents[$i][$STUDENT_SKIN_TINT] = BitOR(0xFF000000, StudentLook_PickSkin(Random()))
+    ; Look tire comme l'original (iso/Student.hx, initSkin), cf. StudentLook.au3 :
+    ; meme tirage que le bouton « Au hasard » de l'editeur de skin (#1266).
+    Student_ApplyLook($i, StudentLook_Roll(Int($g_aStudents[$i][$STUDENT_SEX])))
+EndFunc
+
+; Pose un look (StudentLook_Roll) sur l'eleve $i. Les teintes sont stockees en ARGB
+; opaque, comme les a toujours lues le rendu.
+Func Student_ApplyLook($i, $aLook)
+    $g_aStudents[$i][$STUDENT_SEX] = $aLook[$SLOOK_SEX]
+    $g_aStudents[$i][$STUDENT_HEAD_ID] = $aLook[$SLOOK_HEAD]
+    $g_aStudents[$i][$STUDENT_BOTTOM_ID] = $aLook[$SLOOK_BOTTOM]
+    $g_aStudents[$i][$STUDENT_HAIR_ID] = $aLook[$SLOOK_HAIR]
+    $g_aStudents[$i][$STUDENT_TOP_ID] = $aLook[$SLOOK_TOP]
+    $g_aStudents[$i][$STUDENT_MOUTH_IDLE_ID] = $aLook[$SLOOK_MOUTH]
+    $g_aStudents[$i][$STUDENT_EYES_ID] = $aLook[$SLOOK_EYES]
+    $g_aStudents[$i][$STUDENT_BOTTOM_TINT] = BitOR(0xFF000000, $aLook[$SLOOK_BOTTOM_TINT])
+    $g_aStudents[$i][$STUDENT_HAIR_TINT] = BitOR(0xFF000000, $aLook[$SLOOK_HAIR_TINT])
+    $g_aStudents[$i][$STUDENT_TOP_TINT] = BitOR(0xFF000000, $aLook[$SLOOK_TOP_TINT])
+    $g_aStudents[$i][$STUDENT_SKIN_TINT] = BitOR(0xFF000000, $aLook[$SLOOK_SKIN_TINT])
 EndFunc
 
 Func Scene_RepositionExistingStudents()
