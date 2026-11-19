@@ -600,7 +600,7 @@ Func RaiseHand_HandleClick($iMouseX, $iMouseY)
     Local $iRow = RaiseHand_FindHand($iStudent)
     If $iRow < 0 Then Return False
 
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
     Local $iRequest = Int($g_aRaiseHands[$iRow][$RH_HAND_REQUEST])
     Local $bHostile = $g_aRaiseHands[$iRow][$RH_HAND_HOSTILE]
     ; La bulle part en fondu pendant que James se met en marche.
@@ -1087,7 +1087,7 @@ Func RaiseHand_HandleChoiceClick($iMouseX, $iMouseY)
     $g_iRaiseHandChosenRow = $iRow
     $g_bRaiseHandChoiceOpen = False
     $g_iRaiseHandChoiceHover = -1
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
     Return True
 EndFunc
 

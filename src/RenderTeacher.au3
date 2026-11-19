@@ -759,13 +759,20 @@ Func Render_DrawTeacherJacketWind($iDstX, $iDstY, $iAnim, $bFlipX, $fAlpha = 1.0
 EndFunc
 
 ; --- Bouche parlante de James (issues #549, #1099) -----------------------------
-; Bouche parlante courante (0..$JAMES_TALK_MOUTHS-1) : cycle pilote par le temps
-; ($JAMES_MOUTH_FRAME_MS par bouche), independant de l'image du corps. Elle
-; choisit la case parlante de la pose (JamesClip_GetTalkCell) ; une pose sans
-; bouche (dos, visage cache) n'en a pas.
+; Bouche parlante courante (0..$JAMES_TALK_MOUTHS-1), independante de l'image du
+; corps : une bouche tiree au hasard, tenue deux ou trois images, puis une autre
+; (Teacher.hx l. 527, issue #1291). Elle choisit la case parlante de la pose
+; (JamesClip_GetTalkCell) ; une pose sans bouche (dos, visage cache) n'en a pas.
 Func Teacher_GetMouthFrameIndex()
     Static $hTimer = 0
+    Static $fNextMs = 0
+    Static $iMouth = 0
     If $hTimer = 0 Then $hTimer = TimerInit()
-    Return Mod(Int(TimerDiff($hTimer) / $JAMES_MOUTH_FRAME_MS), $JAMES_TALK_MOUTHS)
+    Local $fNowMs = TimerDiff($hTimer)
+    If $fNowMs >= $fNextMs Then
+        $iMouth = Random(0, $JAMES_TALK_MOUTHS - 1, 1)
+        $fNextMs = $fNowMs + BubbleRules_MouthHoldMs(Random())
+    EndIf
+    Return $iMouth
 EndFunc
 

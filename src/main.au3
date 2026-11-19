@@ -374,10 +374,10 @@ Global Const $JAMES_VESTE_VENT_OFFSET_Y = 21
 ; successives ne reprennent pas la bande en cours de cycle.
 Global $g_hJamesVesteVentTimer = 0
 Global $g_bJamesVesteVentOn = False
-; Bouche animee de James pendant les repliques (SAY, issue #549) : les 4 cases
-; parlantes de la pose ($JAMES_TALK_MOUTHS, issue #1099) sont enchainees (duree
-; ci-dessous) pour simuler la parole (Teacher_GetMouthFrameIndex).
-Global Const $JAMES_MOUTH_FRAME_MS = 150
+; Bouche animee de James pendant les repliques (SAY, issue #549) : une des 4
+; cases parlantes de la pose ($JAMES_TALK_MOUTHS, issue #1099) est tiree toutes
+; les deux ou trois images, tant que la bouche remue (Teacher_GetMouthFrameIndex,
+; durees dans BubbleRules.au3, issue #1291).
 Global Enum _
         $PROF_DRINK_TYPE_GLASS = 0, _
         $PROF_DRINK_TYPE_BOTTLE, _
@@ -2787,6 +2787,8 @@ Func Game_FinalizeLoadedState()
     ClassroomObject_FinalizeLoadedState()
     ; Main levee / echange relus : abandonnes si la sauvegarde n'est pas en classe.
     RaiseHand_FinalizeLoadedState()
+    ; Alertes de jeu deja dues avant la sauvegarde : consommees (issue #1291).
+    GameTip_OnCourseLoaded()
 EndFunc
 
 Func Game_CreateWindow()

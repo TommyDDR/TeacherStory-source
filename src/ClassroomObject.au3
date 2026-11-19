@@ -469,7 +469,7 @@ Func ClassroomObject_StartPickup()
     $g_bClassObjectPickupActive = True
     $g_bClassObjectHovered = False
     Hud_ClearSelection()
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
 
     Local $aSteps = ClassroomObject_BuildPickupCutscene()
     TeacherCutscene_Start($aSteps, "ClassroomObject_OnPickupCutsceneEnd")

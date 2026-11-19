@@ -62,3 +62,19 @@ Func ActionLock_Set($bOn)
     ; setLockActions : setCine(b).
     CineBands_Set($g_bActionLockOn)
 EndFunc
+
+; --- Envoi d'une action (sendAction, Manager.hx l. 4143) -------------------------
+; Ce que fait l'original a CHAQUE action envoyee par le joueur, quelle qu'elle
+; soit : la bulle d'alerte s'en va (hidePointer, issue #1291) et le son d'envoi
+; part. Tout envoi d'action passe par ici (balayage de tests/test_game_tip_rules.au3).
+Global Const $ACTION_LOCK_SEND_SFX = "assets/sounds/sfx/21__SFX_actionSend.wav"
+
+Func ActionLock_OnActionSent()
+    ActionLock_NotifyActionSent()
+    Sound_PlaySfx($ACTION_LOCK_SEND_SFX)
+EndFunc
+
+; Le meme, sans le son : les envois qui ont deja le leur (achat valide).
+Func ActionLock_NotifyActionSent()
+    GameTip_Hide()
+EndFunc
