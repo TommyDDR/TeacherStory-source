@@ -1795,18 +1795,19 @@ Global $g_aStudentPopIcons[0][10]
 ; il gagne de la note (cours ou correction des copies) : ms restantes par eleve,
 ; indexe comme $g_aStudents. 1 s plein puis fondu de 500 ms vers transparent.
 Global $g_aStudentGradeFlashMs[0]
-; Tours de tete des eleves assis (US #741) : etat purement visuel et transitoire
-; (jamais sauvegarde), indexe comme $g_aStudents. Par eleve : tete tournee ou non,
-; ms restantes avant le prochain tirage, ms restantes de la tete tournee.
-; Cf. Student_UpdateHeadTurns.
+; Tete tournee par une mise en scene (US #741, issue #1067) : etat purement
+; visuel et transitoire (jamais sauvegarde), indexe comme $g_aStudents. Par
+; eleve : tete tournee ou non, ms restantes de la tete tournee.
+; Cf. Student_UpdateHeadTurns. Les regards de l'eleve au repos, eux, passent par
+; $g_aStudentRestLook (issue #1285).
 Global $g_aStudentHeadTurned[0]
 ; Regard AU REPOS de l'eleve (issue #1284) : -1 a gauche (le visage glisse d'un
 ; pixel), +1 a droite (tete en miroir), 0 droit devant. Il vient de l'etat de jeu
-; (l'eleve qui discute regarde son interlocuteur) et ne se voit que si aucune
-; animation ne tient le regard ou le visage de l'eleve : il est remis a 0 par son
-; pilote dans ce cas (StateFx_Update). Lu par Student_GetRestLook.
+; (l'eleve qui discute regarde son interlocuteur) ou de son attente (regard tire
+; toutes les 1 a 3,3 s, issue #1285), et ne se voit que si aucune animation ne
+; tient le regard ou le visage de l'eleve : il est remis a 0 par son pilote dans
+; ce cas (StateFx_Update). Lu par Student_GetRestLook.
 Global $g_aStudentRestLook[0]
-Global $g_aStudentHeadTurnNextRollMs[0]
 Global $g_aStudentHeadTurnEndMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]
 ; LA file d'effets multi-eleves du jeu (#609, unifiee par l'US #972). TOUS les

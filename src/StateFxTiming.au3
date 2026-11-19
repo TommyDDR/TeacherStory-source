@@ -241,3 +241,51 @@ Func StateFx_BookSparksDelayMs($fRandom)
             + $fRandom * ($STATE_FX_BOOK_SPARKS_MAX_FRAMES - $STATE_FX_BOOK_SPARKS_MIN_FRAMES)
     Return $fFrames * $STATE_FX_FRAME_MS
 EndFunc
+
+; --- Attente de l'eleve : regards et clignements (issue #1285) -----------------
+; Student.hx l. 905 : tant qu'aucune animation ne tient l'eleve, il tire toutes
+; les Lib.irnd(30, 100) images un regard parmi gauche, centre et droite
+; (lookAt(Lib.irnd(0, 2) - 1, 0)) et cligne des yeux. Chaque lookAt venu
+; d'ailleurs repousse le prochain tirage de 32 * 3 images (l. 372).
+Global Const $STATE_FX_IDLE_WAIT_MIN_FRAMES = 30
+Global Const $STATE_FX_IDLE_WAIT_MAX_FRAMES = 100
+Global Const $STATE_FX_IDLE_LOOK_HOLD_FRAMES = 96
+; Clignement « eyes_blink » (Manager.hx l. 399) : images 1, 2 puis 0, une image
+; chacune.
+Global Const $STATE_FX_BLINK_FRAMES = 2
+
+; Delai avant le prochain regard pour un tirage $fRandom dans [0, 1[, bornes
+; comprises comme Lib.irnd.
+Func StateFx_IdleWaitMs($fRandom)
+    Local $iSpan = $STATE_FX_IDLE_WAIT_MAX_FRAMES - $STATE_FX_IDLE_WAIT_MIN_FRAMES + 1
+    Local $iFrames = $STATE_FX_IDLE_WAIT_MIN_FRAMES + Int($fRandom * $iSpan)
+    If $iFrames > $STATE_FX_IDLE_WAIT_MAX_FRAMES Then $iFrames = $STATE_FX_IDLE_WAIT_MAX_FRAMES
+    Return $iFrames * $STATE_FX_FRAME_MS
+EndFunc
+
+; Regard tire : -1 a gauche, 0 au centre, +1 a droite, a chances egales.
+Func StateFx_IdleLook($fRandom)
+    Local $iLook = Int($fRandom * 3) - 1
+    If $iLook > 1 Then $iLook = 1
+    If $iLook < -1 Then $iLook = -1
+    Return $iLook
+EndFunc
+
+; Attente imposee apres le regard pose par une animation.
+Func StateFx_IdleLookHoldMs()
+    Return $STATE_FX_IDLE_LOOK_HOLD_FRAMES * $STATE_FX_FRAME_MS
+EndFunc
+
+; Yeux du clignement $fElapsedMs apres son depart : $iClosedEyes la premiere
+; image, $iHalfEyes la deuxieme, -1 avant et apres (les yeux de l'eleve).
+Func StateFx_BlinkEyes($fElapsedMs, $iClosedEyes, $iHalfEyes)
+    If $fElapsedMs < 0 Then Return -1
+    If $fElapsedMs < $STATE_FX_FRAME_MS Then Return $iClosedEyes
+    If $fElapsedMs < $STATE_FX_BLINK_FRAMES * $STATE_FX_FRAME_MS Then Return $iHalfEyes
+    Return -1
+EndFunc
+
+; Le clignement est-il termine ?
+Func StateFx_IsBlinkOver($fElapsedMs)
+    Return ($fElapsedMs >= $STATE_FX_BLINK_FRAMES * $STATE_FX_FRAME_MS)
+EndFunc
