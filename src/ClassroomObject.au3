@@ -469,7 +469,7 @@ Func ClassroomObject_StartPickup()
     $g_bClassObjectPickupActive = True
     $g_bClassObjectHovered = False
     Hud_ClearSelection()
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
 
     Local $aSteps = ClassroomObject_BuildPickupCutscene()
     TeacherCutscene_Start($aSteps, "ClassroomObject_OnPickupCutsceneEnd")
@@ -488,6 +488,8 @@ Func ClassroomObject_BuildPickupCutscene()
     Local $bFlipX = (($g_iClassObjectWorldX < $iStandX) ? 1 : 0)
 
     Local $sSayLine = L10n_Get("T_Exclamation", __L10n_P("word", CollectionItems_GetNameById($g_iClassObjectPickupItemId)))
+    ; t.say(tg.m_pickUpObject()) : une parole, a la duree de l'original (issue #1291).
+    Local $sComment = L10n_Random("m_pickUpObject")
 
     Local $aSteps[10][$TCS_COLS] = [ _
             [$TCS_MOVE_RESOLVED, "ClassroomObject_ResolveWalkPath", 0, 0, $SMR_TEACHER_GRAB_MUL, 0], _
@@ -497,7 +499,7 @@ Func ClassroomObject_BuildPickupCutscene()
             [$TCS_CALL, "ClassroomObject_CbGrab", 0, 0, 0, 0], _
             [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $CLASS_OBJECT_POCKET_LAST_FRAME, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
             [$TCS_SAY, $sSayLine, $CLASS_OBJECT_SAY_MS, 0, $COLOR_CLASS_OBJECT_SAY_BG, $COLOR_WHITE, $TCS_SAY_SILENT], _
-            [$TCS_SAY, L10n_Random("m_pickUpObject"), $CLASS_OBJECT_SAY_COMMENT_MS, 1, 0, 0], _
+            [$TCS_SAY, $sComment, TeacherCutscene_SayDurationMs($sComment), 1, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]

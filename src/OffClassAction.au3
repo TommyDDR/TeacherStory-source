@@ -32,9 +32,9 @@ Global Enum $OFFCLASS_ACTION_REST, $OFFCLASS_ACTION_CORRECT, $OFFCLASS_ACTION_SH
 ; skills offclass_* (table skills), qui vaut 1 pour les trois.
 Global Const $OFFCLASS_ACTION_TURN_COST = 1
 
-; SFX de validation d'une action d'intercours (issue #603), joue au clic, que
-; l'action vienne du HUD ou de l'asset de la piece.
-Global Const $OFFCLASS_ACTION_SFX = "assets/sounds/sfx/21__SFX_actionSend.wav"
+; Le son de validation d'une action d'intercours (issue #603), joue au clic, que
+; l'action vienne du HUD ou de l'asset de la piece, est celui de tout envoi
+; d'action : ActionLock_OnActionSent.
 
 ; Arme par OffClass_TryStartAction : signale que le tour de l'action est deja
 ; pris en charge ici (a la fin de la cinematique) et que le cout du skill ne
@@ -121,7 +121,7 @@ Func OffClass_TryStartAction($iKind)
     OffClass_StartCutscene($iKind, $iSceneType, $iNodeA, $iNodeB)
     ; Le tour, lui, n'est consomme qu'a la fin de la cinematique
     ; (OffClass_FinishAction) : ici on ne fait que confirmer le clic.
-    Sound_PlaySfx($OFFCLASS_ACTION_SFX)
+    ActionLock_OnActionSent()
     $g_bOffClassTurnHandled = True
     Return True
 EndFunc

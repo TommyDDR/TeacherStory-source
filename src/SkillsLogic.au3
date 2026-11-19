@@ -438,11 +438,12 @@ Func Skills_RollTurnHand()
     Skills_InvalidateVisibilityCache()
     Hud_ValidateSelection()
 
-    ; Alerte de fin de cours (#533) : au tirage de la main du tour ou il ne reste
-    ; que $TURN_END_WARNING_TRIGGER_TURNS tours de jeu, on avertit le joueur. Une
-    ; seule fois (au vrai passage au tour, pas sur un reroll) et seulement en classe.
-    If $bNewTurnRoll And Scene_IsSchool() And Mission_GetRemainingRounds() = $TURN_END_WARNING_TRIGGER_TURNS Then
-        TurnEndWarning_Trigger($TURN_END_WARNING_TRIGGER_TURNS)
+    ; Alerte de fin de cours (#533) : au tirage de la main d'un tour ou il ne
+    ; reste que $GAME_TIP_TIME_TURNS tours de jeu ou moins, on avertit le joueur.
+    ; Une fois par cours (gameTip("ttime") de L_Time, issue #1291), au vrai passage
+    ; de tour et seulement en classe.
+    If $bNewTurnRoll And Scene_IsSchool() And GameTipRules_IsTimeDue(Mission_GetRemainingRounds()) Then
+        GameTip_Request($GAME_TIP_TIME)
     EndIf
 
     ; Annonce "Tour X" (#535) : a chaque vrai passage de tour et au tirage d'entree
@@ -977,7 +978,7 @@ EndFunc
 Func Skills_UseNoTargetSkill($iSkillId)
     Local $bOk = Skills_UseSkill($iSkillId, -1)
     If $bOk Then
-        Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        ActionLock_OnActionSent()
     EndIf
     Return $bOk
 EndFunc
@@ -1011,6 +1012,8 @@ EndFunc
 ; L'achat ne compte comme « deja fait pendant ce cours » que si le budget le
 ; couvrait : un refus redemandera la confirmation.
 Func Skills_BuyMoreChoices()
+    ; sendAction(TAction.MoreSlots) : l'action part, meme sans popup (issue #1291).
+    ActionLock_NotifyActionSent()
     $g_bSkillsMoreChoicesBought = BudgetRules_MoreSlotsBoughtAfter($g_bSkillsMoreChoicesBought, _
             Int($g_tScene[$SCENE_PROF_BUDGET]))
     Skills_TryUseHudAddSlot()
@@ -1063,7 +1066,7 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
     If Skills_IsSelectedHudActionSkillAwaitingStudentTarget() Then
         Local $bOk = Skills_UseSkill($iSkillId, $iStudent)
         If $bOk Then
-            Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+            ActionLock_OnActionSent()
         Else
             Skills_ShowTargetError($iSkillId, $iStudent)
         EndIf
@@ -1086,7 +1089,7 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
         ; la 2eme selection, il vient donc occuper cette place.
         If $iSelectedTable >= 0 Then
             Local $bMoveOk = Skills_UsePairSkillOnEmptyTable($iSkillId, $iStudent, $iSelectedTable)
-            If $bMoveOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+            If $bMoveOk Then ActionLock_OnActionSent()
             Return $bMoveOk
         EndIf
 
@@ -1106,7 +1109,7 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
         EndIf
 
         Local $bPairOk = Skills_UseSkillOnStudentPair($iSkillId, $iSourceStudent, $iStudent)
-        If $bPairOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        If $bPairOk Then ActionLock_OnActionSent()
         Return $bPairOk
     EndIf
 
@@ -1149,7 +1152,7 @@ Func Skills_UseSelectedHudActionSkillOnEmptyTable($iTableIndex)
     EndIf
 
     Local $bOk = Skills_UsePairSkillOnEmptyTable($iSkillId, $iSourceStudent, $iTableIndex)
-    If $bOk Then Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    If $bOk Then ActionLock_OnActionSent()
     Return $bOk
 EndFunc
 
@@ -1163,7 +1166,7 @@ Func Skills_UseSelectedHudActionSkillOnSeat($iTableIndex)
 
     Local $bOk = Skills_UseSeatSkill($iSkillId, $iTableIndex)
     If $bOk Then
-        Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        ActionLock_OnActionSent()
     Else
         ErrorOverlay_Show(($g_sSkillsLastError = $SKILLS_ERR_CANT_MOVE_TABLE) ? "_Err_CantMoveTable" : "_Err_StudentUnavailable")
     EndIf
@@ -1236,7 +1239,7 @@ Func Skills_UseSelectedHudSkillOnStudent($iStudent)
 
     Local $bOk = Skills_UseSkill($iSkillId, $iStudent)
     If $bOk Then
-        Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        ActionLock_OnActionSent()
     Else
         Skills_ShowTargetError($iSkillId, $iStudent)
     EndIf

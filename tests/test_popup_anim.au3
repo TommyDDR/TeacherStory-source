@@ -180,12 +180,11 @@ Func Test_PopupAnim()
 
     ; --- 3. Le cablage ------------------------------------------------------------
     ; [fichier, fonction, id du calque, variable du texte]
-    Local $aSites[5][4] = [ _
+    Local $aSites[4][4] = [ _
             ["TeacherCutscene.au3", "TeacherCutscene_DrawOverlays", "teacher_say", "$g_sTeacherCutsceneSayText"], _
             ["StudentSay.au3", "StudentSay_Draw", "student_say", "$g_sStudentSayText"], _
             ["StudentAttacksLogic.au3", "StudentAttacks_DrawPopupOverlay", "student_attack", "$g_sAttackPopupName"], _
-            ["TurnEndWarning.au3", "TurnEndWarning_DrawOverlay", "turn_end_warning", "$sContent"], _
-            ["LowSelfControlWarning.au3", "LowSelfControlWarning_DrawOverlay", "low_self_control_warning", "$sContent"]]
+            ["GameTip.au3", "GameTip_DrawOverlay", "game_tip", "$sContent"]]
     For $i = 0 To UBound($aSites) - 1
         Local $sBody = _Test_PopupFuncBody(FileRead(@ScriptDir & "\..\src\" & $aSites[$i][0]), $aSites[$i][1])
         Local $sId = $aSites[$i][2]

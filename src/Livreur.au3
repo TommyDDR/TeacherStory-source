@@ -536,7 +536,8 @@ Func Livreur_Say($sText)
     EndIf
     $g_sLivreurSayText = $sText
     $g_hLivreurSayTimer = TimerInit()
-    $g_iLivreurSayMs = TeacherCutscene_SayDurationMs($sText)
+    ; l.sayDelivered() : une bulle d'ambiance (Iso.ambiant, issue #1291).
+    $g_iLivreurSayMs = BubbleRules_AmbiantMs($sText)
 EndFunc
 
 ; ============================================================================

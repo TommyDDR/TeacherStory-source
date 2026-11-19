@@ -341,8 +341,7 @@ Func Scene_SetActiveScene($iSceneType)
     ; Objet lance (US #745) : il ne survit pas au changement de scene (son vol
     ; et ses particules ne sont mis a jour qu'en classe).
     ClassroomObject_Reset()
-    TurnEndWarning_Reset()
-    LowSelfControlWarning_Reset()
+    GameTip_Reset()
     ; Dessin d'enfant affiche (issue #1177) : il ne survit pas a la scene.
     KidsDrawing_Close(False)
     ; Vide les animations de popup en cours (fade-in/out) : sinon une popup en train
@@ -1990,13 +1989,13 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentSource = False, 
         GameFeedback_PlaySelfControlChange($iAppliedDelta)
     EndIf
 
-    ; Self-control bas (issue #820) : a chaque franchissement du seuil vers le
-    ; bas, on invite le joueur a boire une Batoit. Place ici pour la meme raison
-    ; que le check de crise : toutes les sources de degats passent par cette
-    ; fonction. PV a zero exclu, la crise de nerfs prend alors le relais.
-    If $iOldHp > $LOW_SELF_CONTROL_WARNING_THRESHOLD And Int($g_tScene[$SCENE_PROF_HP]) <= $LOW_SELF_CONTROL_WARNING_THRESHOLD _
-            And Int($g_tScene[$SCENE_PROF_HP]) > 0 And Scene_IsSchool() And Mission_HasActive() Then
-        LowSelfControlWarning_Trigger()
+    ; Self-control bas (issue #820) : on invite le joueur a boire une Batoit,
+    ; une fois par cours (gameTip("theal") de L_SelfControl, issue #1291). Place
+    ; ici pour la meme raison que le check de crise : toutes les sources de
+    ; degats passent par cette fonction. PV a zero exclu, la crise de nerfs prend
+    ; alors le relais.
+    If $iAppliedDelta <> 0 And GameTipRules_IsHealDue($g_tScene[$SCENE_PROF_HP]) And Scene_IsSchool() And Mission_HasActive() Then
+        GameTip_Request($GAME_TIP_HEAL)
     EndIf
 
     ; Crise de nerfs : le self-control vient de tomber a zero en classe. Check

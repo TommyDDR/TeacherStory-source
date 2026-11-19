@@ -55,7 +55,8 @@ Func StudentSay_Commit()
     $g_sStudentSayText = $g_sStudentSayPending
     $g_sStudentSayPending = ""
     $g_fStudentSayDelayMs = 0
-    $g_fStudentSayMs = TeacherCutscene_SayDurationMs($g_sStudentSayText)
+    ; s.say : 800 ms + 50 par caractere, toujours au-dessus du plancher.
+    $g_fStudentSayMs = BubbleRules_SayMs($g_sStudentSayText)
     If $g_fStudentSayMs < $STUDENT_SAY_MIN_MS Then $g_fStudentSayMs = $STUDENT_SAY_MIN_MS
 EndFunc
 

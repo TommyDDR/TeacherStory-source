@@ -17,8 +17,6 @@ Global Const $BOARDSAY_FIRST_MIN_FRAMES = 70
 Global Const $BOARDSAY_FIRST_RANDOM_FRAMES = 45
 Global Const $BOARDSAY_NEXT_MIN_S = 9
 Global Const $BOARDSAY_NEXT_MAX_S = 14
-Global Const $BOARDSAY_BUBBLE_BASE_MS = 900
-Global Const $BOARDSAY_BUBBLE_MS_PER_CHAR = 40
 Global Const $BOARDSAY_TRIES = 10
 
 Global $g_bBoardSayArmed = False
@@ -80,5 +78,5 @@ Func TeacherBoardSay_Update()
     If $sLine = "" Then Return
     $g_sBoardSayLast = $sLine
     ; Iso.ambiant(str) : left = true par defaut, la bulle a gauche de James.
-    TeacherCutscene_ShowSayBubble($sLine, $BOARDSAY_BUBBLE_BASE_MS + StringLen($sLine) * $BOARDSAY_BUBBLE_MS_PER_CHAR, False, True)
+    TeacherCutscene_ShowSayBubble($sLine, BubbleRules_AmbiantMs($sLine), False, True)
 EndFunc

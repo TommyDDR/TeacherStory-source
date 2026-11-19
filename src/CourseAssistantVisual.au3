@@ -1043,7 +1043,8 @@ Func AssistVisual_Say($sText, $bEvent = False)
     EndIf
     $g_sAssistVisualSayText = $sText
     $g_hAssistVisualSayTimer = TimerInit()
-    $g_iAssistVisualSayMs = TeacherCutscene_SayDurationMs($sText)
+    ; helper.say ou helper.event : chacune sa duree (issue #1291).
+    $g_iAssistVisualSayMs = $bEvent ? BubbleRules_EventMs($sText) : BubbleRules_SayMs($sText)
     $g_bAssistVisualSayEvent = $bEvent
 EndFunc
 
