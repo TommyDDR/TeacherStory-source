@@ -1540,7 +1540,7 @@ EndFunc
 ;  survol reste identique. Fenetres de rue et eleves gardent leur chemin
 ;  propre (priorite geree en amont dans main.au3 / le routeur de clic).
 ; =====================================================================
-Global Enum $CLS_HIT_SKULLY, $CLS_HIT_BONAPARTE, $CLS_HIT_AQUARIUM, $CLS_HIT_HAMSTER, $CLS_HIT_GLOBE, $CLS_HIT_COUCOU, $CLS_HIT_COFFRE, $CLS_HIT_MATH, $CLS_HIT_VIDEOPROJ, $CLS_HIT_ARMOIRE, $CLS_HIT_DRAWINGS, $CLS_HIT_LIGHTSWITCH
+Global Enum $CLS_HIT_SKULLY, $CLS_HIT_BONAPARTE, $CLS_HIT_AQUARIUM, $CLS_HIT_HAMSTER, $CLS_HIT_GLOBE, $CLS_HIT_COUCOU, $CLS_HIT_COFFRE, $CLS_HIT_MATH, $CLS_HIT_VIDEOPROJ, $CLS_HIT_ARMOIRE, $CLS_HIT_DRAWINGS, $CLS_HIT_LIGHTSWITCH, $CLS_HIT_XMAS_STAR
 Global Const $CLS_CAND_ASSET = $HT_COL_USER0
 Global Const $CLS_CAND_WX = $HT_COL_USER0 + 1
 Global Const $CLS_CAND_WY = $HT_COL_USER0 + 2
@@ -1581,9 +1581,11 @@ Func __ClassAddAssetCand(ByRef $aCand, ByRef $iRow, $iKind, $iAsset, $iWorldX, $
 EndFunc
 
 ; Liste des candidats de decor de classe, ordonnee ARRIERE->AVANT (inverse de
-; la priorite de l'ancienne cascade). 20 instances au total.
+; la priorite de l'ancienne cascade). 20 instances, plus l'etoile du sapin de
+; la salle active a Noel (issue #1268) ; sans elle, la derniere ligne reste vide
+; (boite degeneree : aucun hit, cf. HitTest_ResolveTopmost).
 Func Scene_BuildClassHitCandidates()
-    Local $aCand[20][$CLS_CAND_COLS]
+    Local $aCand[21][$CLS_CAND_COLS]
     Local $iRow = 0
     Local $iL = 0, $iT = 0, $iR = 0, $iB = 0
     Local $aRoomX[3] = [$g_tScene[$SCENE_ROOM_1_X], $g_tScene[$SCENE_ROOM_2_X], $g_tScene[$SCENE_ROOM_3_X]]
@@ -1624,6 +1626,9 @@ Func Scene_BuildClassHitCandidates()
     __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_GLOBE, $ASSET_DECO_GLOBE, $g_tScene[$SCENE_ROOM_1_X] + 182, $g_tScene[$SCENE_ROOM_1_Y] + 141)
     __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_HAMSTER, $ASSET_HAMSTER, $g_tScene[$SCENE_ROOM_2_X] + 189, $g_tScene[$SCENE_ROOM_2_Y] + 23)
     __ClassAddAssetCand($aCand, $iRow, $CLS_HIT_AQUARIUM, $ASSET_AQUARIUM, $g_tScene[$SCENE_ROOM_2_X] + 261, $g_tScene[$SCENE_ROOM_2_Y] + 48)
+    ; --- Etoile du sapin de la salle active (issue #1268) : rectangle de
+    ; l'etoile croise avec l'alpha du sapin ---
+    XmasHats_AddStarCandidate($aCand, $iRow, $CLS_HIT_XMAS_STAR, $XMAS_HAT_PLACE_CLASS)
     ; --- Avant : Bonaparte puis Skully : composites (union corps+tete+chapeau),
     ; restent rectangulaires ---
     Render_GetBonaparteScreenBounds($iL, $iT, $iR, $iB)
@@ -1680,6 +1685,8 @@ Func Scene_GetClassDecorHoverName($iMouseX, $iMouseY)
             Return "KidsDrawing"
         Case $CLS_HIT_LIGHTSWITCH
             Return "LightSwitch"
+        Case $CLS_HIT_XMAS_STAR
+            Return "XmasStar"
     EndSwitch
     Return ""
 EndFunc
@@ -1750,6 +1757,8 @@ Func Scene_HandleClassDecorClick($iMouseX, $iMouseY)
         Case $CLS_HIT_DRAWINGS
             ; Un dessin d'enfant s'affiche (issue #1177).
             Return KidsDrawing_HandleClick()
+        Case $CLS_HIT_XMAS_STAR
+            Return XmasHats_HandleStarClick($XMAS_HAT_PLACE_CLASS)
     EndSwitch
     Return False
 EndFunc

@@ -580,3 +580,6 @@ LockedSlotTip=Action supplémentaire|Vous débloquez cet emplacement d'action su
 # --- Cadeaux de Noel hors-ligne (issue #1271) : gain au recap, ouverture au message modal ---
 MissionEnd_XmasGift=+::n:: cadeau de Noël
 XmasGift_Opened=Vous ouvrez un cadeau de Noël et vous y trouvez : **::name::** !
+# --- Chapeaux de Noel : etoile des sapins (issue #1268) ---
+XmasStar=Cadeau :)
+XmasHat_Unlocked=Un cadeau était caché dans l'étoile du sapin : **un nouveau chapeau** ! Touche **C** pour changer de chapeau.

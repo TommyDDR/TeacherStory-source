@@ -13,7 +13,7 @@
 ;  fini les doubles popups et les desaccords glow/popup (ex. machine a
 ;  cafe dessinee devant le distributeur).
 ; =====================================================================
-Global Enum $SR_HIT_DECOR, $SR_HIT_COFFEE, $SR_HIT_COUCH, $SR_HIT_COPIES, $SR_HIT_COMPUTER, $SR_HIT_EINSTEIN, $SR_HIT_PEGGY, $SR_HIT_EDDY
+Global Enum $SR_HIT_DECOR, $SR_HIT_COFFEE, $SR_HIT_COUCH, $SR_HIT_COPIES, $SR_HIT_COMPUTER, $SR_HIT_EINSTEIN, $SR_HIT_PEGGY, $SR_HIT_EDDY, $SR_HIT_XMAS_STAR
 ; Colonnes utilisateur du descripteur de candidat (au-dela des colonnes
 ; reservees au coeur HitTest.au3).
 Global Const $SR_CAND_ASSET = $HT_COL_USER0
@@ -383,11 +383,16 @@ Func Render_DrawStaffRoomDecorHoverPopup($hGfx)
     ; Occlusion unifiee (issue #721) : popup "nom" seulement si l'objet du dessus
     ; est bien un objet de decor. Les priorites ad-hoc (Einstein/Peggy/Eddy, cafe
     ; devant le distributeur...) sont desormais gerees par le resolveur.
-    If $g_iStaffRoomHoverKind <> $SR_HIT_DECOR Then Return
-    Local $iIndex = $g_iStaffRoomHoverDecorIndex
-    If $iIndex < 0 Then Return
-
-    Local $sText = L10n_Get($g_aStaffRoomDecorItems[$iIndex][$STAFF_ITEM_HOVER_KEY])
+    ; Etoile du sapin (issue #1268) : meme cartouche.
+    Local $sText = ""
+    If $g_iStaffRoomHoverKind = $SR_HIT_XMAS_STAR Then
+        $sText = L10n_Get("XmasStar")
+    Else
+        If $g_iStaffRoomHoverKind <> $SR_HIT_DECOR Then Return
+        Local $iIndex = $g_iStaffRoomHoverDecorIndex
+        If $iIndex < 0 Then Return
+        $sText = L10n_Get($g_aStaffRoomDecorItems[$iIndex][$STAFF_ITEM_HOVER_KEY])
+    EndIf
     If $sText = "" Then Return
 
     Render_EnsureStaffRoomDecorPopupCache($hGfx, $sText)
@@ -1521,8 +1526,13 @@ Func Scene_BuildStaffRoomHitCandidates()
     __StaffRoomAddDecorCand($aCand, $iRow, 2) ; dossier 118,18
     __StaffRoomAddDecorCand($aCand, $iRow, 3) ; dossier 108,22
     __StaffRoomAddDecorCand($aCand, $iRow, 4) ; tableau de liege 84,30
-    ; Dossier 70,43 : remplace par le sapin a Noel, qui n'a pas de description.
-    If Not Xmas_IsActive() Then __StaffRoomAddDecorCand($aCand, $iRow, 5)
+    ; Dossier 70,43 : remplace par le sapin a Noel, qui n'a pas de description ;
+    ; seule son etoile repond, tant que le renne n'est pas obtenu (issue #1268).
+    If Xmas_IsActive() Then
+        XmasHats_AddStarCandidate($aCand, $iRow, $SR_HIT_XMAS_STAR, $XMAS_HAT_PLACE_STAFF)
+    Else
+        __StaffRoomAddDecorCand($aCand, $iRow, 5)
+    EndIf
     __StaffRoomAddDecorCand($aCand, $iRow, 6) ; dossier 6,74
     __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_COPIES, $ASSET_PAPER_1, $iRX + 109, $iRY + 59, False) ; copies (bloc reunion)
     __StaffRoomAddHitCand($aCand, $iRow, $SR_HIT_COMPUTER, $ASSET_ORDI, $iRX + 166, $iRY + 18, False) ; ordi (partager experience)
@@ -1599,6 +1609,8 @@ Func Scene_HandleStaffRoomClick($iMouseX, $iMouseY)
             Return StaffRoom_StartEddySay()
         Case $SR_HIT_DECOR
             Return Scene_HandleStaffRoomDecorClickByIndex($iDecorIndex)
+        Case $SR_HIT_XMAS_STAR
+            Return XmasHats_HandleStarClick($XMAS_HAT_PLACE_STAFF)
     EndSwitch
     Return False
 EndFunc

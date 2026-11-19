@@ -2464,6 +2464,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "XmasDecor.au3"
 ; Cadeaux de Noel : stock, bouton « Ouvrir un cadeau » et ouverture (issue #1271).
 #include "XmasGift.au3"
+; Chapeaux de Noel debloques par l'etoile des sapins (issue #1268).
+#include "XmasHats.au3"
 ; Tutoriel de l'original (issue #1204) : apres le blocage des actions, qui
 ; rythme sa file, et les modules dont il lit les ancrages.
 #include "Tutorial.au3"
@@ -2564,6 +2566,8 @@ Func Game_Init()
     ; de partie, l'echec de lecture n'est donc pas fatal.
     CollectionItems_LoadUnlocked()
     Valeurs_LoadDefinitions()
+    ; Chapeaux de Noel de l'encart « Chapeaux » (issue #1268).
+    XmasHats_LoadDefinitions()
     ; Table de progression prechargee comme les autres modeles (issue #737) :
     ; elle etait le dernier a interroger SQLite a la lecture, jusqu'a deux
     ; requetes par frame au survol de la barre d'XP.

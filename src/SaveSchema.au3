@@ -233,6 +233,11 @@ Func Save_EnsureSchema()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.tutorial_seen (" & _
             "tuto_key TEXT PRIMARY KEY)")
 
+    ; Chapeaux de Noel obtenus en cliquant sur l'etoile d'un sapin (issue #1268) :
+    ; une ligne par cle de chapeau (reference `xmas_hats`). Definitif.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.hats_unlocked (" & _
+            "chapeau TEXT PRIMARY KEY)")
+
     ; Reglages applicatifs globaux (cle -> valeur), independants du slot de
     ; sauvegarde : volume musique / SFX, etc. (issue #323).
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.app_settings (" & _
@@ -250,6 +255,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureItems()
     Save_EnsureCollectionItems()
     Save_EnsureValeurs()
+    Save_EnsureXmasHats()
     Save_EnsureAssistants()
     Save_EnsureAssistantUnlocks()
     Save_EnsureEtats()
@@ -557,6 +563,24 @@ Func Save_EnsureValeurs()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion valeurs")
+EndFunc
+
+; Chapeaux de Noel (issue #1268) : id = case de l'encart « Chapeaux » (icone
+; hats/hatN.png), suite des 8 chapeaux de grade de `valeurs` ; lieu = sapin dont
+; l'etoile le debloque (home, staff, class).
+Func Save_EnsureXmasHats()
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS xmas_hats (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "chapeau TEXT NOT NULL, " & _
+            "lieu TEXT NOT NULL)")
+
+    Local $aSql[3] = [ _
+        "INSERT INTO xmas_hats (id, chapeau, lieu) VALUES (9, 'noel', 'home');", _
+        "INSERT INTO xmas_hats (id, chapeau, lieu) VALUES (10, 'renne', 'staff');", _
+        "INSERT INTO xmas_hats (id, chapeau, lieu) VALUES (11, 'bonhomme_neige', 'class');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion xmas_hats")
 EndFunc
 
 Func Save_EnsureAssistants()
