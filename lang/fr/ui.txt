@@ -515,6 +515,7 @@ SendStudent_NoSlot=Vous avez déjà reçu deux élèves pour cette mission.
 SendStudent_NoSeat=Il n'y a plus de place libre dans la classe.
 SendStudent_Busy=Attendez la fin de l'action en cours pour recevoir un élève.
 ChezSoi_AssistantsTitle=Assistants
+ChezSoi_HatsTitle=Chapeaux
 # Intro de l'onglet « Objets de collection » (US #783) : markup couleur + gras (**).
 ChezSoi_RareItemsTitle=Objets rares (::owned::/::total::)
 ChezSoi_CollectionIntro=[0x085663]Confisquez les objets de vos élèves pour compléter votre collection et débloquer vos assistants. **[0xEF6F32]Invitez vos amis [0x085663]pour gagner des objets rares !**

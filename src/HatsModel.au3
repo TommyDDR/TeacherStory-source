@@ -21,6 +21,10 @@
 
 ; Cles ordonnees : index 0 = chapeau du grade 2, ... index 7 = chapeau du grade 9.
 Global $g_aHatKeys[0]
+; Cases de l'encart « Chapeaux » de Chez soi (issue #1267), une par icone
+; hats/hatN.png : 1..8 = chapeaux de grade (meme ordre que $g_aHatKeys),
+; 9..11 = chapeaux de Noel (noel, renne, bonhomme_neige).
+Global Const $HATS_ICON_COUNT = 11
 ; Chapeau actuellement porte ("" = tete nue).
 Global $g_sSelectedHat = ""
 ; Chapeau et etat fatigue de la feuille installee dans
@@ -54,6 +58,15 @@ Func Hats_GetUnlockedCount()
     If $iCount < 0 Then $iCount = 0
     If $iCount > UBound($g_aHatKeys) Then $iCount = UBound($g_aHatKeys)
     Return $iCount
+EndFunc
+
+; Case $iSlot (1..$HATS_ICON_COUNT) de l'encart « Chapeaux » debloquee ?
+; Cases de grade : selon Hats_GetUnlockedCount. Cases de Noel : toujours
+; verrouillees tant que rien ne les debloque (US #1268).
+Func Hats_IsIconUnlocked($iSlot)
+    If $iSlot < 1 Or $iSlot > $HATS_ICON_COUNT Then Return False
+    If $iSlot > UBound($g_aHatKeys) Then Return False
+    Return $iSlot <= Hats_GetUnlockedCount()
 EndFunc
 
 ; Index (dans $g_aHatKeys) du chapeau porte, ou -1 si tete nue / introuvable.

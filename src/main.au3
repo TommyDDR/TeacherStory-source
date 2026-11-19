@@ -1469,6 +1469,17 @@ Global Enum _
     $ASSET_WWW_POINT, _
     $ASSET_WWW_ICON_WHAT, _
     $ASSET_WWW_ICON_WHAT_FULL, _
+    $ASSET_HAT_ICON_1, _
+    $ASSET_HAT_ICON_2, _
+    $ASSET_HAT_ICON_3, _
+    $ASSET_HAT_ICON_4, _
+    $ASSET_HAT_ICON_5, _
+    $ASSET_HAT_ICON_6, _
+    $ASSET_HAT_ICON_7, _
+    $ASSET_HAT_ICON_8, _
+    $ASSET_HAT_ICON_9, _
+    $ASSET_HAT_ICON_10, _
+    $ASSET_HAT_ICON_11, _
     $ASSET_WWW_ICON_EVOLV_UP, _
     $ASSET_WWW_LOGO, _
     $ASSET_WWW_MENU, _
@@ -3491,6 +3502,11 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_POINT] = Render_LoadImage("assets/images/www/point.png")
     $g_aAssets[$ASSET_WWW_ICON_WHAT] = Render_LoadImage("assets/images/www/icons/What.png")
     $g_aAssets[$ASSET_WWW_ICON_WHAT_FULL] = Render_LoadImage("assets/images/www/icons/WhatFull.png")
+    ; Icones de l'encart « Chapeaux » de Chez soi (issue #1267) : enum contigu,
+    ; la case N affiche hatN.png.
+    For $iHatIcon = 1 To $HATS_ICON_COUNT
+        $g_aAssets[$ASSET_HAT_ICON_1 + $iHatIcon - 1] = Render_LoadImage("assets/images/hats/hat" & $iHatIcon & ".png")
+    Next
     $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] = Render_LoadImage("assets/images/www/icons/evolv_up.png")
     $g_aAssets[$ASSET_WWW_LOGO] = Render_LoadImage("assets/images/www/logo.png")
     $g_aAssets[$ASSET_WWW_MENU] = Render_LoadImage("assets/images/www/menu.png")

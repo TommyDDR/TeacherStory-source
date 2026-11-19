@@ -15,6 +15,17 @@ Global Enum _
         $CHEZ_SOI_TAB_COLLECTION
 ; Défilement supplémentaire autorisé sous le bas du contenu.
 Global Const $CHEZ_SOI_EXTRA_BOTTOM_SCROLL = 100
+; Encarts a icones de la colonne de gauche (« Chapeaux », « Assistants »,
+; issue #1267) : cadre jaune, titre, grille d'icones de 40 px.
+Global Const $CHEZ_SOI_ICON_BLOCK_PAD = 10
+Global Const $CHEZ_SOI_ICON_BLOCK_ICON = 40
+Global Const $CHEZ_SOI_ICON_BLOCK_ICON_GAP = 6
+Global Const $CHEZ_SOI_ICON_BLOCK_TITLE_H = 16
+Global Const $CHEZ_SOI_ICON_BLOCK_TITLE_GAP = 6
+; Ecart vertical entre deux elements de la colonne de gauche.
+Global Const $CHEZ_SOI_SIDEBAR_GAP = 18
+; Nombre de cases de l'encart des assistants (roster complet).
+Global Const $CHEZ_SOI_ASSISTANT_SLOTS = 8
 
 ; --- Onglets (US #783) -------------------------------------------------------
 ; Hauteur de la rangée d'onglets et marge intérieure du bloc bordé qui contient
@@ -487,7 +498,12 @@ Func ChezSoi_GetContentBottom()
     Local $iContentY = ChezSoi_GetTabContentY($iTabsY)
     ; La colonne onglets/contenu fait la largeur de la zone de jeu.
     Local $iContentH = ChezSoi_GetTabContentHeight($g_tEngine[$ENGINE_LOGICAL_GFX], $iHomeX, $iContentY, $GAME_VIEW_WIDTH)
-    Return $iContentY + $iContentH + $CHEZ_SOI_TAB_BOX_PAD + 16
+    Local $iBottom = $iContentY + $iContentH + $CHEZ_SOI_TAB_BOX_PAD + 16
+    ; La colonne de gauche (encarts Chapeaux et Assistants, #1267) peut descendre
+    ; plus bas que l'onglet actif : le bas de page suit la plus longue des deux.
+    Local $iSidebarBottom = ChezSoi_GetSidebarBottom() + 16
+    If $iSidebarBottom > $iBottom Then $iBottom = $iSidebarBottom
+    Return $iBottom
 EndFunc
 
 ; Rendu identique à l'écran de choix de mission : le contenu est dessiné dans un
@@ -871,6 +887,8 @@ Func ChezSoi_BuildCacheKey()
     Local $sKey = "chezsoi|t" & $g_iChezSoiTab & "|d" & ($g_bChezSoiDebugMode ? 1 : 0)
     $sKey &= "|s" & $g_iChezSoiScrollY & "|m" & $g_iChezSoiMaxScrollY
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
+    ; Le grade debloque les chapeaux de l'encart « Chapeaux » (issue #1267).
+    $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE])
     $sKey &= "|sb" & Int(RenderOutGameUi_GetSeasonBreakOffset())
     $sKey &= "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     $sKey &= "|co" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
@@ -937,33 +955,92 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
     ; ($g_iOutUiXpRect*) ; le bloc etant dessine dans la page defilante, sa zone est
     ; en coordonnees page que ChezSoi_Render repasse en coordonnees ecran apres blit.
     RenderOutGameUi_DrawTopStatus($hGfx)
-    Local $iBlockH = RenderOutGameUi_GetTopStatusHeight()
     RenderOutGameUi_DrawSeasonBreakButton($hGfx)
 
-    Local $iBlockTopY = $iY + $iBlockH + 18 + RenderOutGameUi_GetSeasonBreakOffset()
+    ; Encarts a icones, de haut en bas : Chapeaux puis Assistants (issue #1267).
+    ; Empilement repris par ChezSoi_GetSidebarBottom pour le defilement.
+    Local $iHatsY = ChezSoi_GetSidebarBlocksTopY($iY)
+    ChezSoi_DrawHatsBlock($hGfx, $iX, $iHatsY, $iW)
+    Local $iAsstY = $iHatsY + ChezSoi_GetIconBlockHeight($iW, $HATS_ICON_COUNT) + $CHEZ_SOI_SIDEBAR_GAP
+    ChezSoi_DrawAssistantsBlock($hGfx, $iX, $iAsstY, $iW)
+EndFunc
 
-    ; Le bloc est calE dans un cadre jaune identique au bloc XP (cf.
-    ; RenderOutGameUi_DrawTopStatusAt, meme couleur $COLOR_HIGHLIGHT_YELLOW) : on calcule donc
-    ; d'abord ses dimensions (titre + grille + marges) pour peindre le fond.
-    Local $iPad = 10
-    Local $iIconBox = 40
-    Local $iIconGap = 6
-    Local $iTitleH = 16
-    Local $iTitleGap = 6
-    Local $iInnerX = $iX + $iPad
-    Local $iInnerW = $iW - ($iPad * 2)
-    Local $iPerRow = Int(($iInnerW + $iIconGap) / ($iIconBox + $iIconGap))
+; Haut du premier encart a icones de la colonne de gauche : sous le bloc XP et le
+; bouton « Grandes vacances ».
+Func ChezSoi_GetSidebarBlocksTopY($iY)
+    Return $iY + RenderOutGameUi_GetTopStatusHeight() + $CHEZ_SOI_SIDEBAR_GAP + RenderOutGameUi_GetSeasonBreakOffset()
+EndFunc
+
+; Bas (coordonnees page) de la colonne de gauche : meme empilement que
+; ChezSoi_DrawSidebar (Chapeaux puis Assistants), pour le defilement (#1267).
+Func ChezSoi_GetSidebarBottom()
+    Local $iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY
+    ChezSoi_GetLayout($iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY)
+    Local $iBottom = ChezSoi_GetSidebarBlocksTopY($iBaseY)
+    $iBottom += ChezSoi_GetIconBlockHeight($iSidebarW, $HATS_ICON_COUNT) + $CHEZ_SOI_SIDEBAR_GAP
+    $iBottom += ChezSoi_GetIconBlockHeight($iSidebarW, $CHEZ_SOI_ASSISTANT_SLOTS)
+    Return $iBottom
+EndFunc
+
+; --- Encarts a icones (Chapeaux, Assistants), issue #1267 ---------------------
+; Cadre jaune identique au bloc XP (cf. RenderOutGameUi_DrawTopStatusAt, meme
+; couleur $COLOR_HIGHLIGHT_YELLOW), titre puis grille d'icones de 40 px.
+
+; Nombre de cases par ligne pour un encart de largeur $iW.
+Func ChezSoi_GetIconBlockPerRow($iW)
+    Local $iInnerW = $iW - ($CHEZ_SOI_ICON_BLOCK_PAD * 2)
+    Local $iPerRow = Int(($iInnerW + $CHEZ_SOI_ICON_BLOCK_ICON_GAP) / ($CHEZ_SOI_ICON_BLOCK_ICON + $CHEZ_SOI_ICON_BLOCK_ICON_GAP))
     If $iPerRow < 1 Then $iPerRow = 1
-    Local $iRows = Int((8 + $iPerRow - 1) / $iPerRow)
-    Local $iGridH = ($iRows * ($iIconBox + $iIconGap)) - $iIconGap
-    Local $iBlockH2 = $iPad + $iTitleH + $iTitleGap + $iGridH + $iPad
+    Return $iPerRow
+EndFunc
 
-    RenderOutGameUi_FillRect($hGfx, $iX, $iBlockTopY, $iW, $iBlockH2, $COLOR_HIGHLIGHT_YELLOW)
+; Hauteur totale d'un encart de $iCount cases (marges, titre et grille).
+Func ChezSoi_GetIconBlockHeight($iW, $iCount)
+    Local $iPerRow = ChezSoi_GetIconBlockPerRow($iW)
+    Local $iRows = Int(($iCount + $iPerRow - 1) / $iPerRow)
+    Local $iGridH = ($iRows * ($CHEZ_SOI_ICON_BLOCK_ICON + $CHEZ_SOI_ICON_BLOCK_ICON_GAP)) - $CHEZ_SOI_ICON_BLOCK_ICON_GAP
+    Return $CHEZ_SOI_ICON_BLOCK_PAD + $CHEZ_SOI_ICON_BLOCK_TITLE_H + $CHEZ_SOI_ICON_BLOCK_TITLE_GAP + $iGridH + $CHEZ_SOI_ICON_BLOCK_PAD
+EndFunc
 
-    Local $iAsstY = $iBlockTopY + $iPad
-    RenderOutGameUi_DrawText($hGfx, L10n_Get("ChezSoi_AssistantsTitle"), $iInnerX, $iAsstY, 11, $SKILL_CHOICE_TEXT_COLOR, True, $iInnerW, $iTitleH)
+; Peint le cadre et le titre (cle i18n $sTitleKey) d'un encart de $iCount cases.
+Func ChezSoi_DrawIconBlockFrame($hGfx, $iX, $iY, $iW, $iCount, $sTitleKey)
+    RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, ChezSoi_GetIconBlockHeight($iW, $iCount), $COLOR_HIGHLIGHT_YELLOW)
+    RenderOutGameUi_DrawText($hGfx, L10n_Get($sTitleKey), $iX + $CHEZ_SOI_ICON_BLOCK_PAD, $iY + $CHEZ_SOI_ICON_BLOCK_PAD, 11, $SKILL_CHOICE_TEXT_COLOR, True, $iW - ($CHEZ_SOI_ICON_BLOCK_PAD * 2), $CHEZ_SOI_ICON_BLOCK_TITLE_H)
+EndFunc
 
-    Local $iIconY0 = $iAsstY + $iTitleH + $iTitleGap
+; Coin haut-gauche de la case $i (0-based) d'un encart pose en ($iX, $iY).
+Func ChezSoi_GetIconBlockSlotPos($iX, $iY, $iW, $i, ByRef $iSlotX, ByRef $iSlotY)
+    Local $iPerRow = ChezSoi_GetIconBlockPerRow($iW)
+    Local $iStep = $CHEZ_SOI_ICON_BLOCK_ICON + $CHEZ_SOI_ICON_BLOCK_ICON_GAP
+    $iSlotX = $iX + $CHEZ_SOI_ICON_BLOCK_PAD + (Mod($i, $iPerRow) * $iStep)
+    $iSlotY = $iY + $CHEZ_SOI_ICON_BLOCK_PAD + $CHEZ_SOI_ICON_BLOCK_TITLE_H + $CHEZ_SOI_ICON_BLOCK_TITLE_GAP + (Int($i / $iPerRow) * $iStep)
+EndFunc
+
+; Case verrouillee : icone WHAT tres pale.
+Func ChezSoi_DrawLockedSlot($hGfx, $iSlotX, $iSlotY)
+    If $g_aAssets[$ASSET_WWW_ICON_WHAT] = 0 Then Return
+    Render_DrawImageWithAlphaToGraphics($hGfx, $g_aAssets[$ASSET_WWW_ICON_WHAT], $iSlotX, $iSlotY, $CHEZ_SOI_ICON_BLOCK_ICON, $CHEZ_SOI_ICON_BLOCK_ICON, 0.1)
+EndFunc
+
+; Encart « Chapeaux » (issue #1267) : 11 cases fixes, la case N est toujours celle
+; de hats/hatN.png ; icone si debloque, sinon case verrouillee.
+Func ChezSoi_DrawHatsBlock($hGfx, $iX, $iY, $iW)
+    ChezSoi_DrawIconBlockFrame($hGfx, $iX, $iY, $iW, $HATS_ICON_COUNT, "ChezSoi_HatsTitle")
+    Local $iSlotX, $iSlotY
+    For $i = 0 To $HATS_ICON_COUNT - 1
+        ChezSoi_GetIconBlockSlotPos($iX, $iY, $iW, $i, $iSlotX, $iSlotY)
+        If Hats_IsIconUnlocked($i + 1) Then
+            ChezSoi_DrawAssetFit($hGfx, $ASSET_HAT_ICON_1 + $i, $iSlotX, $iSlotY, $CHEZ_SOI_ICON_BLOCK_ICON, $CHEZ_SOI_ICON_BLOCK_ICON)
+        Else
+            ChezSoi_DrawLockedSlot($hGfx, $iSlotX, $iSlotY)
+        EndIf
+    Next
+EndFunc
+
+; Encart « Assistants ».
+Func ChezSoi_DrawAssistantsBlock($hGfx, $iX, $iY, $iW)
+    ChezSoi_DrawIconBlockFrame($hGfx, $iX, $iY, $iW, $CHEZ_SOI_ASSISTANT_SLOTS, "ChezSoi_AssistantsTitle")
+    Local $iIconBox = $CHEZ_SOI_ICON_BLOCK_ICON
 
     ; Les 8 emplacements refletent l'etat de deblocage du roster (issue #441) :
     ;  - les premiers : assistants debloques, dans l'ordre de deblocage (vrai sprite) ;
@@ -976,11 +1053,9 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
     Local $iNextSlot = ($bHasNext ? $iUnlockedCount : -1)
     Local $fProgress = AssistantUnlock_GetNextUnlockProgress()
 
-    For $i = 0 To 7
-        Local $iCol = Mod($i, $iPerRow)
-        Local $iRow = Int($i / $iPerRow)
-        Local $iIx = $iInnerX + ($iCol * ($iIconBox + $iIconGap))
-        Local $iIy = $iIconY0 + ($iRow * ($iIconBox + $iIconGap))
+    Local $iIx, $iIy
+    For $i = 0 To $CHEZ_SOI_ASSISTANT_SLOTS - 1
+        ChezSoi_GetIconBlockSlotPos($iX, $iY, $iW, $i, $iIx, $iIy)
         If $i < $iUnlockedCount Then
             ChezSoi_DrawAssetFit($hGfx, Teacher_GetAssistantAssetByRosterIndex(Int($aUnlocked[$i])), $iIx, $iIy, $iIconBox, $iIconBox)
         ElseIf $i = $iNextSlot Then
@@ -992,9 +1067,7 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
                 EndIf
             EndIf
         Else
-            If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
-                Render_DrawImageWithAlphaToGraphics($hGfx, $g_aAssets[$ASSET_WWW_ICON_WHAT], $iIx, $iIy, $iIconBox, $iIconBox, 0.1)
-            EndIf
+            ChezSoi_DrawLockedSlot($hGfx, $iIx, $iIy)
         EndIf
     Next
 EndFunc
