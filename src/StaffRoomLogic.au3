@@ -175,9 +175,13 @@ Func StaffRoom_GetRerollSkillId()
 EndFunc
 
 ; Clic sur un slot d'action de la rangee basse, hors classe : un assistant
-; propose ou le bouton « Changer les assistants ». Renvoie True si le clic est
-; consomme.
+; propose, le bouton « Changer les assistants » ou « Ouvrir un cadeau ».
+; Renvoie True si le clic est consomme.
 Func StaffRoom_HandleActionSlotClick($iSlotIndex)
+    ; « Ouvrir un cadeau » (issue #1271), assistant engage ou non.
+    If XmasGift_IsSlot($iSlotIndex) Then
+        Return XmasGift_HandleSlotClick()
+    EndIf
     Local $bReroll = StaffRoom_IsRerollSlot($iSlotIndex)
     If Not $bReroll And Not StaffRoom_HasAssistantInSlot($iSlotIndex) Then
         Return False

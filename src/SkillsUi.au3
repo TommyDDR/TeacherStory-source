@@ -19,9 +19,11 @@ Func SkillsUi_GetFocusedSkillId()
         Return Skills_GetHudSlotSkillId($g_iHudHoverIndex)
     EndIf
     If $g_iHudHoverType = $HUD_SLOT_ACTION Then
-        ; Hors classe, seul le bouton « Changer les assistants » est un skill :
-        ; les autres slots d'action sont des assistants, qui ont leur popup.
+        ; Hors classe, seuls les boutons « Changer les assistants » et « Ouvrir
+        ; un cadeau » sont des skills : les autres slots d'action sont des
+        ; assistants, qui ont leur popup.
         If Scene_IsRestRoom() Then
+            If XmasGift_IsSlot($g_iHudHoverIndex) Then Return XmasGift_GetSkillId()
             Return (StaffRoom_IsRerollSlot($g_iHudHoverIndex) ? StaffRoom_GetRerollSkillId() : -1)
         EndIf
         Return Skills_GetHudActionSlotSkillId($g_iHudHoverIndex)

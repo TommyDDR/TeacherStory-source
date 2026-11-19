@@ -1244,6 +1244,7 @@ Global Enum _
     $ASSET_ANIM_PAPER_PLANE, _
     $ASSET_HUD_ACTION_SWAP, _
     $ASSET_HUD_ACTION_CHOOSE_PET, _
+    $ASSET_HUD_ACTION_GIFT, _
     $ASSET_ICON_ITEM_0, _
     $ASSET_ICON_ITEM_1, _
     $ASSET_ICON_ITEM_2, _
@@ -2450,6 +2451,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CineBands.au3"
 ; Decor de Noel du 1er au 31 decembre, touche N (issue #1200).
 #include "XmasDecor.au3"
+; Cadeaux de Noel : stock, bouton « Ouvrir un cadeau » et ouverture (issue #1271).
+#include "XmasGift.au3"
 ; Tutoriel de l'original (issue #1204) : apres le blocage des actions, qui
 ; rythme sa file, et les modules dont il lit les ancrages.
 #include "Tutorial.au3"
@@ -3432,6 +3435,9 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_ANIM_PAPER_PLANE] = Render_LoadImage("assets/images/gfx/avion_papier.png")
     $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/skills/special_actions/swap.png")
     $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/skills/special_actions/ChoosePet.png")
+    ; « Ouvrir un cadeau » (issue #1271) : l'objet de collection Cadeau, faute de
+    ; l'image 117 des icones de l'original.
+    $g_aAssets[$ASSET_HUD_ACTION_GIFT] = Render_LoadImage("assets/images/skills/off_class/cadeau.png")
     $g_aAssets[$ASSET_ICON_ITEM_0] = Render_LoadImage("assets/images/usables/Heal_0.png")
     $g_aAssets[$ASSET_ICON_ITEM_1] = Render_LoadImage("assets/images/usables/eponge.png")
     $g_aAssets[$ASSET_ICON_ITEM_2] = Render_LoadImage("assets/images/usables/bullet.png")

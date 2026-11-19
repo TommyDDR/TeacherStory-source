@@ -63,6 +63,7 @@
 #include "test_course_assistant_rules.au3"
 #include "test_student_attack_rules.au3"
 #include "test_collection_item_weights.au3"
+#include "test_xmas_gift_rules.au3"
 #include "test_hit_rules.au3"
 #include "test_arrival_rules.au3"
 #include "test_pet_skill_rules.au3"
@@ -185,6 +186,7 @@ Test_ItemsPacks()
 Test_ProgressionState()
 Test_ValeursHats()
 Test_DebugAttackPicker()
+Test_XmasGiftRules()
 
 _Test_CloseSharedSeededDb()
 _SQLite_Shutdown()

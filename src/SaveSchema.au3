@@ -56,7 +56,8 @@ Func Save_EnsureSchema()
             "students_beaten_last_course TEXT NOT NULL DEFAULT '', " & _
             "class_object TEXT NOT NULL DEFAULT '', " & _
             "raise_hand TEXT NOT NULL DEFAULT '', " & _
-            "student_turn TEXT NOT NULL DEFAULT '')")
+            "student_turn TEXT NOT NULL DEFAULT '', " & _
+            "xmas_gifts INTEGER NOT NULL DEFAULT 0)")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.classroom_tables (" & _
             "save_index INTEGER PRIMARY KEY, " & _
@@ -1572,7 +1573,7 @@ Func Save_EnsureSkillAvailability()
             "enabled INTEGER NOT NULL DEFAULT 1" & _
             ")")
 
-    Local $aSql[84] = [ _
+    Local $aSql[86] = [ _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (1,  'event',          'event_triggered', 'event_actions',      'student_hand_raised', 'teacher_turn',       10, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (2,  'event',          'event_triggered', 'event_actions',      'student_answer_requested', 'teacher_turn',       20, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (10, 'event',          'event_triggered', 'event_actions',      'object_on_ground', 'teacher_turn',       30, 1);", _
@@ -1650,13 +1651,15 @@ Func Save_EnsureSkillAvailability()
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (75, 'teacher_lounge', 'fixed_every_turn', 'offclass_skills',    NULL, 'teacher_lounge',     50, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (77, 'teacher_lounge', 'fixed_every_turn', 'offclass_skills',    NULL, 'teacher_lounge',     60, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (82, 'teacher_lounge', 'fixed_every_turn', 'offclass_skills',    NULL, NULL,                 70, 1);", _
+		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (84, 'teacher_lounge', 'fixed_every_turn', 'offclass_skills',    NULL, 'has_xmas_gift',      80, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (80, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, 'home',               10, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (78, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, 'home',               20, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (81, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, 'home',               30, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (79, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, 'home',               40, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (76, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, 'home',               50, 1);", _
 		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (77, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, 'home',               60, 1);", _
-		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (83, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, NULL,                 70, 1);" _
+		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (83, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, NULL,                 70, 1);", _
+		"INSERT INTO skill_availability (skill_id, context, availability_mode, slot_group, trigger_key, condition_key, priority, enabled) VALUES (85, 'home',           'fixed_every_turn', 'offclass_skills',    NULL, 'has_xmas_gift',      80, 1);" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion skill_availability")

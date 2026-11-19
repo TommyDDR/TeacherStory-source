@@ -1612,6 +1612,8 @@ Func Skills_BuildVisibilityCacheKey()
     ; (Skills_IsUseConditionMet) ; la cle suit donc le self-control, sinon le
     ; filet periodique (cf. Skills_RefreshVisibilityCache) ne verrait rien.
     $sKey &= Int($g_tScene[$SCENE_PROF_HP]) & ":" & Int($g_tScene[$SCENE_PROF_HP_MAX]) & "|"
+    ; Cadeaux de Noel : « Ouvrir un cadeau » n'existe que s'il en reste (#1271).
+    $sKey &= Int(XmasGift_GetStock()) & "|"
     $sKey &= StringLower($g_sSkillsActiveEventTrigger) & ":" & Int($g_iSkillsActiveEventTurnsRemaining) & ":" & Int($g_iSkillsActiveEventStudent) & "|"
     For $i = 0 To UBound($g_aSkillRuntime) - 1
         $sKey &= Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_ID]) & ":" & Int($g_aSkillRuntime[$i][$SKILL_RUNTIME_COOLDOWN]) & ","
@@ -2219,6 +2221,9 @@ Func Skills_IsAvailabilityConditionMet($sConditionKey, $iSkillId = -1)
             Return (Scene_GetProfItemCount(0) <= 0 Or Scene_GetProfItemCount(1) <= 0 Or Scene_GetProfItemCount(2) <= 0)
         Case "has_favorite"
             Return Skills_HasFavoriteStudent()
+        Case "has_xmas_gift"
+            ; « Ouvrir un cadeau » : au moins un cadeau de Noel en stock (#1271).
+            Return XmasGiftRules_CanOpen(XmasGift_GetStock())
     EndSwitch
 
     Return False
@@ -2305,7 +2310,7 @@ Func Skills_IsSupportedScriptedLogic($sLogicKey)
     Switch StringLower(String($sLogicKey))
         Case "event_hand_raise", "event_answer", "pick_up", "buy", "more_choices", "select_favorite", _
                 "swap_students", "counter_attack", "offclass_rest", "offclass_correct_copies", "offclass_share_experience", "offclass_go_to_class", _
-                "offclass_sick_leave", "offclass_change_assistants", "add_actions", "assistant", "move_table"
+                "offclass_sick_leave", "offclass_change_assistants", "offclass_open_gift", "add_actions", "assistant", "move_table"
             Return True
     EndSwitch
     Return False
@@ -3460,6 +3465,8 @@ Func Skills_ApplyScriptedLogicByIndex($iSkillIndex, $iTargetStudent)
             ; Nouveau tirage payant (issue #1198), refuse une fois un assistant
             ; engage : il n'y a plus rien a choisir.
             Return StaffRoom_BuyAssistantReroll()
+        Case "offclass_open_gift"
+            Return XmasGift_Open()
         Case "assistant"
             Return Scene_SummonForeignAssistant()
         Case "move_table"
