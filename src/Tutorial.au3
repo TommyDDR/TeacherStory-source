@@ -65,8 +65,7 @@ Global Const $TUT_TEXT_MAX_W = 350             ; stf.setSize(350, 300)
 Global Const $TUT_TEXT_MARGIN = 5              ; stf.wrapper.x = y = 5
 Global Const $TUT_BOX_EXTRA = 15               ; drawRect(0, 0, textWidth + 15, textHeight + 15)
 Global Const $TUT_FLATTEN_PAD = 16             ; Lib.flatten(wrapper, 16)
-; Police « big » 16 px : 12 points a 96 ppp (Render_GetBigFontRaw prend des points).
-Global Const $TUT_FONT_SIZE_PT = 12
+; Police « big » 16 px : SuperText.au3.
 ; Tweens (Tweenie, TEase) : voile, chute de la boite globale, fondu et montee de
 ; la boite a zone.
 Global Const $TUT_MASK_FADE_MS = 300
@@ -114,7 +113,6 @@ Global $g_fTutorialShapeX = 0
 Global $g_fTutorialShapeY = 0
 Global $g_fTutorialShapeW = 0             ; rayon d'un cercle
 Global $g_fTutorialShapeH = 0
-Global $g_hTutorialStringFormat = 0
 
 ;==============================================================================
 ; Sauvegarde
@@ -698,8 +696,8 @@ Func Tutorial_BuildBubble($hGfx)
     Local $sMarkup = HtmlText_ToColorMarkup(TutorialRules_ExpandIconMarkers($sText), _
             "[" & Tutorial_RgbHex($COLOR_TUTORIAL_TEXT) & "]", "[" & Tutorial_RgbHex($COLOR_TUTORIAL_BOLD) & "]")
 
-    Local $aItems[0][5], $iTextW = 0, $iTextH = 0, $iLineH = 0
-    Tutorial_LayoutText($hGfx, $sMarkup, $aItems, $iTextW, $iTextH, $iLineH)
+    Local $aItems[0][$STXT_COLS], $iTextW = 0, $iTextH = 0, $iLineH = 0
+    SuperText_Layout($hGfx, $sMarkup, $COLOR_TUTORIAL_TEXT, $TUT_TEXT_MAX_W, $aItems, $iTextW, $iTextH, $iLineH)
 
     Local $iBgW = $iTextW + $TUT_BOX_EXTRA
     Local $iBgH = $iTextH + $TUT_BOX_EXTRA
@@ -715,7 +713,7 @@ Func Tutorial_BuildBubble($hGfx)
     _GDIPlus_GraphicsClear($hG, 0x00000000)
 
     _GDIPlus_GraphicsFillRect($hG, $TUT_FLATTEN_PAD, $TUT_FLATTEN_PAD, $iBgW, $iBgH, Render_GetSolidBrush($COLOR_TUTORIAL_BOX))
-    Tutorial_DrawTextItems($hG, $aItems, $TUT_FLATTEN_PAD + $TUT_TEXT_MARGIN, $TUT_FLATTEN_PAD + $TUT_TEXT_MARGIN, $iLineH)
+    SuperText_DrawItems($hG, $aItems, $TUT_FLATTEN_PAD + $TUT_TEXT_MARGIN, $TUT_FLATTEN_PAD + $TUT_TEXT_MARGIN, $iLineH)
     _GDIPlus_GraphicsDispose($hG)
 
     ; Placement final.
@@ -734,114 +732,8 @@ Func Tutorial_RgbHex($iArgb)
     Return "0x" & Hex(BitAND($iArgb, 0x00FFFFFF), 6)
 EndFunc
 
-; StringFormat typographique (sans marge GDI+), espaces de fin mesurees : les
-; mots se posent bout a bout a leur largeur exacte.
-Func Tutorial_GetStringFormat()
-    If $g_hTutorialStringFormat <> 0 Then Return $g_hTutorialStringFormat
-    Local $aGeneric = DllCall($__g_hGDIPDll, "int", "GdipStringFormatGetGenericTypographic", "handle*", 0)
-    If @error Or $aGeneric[0] <> 0 Then Return Render_GetSharedBigStringFormat()
-    Local $aClone = DllCall($__g_hGDIPDll, "int", "GdipCloneStringFormat", "handle", $aGeneric[1], "handle*", 0)
-    If @error Or $aClone[0] <> 0 Then Return Render_GetSharedBigStringFormat()
-    $g_hTutorialStringFormat = $aClone[2]
-    ; MeasureTrailingSpaces (0x800) | NoWrap (0x1000).
-    DllCall($__g_hGDIPDll, "int", "GdipSetStringFormatFlags", "handle", $g_hTutorialStringFormat, "int", 0x1800)
-    Render_RegisterDisposer("Tutorial_DisposeStringFormat")
-    Return $g_hTutorialStringFormat
-EndFunc
-
-Func Tutorial_DisposeStringFormat()
-    If $g_hTutorialStringFormat <> 0 Then _GDIPlus_StringFormatDispose($g_hTutorialStringFormat)
-    $g_hTutorialStringFormat = 0
-EndFunc
-
 Func Tutorial_DisposeBox()
     If $g_hTutorialBox <> 0 Then _GDIPlus_BitmapDispose($g_hTutorialBox)
     $g_hTutorialBox = 0
 EndFunc
 
-Func Tutorial_MeasureWidth($hGfx, $hFont, $hFmt, $sText)
-    Local $fW = 0, $fH = 0
-    Render_MeasureStringWH($hGfx, $sText, $hFont, $hFmt, 4000, 4000, $fW, $fH)
-    Return $fW
-EndFunc
-
-; Mise en page du markup : mots colores et icones sur des lignes de
-; $TUT_TEXT_MAX_W au plus (SuperText.setSize + autoResize). $aItems :
-; [ligne, x, couleur ARGB, texte, est une icone].
-Func Tutorial_LayoutText($hGfx, $sMarkup, ByRef $aItems, ByRef $iTextW, ByRef $iTextH, ByRef $iLineH)
-    ReDim $aItems[0][5]
-    $iTextW = 0
-    $iTextH = 0
-    Local $hFont = Render_GetBigFontRaw($TUT_FONT_SIZE_PT)
-    Local $hFmt = Tutorial_GetStringFormat()
-    If $hFont = 0 Then Return
-    Local $fW = 0, $fH = 0
-    Render_MeasureStringWH($hGfx, "Ag", $hFont, $hFmt, 4000, 4000, $fW, $fH)
-    $iLineH = Int($fH + 0.5)
-    If $iLineH < 1 Then $iLineH = 16
-
-    Local $aSegs = Render_SplitSegmentsOnInlineTokens(Render_ParseColorMarkup($sMarkup, $COLOR_TUTORIAL_TEXT))
-    Local $iLine = 0, $fCurX = 0, $iSrcLine = -1, $iCount = 0, $fMaxX = 0
-    For $s = 0 To UBound($aSegs) - 1
-        If Int($aSegs[$s][0]) <> $iSrcLine Then
-            If $iSrcLine >= 0 Then
-                $iLine += 1
-                $fCurX = 0
-            EndIf
-            $iSrcLine = Int($aSegs[$s][0])
-        EndIf
-        Local $sSeg = String($aSegs[$s][2])
-        If $sSeg = "" Then ContinueLoop
-
-        Local $aWords
-        Local $iTokW = Render_GetInlineTokenIconWidth($sSeg)
-        If $iTokW > 0 Then
-            Local $aOne[1] = [$sSeg]
-            $aWords = $aOne
-        Else
-            $aWords = StringRegExp($sSeg, "\S+|\s+", 3)
-            If Not IsArray($aWords) Then ContinueLoop
-        EndIf
-
-        For $w = 0 To UBound($aWords) - 1
-            Local $sWord = $aWords[$w]
-            Local $bToken = ($iTokW > 0)
-            Local $bSpace = (Not $bToken And StringStripWS($sWord, 8) = "")
-            Local $fWordW = ($bToken ? $iTokW : Tutorial_MeasureWidth($hGfx, $hFont, $hFmt, $sWord))
-            If Not $bSpace And $fCurX > 0 And $fCurX + $fWordW > $TUT_TEXT_MAX_W Then
-                $iLine += 1
-                $fCurX = 0
-            EndIf
-            If $bSpace And $fCurX = 0 Then ContinueLoop
-            ReDim $aItems[$iCount + 1][5]
-            $aItems[$iCount][0] = $iLine
-            $aItems[$iCount][1] = $fCurX
-            $aItems[$iCount][2] = $aSegs[$s][1]
-            $aItems[$iCount][3] = $sWord
-            $aItems[$iCount][4] = $bToken
-            $iCount += 1
-            $fCurX += $fWordW
-            If Not $bSpace And $fCurX > $fMaxX Then $fMaxX = $fCurX
-        Next
-    Next
-    $iTextW = Int($fMaxX + 0.999)
-    $iTextH = ($iCount > 0) ? ($iLine + 1) * $iLineH : 0
-EndFunc
-
-Func Tutorial_DrawTextItems($hG, ByRef $aItems, $iOriginX, $iOriginY, $iLineH)
-    Local $hFont = Render_GetBigFontRaw($TUT_FONT_SIZE_PT)
-    Local $hFmt = Tutorial_GetStringFormat()
-    If $hFont = 0 Then Return
-    For $i = 0 To UBound($aItems) - 1
-        Local $fX = $iOriginX + $aItems[$i][1]
-        Local $fY = $iOriginY + $aItems[$i][0] * $iLineH
-        If $aItems[$i][4] Then
-            Local $sTok = $aItems[$i][3]
-            Render_DrawInlineTokenIcon($hG, $sTok, Int($fX), Int($fY + ($iLineH - Render_GetInlineTokenIconHeight($sTok)) / 2))
-            ContinueLoop
-        EndIf
-        If StringStripWS($aItems[$i][3], 8) = "" Then ContinueLoop
-        Local $tLayout = _GDIPlus_RectFCreate($fX, $fY, 4000, $iLineH + 8)
-        _GDIPlus_GraphicsDrawStringEx($hG, $aItems[$i][3], $hFont, $tLayout, $hFmt, Render_GetSolidBrush($aItems[$i][2]))
-    Next
-EndFunc

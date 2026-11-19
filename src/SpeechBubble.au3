@@ -213,30 +213,10 @@ Func SpeechBubble__Bake($hMeasureGfx, $i)
     Local $iTextArgb = BitOR(0xFF000000, BubbleStyle_TextRgb($iKind, $iSpeech, $iBgArg))
     Local $iBgArgb = BitOR(0xFF000000, BubbleStyle_BgRgb($iKind, $iSpeech, $iBgArg))
 
-    ; Texte : decoupe, enroulement, mesure (police du jeu).
-    Local $aSegs = Render_ParseColorMarkup($g_aSpeechBubbles[$i][$SB_TEXT], $iTextArgb)
-    $aSegs = Render_SplitSegmentsOnInlineTokens($aSegs)
-    If $g_aSpeechBubbles[$i][$SB_WRAP] > 0 Then
-        $aSegs = Render_WrapColorMarkupSegments($hMeasureGfx, $aSegs, $g_aSpeechBubbles[$i][$SB_WRAP], True)
-    EndIf
-    Local $iLineH = 12
-    Local $aRef = Render_MeasureSmallText($hMeasureGfx, "Ag", $FONT_SMALL)
-    If IsArray($aRef) Then $iLineH = Int($aRef[1]) - 2 * $SMALL_TEXT_PADDING_Y
-    If $iLineH < 1 Then $iLineH = 12
-    Local $iSegCount = UBound($aSegs)
-    Local $iLines = 1
-    For $s = 0 To $iSegCount - 1
-        If Int($aSegs[$s][0]) + 1 > $iLines Then $iLines = Int($aSegs[$s][0]) + 1
-    Next
-    Local $aLineW[$iLines]
-    For $s = 0 To $iSegCount - 1
-        $aLineW[Int($aSegs[$s][0])] += Render_MeasureSimplePopupSegmentWidth($hMeasureGfx, $aSegs[$s][2], True)
-    Next
-    Local $iTextW = 0
-    For $l = 0 To $iLines - 1
-        If $aLineW[$l] > $iTextW Then $iTextW = $aLineW[$l]
-    Next
-    Local $iTextH = $iLines * $iLineH
+    ; Texte : police « big » 16 de l'original, mise en page de SuperText.
+    Local $aItems[0][$STXT_COLS], $iTextW = 0, $iTextH = 0, $iLineH = 0
+    SuperText_Layout($hMeasureGfx, $g_aSpeechBubbles[$i][$SB_TEXT], $iTextArgb, $g_aSpeechBubbles[$i][$SB_WRAP], _
+            $aItems, $iTextW, $iTextH, $iLineH)
 
     Local $aBox = BubbleStyle_Layout($iKind, $iTextW, $iTextH, $g_aSpeechBubbles[$i][$SB_HEAD_Y], $g_aSpeechBubbles[$i][$SB_LEFT])
 
@@ -291,13 +271,13 @@ Func SpeechBubble__Bake($hMeasureGfx, $i)
     If $iKind = $BUBBLE_KIND_SAY Then
         ; DropShadowFilter(1, 90, ..., blurX 2, blurY 0) : l'ombre s'etale d'un
         ; pixel de chaque cote.
-        SpeechBubble__DrawText($hGfx, $aSegs, $aLineW, $iLineH, $iTx - 1, $iTy + $iShadowDy, SpeechBubble__Argb($iShadowRgb, $fShadowAlpha / 4))
-        SpeechBubble__DrawText($hGfx, $aSegs, $aLineW, $iLineH, $iTx + 1, $iTy + $iShadowDy, SpeechBubble__Argb($iShadowRgb, $fShadowAlpha / 4))
-        SpeechBubble__DrawText($hGfx, $aSegs, $aLineW, $iLineH, $iTx, $iTy + $iShadowDy, SpeechBubble__Argb($iShadowRgb, $fShadowAlpha / 2))
+        SuperText_DrawItems($hGfx, $aItems, $iTx - 1, $iTy + $iShadowDy, $iLineH, SpeechBubble__Argb($iShadowRgb, $fShadowAlpha / 4))
+        SuperText_DrawItems($hGfx, $aItems, $iTx + 1, $iTy + $iShadowDy, $iLineH, SpeechBubble__Argb($iShadowRgb, $fShadowAlpha / 4))
+        SuperText_DrawItems($hGfx, $aItems, $iTx, $iTy + $iShadowDy, $iLineH, SpeechBubble__Argb($iShadowRgb, $fShadowAlpha / 2))
     Else
-        SpeechBubble__DrawText($hGfx, $aSegs, $aLineW, $iLineH, $iTx, $iTy + $iShadowDy, SpeechBubble__Argb($iShadowRgb, $fShadowAlpha))
+        SuperText_DrawItems($hGfx, $aItems, $iTx, $iTy + $iShadowDy, $iLineH, SpeechBubble__Argb($iShadowRgb, $fShadowAlpha))
     EndIf
-    SpeechBubble__DrawText($hGfx, $aSegs, $aLineW, $iLineH, $iTx, $iTy, 0)
+    SuperText_DrawItems($hGfx, $aItems, $iTx, $iTy, $iLineH)
     _GDIPlus_GraphicsDispose($hGfx)
 
     $g_aSpeechBubbles[$i][$SB_BMP] = $hBmp
@@ -403,28 +383,4 @@ Func SpeechBubble__BlendOver($iTopRgb, $fTopA, $iBottomRgb, $fBottomA)
         $iOut = BitOR($iOut, BitShift($iC, -$iShift))
     Next
     Return SpeechBubble__Argb($iOut, $fA)
-EndFunc
-
-; Lignes du texte depuis ($iX, $iY). $iColor <> 0 : toutes les lignes dans
-; cette couleur (ombre), icones omises.
-Func SpeechBubble__DrawText($hGfx, ByRef $aSegs, ByRef $aLineW, $iLineH, $iX, $iY, $iColor)
-    For $l = 0 To UBound($aLineW) - 1
-        Local $iCursorX = $iX
-        Local $iLineTop = $iY + $l * $iLineH
-        For $s = 0 To UBound($aSegs) - 1
-            If Int($aSegs[$s][0]) <> $l Then ContinueLoop
-            Local $sSeg = $aSegs[$s][2]
-            If $sSeg = "" Then ContinueLoop
-            Local $iSegW = Render_MeasureSimplePopupSegmentWidth($hGfx, $sSeg, True)
-            If Render_GetInlineTokenIconWidth($sSeg) > 0 Then
-                If $iColor = 0 Then Render_DrawInlineTokenIcon($hGfx, $sSeg, $iCursorX, _
-                        $iLineTop + Int(($iLineH - Render_GetInlineTokenIconHeight($sSeg)) / 2))
-            Else
-                Local $iSegColor = ($iColor <> 0) ? $iColor : $aSegs[$s][1]
-                Render_DrawSmallTextOnGraphics($hGfx, $sSeg, $iCursorX - $SMALL_TEXT_PADDING_X, $iLineTop - $SMALL_TEXT_PADDING_Y, _
-                        $FONT_SMALL, $iSegColor, $iSegW + 2 * $SMALL_TEXT_PADDING_X, $iLineH + 2 * $SMALL_TEXT_PADDING_Y)
-            EndIf
-            $iCursorX += $iSegW
-        Next
-    Next
 EndFunc

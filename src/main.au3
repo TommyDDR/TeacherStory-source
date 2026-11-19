@@ -2364,6 +2364,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "engine/GraphicsCore.au3"
 #include "engine/GraphicsUi.au3"
 #include "PopupAnim.au3"
+; Texte « big » 16 de l'original (tutoriel, bulles de dialogue, issue #1309).
+#include "SuperText.au3"
 ; Bulles de dialogue des personnages (issue #1309).
 #include "SpeechBubble.au3"
 #include "HitTest.au3"

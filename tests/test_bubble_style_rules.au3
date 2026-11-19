@@ -68,9 +68,15 @@ Func Test_BubbleStyleRules()
     _eq($aBox[$BUBBLE_LAYOUT_Y], 12 - 50, "event : y = headY - 50")
 
     ; --- Retour a la ligne -----------------------------------------------------------
-    _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_SAY, True), 246, "say : champ de 250, goutieres comprises")
-    _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_AMBIANT, True), 126, "ambiant en classe : 130")
-    _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_AMBIANT, False), 176, "ambiant ailleurs : 180")
+    _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_SAY, True), 250, "say : setSize(250, 300)")
+    _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_AMBIANT, True), 130, "ambiant en classe : 130")
+    _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_AMBIANT, False), 180, "ambiant ailleurs : 180")
+    Local $aText = BubbleStyle_Layout($BUBBLE_KIND_SAY, 40, 12, 0, False)
+    _eq($aText[$BUBBLE_LAYOUT_TEXT_X] & "," & $aText[$BUBBLE_LAYOUT_TEXT_Y], "1,2", "say : SuperText en (1, 2)")
+    $aText = BubbleStyle_Layout($BUBBLE_KIND_AMBIANT, 40, 12, 0, True)
+    _eq($aText[$BUBBLE_LAYOUT_TEXT_X] & "," & $aText[$BUBBLE_LAYOUT_TEXT_Y], "5,4", "ambiant : SuperText en (5, 4)")
+    $aText = BubbleStyle_Layout($BUBBLE_KIND_EVENT, 40, 12, 0, False)
+    _eq($aText[$BUBBLE_LAYOUT_TEXT_X] & "," & $aText[$BUBBLE_LAYOUT_TEXT_Y], "7,2", "event : TextField en x = 5, goutiere de 2")
     _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_EVENT, True), 0, "event : une ligne")
 
     ; --- Fondus ------------------------------------------------------------------------

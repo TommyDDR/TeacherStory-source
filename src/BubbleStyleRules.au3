@@ -62,9 +62,9 @@ Global Const $BUBBLE_CONTRAST_THRESHOLD = 180
 
 ; --- Geometrie (pixels ecran) -------------------------------------------------
 Global Const $BUBBLE_MIN_WIDTH = 25
-; Largeur du champ de texte : setSize(250, 300) pour say, 130 en classe et 180
+; Largeur du texte : setSize(250, 300) du SuperText de say, 130 en classe et 180
 ; ailleurs pour ambiant ; event est une ligne (createField sans retour a la
-; ligne). Le TextField garde une goutiere de 2 px de chaque cote.
+; ligne), un TextField qui garde une goutiere de 2 px autour du texte.
 Global Const $BUBBLE_SAY_FIELD_W = 250
 Global Const $BUBBLE_AMBIANT_FIELD_W_CLASS = 130
 Global Const $BUBBLE_AMBIANT_FIELD_W = 180
@@ -280,17 +280,16 @@ Func BubbleStyle_WrapWidth($iKind, $bInClass)
         Case $BUBBLE_KIND_EVENT
             Return 0
         Case $BUBBLE_KIND_AMBIANT
-            Local $iField = $bInClass ? $BUBBLE_AMBIANT_FIELD_W_CLASS : $BUBBLE_AMBIANT_FIELD_W
-            Return $iField - 2 * $BUBBLE_FIELD_GUTTER
+            Return $bInClass ? $BUBBLE_AMBIANT_FIELD_W_CLASS : $BUBBLE_AMBIANT_FIELD_W
     EndSwitch
-    Return $BUBBLE_SAY_FIELD_W - 2 * $BUBBLE_FIELD_GUTTER
+    Return $BUBBLE_SAY_FIELD_W
 EndFunc
 
 ; Place la bulle pour un texte de $iTextW x $iTextH, relativement au point du
 ; sprite, avant le glissement d'apparition. $bLeft : ambiant a gauche du sprite.
-;   say     : w = max(25, tw + 7), h = th + 7, texte en (1, 2) + goutiere,
+;   say     : w = max(25, tw + 7), h = th + 7, texte en (1, 2),
 ;             x = -w/2, y = headY - th - 30 ;
-;   ambiant : w = max(25, tw + 15), h = th + 14, texte en (5, 4) + goutiere,
+;   ambiant : w = max(25, tw + 15), h = th + 14, texte en (5, 4),
 ;             pointe a ay = h - 10 (- 30 au-dela de 60 px), y = headY - ay ;
 ;   event   : w = max(25, tw + 15), h = th + 5, texte en (5, 0) + goutiere,
 ;             x = -w/2, y = headY - 50.
@@ -306,8 +305,8 @@ Func BubbleStyle_Layout($iKind, $iTextW, $iTextH, $iHeadY, $bLeft)
             Local $iTailY = Int($iH - $BUBBLE_AMBIANT_TAIL_FROM_BOTTOM - $iShift)
             $aBox[$BUBBLE_LAYOUT_X] = $bLeft ? Int(-$iW - $BUBBLE_AMBIANT_LEFT_GAP) : $BUBBLE_AMBIANT_RIGHT_X
             $aBox[$BUBBLE_LAYOUT_Y] = Int($iHeadY - $iTailY)
-            $aBox[$BUBBLE_LAYOUT_TEXT_X] = 5 + $BUBBLE_FIELD_GUTTER
-            $aBox[$BUBBLE_LAYOUT_TEXT_Y] = 4 + $BUBBLE_FIELD_GUTTER
+            $aBox[$BUBBLE_LAYOUT_TEXT_X] = 5
+            $aBox[$BUBBLE_LAYOUT_TEXT_Y] = 4
             Local $iEdge = $bLeft ? $iW : 0
             Local $iTip = $bLeft ? ($iW + $BUBBLE_SIDE_TAIL) : -$BUBBLE_SIDE_TAIL
             $aBox[$BUBBLE_LAYOUT_TAIL_X1] = $iEdge
@@ -327,8 +326,8 @@ Func BubbleStyle_Layout($iKind, $iTextW, $iTextH, $iHeadY, $bLeft)
                 $iW = $iTextW + 7
                 $iH = $iTextH + 7
                 $aBox[$BUBBLE_LAYOUT_Y] = $iHeadY - $iTextH - 30
-                $aBox[$BUBBLE_LAYOUT_TEXT_X] = 1 + $BUBBLE_FIELD_GUTTER
-                $aBox[$BUBBLE_LAYOUT_TEXT_Y] = 2 + $BUBBLE_FIELD_GUTTER
+                $aBox[$BUBBLE_LAYOUT_TEXT_X] = 1
+                $aBox[$BUBBLE_LAYOUT_TEXT_Y] = 2
             EndIf
             If $iW < $BUBBLE_MIN_WIDTH Then $iW = $BUBBLE_MIN_WIDTH
             ; Std.int(-w * 0.5) et Std.int(w * 0.5) : troncature vers zero.
