@@ -1803,12 +1803,26 @@ Global $g_aStudentAttackGlowBitmap[0]
 Global $g_iStudentAttackGlowBitmapW = 0
 Global $g_iStudentAttackGlowBitmapH = 0
 Global $g_iStudentAttackGlowBakedRgb = -1
-; Suspend le recuit des contours de glow sur un changement de pose de bras (cf.
-; Student_EnsureCompositeUpper). Arme le temps d'une animation de bras jouee
-; frame par frame -- « Concentration » fait ecrire les eleves (6 frames en
-; boucle) : recuire 3 convolutions par frame et par eleve couterait bien plus
-; que le decalage de quelques pixels entre le contour cuit et la pose affichee.
+; Suspend le recuit des contours de glow perimes (cf. Student_GetFreshGlowBitmap).
+; Arme le temps d'une animation de bras jouee frame par frame -- « Concentration »
+; fait ecrire les eleves (6 frames en boucle) : recuire une convolution par frame
+; et par eleve couterait bien plus que le decalage de quelques pixels entre le
+; contour cuit et la pose affichee.
 Global $g_bStudentGlowRebuildSuspended = False
+; Contours de glow perimes (issue #1305) : un masque par eleve, un bit par
+; contour. Dans l'original, le glow est un GlowFilter Flash pose sur le sprite :
+; il suit a chaque image la silhouette affichee (tour de tete, bond, decalage de
+; tete, pose de bras). Ici les contours sont cuits : tout changement de
+; silhouette leve les quatre bits (Student_EnsureCompositeUpper), et chaque
+; contour n'est recuit qu'au moment ou il est dessine
+; (Student_GetFreshGlowBitmap). Un regard au repos qui change sur un eleve sans
+; contour affiche ne coute donc rien.
+Global Const $STUDENT_GLOW_STALE_HOVER = 1
+Global Const $STUDENT_GLOW_STALE_ACTIVE = 2
+Global Const $STUDENT_GLOW_STALE_SELECTABLE = 4
+Global Const $STUDENT_GLOW_STALE_ATTACK = 8
+Global Const $STUDENT_GLOW_STALE_ALL = 15
+Global $g_aStudentGlowStale[0]
 Global $g_aStudentBarsBitmap[0]
 Global $g_aStudentBarsWidth[0]
 Global $g_aStudentBarsHeight[0]

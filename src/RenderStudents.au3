@@ -1456,27 +1456,20 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
         Return
     EndIf
 
-    Local $hGlowBitmap = 0
+    ; Contour recuit au passage s'il est perime (issue #1305) : il suit la
+    ; silhouette affichee (tour de tete, bond, pose de bras), comme le
+    ; GlowFilter de l'original.
+    Local $iGlowKind = $STUDENT_GLOW_STALE_SELECTABLE
     If $bBlinkGlow Then
         ; Le contour d'une partition a son cache, celui du contour d'attaque : sa
         ; couleur y a ete cuite a l'armement (SkillScore_StartBlink).
-        If $iIndex >= UBound($g_aStudentAttackGlowBitmap) Then
-            Return
-        EndIf
-        $hGlowBitmap = $g_aStudentAttackGlowBitmap[$iIndex]
+        $iGlowKind = $STUDENT_GLOW_STALE_ATTACK
     ElseIf $bActiveGlow Then
-        If $iIndex >= UBound($g_aStudentActiveGlowBitmap) Then
-            Return
-        EndIf
-        $hGlowBitmap = $g_aStudentActiveGlowBitmap[$iIndex]
+        $iGlowKind = $STUDENT_GLOW_STALE_ACTIVE
     ElseIf $bStrongGlow Then
-        $hGlowBitmap = $g_aStudentGlowBitmap[$iIndex]
-    Else
-        If $iIndex >= UBound($g_aStudentSelectableGlowBitmap) Then
-            Return
-        EndIf
-        $hGlowBitmap = $g_aStudentSelectableGlowBitmap[$iIndex]
+        $iGlowKind = $STUDENT_GLOW_STALE_HOVER
     EndIf
+    Local $hGlowBitmap = Student_GetFreshGlowBitmap($iIndex, $iGlowKind)
 
     If $hGlowBitmap = 0 Then
         Return

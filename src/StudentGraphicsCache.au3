@@ -187,6 +187,7 @@ Func Student_DisposeCompositeCache()
     ReDim $g_aStudentActiveGlowBitmap[0]
     ReDim $g_aStudentSelectableGlowBitmap[0]
     ReDim $g_aStudentAttackGlowBitmap[0]
+    ReDim $g_aStudentGlowStale[0]
     ReDim $g_aStudentGlowActive[0]
     $g_iStudentGlowBitmapW = 0
     $g_iStudentGlowBitmapH = 0
@@ -330,6 +331,7 @@ Func Student_RebuildCompositeCache()
     ; cours de mise en scene (US #1006), et sa couleur n'est connue qu'a ce
     ; moment-la.
     ReDim $g_aStudentAttackGlowBitmap[UBound($g_aStudents)]
+    ReDim $g_aStudentGlowStale[UBound($g_aStudents)]
     ReDim $g_aStudentGlowActive[UBound($g_aStudents)]
 
     For $i = 0 To UBound($g_aStudents) - 1
@@ -339,6 +341,7 @@ Func Student_RebuildCompositeCache()
         $g_aStudentActiveGlowBitmap[$i] = Student_CreateActiveGlowBitmap($i)
         $g_aStudentSelectableGlowBitmap[$i] = Student_CreateSelectableGlowBitmap($i)
         $g_aStudentAttackGlowBitmap[$i] = 0
+        $g_aStudentGlowStale[$i] = 0
         $g_aStudentGlowActive[$i] = False
         $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
         $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
@@ -475,7 +478,11 @@ Func Student_EnsureAttackGlowBitmap($iIndex, $iRgb)
         $g_iStudentAttackGlowBakedRgb = Int($iRgb)
     EndIf
 
-    If $g_aStudentAttackGlowBitmap[$iIndex] <> 0 Then
+    ; Contour deja cuit mais perime (issue #1305) : la silhouette a change depuis
+    ; sa cuisson, il est recuit plutot que repris tel quel.
+    Local $bStale = ($iIndex < UBound($g_aStudentGlowStale) _
+            And BitAND($g_aStudentGlowStale[$iIndex], $STUDENT_GLOW_STALE_ATTACK) <> 0)
+    If $g_aStudentAttackGlowBitmap[$iIndex] <> 0 And Not $bStale Then
         Return
     EndIf
 
@@ -484,7 +491,9 @@ Func Student_EnsureAttackGlowBitmap($iIndex, $iRgb)
         Return
     EndIf
 
+    If $g_aStudentAttackGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentAttackGlowBitmap[$iIndex])
     $g_aStudentAttackGlowBitmap[$iIndex] = $hGlow
+    Student_ClearGlowStale($iIndex, $STUDENT_GLOW_STALE_ATTACK)
     If $g_iStudentAttackGlowBitmapW < 1 Then
         $g_iStudentAttackGlowBitmapW = _GDIPlus_ImageGetWidth($hGlow)
         $g_iStudentAttackGlowBitmapH = _GDIPlus_ImageGetHeight($hGlow)
@@ -929,8 +938,8 @@ EndFunc
 ; Surcharge de la SEULE bouche, yeux et bras laisses tels quels. Sert l'alternance
 ; de bouche des mises en scene d'attaque (US #1008), qui doit faire remuer la
 ; bouche sans JAMAIS toucher a la pose de bras : un changement de bras perime les
-; contours de glow et declenche trois convolutions (cf. $bArmsChanged dans
-; Student_EnsureCompositeUpper), ce qui n'a pas sa place a 150 ms d'intervalle.
+; contours de glow et fait recuire celui qui est affiche (cf. $bSilhouetteChanged
+; dans Student_EnsureCompositeUpper), ce qui n'a pas sa place a 150 ms d'intervalle.
 Func Student_SetExpressionMouth($iIndex, $iMouthId)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentExprMouth) Then Return
     $g_aStudentExprMouth[$iIndex] = $iMouthId
@@ -1160,24 +1169,19 @@ EndFunc
 ; change depuis sa cuisson (meme principe que Student_EnsureBarsBitmap). Le bas
 ; du corps est laisse en place : il ne depend d'aucun des deux.
 ; Les bitmaps de glow sont derives de la silhouette : un changement de bouche ne
-; touche que des pixels interieurs et les laisse valides, un changement de pose
-; de bras les perime -> ils sont refaits dans ce seul cas (US #733). Rare (un
-; franchissement de seuil d'ennui, une assise / une levee), donc pas un cout par
-; frame malgre la convolution.
+; touche que des pixels interieurs et les laisse valides. Un changement de pose
+; de bras (US #733), un tour de tete (US #741, ou regard au repos a droite), un
+; bond ou un decalage de la tete (US #1000) les perime : comme le GlowFilter de
+; l'original, le contour doit suivre la silhouette affichee (issue #1305). Ils
+; sont seulement marques perimes, puis recuits au dessin, un par un : un tour de
+; tete sur un eleve sans contour affiche ne coute rien.
 ; L'entree / la sortie de KO (US #858) fait entrer et sortir les bras de ce
 ; bitmap sans champ de cle dedie : la bouche passe a $STUDENT_MOUTH_NONE et les
 ; yeux a $STUDENT_EYES_KO au meme instant, la cle voit donc deja le changement.
-; Un tour de tete (US #741) n'est PAS traite comme un changement de silhouette :
-; le miroir de 12 px ne deplace que quelques pixels de cheveux dans un contour
-; deja floute, et les tours de tete sont bien plus frequents qu'un changement de
-; pose -- refaire les 3 convolutions a chaque fois couterait plus que le gain.
-; Le tremblement du visage (US #952) a en revanche SA colonne de cle : rien
-; d'autre ne change quand les yeux et la bouche glissent d'1 px. Il ne touche que
-; des pixels interieurs, les contours de glow restent donc valides eux aussi.
-; Meme raisonnement pour la teinte et le bond de tete (US #1000), une colonne
-; chacun : la teinte ne repeint que l'interieur, et le bond deplace la tete de la
-; largeur d'un cheveu dans un contour deja floute -- comme le tour de tete, il ne
-; vaut pas trois convolutions toutes les 100 ms.
+; Le tremblement du visage (US #952) a SA colonne de cle : rien d'autre ne
+; change quand les yeux et la bouche glissent d'1 px. Il ne touche que des
+; pixels interieurs, les contours de glow restent donc valides. Meme chose pour
+; la teinte (US #1000), qui ne repeint que l'interieur.
 ; Refait le composite BAS quand l'eleve entre ou sort de l'etat KO (US #858) :
 ; c'est la seule chose qui change ce bitmap, ses bras y etant dessines pour
 ; passer derriere le plateau de sa table. Les bitmaps de glow sont derives de
@@ -1264,7 +1268,15 @@ Func Student_EnsureCompositeUpper($iIndex)
             And $g_aStudentCompositeHeadOffsetY[$iIndex] = $iHeadOffsetY Then
         Return
     EndIf
-    Local $bArmsChanged = ($g_aStudentCompositeUpper[$iIndex] = 0 Or $g_aStudentCompositeArms[$iIndex] <> $iArmsIndex)
+    ; Silhouette modifiee (issue #1305) : pose de bras, tour de tete (ou regard au
+    ; repos a droite), bond et decalage de la tete. La bouche, les yeux, le
+    ; tremblement du visage et la teinte ne repeignent que l'interieur.
+    Local $bSilhouetteChanged = ($g_aStudentCompositeUpper[$iIndex] = 0 _
+            Or $g_aStudentCompositeArms[$iIndex] <> $iArmsIndex _
+            Or $g_aStudentCompositeHeadTurned[$iIndex] <> $bHeadTurned _
+            Or $g_aStudentCompositeHeadBobY[$iIndex] <> $iHeadBobY _
+            Or $g_aStudentCompositeHeadOffsetX[$iIndex] <> $iHeadOffsetX _
+            Or $g_aStudentCompositeHeadOffsetY[$iIndex] <> $iHeadOffsetY)
 
     Local $hBitmap = Student_CreateCompositeUpperBitmap($iIndex)
     If $hBitmap = 0 Then
@@ -1289,17 +1301,11 @@ Func Student_EnsureCompositeUpper($iIndex)
     $g_aStudentCompositeHeadOffsetY[$iIndex] = $iHeadOffsetY
 
     ; Silhouette modifiee : les contours de glow cuits a partir du composite sont
-    ; perimes, on les recuit sur la nouvelle pose (cf. en-tete). Sauf pendant une
-    ; animation de bras jouee frame par frame ($g_bStudentGlowRebuildSuspended,
-    ; US #796) : la pose change alors toutes les ~100 ms et par eleve, ce qui
-    ; ferait tomber 3 convolutions par frame dans la boucle de jeu.
-    ; Pose d'ecriture de l'etat « Exercice » (US #878) : meme raison, mais la
-    ; suspension est PAR ELEVE et non globale -- elle tient deux tours entiers, le
-    ; temps que l'etat s'epuise, et les contours des autres eleves doivent continuer
-    ; a suivre leurs propres changements de pose. Le recuit revient de lui-meme a la
-    ; frame ou l'eleve quitte l'ecriture : la pose change alors une derniere fois.
-    If $bArmsChanged And Not $g_bStudentGlowRebuildSuspended And Not Exercise_IsStudentWriting($iIndex) Then
-        Student_RebuildGlowBitmaps($iIndex)
+    ; perimes. Ils ne sont que MARQUES ici (issue #1305) : chacun est recuit au
+    ; moment ou il est dessine (Student_GetFreshGlowBitmap), ou a l'armement de
+    ; sa mise en scene pour le contour d'attaque.
+    If $bSilhouetteChanged Then
+        Student_MarkGlowsStale($iIndex)
     EndIf
 
     ; L'adresse du bitmap change : le composite de groupe de table qui le
@@ -1309,55 +1315,81 @@ Func Student_EnsureCompositeUpper($iIndex)
     Render_BumpStudentVisualVersionFor($iIndex)
 EndFunc
 
-; Recuit les 3 contours de glow d'un eleve depuis ses composites courants. A
-; appeler apres tout changement de silhouette (pose de bras, US #733). Les
-; dimensions ne bougent pas (padding fixe) : les globales $g_iStudent*BitmapW/H
-; restent valides.
+; --- Contours de glow perimes (issue #1305) -----------------------------------
+; Dans l'original, le contour est un GlowFilter pose sur le sprite : il suit la
+; silhouette a chaque image. Ici il est cuit ; un changement de silhouette leve
+; les bits de l'eleve, et chaque contour est recuit au moment ou il est dessine.
+; Les dimensions ne bougent pas (padding fixe) : les globales
+; $g_iStudent*BitmapW/H restent valides.
+Func Student_MarkGlowsStale($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowStale) Then Return
+    $g_aStudentGlowStale[$iIndex] = $STUDENT_GLOW_STALE_ALL
+EndFunc
+
+Func Student_ClearGlowStale($iIndex, $iKind)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowStale) Then Return
+    $g_aStudentGlowStale[$iIndex] = BitAND(Int($g_aStudentGlowStale[$iIndex]), BitNOT($iKind))
+EndFunc
+
+; Contour $iKind ($STUDENT_GLOW_STALE_*) de l'eleve, recuit d'abord s'il est
+; perime. Le recuit reste suspendu pendant une animation de bras jouee frame par
+; frame ($g_bStudentGlowRebuildSuspended, US #796) et pendant la pose d'ecriture
+; de l'etat « Exercice » (US #878, suspension PAR ELEVE) : la pose change alors
+; toutes les ~100 ms. Le contour cuit avant reste affiche, et le bit reste leve
+; jusqu'au premier dessin hors suspension.
+; Le contour d'attaque n'est jamais cuit ici quand il n'existe pas : seule
+; l'armement de sa mise en scene connait sa couleur (Student_EnsureAttackGlowBitmap).
 ; Tous les contours partent par Render_DisposeGlowBitmap (issue #1077) : ils
 ; sont blittes via leur copie PARGB, mise en cache sous l'adresse du bitmap, et
 ; le contour cuit juste apres herite tres souvent de cette adresse. Sans retrait
-; de la ligne, il s'affichait avec la copie de l'ancien -- un contour jaune a la
-; place du bleu des eleves selectionnables, voire la silhouette d'un autre.
-Func Student_RebuildGlowBitmaps($iIndex)
-    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then
-        Return
+; de la ligne, il s'afficherait avec la copie de l'ancien.
+Func Student_GetFreshGlowBitmap($iIndex, $iKind)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentGlowBitmap) Then Return 0
+
+    Local $bStale = ($iIndex < UBound($g_aStudentGlowStale) And BitAND(Int($g_aStudentGlowStale[$iIndex]), $iKind) <> 0)
+    If $bStale And Not $g_bStudentGlowRebuildSuspended And Not Exercise_IsStudentWriting($iIndex) Then
+        Switch $iKind
+            Case $STUDENT_GLOW_STALE_HOVER
+                Local $hHover = Student_CreateGlowBitmap($iIndex)
+                If $hHover <> 0 Then
+                    If $g_aStudentGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentGlowBitmap[$iIndex])
+                    $g_aStudentGlowBitmap[$iIndex] = $hHover
+                    Student_ClearGlowStale($iIndex, $iKind)
+                EndIf
+            Case $STUDENT_GLOW_STALE_ACTIVE
+                Local $hActive = Student_CreateActiveGlowBitmap($iIndex)
+                If $hActive <> 0 Then
+                    If $g_aStudentActiveGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentActiveGlowBitmap[$iIndex])
+                    $g_aStudentActiveGlowBitmap[$iIndex] = $hActive
+                    Student_ClearGlowStale($iIndex, $iKind)
+                EndIf
+            Case $STUDENT_GLOW_STALE_SELECTABLE
+                Local $hSelectable = Student_CreateSelectableGlowBitmap($iIndex)
+                If $hSelectable <> 0 Then
+                    If $g_aStudentSelectableGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentSelectableGlowBitmap[$iIndex])
+                    $g_aStudentSelectableGlowBitmap[$iIndex] = $hSelectable
+                    Student_ClearGlowStale($iIndex, $iKind)
+                EndIf
+            Case $STUDENT_GLOW_STALE_ATTACK
+                If $iIndex < UBound($g_aStudentAttackGlowBitmap) And $g_aStudentAttackGlowBitmap[$iIndex] <> 0 _
+                        And $g_iStudentAttackGlowBakedRgb >= 0 Then
+                    Student_EnsureAttackGlowBitmap($iIndex, $g_iStudentAttackGlowBakedRgb)
+                EndIf
+        EndSwitch
     EndIf
 
-    Local $hHover = Student_CreateGlowBitmap($iIndex)
-    If $hHover <> 0 Then
-        If $g_aStudentGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentGlowBitmap[$iIndex])
-        $g_aStudentGlowBitmap[$iIndex] = $hHover
-    EndIf
-
-    Local $hActive = Student_CreateActiveGlowBitmap($iIndex)
-    If $hActive <> 0 Then
-        If $g_aStudentActiveGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentActiveGlowBitmap[$iIndex])
-        $g_aStudentActiveGlowBitmap[$iIndex] = $hActive
-    EndIf
-
-    Local $hSelectable = Student_CreateSelectableGlowBitmap($iIndex)
-    If $hSelectable <> 0 Then
-        If $g_aStudentSelectableGlowBitmap[$iIndex] <> 0 Then Render_DisposeGlowBitmap($g_aStudentSelectableGlowBitmap[$iIndex])
-        $g_aStudentSelectableGlowBitmap[$iIndex] = $hSelectable
-    EndIf
-
-    ; Le contour magenta (US #796) est JETE plutot que recuit : il ne sert que
-    ; pendant un lancer de « Concentration », qui suspend justement ce recuit le
-    ; temps de son animation de bras. Hors sequence, le prochain lancer le
-    ; recuira sur la nouvelle silhouette.
-
-    ; Meme traitement pour le contour jaune du chouchou (US #904) : jete, il sera
-    ; recuit a la prochaine designation. La mise en scene ne detourne que la
-    ; BOUCHE, qui ne passe pas par ce recuit -- elle ne perd donc pas son contour
-    ; en cours de route.
-
-    ; Meme traitement pour le contour d'attaque (US #1006), et pour la meme
-    ; raison : il ne vit que le temps d'une mise en scene, la prochaine le
-    ; recuira sur la silhouette du moment.
-    If $iIndex < UBound($g_aStudentAttackGlowBitmap) And $g_aStudentAttackGlowBitmap[$iIndex] <> 0 Then
-        Render_DisposeGlowBitmap($g_aStudentAttackGlowBitmap[$iIndex])
-        $g_aStudentAttackGlowBitmap[$iIndex] = 0
-    EndIf
+    Switch $iKind
+        Case $STUDENT_GLOW_STALE_HOVER
+            Return $g_aStudentGlowBitmap[$iIndex]
+        Case $STUDENT_GLOW_STALE_ACTIVE
+            Return $g_aStudentActiveGlowBitmap[$iIndex]
+        Case $STUDENT_GLOW_STALE_SELECTABLE
+            Return $g_aStudentSelectableGlowBitmap[$iIndex]
+        Case $STUDENT_GLOW_STALE_ATTACK
+            If $iIndex >= UBound($g_aStudentAttackGlowBitmap) Then Return 0
+            Return $g_aStudentAttackGlowBitmap[$iIndex]
+    EndSwitch
+    Return 0
 EndFunc
 
 Func Student_GetBarLayoutMetrics($iTotal, $iStateMask, ByRef $iAsset, ByRef $iSpriteWidth, ByRef $iSpriteHeight, ByRef $iDrawSpriteWidth, ByRef $iDrawSpriteHeight, ByRef $iStepWidth, ByRef $iPadLeft, ByRef $iPadRight, ByRef $iStateWidth, ByRef $iTotalWidth)
