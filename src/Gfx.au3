@@ -1,5 +1,6 @@
 #include-once
 #include "gfx/ParticleEngine.au3"
+#include "GfxCompositeRules.au3"
 
 ; =============================================================================
 ;  Gfx.au3 (US #787)
@@ -250,7 +251,9 @@ EndFunc
 ; particules et projectiles vivants sont decales d'autant dans la couche, a
 ; chaque image (les effets semes ensuite le sont dans le repere de la camera
 ; courante, cf. Gfx_WorldToLayerX). Les voiles et textes de la brique tween
-; restent ancres a l'ecran.
+; restent ancres a l'ecran, comme les particules emises pour le HUD entre
+; Engine_BeginScreenAnchored et Engine_EndScreenAnchored (issue #1303) :
+; Particle_ShiftAll les saute, et Gfx_Composite pose leur zone sans decalage.
 Func Gfx_FollowCamera()
     Local $iCamX = Render_GetSnappedCameraX()
     Local $iCamY = Render_GetSnappedCameraY()
@@ -321,69 +324,102 @@ Func Gfx_Composite()
     EndIf
 
     Local $iSrcW = Renderer_GetScaledWidth()
-    Local $iW = $iSrcW
-    Local $iH = Renderer_GetScaledHeight()
-    Local $iX = $g_tEngine[$ENGINE_GAME_VIEW_X]
-    Local $iY = $g_tEngine[$ENGINE_GAME_VIEW_Y]
+    Local $iSrcH = Renderer_GetScaledHeight()
     ; La couche n'est redessinee qu'a chaque pas de simulation (30 Hz) : entre deux
     ; pas, la camera a pu bouger. La couche est alors posee decalee d'autant, pour
     ; que les effets restent fixes dans le monde (issue #1179). Pas pendant un
     ; voile tween, ancre a l'ecran : il laisserait une bande a nu.
+    Local $iOffX = 0, $iOffY = 0
     If Tween_GetCount() = 0 Then
-        $iX += ($g_iGfxLayerCamX - Render_GetSnappedCameraX()) * $WORLD_RENDER_SCALE
-        $iY += ($g_iGfxLayerCamY - Render_GetSnappedCameraY()) * $WORLD_RENDER_SCALE
+        $iOffX = Int(($g_iGfxLayerCamX - Render_GetSnappedCameraX()) * $WORLD_RENDER_SCALE)
+        $iOffY = Int(($g_iGfxLayerCamY - Render_GetSnappedCameraY()) * $WORLD_RENDER_SCALE)
     EndIf
-    ; Rognage aux bords du buffer : coin de depart dans la couche, puis largeur et
-    ; hauteur restantes.
-    Local $iSrcX = 0, $iSrcY = 0
-    If $iX < 0 Then
-        $iSrcX = -$iX
-        $iW += $iX
-        $iX = 0
+    ; Les particules du HUD sont ancrees a l'ecran (issue #1303) mais cuites dans la
+    ; meme couche : quand elle est decalee, leur zone est composee a part, sans
+    ; decalage (decoupage dans GfxCompositeRules.au3). Le proc avance de 16 octets
+    ; par tour : toute largeur est un multiple de 4 pixels, sans quoi une ligne
+    ; deborderait sur la suivante.
+    Local $bAnchored = False
+    Local $fAncLeft = 0, $fAncTop = 0, $fAncRight = 0, $fAncBottom = 0
+    If $iOffX <> 0 Or $iOffY <> 0 Then
+        $bAnchored = Engine_GetScreenAnchoredBounds($fAncLeft, $fAncTop, $fAncRight, $fAncBottom)
     EndIf
-    If $iY < 0 Then
-        $iSrcY = -$iY
-        $iH += $iY
-        $iY = 0
+    ; Un rectangle a composer : coin dans la couche, taille, coin dans le buffer.
+    Local $iSrcX = 0, $iSrcY = 0, $iW = $iSrcW, $iH = $iSrcH
+    Local $iX = $g_tEngine[$ENGINE_GAME_VIEW_X] + $iOffX
+    Local $iY = $g_tEngine[$ENGINE_GAME_VIEW_Y] + $iOffY
+    Local $iRects = 1
+    If $bAnchored Then
+        Local $aRects[$GCR_MAX_RECTS][$GCR_FIELDS]
+        $iRects = GfxCompositeRules_Split($aRects, $iSrcW, $iSrcH, _
+                $g_tEngine[$ENGINE_GAME_VIEW_X], $g_tEngine[$ENGINE_GAME_VIEW_Y], $iOffX, $iOffY, _
+                $g_iGfxTargetWidth, $g_iGfxTargetHeight, True, _
+                Floor($fAncLeft * $WORLD_RENDER_SCALE), Floor($fAncTop * $WORLD_RENDER_SCALE), _
+                Ceiling($fAncRight * $WORLD_RENDER_SCALE), Ceiling($fAncBottom * $WORLD_RENDER_SCALE))
+    Else
+        ; LE CHEMIN DE CHAQUE IMAGE : la couche entiere, d'un seul tenant. Son
+        ; rognage est ecrit ici plutot que demande au module -- un appel et un
+        ; tableau de plus se payaient a chaque image (0,03 ms mesure), pour un
+        ; rectangle. C'est le calcul de GfxCompositeRules_Split sans ancrage.
+        If $iX < 0 Then
+            $iSrcX = -$iX
+            $iW += $iX
+            $iX = 0
+        EndIf
+        If $iY < 0 Then
+            $iSrcY = -$iY
+            $iH += $iY
+            $iY = 0
+        EndIf
+        If ($iX + $iW) > $g_iGfxTargetWidth Then $iW = $g_iGfxTargetWidth - $iX
+        If ($iY + $iH) > $g_iGfxTargetHeight Then $iH = $g_iGfxTargetHeight - $iY
+        $iW -= Mod($iW, $GCR_WIDTH_STEP)
+        If $iW <= 0 Or $iH <= 0 Then
+            Return
+        EndIf
     EndIf
-    If ($iX + $iW) > $g_iGfxTargetWidth Then $iW = $g_iGfxTargetWidth - $iX
-    If ($iY + $iH) > $g_iGfxTargetHeight Then $iH = $g_iGfxTargetHeight - $iY
-    ; Le proc avance de 16 octets par tour : une ligne qui n'est pas un multiple
-    ; de 16 déborderait sur la suivante (et la dernière hors du buffer). La largeur
-    ; rognee est ramenee au multiple de 4 pixels inferieur.
-    $iW -= Mod($iW, 4)
-    If $iW <= 0 Or $iH <= 0 Then
-        Return
-    EndIf
-    Local $iSrcOffset = ($iSrcY * $iSrcW + $iSrcX) * 4
-    $pSrc += $iSrcOffset
+
+    ; La couche SOMBRE (US #1051), soustraite APRES l'addition : l'ombre recouvre la
+    ; scene ET les effets clairs qui passent dessous. Memes rectangles, memes pas, meme
+    ; destination - seule l'operation change. 0 quand aucun cercle sombre n'est trace.
+    Local $pDark = Renderer_GetDarkScaledBits()
+    If $pDark <> 0 And Not Gfx_EnsureSubProc() Then $pDark = 0
 
     ; La DIB du jeu est BOTTOM-UP (_WinAPI_CreateDIB pose un biHeight positif) :
     ; sa première ligne d'image est la dernière en mémoire, et on la descend avec
     ; un pas NÉGATIF. Le calque du moteur, lui, est top-down.
     Local $iDstStride = $g_iGfxTargetStride
-    Local $pDst = $g_pGfxTargetBits + ($g_iGfxTargetHeight - 1 - $iY) * $iDstStride + $iX * 4
-    If $g_bGfxTargetTopDown Then
-        $pDst = $g_pGfxTargetBits + $iY * $iDstStride + $iX * 4
-    Else
-        $iDstStride = -$iDstStride
-    EndIf
+    If Not $g_bGfxTargetTopDown Then $iDstStride = -$iDstStride
 
-    DllCallAddress("none", $g_pGfxAddProc, _
-            "ptr", $pDst, "ptr", $pSrc, _
-            "int", $iH, "int", $iW * 4, _
-            "int", $iDstStride, "int", $iSrcW * 4)
+    Local $iSrcOffset, $pDst
+    For $i = 0 To $iRects - 1
+        If $bAnchored Then
+            $iSrcX = $aRects[$i][$GCR_SRC_X]
+            $iSrcY = $aRects[$i][$GCR_SRC_Y]
+            $iW = $aRects[$i][$GCR_W]
+            $iH = $aRects[$i][$GCR_H]
+            $iX = $aRects[$i][$GCR_DST_X]
+            $iY = $aRects[$i][$GCR_DST_Y]
+        EndIf
+        $iSrcOffset = ($iSrcY * $iSrcW + $iSrcX) * 4
+        If $g_bGfxTargetTopDown Then
+            $pDst = $g_pGfxTargetBits + $iY * $g_iGfxTargetStride + $iX * 4
+        Else
+            $pDst = $g_pGfxTargetBits + ($g_iGfxTargetHeight - 1 - $iY) * $g_iGfxTargetStride + $iX * 4
+        EndIf
 
-    ; La couche SOMBRE (US #1051), soustraite APRES l'addition : l'ombre recouvre la
-    ; scene ET les effets clairs qui passent dessous. Memes dimensions, memes pas, meme
-    ; destination - seule l'operation change. 0 quand aucun cercle sombre n'est trace.
-    Local $pDark = Renderer_GetDarkScaledBits()
-    If $pDark <> 0 And Gfx_EnsureSubProc() Then
-        DllCallAddress("none", $g_pGfxSubProc, _
-                "ptr", $pDst, "ptr", $pDark + $iSrcOffset, _
+        DllCallAddress("none", $g_pGfxAddProc, _
+                "ptr", $pDst, "ptr", $pSrc + $iSrcOffset, _
                 "int", $iH, "int", $iW * 4, _
                 "int", $iDstStride, "int", $iSrcW * 4)
-    EndIf
+
+        If $pDark <> 0 Then
+            DllCallAddress("none", $g_pGfxSubProc, _
+                    "ptr", $pDst, "ptr", $pDark + $iSrcOffset, _
+                    "int", $iH, "int", $iW * 4, _
+                    "int", $iDstStride, "int", $iSrcW * 4)
+        EndIf
+    Next
 EndFunc
 
 ; Proc machine d'addition saturante, monté une fois (patron VirtualAlloc +

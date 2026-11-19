@@ -363,6 +363,38 @@ Global $g_aPGlow[$CFG_MAX_PARTICLES]               ; True = GlowFilter colore da
 Global $g_iGlowLiveCount = 0
 
 ; =====================================================================================
+;  ANCRAGE A L'ECRAN PAR PARTICULE
+;
+;  Fx.hx range chaque particule dans un conteneur d'affichage : celui de la scene pour
+;  presque tous les effets, celui du HUD pour les deux que le jeu pose sur la jauge
+;  (`fx.orb(hud, ...)` et `fx.shineMC(hud, ...)`, via registerInto). Une particule du
+;  HUD ne suit donc pas la camera.
+;
+;  Ce moteur n'a qu'une couche : c'est l'hote qui decale les particules vivantes quand
+;  la camera bouge (Particle_ShiftAll). Le drapeau dit lesquelles il doit laisser en
+;  place. Il est pose AU SPAWN, d'apres le mode d'emission courant
+;  (Particle_SetSpawnScreenAnchored) : l'appelant encadre son emetteur, comme il
+;  choisissait le conteneur cote Flash, et aucun emetteur ne change de signature.
+;
+;  MEME REGIME DE COUT QUE LE HALO : compte tenu par increment (le spawn) et decrement
+;  (la mort), hoiste en booleen en tete de passe. L'invariant du compactage est le
+;  meme aussi - Particle_Spawn ecrit le drapeau pour TOUTE particule, et une passe ou
+;  il en vit au moins une le recopie a chaque deplacement, meme FAUX.
+; =====================================================================================
+Global $g_aPScreen[$CFG_MAX_PARTICLES]             ; True = ancree a l'ecran (conteneur HUD)
+
+; Nombre de particules ancrees vivantes. Meme contrat que $g_iGlowLiveCount.
+Global $g_iScreenLiveCount = 0
+
+; Mode d'emission courant : True entre Particle_SetSpawnScreenAnchored(True) et (False).
+Global $g_bParticleSpawnScreen = False
+
+; Marge du rectangle englobant des particules ancrees, en unites de couche : ce que
+; le trace d'une particule peut depasser de son centre. Le plus large est le halo de
+; la passe large ($CFG_GLOW_RADIUS_2), que la remontee bilineaire etale encore.
+Global Const $PART_SCREEN_BOUNDS_PAD = 2 * $CFG_GLOW_RADIUS_2
+
+; =====================================================================================
 ;  COLLISION SOL (brique "ground" de BRIQUES-BLOQUANTES.md §1)
 ;
 ;  mt.deepnight.Particle.update() teste un plan horizontal APRES le mouvement et AVANT
@@ -553,6 +585,12 @@ Func Particle_Spawn($fX, $fY, $fDX, $fDY, $fBoxW, $fBoxH, $fLife, $iColor, _
 	; rien. Meme raisonnement d'annulation que les formes - le slot a pu appartenir a une
 	; particule a halo morte.
 	$g_aPGlow[$i] = False
+
+	; L'ancrage, lui, est ecrit pour TOUTE particule d'apres le mode d'emission courant
+	; (cf. le pave "ANCRAGE A L'ECRAN PAR PARTICULE") : le slot ne garde donc jamais
+	; celui d'un occupant mort.
+	$g_aPScreen[$i] = $g_bParticleSpawnScreen
+	If $g_bParticleSpawnScreen Then $g_iScreenLiveCount += 1
 
 	; Echelle FIXE par defaut, et c'est le meme raisonnement : le slot a pu porter une
 	; echelle animee morte. Un seul champ a annuler et non cinq - les quatre autres ne sont
@@ -789,6 +827,7 @@ Func Particle_Clear()
 	$g_iGroundLiveCount = 0
 	$g_iUpdLiveCount = 0
 	$g_iGlowLiveCount = 0
+	$g_iScreenLiveCount = 0
 EndFunc   ;==>Particle_Clear
 
 ; La chaine de flou entiere du moteur est derriere ce test : effacement de la couche
@@ -817,18 +856,62 @@ Func Particle_GetCount()
 	Return $g_iParticleCount
 EndFunc   ;==>Particle_GetCount
 
-; Decale toutes les particules vivantes (position et plans de sol) de ($fDx, $fDy)
-; unites de couche. L'hote s'en sert quand la camera bouge : les coordonnees de
-; couche sont relatives a la camera, les particules restent ainsi fixes dans le
-; monde (issue #1179).
+; Decale les particules vivantes (position et plans de sol) de ($fDx, $fDy) unites de
+; couche. L'hote s'en sert quand la camera bouge : les coordonnees de couche sont
+; relatives a la camera, les particules restent ainsi fixes dans le monde
+; (issue #1179). Celles du HUD sont ancrees a l'ecran et ne bougent pas (issue #1303).
 Func Particle_ShiftAll($fDx, $fDy)
 	For $i = 0 To $g_iParticleCount - 1
+		If $g_aPScreen[$i] Then ContinueLoop
 		$g_aPX[$i] += $fDx
 		$g_aPY[$i] += $fDy
 		If $g_aPGroundY[$i] <> $PART_NO_GROUND Then $g_aPGroundY[$i] += $fDy
 		If $g_aPBounceGroundY[$i] <> $PART_NO_GROUND Then $g_aPBounceGroundY[$i] += $fDy
 	Next
 EndFunc   ;==>Particle_ShiftAll
+
+; Pose le mode d'emission : tant qu'il est vrai, toute particule creee est ancree a
+; l'ecran. L'appelant encadre son emetteur et le referme lui-meme.
+Func Particle_SetSpawnScreenAnchored($bAnchored)
+	$g_bParticleSpawnScreen = ($bAnchored = True)
+EndFunc   ;==>Particle_SetSpawnScreenAnchored
+
+Func Particle_AnyScreenAnchored()
+	Return $g_iScreenLiveCount > 0
+EndFunc   ;==>Particle_AnyScreenAnchored
+
+; Rectangle englobant des particules ancrees vivantes, en unites de couche, marge de
+; trace comprise. Retourne False quand il n'y en a aucune. Chemin froid : une passe
+; par pas de simulation, et seulement tant qu'une particule ancree vit.
+Func Particle_GetScreenAnchoredBounds(ByRef $fLeft, ByRef $fTop, ByRef $fRight, ByRef $fBottom)
+	If $g_iScreenLiveCount <= 0 Then Return False
+
+	Local $bAny = False, $fX, $fY
+	For $i = 0 To $g_iParticleCount - 1
+		If Not $g_aPScreen[$i] Then ContinueLoop
+		$fX = $g_aPX[$i]
+		$fY = $g_aPY[$i]
+		If Not $bAny Then
+			$fLeft = $fX
+			$fRight = $fX
+			$fTop = $fY
+			$fBottom = $fY
+			$bAny = True
+			ContinueLoop
+		EndIf
+		If $fX < $fLeft Then $fLeft = $fX
+		If $fX > $fRight Then $fRight = $fX
+		If $fY < $fTop Then $fTop = $fY
+		If $fY > $fBottom Then $fBottom = $fY
+	Next
+	If Not $bAny Then Return False
+
+	$fLeft -= $PART_SCREEN_BOUNDS_PAD
+	$fTop -= $PART_SCREEN_BOUNDS_PAD
+	$fRight += $PART_SCREEN_BOUNDS_PAD
+	$fBottom += $PART_SCREEN_BOUNDS_PAD
+	Return True
+EndFunc   ;==>Particle_GetScreenAnchoredBounds
 
 Func Particle_IsFull()
 	Return $g_iParticleCount >= $CFG_MAX_PARTICLES
@@ -914,6 +997,8 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 	; Halos : meme regime et meme invariant. Quand il est faux, l'emission n'ecrit que la
 	; sentinelle 0 dans les listes de glow (cf. le pave "HALO PAR PARTICULE").
 	Local $bAnyGlow = ($g_iGlowLiveCount > 0)
+	; Ancrage a l'ecran : meme regime et meme invariant.
+	Local $bAnyScreen = ($g_iScreenLiveCount > 0)
 
 	; L'horloge globale avance d'un pas, une fois par passe - le `time += 1` de Manager.hx.
 	; Seule $PUPD_FLOAT la lit, mais elle avance toujours : c'est un temps, pas un compteur
@@ -957,7 +1042,7 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 			If $fDelay > 0 Then
 				$g_aPDelay[$j] = $fDelay
 				If $j <> $i Then Particle_MoveSlot($i, $j, $bAnyPoly, $bAnyText, $bAnyScale, _
-						$bAnyCircle, $bAnySprite, $bAnyGround, $bAnyUpd, $bAnyGlow)
+						$bAnyCircle, $bAnySprite, $bAnyGround, $bAnyUpd, $bAnyGlow, $bAnyScreen)
 				$j += 1
 				ContinueLoop
 			EndIf
@@ -1008,7 +1093,10 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 				If $bAnyGlow Then
 					If $g_aPGlow[$i] Then $g_iGlowLiveCount -= 1
 				EndIf
-				ContinueLoop                       ; le trou sera comble par le suivant
+				If $bAnyScreen Then
+					If $g_aPScreen[$i] Then $g_iScreenLiveCount -= 1
+				EndIf
+				ContinueLoop                      ; le trou sera comble par le suivant
 			EndIf
 		EndIf
 
@@ -1310,6 +1398,8 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 			; Le drapeau de halo suit exactement le meme invariant : recopie meme FAUX,
 			; car le slot de destination a pu porter un halo qu'il ressusciterait.
 			If $bAnyGlow Then $g_aPGlow[$j] = $g_aPGlow[$i]
+			; L'ancrage a l'ecran, comme le halo : recopie meme FAUX.
+			If $bAnyScreen Then $g_aPScreen[$j] = $g_aPScreen[$i]
 			; Le sol, lui, est ecrit par Particle_Spawn pour TOUTE particule (la
 			; sentinelle) : la recopie n'a donc aucun invariant a maintenir, elle ne fait
 			; que suivre le deplacement. Le sol lui-meme a pu etre reaffecte par la recette
@@ -1796,7 +1886,7 @@ EndFunc   ;==>Particle_UpdateAndEmit
 ; godLight, column et charge en ont des dizaines par frame.
 Func Particle_MoveSlot($iFrom, $iTo, $bMovePolyline = False, $bMoveText = False, _
 		$bMoveScale = False, $bMoveCircle = False, $bMoveSprite = False, $bMoveGround = False, _
-		$bMoveUpd = False, $bMoveGlow = False)
+		$bMoveUpd = False, $bMoveGlow = False, $bMoveScreen = False)
 	$g_aPX[$iTo] = $g_aPX[$iFrom]
 	$g_aPY[$iTo] = $g_aPY[$iFrom]
 	$g_aPDX[$iTo] = $g_aPDX[$iFrom]
@@ -1877,6 +1967,8 @@ Func Particle_MoveSlot($iFrom, $iTo, $bMovePolyline = False, $bMoveText = False,
 	; destination ressusciterait le sien. Les paillettes de done sont LE cas chaud de ce
 	; chemin froid - delai par particule ET halo.
 	If $bMoveGlow Then $g_aPGlow[$iTo] = $g_aPGlow[$iFrom]
+	; L'ancrage a l'ecran, comme le halo : recopie meme FAUX.
+	If $bMoveScreen Then $g_aPScreen[$iTo] = $g_aPScreen[$iFrom]
 EndFunc   ;==>Particle_MoveSlot
 
 ; Deplace la FORME d'une particule d'un slot a l'autre : le compte de sommets, le

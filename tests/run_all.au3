@@ -92,6 +92,7 @@
 #include "test_wav_header.au3"
 #include "test_sfx_voices.au3"
 #include "test_gfx_dark_layer.au3"
+#include "test_gfx_composite_rules.au3"
 #include "test_mission_xp.au3"
 #include "test_mission_courses.au3"
 #include "test_life_bar_rules.au3"
@@ -184,6 +185,7 @@ Test_PopupAnim()
 Test_WavHeader()
 Test_SfxVoices()
 Test_GfxDarkLayer()
+Test_GfxCompositeRules()
 Test_MissionXp()
 Test_MissionCourses()
 Test_LifeBarRules()

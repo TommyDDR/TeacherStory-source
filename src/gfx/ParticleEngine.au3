@@ -36,6 +36,15 @@ Global $g_bSimDirty = True
 ; (le HUD, lui, a son propre compteur cote demo).
 Global $g_fEngineFps = $CFG_FPS
 
+; Rectangle englobant des particules ancrees a l'ecran, tel qu'il est CUIT dans la couche
+; (unites de couche, marge de trace comprise). Releve a chaque pas de simulation, il decrit
+; donc l'image que l'hote compose jusqu'au pas suivant. Cf. Engine_GetScreenAnchoredBounds.
+Global $g_bEngineScreenRect = False
+Global $g_fEngineScreenLeft = 0
+Global $g_fEngineScreenTop = 0
+Global $g_fEngineScreenRight = 0
+Global $g_fEngineScreenBottom = 0
+
 ; =====================================================================================
 ;  CYCLE DE VIE
 ; =====================================================================================
@@ -170,7 +179,32 @@ Func Engine_Reset()
 	Projectile_Clear()                             ; ... et le second pool
 	Tween_Clear()                                  ; le pave num. - vide aussi les voiles
 	$g_bSimDirty = True                            ; le batch affiche doit disparaitre
+	$g_bEngineScreenRect = False
+	Particle_SetSpawnScreenAnchored(False)         ; un encadrement interrompu ne survit pas
 EndFunc   ;==>Engine_Reset
+
+; ANCRAGE A L'ECRAN. Les particules creees entre ces deux appels appartiennent au HUD et
+; non a la scene : le `registerInto(hud, p)` de Fx.hx, ou l'appelant choisit le conteneur.
+; L'hote ne les decale pas quand la camera bouge (cf. Particle_ShiftAll).
+Func Engine_BeginScreenAnchored()
+	Particle_SetSpawnScreenAnchored(True)
+EndFunc   ;==>Engine_BeginScreenAnchored
+
+Func Engine_EndScreenAnchored()
+	Particle_SetSpawnScreenAnchored(False)
+EndFunc   ;==>Engine_EndScreenAnchored
+
+; Rectangle des particules ancrees dans la couche du DERNIER pas de simulation, en unites
+; de couche. Retourne False quand elle n'en porte aucune. L'hote s'en sert pour composer
+; cette zone sans le decalage de camera qu'il applique au reste (cf. Gfx_Composite).
+Func Engine_GetScreenAnchoredBounds(ByRef $fLeft, ByRef $fTop, ByRef $fRight, ByRef $fBottom)
+	If Not $g_bEngineScreenRect Then Return False
+	$fLeft = $g_fEngineScreenLeft
+	$fTop = $g_fEngineScreenTop
+	$fRight = $g_fEngineScreenRight
+	$fBottom = $g_fEngineScreenBottom
+	Return True
+EndFunc   ;==>Engine_GetScreenAnchoredBounds
 
 ; Position du curseur, en coordonnees LOGIQUES. A appeler une fois par frame : c'est
 ; l'etat que lit la recette $PRJ_UPD_MOUSE de la brique projectile, celle qui fait
@@ -6528,6 +6562,11 @@ Func Engine_Frame($fDeltaMs)
 	; suite dans la meme liste de quadrilateres (cf. l'en-tete de Projectile.au3). Il
 	; ne coute rien quand aucun projectile n'est vivant - un test de compteur.
 	Projectile_UpdateAndEmit($fStep, True)
+	; Les particules ancrees a l'ecran viennent d'etre placees dans la liste de trace :
+	; leur rectangle est releve ICI, pour decrire exactement la couche de ce pas. Un test
+	; de compteur quand il n'en vit aucune.
+	$g_bEngineScreenRect = Particle_GetScreenAnchoredBounds($g_fEngineScreenLeft, $g_fEngineScreenTop, _
+			$g_fEngineScreenRight, $g_fEngineScreenBottom)
 	; Tweens et delais avancent du MEME pas que les particules : Tweenie et Delayer
 	; tournent a baseFPS = 30, exactement $CFG_SIM_FPS. Ils ne coutent rien quand
 	; aucun objet d'affichage n'est vivant (un test de compteur chacun).

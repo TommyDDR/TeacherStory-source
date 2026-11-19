@@ -162,7 +162,10 @@ Func HudLifeLossFx_PlayShine($fHp, $bLoss)
 
     Local $iColor = $bLoss ? $FX_COL_ORIG_SHINE_MC : $PAL_WHITE
     Local $fY = HudOrbFx_GetLayerSurfaceY($fFill)
+    ; fx.shineMC(hud, ...) : conteneur du HUD, donc ancrees a l'ecran (issue #1303).
+    Engine_BeginScreenAnchored()
     For $i = 0 To $GFB_GAUGE_SHINE_BURSTS - 1
         Fx_ShineMC(HudOrbFx_GetLayerCenterX() + GameFeedbackRules_GaugeShineDx($i), $fY, $iColor, $GFB_GAUGE_SHINE_COUNT)
     Next
+    Engine_EndScreenAnchored()
 EndFunc
