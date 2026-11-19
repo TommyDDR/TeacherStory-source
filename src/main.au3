@@ -149,6 +149,8 @@
 ; #1291). Sans dependance au jeu (tests/test_bubble_rules.au3,
 ; tests/test_game_tip_rules.au3).
 #include "BubbleRules.au3"
+; Habillage des bulles de dialogue (issue #1309, tests/test_bubble_style_rules.au3).
+#include "BubbleStyleRules.au3"
 #include "GameTipRules.au3"
 
 Opt("GUIOnEventMode", 1)
@@ -279,46 +281,12 @@ Global Const $COLOR_STUDENT_TIP_PET = 0xFFFFC600
 Global Const $COLOR_STUDENT_TIP_HINT = 0xFFE1C6AA
 Global Const $COLOR_BLACK = 0xFF000000             ; noir opaque (contours de texte, ombres portees)
 Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadres objectif / bonus)
-; Bulle de replique (SAY) partagee : James, assistants et Einstein. Definie ici
-; (en-tete) car referencee par des fichiers inclus avant TeacherCutscene.au3.
-Global Const $TCS_SAY_BG_COLOR = 0xFFEEEEEE
-Global Const $TCS_SAY_BORDER_COLOR = 0xFF6E7986
-Global Const $TCS_SAY_TEXT_COLOR = $COLOR_BLACK
-; Bulle de replique placee SOUS le personnage faute de place au-dessus : sa
-; pointe descend ~15 px sous celle d'une bulle du haut, pour laisser la tete
-; visible (issue #1179). Pointe du bas = ancre + 12 - 7 + ce decalage.
-Global Const $TCS_SAY_BELOW_EXTRA_Y = 25
-; Bulle de James au lit : ancre decalee de 5 px monde a droite (issue #1179).
-Global Const $JAMES_SICK_BED_SAY_DX = 5
-; Bulle a gauche de James (phrases au tableau, issue #1179) : pointe a gauche de
-; sa tete (unites monde depuis l'ancre de tete), largeur de texte reduite comme
-; l'original en classe (130 contre 180 ailleurs).
-; Pointe : spr.x = -w - 20 de l'original (pointe 4 px plus loin, -16 depuis son
-; Iso), ajustee en jeu (retour de jeu, issue #1179).
-Global Const $JAMES_SAY_LEFT_TIP_DX = -12
-Global Const $JAMES_SAY_LEFT_TIP_DY = 8
-Global Const $JAMES_SAY_LEFT_MAX_W = 160
-; Plancher de largeur si James colle au bord gauche de la vue.
-Global Const $JAMES_SAY_LEFT_MIN_W = 40
-; Au-dela de 3 lignes de texte (logiques), la bulle s'etend aussi sous la pointe.
-Global Const $JAMES_SAY_LEFT_TALL_TEXT_H = 40
-; REGLE GENERALE (US #893) : la bulle d'un ELEVE ne prend pas le gris ci-dessus,
-; son fond suit le SEXE de celui qui parle. Ce sont les deux teintes des noms a la
-; correction des copies ($TEACHER_CORRECT_NAME_BOY_COLOR / _GIRL_COLOR, plus bas
-; dans ce fichier), reprises ici en ARGB : les textes "tap" prennent du RGB, les
-; brosses GDI+ d'une bulle prennent de l'ARGB. Elles sont recopiees plutot que
-; derivees car les constantes de correction sont declarees APRES cette section
-; d'en-tete, seule place possible pour ces deux-ci (StudentSay.au3 est inclus bien
-; avant TeacherCutscene.au3). Bordure et couleur de texte, elles, ne changent pas :
-; les deux pastels gardent leur contraste sur du noir.
-Global Const $TCS_SAY_BG_BOY_COLOR = 0xFFCAF3FF
-Global Const $TCS_SAY_BG_GIRL_COLOR = 0xFFFFD5FF
 ; Colonne 6 d'un step SAY : bulle MUETTE, indication destinee au joueur et non
 ; replique de James (sa bouche ne s'anime pas).
 Global Const $TCS_SAY_SILENT = 1
-; Bulle de James annoncant l'objet de collection ramasse (US #745) : fond sombre
-; impose par l'US, donc texte clair.
-Global Const $COLOR_CLASS_OBJECT_SAY_BG = 0xFF3B305F
+; Bulle de James annoncant l'objet de collection ramasse (US #745) :
+; t.event(obj.getObjectName(), 0x3D2C5C) de l'original (Manager.hx l. 6332).
+Global Const $COLOR_CLASS_OBJECT_SAY_BG = 0xFF3D2C5C
 ; Textes flottants de feedback gameplay (Teacher_ShowFloatingText).
 Global Const $COLOR_FLOAT_BLUE = 0xFFD7EEFF         ; feedback assistant (bleu clair)
 Global Const $COLOR_FLOAT_PEACH = 0xFFFFD59B        ; feedback (peche)
@@ -653,9 +621,6 @@ Global Const $STUDENT_TAP_TEXT_LIFE_MS = 1250
 ; genre de l'eleve.
 Global Const $TEACHER_CORRECT_NAME_FONT_SIZE = 2
 Global Const $TEACHER_CORRECT_NAME_STAGGER_MS = 1000  ; 1 prenom par seconde
-; Les deux teintes de nom sont aussi celles des bulles de replique d'eleve
-; ($TCS_SAY_BG_BOY_COLOR / _GIRL_COLOR, en tete de fichier, US #893) : le bleu et
-; le rose du jeu se lisent au meme endroit des deux cotes.
 Global Const $TEACHER_CORRECT_NAME_BOY_COLOR = 0xDFF4FF
 Global Const $TEACHER_CORRECT_NAME_BOY_OUTLINE = 0x697985
 Global Const $TEACHER_CORRECT_NAME_GIRL_COLOR = 0xEFDEEF
@@ -2399,6 +2364,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "engine/GraphicsCore.au3"
 #include "engine/GraphicsUi.au3"
 #include "PopupAnim.au3"
+; Texte « big » 16 de l'original (tutoriel, bulles de dialogue, issue #1309).
+#include "SuperText.au3"
+; Bulles de dialogue des personnages (issue #1309).
+#include "SpeechBubble.au3"
 #include "HitTest.au3"
 #include "RenderOutGameUi.au3"
 #include "RenderOutGameUiTimeline.au3"
@@ -6647,13 +6616,11 @@ Func Render_DrawSceneZoneDebug($hGraphics)
 EndFunc
 
 ; Couche d'interface de la maison, dessinee apres la vague de l'arret maladie
-; pour ne pas onduler avec la scene (issue #1179) : bulles de l'infirmiere,
-; chrono « Se lever ! », nom de l'objet survole et menu de deco.
+; pour ne pas onduler avec la scene (issue #1179) : chrono « Se lever ! », nom de
+; l'objet survole et menu de deco. Les bulles (infirmiere, livreur) passent par
+; SpeechBubble_DrawAll, elles aussi apres la vague.
 Func Render_DrawHomeUiOverlays($hGraphics)
     If $hGraphics = 0 Or Not Scene_IsHome() Then Return
-    HomeMedic_DrawOverlays($hGraphics)
-    ; Bulle du livreur (issue #1211).
-    Livreur_DrawOverlays($hGraphics)
     Render_DrawRoomChrono()
     HomeDecoMenu_Render($hGraphics)
 EndFunc
@@ -6815,12 +6782,9 @@ Func Render_DrawScene()
         Render_DrawStudentLossIcons()
         Render_DrawStudentPopIcons()
         ; Overlays de l'assistant de cours (issue #615) : projectile crotte de
-        ; nez + bulle de replique, dans la couche des textes flottants.
+        ; nez, dans la couche des textes flottants. Les bulles (assistant,
+        ; Skully, livreur) passent par SpeechBubble_DrawAll (issue #1309).
         AssistVisual_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
-        ; Replique de Skully en fin de cours (issue #1286), meme couche.
-        DecorFx_DrawSkullySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
-        ; Bulle du livreur (US #830), meme couche que celle de l'assistant.
-        Livreur_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawGridSelection()
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -6889,10 +6853,6 @@ Func Render_DrawScene()
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
     Render_DrawTeacherTapTexts()
-    Render_DrawStaffRoomEinsteinSayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
-    Render_DrawStaffRoomPeggySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
-    Render_DrawStaffRoomEddySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
-    Livreur_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawRoomChrono()
     Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -7130,15 +7090,11 @@ Func Render_DrawOverlays()
     RaiseHand_DrawPendingBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Detail / carte de survol de l'eleve : dessines a part, au-dessus des bulles
-    ; de dialogue (Render_DrawStudentDetailOverlays, issue #1179).
+    ; de dialogue (Render_DrawStudentDetailOverlays, issue #1179). Les bulles,
+    ; elles, sont sous le HUD (SpeechBubble_DrawAll, issue #1309).
 
-    StudentAttacks_DrawPopupOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-    ; Apres la popup d'attaque : l'onomatopee du lanceur doit rester lisible
-    ; par-dessus (US #745).
+    ; L'onomatopee du lanceur reste lisible par-dessus sa bulle (US #745).
     Render_DrawTeacherTapTexts()
-    ; Bulle de replique de l'eleve seule : la bulle souris, elle, est passee sous
-    ; l'overlay de detail (issue #826).
-    RaiseHand_DrawBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     GameTip_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     LateStudent_DrawNoteOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc

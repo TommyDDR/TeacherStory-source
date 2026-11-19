@@ -36,6 +36,7 @@
 #include "test_street_rules.au3"
 #include "test_tap_scatter.au3"
 #include "test_bubble_rules.au3"
+#include "test_bubble_style_rules.au3"
 #include "test_game_tip_rules.au3"
 #include "test_zlib_inflate.au3"
 #include "test_james_clips.au3"
@@ -134,6 +135,7 @@ Test_BudgetRules()
 Test_StreetRules()
 Test_TapScatter()
 Test_BubbleRules()
+Test_BubbleStyleRules()
 Test_GameTipRules()
 Test_ZlibInflate()
 Test_JamesClips()

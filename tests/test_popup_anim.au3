@@ -180,10 +180,9 @@ Func Test_PopupAnim()
 
     ; --- 3. Le cablage ------------------------------------------------------------
     ; [fichier, fonction, id du calque, variable du texte]
-    Local $aSites[4][4] = [ _
-            ["TeacherCutscene.au3", "TeacherCutscene_DrawOverlays", "teacher_say", "$g_sTeacherCutsceneSayText"], _
-            ["StudentSay.au3", "StudentSay_Draw", "student_say", "$g_sStudentSayText"], _
-            ["StudentAttacksLogic.au3", "StudentAttacks_DrawPopupOverlay", "student_attack", "$g_sAttackPopupName"], _
+    ; Les bulles de dialogue ne passent plus par PopupAnim (SpeechBubble.au3,
+    ; issue #1309).
+    Local $aSites[1][4] = [ _
             ["GameTip.au3", "GameTip_DrawOverlay", "game_tip", "$sContent"]]
     For $i = 0 To UBound($aSites) - 1
         Local $sBody = _Test_PopupFuncBody(FileRead(@ScriptDir & "\..\src\" & $aSites[$i][0]), $aSites[$i][1])
@@ -237,7 +236,9 @@ Func Test_PopupAnim()
         WEnd
         FileClose($hSearch)
     EndIf
-    _ok($iLayers >= 19, "les calques de popup du jeu sont lisibles (" & $iLayers & ")")
+    ; 16 depuis l'issue #1309 : les trois bulles de dialogue sont sorties de
+    ; PopupAnim (SpeechBubble.au3).
+    _ok($iLayers >= 16, "les calques de popup du jeu sont lisibles (" & $iLayers & ")")
     _eq($sNoKey, "", "chaque calque de popup pose une cle de contenu")
     _eq($sNoReuse, "", "chaque cle posee est testee, pour la meme popup et la meme nature")
 EndFunc

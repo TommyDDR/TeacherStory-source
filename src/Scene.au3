@@ -347,6 +347,8 @@ Func Scene_SetActiveScene($iSceneType)
     ; Vide les animations de popup en cours (fade-in/out) : sinon une popup en train
     ; de disparaitre pourrait etre compositee par-dessus la nouvelle scene (#581).
     PopupAnim_Reset()
+    ; Bulles de dialogue (issue #1309) : aucune ne survit a la scene.
+    SpeechBubble_Reset()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1

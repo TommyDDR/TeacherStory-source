@@ -498,7 +498,7 @@ Func ClassroomObject_BuildPickupCutscene()
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/85__SFX_grabItem.wav", 0, 0, 0], _
             [$TCS_CALL, "ClassroomObject_CbGrab", 0, 0, 0, 0], _
             [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $CLASS_OBJECT_POCKET_LAST_FRAME, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
-            [$TCS_SAY, $sSayLine, $CLASS_OBJECT_SAY_MS, 0, $COLOR_CLASS_OBJECT_SAY_BG, $COLOR_WHITE, $TCS_SAY_SILENT], _
+            [$TCS_SAY, $sSayLine, $CLASS_OBJECT_SAY_MS, 0, $COLOR_CLASS_OBJECT_SAY_BG, 0, $TCS_SAY_SILENT], _
             [$TCS_SAY, $sComment, TeacherCutscene_SayDurationMs($sComment), 1, 0, 0], _
             [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _

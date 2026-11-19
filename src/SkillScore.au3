@@ -399,10 +399,6 @@ Global Const $SKS_MISSING_ANIM_BUILDER = "SkillScore_BuildMissingAnim"
 Global Const $SKS_AIRWAVE_SFX = "assets/sounds/sfx/45__SFX_windShort.wav"
 Global Const $SKS_AIRWAVE_SFX_VOLUME = 0.4
 
-; t.event : la bulle de l'original a fond 0x219EE2 assombri (capBrightness 0.5),
-; texte clair.
-Global Const $SKS_EVENT_BG_COLOR = 0xFF1B597D
-
 ; Manager.popAt (issue #1136) : arrivee en fondu, glissee de 23 px vers la gauche
 ; en 500 ms, puis montee de 5 px en s'effacant en 1500 ms.
 Global Const $SKS_POP_DASH_MS = 500
@@ -1710,9 +1706,10 @@ EndFunc
 ; prenoms du « Changement de place »).
 Func SkillScore_Say($sKey, $iMs, $sPlaceholder, $sOtherPlaceholder = "", $iBgRgb = 0)
     If $sKey = "" Then
-        ; t.say() : la bulle s'efface.
+        ; t.say() : la bulle s'efface, sans fondu.
         $g_sTeacherCutsceneSayText = ""
         $g_hTeacherCutsceneSayTimer = 0
+        SpeechBubble_Kill("teacher")
         Return 0
     EndIf
 
@@ -1733,25 +1730,13 @@ Func SkillScore_Say($sKey, $iMs, $sPlaceholder, $sOtherPlaceholder = "", $iBgRgb
     If $iMs <= 0 Then $iMs = TeacherCutscene_SayDurationMs($sLine)
     If Not Anim_IsMuted() Then
         TeacherCutscene_ShowSayBubble($sLine, $iMs)
-        If $iBgRgb > 0 Then
-            $g_iTeacherCutsceneSayBgColor = BitOR(0xFF000000, $iBgRgb)
-            $g_iTeacherCutsceneSayTextColor = SkillScore_ContrastTextColor($iBgRgb)
-        EndIf
+        ; t.say(str, bg) : le texte contraste avec ce fond (BubbleStyle_TextRgb).
+        If $iBgRgb > 0 Then $g_iTeacherCutsceneSayBgColor = BitOR(0xFF000000, $iBgRgb)
     EndIf
     Return $iMs
 EndFunc
 
-; Color.autoContrast(bg, 0x0, 0xffffff) de l'original : texte noir sur fond clair,
-; blanc sur fond sombre (luminance percue, seuil a mi-course).
-Func SkillScore_ContrastTextColor($iRgb)
-    Local $iR = BitAND(BitShift($iRgb, 16), 0xFF)
-    Local $iG = BitAND(BitShift($iRgb, 8), 0xFF)
-    Local $iB = BitAND($iRgb, 0xFF)
-    If (0.299 * $iR + 0.587 * $iG + 0.114 * $iB) > 127 Then Return $COLOR_BLACK
-    Return $COLOR_WHITE
-EndFunc
-
-; t.event(str) : bulle d'evenement, fond bleu et texte clair.
+; t.event(str) : bulle d'evenement, fond bleu et texte blanc.
 Func SkillScore_ShowEvent($sKey, $iMs, $bLiteral = False, $iBgRgb = 0)
     If Anim_IsMuted() Then Return
     Local $sLine = $bLiteral ? $sKey : L10n_Get($sKey)
@@ -1760,10 +1745,9 @@ Func SkillScore_ShowEvent($sKey, $iMs, $bLiteral = False, $iBgRgb = 0)
     If $iMs <= 0 Then $iMs = BubbleRules_EventMs($sLine)
     ; Pas une parole : reste lisible sous le casque du templier (#1154).
     TeacherCutscene_ShowSayBubble($sLine, $iMs, True)
-    $g_iTeacherCutsceneSayBgColor = $SKS_EVENT_BG_COLOR
-    ; t.event(str, col) : un fond de l'appelant (le cadeau de l'eleve recu, #1187).
+    ; t.event(str, col) : un fond de l'appelant (le cadeau de l'eleve recu, #1187),
+    ; sinon 0x219EE2 ; borne a la valeur 0,5 au dessin (BubbleStyle_BgRgb).
     If $iBgRgb > 0 Then $g_iTeacherCutsceneSayBgColor = BitOR(0xFF000000, $iBgRgb)
-    $g_iTeacherCutsceneSayTextColor = $COLOR_WHITE
 EndFunc
 
 ;--- Points et effets -------------------------------------------------------
