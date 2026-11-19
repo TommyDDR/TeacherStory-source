@@ -1163,6 +1163,7 @@ Global Enum _
     $ASSET_SKULLY_HEAD_1, _
     $ASSET_SKULLY_HEAD_1_FLIP, _
     $ASSET_SKULLY_HEAD_2, _
+    $ASSET_SKULLY_HEAD_2_FLIP, _
     $ASSET_BONAPARTE_HAT, _
     $ASSET_TABLE_1, _
     $ASSET_TABLE_2, _
@@ -3336,6 +3337,10 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_SKULLY_HEAD_1_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_SKULLY_HEAD_1], Render_GetAssetWidth($ASSET_SKULLY_HEAD_1), Render_GetAssetHeight($ASSET_SKULLY_HEAD_1))
     EndIf
     $g_aAssets[$ASSET_SKULLY_HEAD_2] = Render_LoadImage("assets/images/bonaparte/skully-tete2.png")
+    ; Machoire ouverte, tete tournee : replique de Skully en fin de cours (issue #1286).
+    If $g_aAssets[$ASSET_SKULLY_HEAD_2] <> 0 Then
+        $g_aAssets[$ASSET_SKULLY_HEAD_2_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_SKULLY_HEAD_2], Render_GetAssetWidth($ASSET_SKULLY_HEAD_2), Render_GetAssetHeight($ASSET_SKULLY_HEAD_2))
+    EndIf
     $g_aAssets[$ASSET_BONAPARTE_HAT] = Render_LoadImage("assets/images/bonaparte/bonaparte-chapeau.png")
     $g_aAssets[$ASSET_TABLE_1] = Render_LoadImage("assets/images/classroom/table1.png")
     $g_aAssets[$ASSET_TABLE_2] = Render_LoadImage("assets/images/classroom/table2.png")
@@ -6739,6 +6744,8 @@ Func Render_DrawScene()
         ; Overlays de l'assistant de cours (issue #615) : projectile crotte de
         ; nez + bulle de replique, dans la couche des textes flottants.
         AssistVisual_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Replique de Skully en fin de cours (issue #1286), meme couche.
+        DecorFx_DrawSkullySayBubble($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Bulle du livreur (US #830), meme couche que celle de l'assistant.
         Livreur_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawGridSelection()

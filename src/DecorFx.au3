@@ -51,6 +51,23 @@ Global Const $DECORFX_GLOBE_ORIGIN_DY = 158
 Global Const $DECORFX_GLOBE_ISO_DX = $DECORFX_GLOBE_ORIGIN_DX + 2
 Global Const $DECORFX_GLOBE_ISO_DY = $DECORFX_GLOBE_ORIGIN_DY - 26
 
+; Replique de Skully en fin de cours (issue #1286, Manager.hx l. 4743) : une
+; fois James sorti, une chance sur dix que Skully tourne la tete et parle
+; (iso/Skully.hx saySomething : lookAt(-1), say(tg.m_skully()), tete animee tant
+; que le cd « talking » court, soit 0,8 image par caractere), puis 3,5 s d'attente.
+; La machoire alterne les deux tetes du squelette ; la cadence du clip de
+; l'original n'est pas connue, 100 ms par image est un choix.
+Global Const $DECORFX_SKULLY_SAY_CHANCE_PERCENT = 10
+Global Const $DECORFX_SKULLY_SAY_WAIT_MS = 3500
+Global Const $DECORFX_SKULLY_JAW_FRAME_MS = 100
+Global Const $DECORFX_SKULLY_TALK_FRAMES_PER_CHAR = 0.8
+; Skully n'est que dans la salle de sciences (lib.Skully, skinSet 1).
+Global Const $DECORFX_SKULLY_CLASSROOM = 2
+Global $g_hDecorFxSkullySayTimer = 0
+Global $g_sDecorFxSkullySayText = ""
+Global $g_iDecorFxSkullySayMs = 0
+Global $g_iDecorFxSkullyJawMs = 0
+
 ; Handles de timer (0 = animation inactive).
 Global $g_hDecorFxSkullyHopTimer = 0
 Global $g_hDecorFxBonaparteHopTimer = 0
@@ -62,7 +79,7 @@ Global $g_hDecorFxGlobeCooldownTimer = 0
 ; --- Etat "en cours d'animation" (utilise pour exclure du bake statique) ------
 
 Func DecorFx_IsSkullyAnimating()
-    Return $g_hDecorFxSkullyHopTimer <> 0
+    Return ($g_hDecorFxSkullyHopTimer <> 0 Or $g_hDecorFxSkullySayTimer <> 0)
 EndFunc
 
 Func DecorFx_IsBonaparteAnimating()
@@ -89,6 +106,54 @@ Func DecorFx_TriggerSkullyHop()
     Sound_PlaySfx(SfxVariants_PickHandUp())
     ; Rebuild : skully est desormais exclu du bake (dessine en dynamique).
     Render_RebuildStaticScene()
+EndFunc
+
+; --- Replique de Skully --------------------------------------------------------
+
+; Skully est-il dans la salle du cours ?
+Func DecorFx_IsSkullyInActiveRoom()
+    Return (Scene_IsSchool() And Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = $DECORFX_SKULLY_CLASSROOM)
+EndFunc
+
+; Tirage de fin de cours : Std.random(100) < 10 && iso.Skully.CURRENT != null.
+Func DecorFx_RollSkullySay()
+    If Not DecorFx_IsSkullyInActiveRoom() Then Return False
+    Return (Random(0, 99, 1) < $DECORFX_SKULLY_SAY_CHANCE_PERCENT)
+EndFunc
+
+; saySomething() (signature de $TCS_CALL) : la tete tournee, la bulle, la machoire.
+Func DecorFx_SkullySaySomething($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not DecorFx_IsSkullyInActiveRoom() Then Return
+    Local $sText = L10n_Random("m_skully")
+    If $sText = "" Then Return
+    $g_tScene[$SCENE_SKULLY_FLIP] = True
+    $g_sDecorFxSkullySayText = $sText
+    $g_hDecorFxSkullySayTimer = TimerInit()
+    $g_iDecorFxSkullySayMs = TeacherCutscene_SayDurationMs($sText)
+    $g_iDecorFxSkullyJawMs = Int(StringLen($sText) * $DECORFX_SKULLY_TALK_FRAMES_PER_CHAR * 1000 / 30)
+    ; Rebuild : skully est exclu du bake tant qu'il parle (dessine en dynamique).
+    Render_RebuildStaticScene()
+EndFunc
+
+; Machoire ouverte a cette frame ? Une image sur deux tant qu'il parle.
+Func DecorFx_IsSkullyJawOpen()
+    If $g_hDecorFxSkullySayTimer = 0 Then Return False
+    Local $fElapsed = TimerDiff($g_hDecorFxSkullySayTimer)
+    If $fElapsed >= $g_iDecorFxSkullyJawMs Then Return False
+    Return (Mod(Int($fElapsed / $DECORFX_SKULLY_JAW_FRAME_MS), 2) = 0)
+EndFunc
+
+; Bulle de la replique, au-dessus de la tete de Skully (meme cartouche que les
+; bulles des assistants).
+Func DecorFx_DrawSkullySayBubble($hGraphics)
+    If $hGraphics = 0 Or $g_hDecorFxSkullySayTimer = 0 Then Return
+    If Not DecorFx_IsSkullyInActiveRoom() Then Return
+    If TimerDiff($g_hDecorFxSkullySayTimer) >= $g_iDecorFxSkullySayMs Then Return
+
+    Local $iLeft = 0, $iTop = 0, $iRight = 0, $iBottom = 0
+    Render_GetSkullyScreenBounds($iLeft, $iTop, $iRight, $iBottom)
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, Int(($iLeft + $iRight) / 2), $iTop - 4, $g_sDecorFxSkullySayText, _
+            $TCS_SAY_BG_COLOR, True, $TCS_SAY_BORDER_COLOR, True, $TCS_SAY_TEXT_COLOR, 2, $TCS_SAY_BELOW_EXTRA_Y)
 EndFunc
 
 Func DecorFx_TriggerBonaparteHop()
@@ -148,6 +213,16 @@ Func DecorFx_Update()
     If $g_hDecorFxSkullyHopTimer <> 0 And TimerDiff($g_hDecorFxSkullyHopTimer) >= $DECORFX_HOP_DURATION_MS Then
         $g_hDecorFxSkullyHopTimer = 0
         Render_RebuildStaticScene()
+    EndIf
+
+    ; Replique de Skully : finie quand la bulle est partie et la machoire au repos.
+    If $g_hDecorFxSkullySayTimer <> 0 Then
+        Local $fSayElapsed = TimerDiff($g_hDecorFxSkullySayTimer)
+        If $fSayElapsed >= $g_iDecorFxSkullySayMs And $fSayElapsed >= $g_iDecorFxSkullyJawMs Then
+            $g_hDecorFxSkullySayTimer = 0
+            $g_sDecorFxSkullySayText = ""
+            Render_RebuildStaticScene()
+        EndIf
     EndIf
 
     If $g_hDecorFxBonaparteHopTimer <> 0 And TimerDiff($g_hDecorFxBonaparteHopTimer) >= $DECORFX_HOP_DURATION_MS Then

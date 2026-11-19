@@ -1595,12 +1595,14 @@ EndFunc
 ;     closeDoor() ; 200 ; teacher.gotoXY(cx, cy + 8) (il descend le couloir).
 ; James sorti, il eteint les neons s'ils sont allumes : « if(
 ; lightSources.get("neon") ) { setNeon(false); 300; } » (issue #1200).
+; Dernier temps, en salle de sciences : « if( Std.random(100)<10 &&
+; iso.Skully.CURRENT!=null ) { saySomething(); 3500; } » (issue #1286).
 Func School_BuildCourseEndCutscene($iCause)
     Local $iWin = ($iCause = $MISSION_END_CAUSE_VICTORY_PERFECT) ? 1 : 0
     Local $iOutsideX = NavClass_SpotFeetX($NAV_SPOT_DOOR_OUTSIDE)
     Local $iOutsideY = NavClass_SpotFeetY($NAV_SPOT_DOOR_OUTSIDE)
 
-    Local $aSteps[26][$TCS_COLS]
+    Local $aSteps[28][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingStart", $iWin)
@@ -1619,6 +1621,10 @@ Func School_BuildCourseEndCutscene($iCause)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "NavClass_ResolveTeacherCellOffset", 0, $SMR_COURSE_END_CORRIDOR_CELLS)
+    If DecorFx_RollSkullySay() Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "DecorFx_SkullySaySomething")
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $DECORFX_SKULLY_SAY_WAIT_MS)
+    EndIf
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
