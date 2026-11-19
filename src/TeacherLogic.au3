@@ -379,6 +379,7 @@ Func Teacher_RefreshPendingLevelUp()
         ; pour enchaîner d'éventuels niveaux suivants.
         $g_tScene[$SCENE_PROF_XP] -= $iXpRequired
         $g_tScene[$SCENE_PROF_LEVEL] += 1
+        Forum_OnLevelReached($g_tScene[$SCENE_PROF_LEVEL])
         If Progression_IsTeacherAtGradeCap() Then
             $g_tScene[$SCENE_PROF_XP] = 0
             Return
@@ -398,6 +399,8 @@ Func Teacher_ValidateLevelUp()
 
     $g_tScene[$SCENE_PROF_XP] -= $iXpRequired
     $g_tScene[$SCENE_PROF_LEVEL] += 1
+    ; Niveau gagne : evenement du forum de l'ecole (issue #1265).
+    Forum_OnLevelReached($g_tScene[$SCENE_PROF_LEVEL])
 
     If Progression_IsTeacherAtGradeCap() Then
         $g_tScene[$SCENE_PROF_XP] = 0

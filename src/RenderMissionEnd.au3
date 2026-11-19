@@ -428,11 +428,16 @@ Func Mission_ValidateAndGoHome()
     ; tant que la mission et ses eleves sont encore en memoire. Le budget d'un
     ; titre de professeur du mois part avec la sauvegarde complete ci-dessous.
     Ranking_OnMissionValidated()
+    ; Forum de l'ecole (issue #1265) : un fil tire parmi les evenements de la
+    ; mission, dont ceux du classement ci-dessus.
+    Forum_OnMissionValidated()
     $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_COMPLETED
     Save_PersistMissionStatusUpdate()
     ; Une mission de plus est terminee : le compteur (deblocages deco) doit se
     ; recalculer pour refleter les nouveaux elements debloques dans le Home.
     Save_InvalidateCompletedMissionCount()
+    ; Une astuce du forum peut se debloquer a ce nombre de missions (issue #1265).
+    Forum_RefreshUnread()
 
     Scene_SetActiveScene($SCENE_TYPE_HOME)
     Room_BeginEntrance()

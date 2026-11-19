@@ -77,6 +77,7 @@ EndFunc
 Func RankingScreen_Enter()
     ChezSoi_Exit()
     GrandesVacances_Exit()
+    ForumScreen_Exit()
     If $g_bRankingScreenActive Then Return
     Ranking_LoadRecords()
     Ranking_LoadHonorRoll($g_aRankingHonorBest, $g_aRankingHonorWorst)
@@ -467,17 +468,7 @@ Func RankingScreen_GetRecordText($sKey)
         If $sKey = $RANKING_RECORD_MISSIONS_DONE Then Return "0"
         Return L10n_Get("Ranking_RecordNone")
     EndIf
-    Switch $sKey
-        Case $RANKING_RECORD_BEST_CLASS_AVERAGE
-            Return L10n_Get("Ranking_GradeValue", __L10n_P("grade", RankingRules_FormatGrade($fValue)))
-        Case $RANKING_RECORD_SHORTEST_MISSION
-            Return L10n_Get((Int($fValue) > 1 ? "Ranking_CoursesPlural" : "Ranking_CoursesSingular"), __L10n_P("n", Int($fValue)))
-        Case $RANKING_RECORD_IN_TIME_STREAK
-            Return L10n_Get((Int($fValue) > 1 ? "Ranking_MissionsPlural" : "Ranking_MissionsSingular"), __L10n_P("n", Int($fValue)))
-        Case $RANKING_RECORD_MAX_ASLEEP, $RANKING_RECORD_MAX_BEATEN
-            Return L10n_Get((Int($fValue) > 1 ? "Ranking_StudentsPlural" : "Ranking_StudentsSingular"), __L10n_P("n", Int($fValue)))
-    EndSwitch
-    Return String(Int($fValue))
+    Return Ranking_FormatRecordValue($sKey, $fValue)
 EndFunc
 
 ;--- Onglet « Tableau d'honneur » ---------------------------------------------
@@ -531,14 +522,9 @@ Func RankingScreen_GetSideLines()
     $aLines[0] = L10n_Get("Ranking_SideMonth", __L10n_P("n", $g_iRankingPeriod + 1))
     Local $iLeft = Ranking_GetMissionsLeftInPeriod()
     $aLines[1] = L10n_Get(($iLeft > 1 ? "Ranking_SideLeftPlural" : "Ranking_SideLeftSingular"), __L10n_P("n", $iLeft))
-    Local $aOrder = Ranking_GetDisplayOrder()
-    Local $iPlace = 1
-    For $i = 0 To UBound($aOrder) - 1
-        If $aOrder[$i] = 0 Then $iPlace = $i + 1
-    Next
     Local $mPlace[]
-    $mPlace["n"] = $iPlace
-    $mPlace["total"] = UBound($aOrder)
+    $mPlace["n"] = Ranking_GetJamesPlace()
+    $mPlace["total"] = Ranking_GetTeacherCount()
     $aLines[2] = L10n_Get("Ranking_SidePlace", $mPlace)
     Local $iWinnerRow = Ranking_GetRowById($g_iRankingLastWinner)
     If $iWinnerRow < 0 Then

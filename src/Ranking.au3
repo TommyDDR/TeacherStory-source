@@ -187,11 +187,12 @@ EndFunc
 Func Ranking_OnMissionValidated()
     If $g_hSaveDb = 0 Then Return
 
-    Local $iCoursesTaken = Int($g_tMission[$MISSION_COURSES_ELAPSED])
-    If Scene_IsSchool() Then $iCoursesTaken += 1
-    Local $bInTime = ($iCoursesTaken <= Int($g_tMission[$MISSION_MAX_ROUNDS]))
+    Local $iCoursesTaken = Ranking_GetCoursesTaken()
+    Local $bInTime = Ranking_IsMissionInTime()
 
     ; --- Professeur du mois ---
+    ; Place de James avant la mission, pour le forum (issue #1265).
+    Local $iPlaceBefore = Ranking_GetJamesPlace()
     Local $iRefXp = Int($g_tMission[$MISSION_XP_REWARD])
     $g_aRankingTeachers[0][$RANKING_T_LAST_GAIN] = Int(Mission_GetCurrentXpReward())
     For $i = 1 To UBound($g_aRankingTeachers) - 1
@@ -207,6 +208,7 @@ Func Ranking_OnMissionValidated()
         $g_aRankingTeachers[$i][$RANKING_T_SCORE] += $g_aRankingTeachers[$i][$RANKING_T_LAST_GAIN]
     Next
     $g_iRankingMissionsInPeriod += 1
+    Forum_OnRankingPlace($iPlaceBefore, Ranking_GetJamesPlace())
 
     Local $sMonthMessage = ""
     If RankingRules_IsPeriodComplete($g_iRankingMissionsInPeriod) Then
@@ -265,7 +267,46 @@ Func Ranking_SubmitRecord($sKey, $fValue)
     Local $bHasOld = __Ranking_ReadRecord($sKey, $fOld)
     If Not RankingRules_IsRecordBeaten($sKey, $fValue, $fOld, $bHasOld) Then Return False
     __Ranking_WriteRecord($sKey, $fValue)
+    ; Le forum ne parle que d'un record deja etabli puis battu (issue #1265) : le
+    ; premier de chaque record tombe des la premiere mission.
+    If $bHasOld Then Forum_OnRecordBeaten($sKey, $fValue)
     Return True
+EndFunc
+
+; Cours pris par la mission en cours, celui qui se termine compris.
+Func Ranking_GetCoursesTaken()
+    Local $iCoursesTaken = Int($g_tMission[$MISSION_COURSES_ELAPSED])
+    If Scene_IsSchool() Then $iCoursesTaken += 1
+    Return $iCoursesTaken
+EndFunc
+
+; La mission en cours finit-elle dans les temps (pas d'heures sup) ?
+Func Ranking_IsMissionInTime()
+    Return (Ranking_GetCoursesTaken() <= Int($g_tMission[$MISSION_MAX_ROUNDS]))
+EndFunc
+
+; Place de James dans le classement du mois (1 = premier).
+Func Ranking_GetJamesPlace()
+    Local $aOrder = Ranking_GetDisplayOrder()
+    For $i = 0 To UBound($aOrder) - 1
+        If $aOrder[$i] = 0 Then Return $i + 1
+    Next
+    Return UBound($aOrder)
+EndFunc
+
+; Valeur d'un record mise en forme (« 14,5/20 », « 3 cours », « 4 eleves »...).
+Func Ranking_FormatRecordValue($sKey, $fValue)
+    Switch $sKey
+        Case $RANKING_RECORD_BEST_CLASS_AVERAGE
+            Return L10n_Get("Ranking_GradeValue", __L10n_P("grade", RankingRules_FormatGrade($fValue)))
+        Case $RANKING_RECORD_SHORTEST_MISSION
+            Return L10n_Get((Int($fValue) > 1 ? "Ranking_CoursesPlural" : "Ranking_CoursesSingular"), __L10n_P("n", Int($fValue)))
+        Case $RANKING_RECORD_IN_TIME_STREAK
+            Return L10n_Get((Int($fValue) > 1 ? "Ranking_MissionsPlural" : "Ranking_MissionsSingular"), __L10n_P("n", Int($fValue)))
+        Case $RANKING_RECORD_MAX_ASLEEP, $RANKING_RECORD_MAX_BEATEN
+            Return L10n_Get((Int($fValue) > 1 ? "Ranking_StudentsPlural" : "Ranking_StudentsSingular"), __L10n_P("n", Int($fValue)))
+    EndSwitch
+    Return String(Int($fValue))
 EndFunc
 
 ;--- Interne ------------------------------------------------------------------
@@ -300,6 +341,7 @@ Func __Ranking_ClosePeriod()
     Local $iWinner = RankingRules_GetWinnerIndex($aScores, $aOrder)
     Local $sMessage = ""
     If $iWinner >= 0 Then
+        Forum_OnMonthClosed($iWinner, RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE]))
         $g_aRankingTeachers[$iWinner][$RANKING_T_TITLES] += 1
         $g_iRankingLastWinner = Int($g_aRankingTeachers[$iWinner][$RANKING_T_ID])
         If $iWinner = 0 Then
