@@ -6834,6 +6834,8 @@ Func Render_DrawScene()
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], False)
     Render_DrawStaffRoomInteractiveGlows($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_BEFORE_TEACHER)
+    ; Eddy trie contre James (issue #1311) : avant lui quand James est devant.
+    Render_DrawStaffRoomEddyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $EDDY_SLOT_BEFORE_TEACHER)
     Perf_End($PERF_SECTION_CLASSROOM)
     Perf_Begin($PERF_SECTION_FOREGROUND)
     ; Le livreur (issue #1211), trie contre James.
@@ -6843,9 +6845,9 @@ Func Render_DrawScene()
     Render_DrawStaffRoomOpenDoorToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_AFTER_TEACHER)
     Render_DrawStaffRoomMeetingLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], True)
-    ; Eddy toujours par-dessus le bloc reunion (issue #696) : dessine apres la
-    ; couche avant du bloc, qui peut passer devant lui selon le tri de James.
-    Render_DrawStaffRoomEddy($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Eddy toujours par-dessus le bloc reunion (issue #696) : devant James, il
+    ; se dessine apres la couche avant du bloc (issue #1311).
+    Render_DrawStaffRoomEddyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $EDDY_SLOT_FRONT)
     Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_FRONT)
     Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_FOREGROUND)
