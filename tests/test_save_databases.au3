@@ -27,7 +27,7 @@ Global Const $TEST_SAVEDB_REFERENCE_TABLES = "assistant_unlocks,assistants,chara
         "mission_class_size_rules,noms,passive_skills,prenoms,ranking_teachers,skill_availability,skill_effects,skill_unlocks," & _
         "skills,student_attacks,teacher_progression,valeurs,xmas_hats"
 Global Const $TEST_SAVEDB_PLAYER_TABLES = "app_settings,character_pet_draws,classroom_student_states," & _
-        "classroom_students,classroom_tables,collection_items_unlocked,forum_threads,forum_tips_read,hats_unlocked,honor_roll,mission_bonus_students,mission_objectives," & _
+        "classroom_students,classroom_tables,collection_items_unlocked,forum_pending,forum_threads,forum_tips_read,hats_unlocked,honor_roll,mission_bonus_students,mission_objectives," & _
         "mission_offer_objectives,mission_offer_students,mission_offers,mission_students,missions,ranking_scores,ranking_state,records," & _
         "skill_cooldowns,teacher,teacher_active_states,teacher_skill_choices,tutorial_seen"
 

@@ -102,4 +102,5 @@ Func Test_ForumRules()
 
     _eq(_Test_Count("save.forum_threads"), 0, "sauvegarde neuve : aucun fil")
     _eq(_Test_Count("save.forum_tips_read"), 0, "sauvegarde neuve : aucune astuce lue")
+    _eq(_Test_Count("save.forum_pending"), 0, "sauvegarde neuve : aucun evenement en attente")
 EndFunc

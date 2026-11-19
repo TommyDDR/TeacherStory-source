@@ -281,6 +281,12 @@ Func Save_EnsureSchema()
     ; Astuces (`forum_tips`) deja lues.
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.forum_tips_read (" & _
             "tip_id INTEGER PRIMARY KEY)")
+    ; Evenements notes depuis la derniere mission validee (un par type), relus au
+    ; chargement : le fil de la mission les tire a sa validation.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.forum_pending (" & _
+            "event TEXT PRIMARY KEY, " & _
+            "event_key TEXT NOT NULL DEFAULT '', " & _
+            "params TEXT NOT NULL DEFAULT '')")
 
     ; Reglages applicatifs globaux (cle -> valeur), independants du slot de
     ; sauvegarde : volume musique / SFX, etc. (issue #323).

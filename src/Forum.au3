@@ -10,9 +10,10 @@
 ;     astuces (`forum_tips`). Les auteurs sont les collegues du classement
 ;     (`ranking_teachers`, cf. Ranking.au3) ;
 ;   - sauvegarde : save.forum_threads (fils generes, valeurs resolues, lu / non
-;     lu) et save.forum_tips_read (astuces deja lues) ;
-;   - evenements notes pendant la mission (en memoire : un rechargement en cours
-;     de mission les oublie, la mission elle-meme reste notee a sa validation) :
+;     lu), save.forum_tips_read (astuces deja lues) et save.forum_pending
+;     (evenements notes depuis la derniere mission validee, relus au chargement) ;
+;   - evenements notes pendant la mission, ecrits aussitot dans save.forum_pending
+;     pour survivre a un rechargement en cours de mission :
 ;       Forum_OnLevelReached : Teacher_ValidateLevelUp / Teacher_RefreshPendingLevelUp ;
 ;       Forum_OnItemUnlocked : CollectionItems_Unlock ;
 ;       Forum_OnRecordBeaten : Ranking_SubmitRecord (record deja etabli et battu) ;
@@ -108,7 +109,7 @@ EndFunc
 
 ; Fils et astuces lues de la sauvegarde (Save_LoadGame).
 Func Forum_Load()
-    ReDim $g_aForumPending[0][$FORUM_PENDING_MAX]
+    Forum_LoadPending()
     Forum_LoadThreads()
     Local $mEmpty[]
     $g_mForumTipsRead = $mEmpty
@@ -122,6 +123,28 @@ Func Forum_Load()
         EndIf
     EndIf
     Forum_RefreshUnread()
+EndFunc
+
+; Evenements notes avant le dernier rechargement (save.forum_pending).
+Func Forum_LoadPending()
+    ReDim $g_aForumPending[0][$FORUM_PENDING_MAX]
+    If $g_hSaveDb = 0 Then Return
+    Local $hQuery = 0, $aRow, $n = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT event, event_key, params FROM forum_pending ORDER BY event", $hQuery) <> $SQLITE_OK Then Return
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $g_aForumPending[$n + 1][$FORUM_PENDING_MAX]
+        $g_aForumPending[$n][$FORUM_PENDING_EVENT] = String($aRow[0])
+        $g_aForumPending[$n][$FORUM_PENDING_KEY] = String($aRow[1])
+        $g_aForumPending[$n][$FORUM_PENDING_PARAMS] = ForumRules_ParseParams(String($aRow[2]))
+        $n += 1
+    WEnd
+    _SQLite_QueryFinalize($hQuery)
+EndFunc
+
+; Oublie les evenements notes (fil cree a la validation de la mission).
+Func Forum_ClearPending()
+    ReDim $g_aForumPending[0][$FORUM_PENDING_MAX]
+    If $g_hSaveDb <> 0 Then _SQLite_Exec($g_hSaveDb, "DELETE FROM forum_pending")
 EndFunc
 
 Func Forum_LoadThreads()
@@ -256,6 +279,11 @@ Func Forum_NoteEvent($sEvent, $sKey, $mParams)
     $g_aForumPending[$iRow][$FORUM_PENDING_EVENT] = $sEvent
     $g_aForumPending[$iRow][$FORUM_PENDING_KEY] = $sKey
     $g_aForumPending[$iRow][$FORUM_PENDING_PARAMS] = $mParams
+    ; Ecrit aussitot : un rechargement avant la validation de la mission le relit.
+    If $g_hSaveDb <> 0 Then
+        _SQLite_Exec($g_hSaveDb, "REPLACE INTO forum_pending (event, event_key, params) VALUES (" & _
+                Save_Quote($sEvent) & ", " & Save_Quote($sKey) & ", " & Save_Quote(ForumRules_SerializeParams($mParams)) & ")")
+    EndIf
 EndFunc
 
 ; Niveau atteint : peut aussi debloquer une astuce.
@@ -309,7 +337,7 @@ Func Forum_OnMissionValidated()
     Next
     Local $iPick = ForumRules_PickWeighted($aWeights, Random())
     If $iPick < 0 Then
-        ReDim $g_aForumPending[0][$FORUM_PENDING_MAX]
+        Forum_ClearPending()
         Return
     EndIf
 
@@ -331,7 +359,7 @@ Func Forum_OnMissionValidated()
         Next
     EndIf
     Local $sEvent = $g_aForumPending[$iPick][$FORUM_PENDING_EVENT]
-    ReDim $g_aForumPending[0][$FORUM_PENDING_MAX]
+    Forum_ClearPending()
 
     _SQLite_Exec($g_hSaveDb, "INSERT INTO forum_threads (template_id, mission_number, params, is_read) VALUES (" & _
             $iTemplate & ", " & (Save_GetCompletedMissionCount() + 1) & ", " & Save_Quote(ForumRules_SerializeParams($mParams)) & ", 0)")
