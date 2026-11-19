@@ -2396,8 +2396,8 @@ Func SkillScore_RemoveAnimPose($iStudent)
 EndFunc
 
 ; Des bras qui ecrivent changent de silhouette toutes les $SKS_WRITE_FRAME_MS :
-; recuire les contours de glow a chaque fois couterait trois convolutions par
-; frame. Leur recuit est suspendu tant qu'un eleve ecrit (meme regle que les
+; recuire les contours de glow affiches a chaque fois couterait une convolution
+; par eleve et par frame. Leur recuit est suspendu tant qu'un eleve ecrit (meme regle que les
 ; anciennes mises en scene de « Concentration » et « Punition generale »).
 Func SkillScore_UpdateGlowSuspension()
     Local $bWriting = False
