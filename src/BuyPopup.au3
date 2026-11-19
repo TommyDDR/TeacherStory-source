@@ -290,16 +290,14 @@ Func BuyPopup_ConfirmItem($iRow)
         Return True
     EndIf
 
-    If Int($g_tScene[$SCENE_PROF_BUDGET]) < $iCost Then
-        ErrorOverlay_Show("_Err_NotEnoughMoney")
-        Return True
-    EndIf
-
     ; Le budget part tout de suite ; la quantite, elle, est livree par le livreur
     ; (US #830), en classe comme hors classe (issue #1211), et creditee a la
     ; remise du colis. Repli si la mise en scene ne peut pas jouer : credit
     ; immediat.
-    $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) - $iCost
+    If Not Budget_Spend($iCost) Then
+        ErrorOverlay_Show("_Err_NotEnoughMoney")
+        Return True
+    EndIf
     If Not Livreur_TryStart($iItemIndex, $iQty, BuyPopup_GetItemId()) Then
         Scene_SetProfItemCount($iItemIndex, Scene_GetProfItemCount($iItemIndex) + $iQty)
         Sound_PlaySfx("assets/sounds/sfx/85__SFX_grabItem.wav")
