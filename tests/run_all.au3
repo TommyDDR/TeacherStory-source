@@ -62,6 +62,7 @@
 #include "test_state_clean_rules.au3"
 #include "test_course_assistant_rules.au3"
 #include "test_student_attack_rules.au3"
+#include "test_collection_item_weights.au3"
 #include "test_hit_rules.au3"
 #include "test_arrival_rules.au3"
 #include "test_pet_skill_rules.au3"
@@ -151,6 +152,7 @@ Test_BoredomShare()
 Test_StateCleanRules()
 Test_CourseAssistantRules()
 Test_StudentAttackRules()
+Test_CollectionItemWeights()
 Test_HitRules()
 Test_ArrivalRules()
 Test_PetSkillRules()

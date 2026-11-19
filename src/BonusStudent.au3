@@ -314,8 +314,12 @@ Func BonusStudent_ResolveRewards()
                 BonusStudentRules_IsReached($fGrade, Int($g_aBonusStudents[$r][$BONUS_TARGET])) Then
             Local $iBudget = BonusStudentRules_BudgetReward(Mission_GetDifficulty())
             $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $iBudget
-            Local $iItem = CollectionItems_PickRandomInRarity($BONUS_ITEM_RARITY, True)
-            If $iItem < 0 Then $iItem = CollectionItems_PickRandomInRarity($BONUS_ITEM_RARITY, False)
+            ; Objet peu commun au poids de la regle commune (#1272) : un objet de
+            ; l'evenement en cours pese trois fois plus. Un objet pas encore
+            ; debloque d'abord, a defaut n'importe lequel.
+            Local $sEvent = Xmas_GetCurrentItemEvent()
+            Local $iItem = CollectionItems_DrawWeighted($BONUS_ITEM_RARITY, $BONUS_ITEM_RARITY, $sEvent, True)
+            If $iItem < 0 Then $iItem = CollectionItems_DrawWeighted($BONUS_ITEM_RARITY, $BONUS_ITEM_RARITY, $sEvent)
             ; Comme un objet ramasse en cours : debloque, et ses points d'assistant
             ; (rarete + 1) sont credites (ClassroomObject_CbGrab).
             If $iItem >= 0 Then

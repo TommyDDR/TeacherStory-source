@@ -1,4 +1,5 @@
 #include-once
+#include "CollectionItemWeights.au3"
 
 ; Objets de collection (issue #743) : catalogue de reference charge une fois au
 ; demarrage depuis la table `collection_items`, puis lu en memoire (aucune
@@ -26,9 +27,7 @@ Global Const $COLLECTION_ITEM_ASSET_DIR = "assets/images/items/"
 ; Rarete maximale presente dans le catalogue (bornes 0..5).
 Global Const $COLLECTION_ITEM_RARITY_MAX = 5
 
-; Etiquette d'evenement saisonnier (colonne `event`).
-Global Const $COLLECTION_ITEM_EVENT_NONE = ""
-Global Const $COLLECTION_ITEM_EVENT_XMAS = "xmas"
+; Etiquettes d'evenement saisonnier (colonne `event`) : CollectionItemWeights.au3.
 
 Global $g_aCollectionItemDefs[0][$COLLECTION_ITEM_DEF_MAX]
 ; Index id -> ligne de $g_aCollectionItemDefs (-1 si id inconnu).
@@ -240,22 +239,27 @@ Func CollectionItems_Unlock($iItemId)
     Return True
 EndFunc
 
-; Id d'un objet au hasard dans la rarete demandee, -1 si aucun ne convient.
-; $bLockedOnly : ne retenir que les objets pas encore debloques.
-; Les objets saisonniers (event <> '') sont exclus du tirage en cours : ils sont
-; reserves a leur evenement.
-Func CollectionItems_PickRandomInRarity($iRarity, $bLockedOnly)
-    Local $aPool[0]
-    For $i = 0 To UBound($g_aCollectionItemDefs) - 1
-        If Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY]) <> Int($iRarity) Then ContinueLoop
-        If String($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_EVENT]) <> $COLLECTION_ITEM_EVENT_NONE Then ContinueLoop
-        Local $iItemId = Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_ID])
-        If $bLockedOnly And CollectionItems_IsUnlocked($iItemId) Then ContinueLoop
-        ReDim $aPool[UBound($aPool) + 1]
-        $aPool[UBound($aPool) - 1] = $iItemId
+; Poids de chaque ligne du catalogue dans un tirage borne a [$iMinRarity,
+; $iMaxRarity] (regle unique : CollectionItemWeights_Get, issue #1272).
+; $sCurrentEvent : evenement en cours (Xmas_GetCurrentItemEvent en jeu).
+; $bLockedOnly : les objets deja debloques pesent 0.
+Func CollectionItems_BuildWeights($iMinRarity, $iMaxRarity, $sCurrentEvent, $bLockedOnly)
+    Local $iCount = UBound($g_aCollectionItemDefs)
+    Local $aWeights[$iCount]
+    For $i = 0 To $iCount - 1
+        $aWeights[$i] = CollectionItemWeights_Get($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY], _
+                $g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_EVENT], $sCurrentEvent, $iMinRarity, $iMaxRarity)
+        If $bLockedOnly And $aWeights[$i] > 0 And _
+                CollectionItems_IsUnlocked($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_ID]) Then $aWeights[$i] = 0
     Next
-    If UBound($aPool) = 0 Then
-        Return -1
-    EndIf
-    Return $aPool[Random(0, UBound($aPool) - 1, 1)]
+    Return $aWeights
+EndFunc
+
+; Id d'un objet tire au poids de sa rarete dans [$iMinRarity, $iMaxRarity], -1
+; si aucun ne peut sortir. Les doublons sont possibles d'un tirage a l'autre.
+Func CollectionItems_DrawWeighted($iMinRarity, $iMaxRarity, $sCurrentEvent, $bLockedOnly = False)
+    Local $aWeights = CollectionItems_BuildWeights($iMinRarity, $iMaxRarity, $sCurrentEvent, $bLockedOnly)
+    Local $iDrawn = CollectionItemWeights_Draw($aWeights)
+    If $iDrawn < 0 Then Return -1
+    Return Int($g_aCollectionItemDefs[$iDrawn][$COLLECTION_ITEM_DEF_ID])
 EndFunc
