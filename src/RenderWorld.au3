@@ -1191,7 +1191,7 @@ EndFunc
 ; un James dont le sprite peut chevaucher le bureau est concerne : ailleurs, sa
 ; cle reste la sienne face aux tables.
 Func Render_GetTeacherClassroomDepthY()
-    Local $fDepth = Render_GetTeacherDepthY()
+    Local $fDepth = Render_GetTeacherFloorDecorDepthY(Render_GetTeacherDepthY())
     Local $fDeskLeft = Render_GetActiveRoomDeskGroupWorldX()
     Local $fHalfJames = $JAMES_FRAME_WIDTH / 2
     If $g_tScene[$SCENE_PROF_X] < $fDeskLeft - $fHalfJames Then Return $fDepth
@@ -1242,15 +1242,17 @@ EndFunc
 ; ailleurs, il reste dans le plan statique. Une ligne = salle (0..2), asset,
 ; decalage monde depuis le coin de la salle, saison : toujours, hors Noel, ou a
 ; Noel seulement (le sapin des maths remplace sa pile de papiers, issue #1200).
-Global Enum $FLOOR_DECOR_ROOM = 0, $FLOOR_DECOR_ASSET, $FLOOR_DECOR_DX, $FLOOR_DECOR_DY, $FLOOR_DECOR_SEASON, $FLOOR_DECOR_COLS
+; Les deux dernieres colonnes sont la case de l'element dans l'original
+; (MiscFurn / Iso de Manager.hx), qui regle son tri face a James (issue #1274).
+Global Enum $FLOOR_DECOR_ROOM = 0, $FLOOR_DECOR_ASSET, $FLOOR_DECOR_DX, $FLOOR_DECOR_DY, $FLOOR_DECOR_SEASON, $FLOOR_DECOR_CX, $FLOOR_DECOR_CY, $FLOOR_DECOR_COLS
 Global Enum $FLOOR_DECOR_ALWAYS = 0, $FLOOR_DECOR_NOT_XMAS, $FLOOR_DECOR_XMAS
 Global Const $g_aFloorDecor[6][$FLOOR_DECOR_COLS] = [ _
-        [1, $ASSET_PAPER_1, 94, 93, $FLOOR_DECOR_NOT_XMAS], _
-        [1, $ASSET_PAPER_2, 164, 136, $FLOOR_DECOR_ALWAYS], _
-        [1, $ASSET_DECO_VIDEOPROJECTEUR, 174, 132, $FLOOR_DECOR_ALWAYS], _
-        [2, $ASSET_DECO_VIDEOPROJECTEUR, 76, 94, $FLOOR_DECOR_ALWAYS], _
-        [2, $ASSET_TABLE_3, 136, 121, $FLOOR_DECOR_ALWAYS], _
-        [1, $ASSET_XMAS_TREE_1, $XMAS_CLASS_FLOOR_TREE_X, $XMAS_CLASS_FLOOR_TREE_Y, $FLOOR_DECOR_XMAS]]
+        [1, $ASSET_PAPER_1, 94, 93, $FLOOR_DECOR_NOT_XMAS, 4, 9], _
+        [1, $ASSET_PAPER_2, 164, 136, $FLOOR_DECOR_ALWAYS, 9, 9], _
+        [1, $ASSET_DECO_VIDEOPROJECTEUR, 174, 132, $FLOOR_DECOR_ALWAYS, 9, 9], _
+        [2, $ASSET_DECO_VIDEOPROJECTEUR, 76, 94, $FLOOR_DECOR_ALWAYS, 3, 10], _
+        [2, $ASSET_TABLE_3, 136, 121, $FLOOR_DECOR_ALWAYS, 7, 9], _
+        [1, $ASSET_XMAS_TREE_1, $XMAS_CLASS_FLOOR_TREE_X, $XMAS_CLASS_FLOOR_TREE_Y, $FLOOR_DECOR_XMAS, 4, 9]]
 
 ; Vrai si l'element $iItem est pose en cette saison.
 Func Render_IsFloorDecorItemShown($iItem)
@@ -1303,6 +1305,34 @@ EndFunc
 
 Func Render_GetActiveRoomFloorDecorWorldX($iItem)
     Return $g_tScene[$SCENE_ACTIVE_ROOM_X] + $g_aFloorDecor[$iItem][$FLOOR_DECOR_DX]
+EndFunc
+
+; Meme regle face au decor au sol de la salle active (issue #1274) : la table
+; posee sur l'estrade des sciences passait devant James, dessine 3 unites plus
+; haut sur l'estrade alors que la cle de la table reste la ligne au sol de son
+; sprite. Comme Iso.calcDepth, on compare les cases : James (pieds ramenes au
+; sol de l'estrade) est devant un element des que Std.int((cx + cy) * 7) depasse
+; celui de l'element, pose au centre de sa case. Il passe alors juste devant la
+; cle de l'element. Seuls les elements que son sprite peut chevaucher comptent.
+Func Render_GetTeacherFloorDecorDepthY($fDepth)
+    Local $fHalfJames = $JAMES_FRAME_WIDTH / 2
+    Local $fTeacherX = $g_tScene[$SCENE_PROF_X]
+    Local $fCaseX = 0, $fCaseY = 0, $bCaseKnown = False
+    For $i = 0 To UBound($g_aFloorDecor) - 1
+        If Not Render_IsFloorDecorItemDepthSorted($i) Then ContinueLoop
+        Local $fLeft = Render_GetActiveRoomFloorDecorWorldX($i)
+        If $fTeacherX < $fLeft - $fHalfJames Then ContinueLoop
+        If $fTeacherX > $fLeft + Render_GetAssetWidth($g_aFloorDecor[$i][$FLOOR_DECOR_ASSET]) + $fHalfJames Then ContinueLoop
+        Local $fItemDepth = Render_GetActiveRoomFloorDecorDepthY($i)
+        If $fDepth > $fItemDepth Then ContinueLoop
+        If Not $bCaseKnown Then
+            NavClass_FeetToCase($fTeacherX, $g_tScene[$SCENE_PROF_Y], $fCaseX, $fCaseY)
+            $bCaseKnown = True
+        EndIf
+        Local $iItemSum = $g_aFloorDecor[$i][$FLOOR_DECOR_CX] + $g_aFloorDecor[$i][$FLOOR_DECOR_CY]
+        If Floor(($fCaseX + $fCaseY) * 7) > $iItemSum * 7 Then $fDepth = $fItemDepth + 0.5
+    Next
+    Return $fDepth
 EndFunc
 
 Func Render_DrawRoomPlanRoom1FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
