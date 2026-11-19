@@ -315,6 +315,8 @@ Func Render_BuildHudCacheKey()
     $sKey &= Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & "|"
     $sKey &= Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & "|"
+    ; Compteur du bouton « Ouvrir un cadeau » (issue #1271).
+    $sKey &= Int(XmasGift_GetStock()) & "|"
     $sKey &= Save_JoinIntList($g_aProfItemUsedThisTurn) & "|"
     ; Le survol n'entre pas dans la cle : son glow est un overlay (cf. Render_DrawHud).
     $sKey &= $g_iHudSelectedType & ":" & $g_iHudSelectedIndex & "|"
@@ -606,12 +608,19 @@ Func Render_DrawHudBottomItemToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $i
             Local $iBuyY = $iY + Render_HudScaled(20) - $iBuyHeight - 1
             _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ITEM_ACHAT], $iBuyX, $iBuyY, $iBuyWidth, $iBuyHeight)
         EndIf
-    ElseIf $g_aAssets[$ASSET_HUD_BULLET] <> 0 Then
-        Local $iBulletX = $iX + Render_HudScaled(12) + 1
-        Local $iBulletY = $iY + Render_HudScaled(13) + 2
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, 13, 13)
-        Render_DrawHudCounterDigitsToGraphics($hGraphics, String($iCount), $iBulletX + Render_HudScaled(3.5), $iBulletY + Render_HudScaled(4), False, 1)
+    Else
+        Render_DrawHudSlotCountToGraphics($hGraphics, $iX, $iY, $iCount)
     EndIf
+EndFunc
+
+; Pastille du nombre en bas a droite d'un slot de la rangee basse ($iX, $iY :
+; coin du slot) : stock d'un objet, ou cadeaux de Noel (issue #1271).
+Func Render_DrawHudSlotCountToGraphics($hGraphics, $iX, $iY, $iCount)
+    If $g_aAssets[$ASSET_HUD_BULLET] = 0 Then Return
+    Local $iBulletX = $iX + Render_HudScaled(12) + 1
+    Local $iBulletY = $iY + Render_HudScaled(13) + 2
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_BULLET], $iBulletX, $iBulletY, 13, 13)
+    Render_DrawHudCounterDigitsToGraphics($hGraphics, String($iCount), $iBulletX + Render_HudScaled(3.5), $iBulletY + Render_HudScaled(4), False, 1)
 EndFunc
 
 Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, $iIconAsset, $iLiftPx = 0)
@@ -619,7 +628,13 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
     Local $iY = $iHudY + Render_HudScaled($iSlotY) - Render_HudScaledOffset($iLiftPx)
     Local $iActionIndex = Hud_GetBottomActionIndex($iSlotX, $iSlotY)
     Local $bDrawGrayscale = Hud_ShouldDrawInteractiveSlotGrayscale($HUD_SLOT_ACTION, $iActionIndex)
+    Local $bGift = (Scene_IsRestRoom() And XmasGift_IsSlot($iActionIndex))
 
+    ; Cadeau gagne a la mission qui vient de finir (issue #1271) : halo de
+    ; l'objet livre autour du bouton.
+    If $bGift And HudItemHighlight_IsOn($iActionIndex, $HUD_SLOT_ACTION) Then
+        Render_DrawHudItemHighlightGlowToGraphics($hGraphics, $iX, $iY)
+    EndIf
     If $g_aAssets[$ASSET_HUD_ITEM_BG] <> 0 Then
         If $bDrawGrayscale Then
             Local $hGrayBackground = Render_GetHudGrayscaleAsset($ASSET_HUD_ITEM_BG)
@@ -648,6 +663,11 @@ Func Render_DrawHudBottomActionToGraphics($hGraphics, $iHudY, $iSlotX, $iSlotY, 
         EndIf
     ElseIf $g_aAssets[$iIconAsset] <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iIconAsset], $iX, $iY, Render_HudScaled(20), Render_HudScaled(20))
+    EndIf
+
+    ; Nombre de cadeaux sur l'icone (act.count, Manager.hx l. 8302).
+    If $bGift Then
+        Render_DrawHudSlotCountToGraphics($hGraphics, $iX, $iY, XmasGift_GetStock())
     EndIf
 
     If Scene_IsSchool() Then
@@ -2093,6 +2113,10 @@ Func Hud_GetSlotAsset($iType, $iIndex)
                 If StaffRoom_IsRerollSlot($iIndex) Then
                     Return ($g_aAssets[$ASSET_SKILL_ADD] <> 0) ? $ASSET_SKILL_ADD : -1
                 EndIf
+                ; Puis « Ouvrir un cadeau », tant qu'il en reste (issue #1271).
+                If XmasGift_IsSlot($iIndex) Then
+                    Return ($g_aAssets[$ASSET_HUD_ACTION_GIFT] <> 0) ? $ASSET_HUD_ACTION_GIFT : -1
+                EndIf
                 Return StaffRoom_GetAssistantAsset($iIndex)
             EndIf
             Return Skills_GetHudActionSlotAsset($iIndex)
@@ -2137,6 +2161,8 @@ Func Hud_IsSlotAvailable($iType, $iIndex)
             EndIf
         Case $HUD_SLOT_ACTION
             If Scene_IsRestRoom() Then
+                ; Le cadeau s'ouvre, assistant engage ou non (issue #1271).
+                If XmasGift_IsSlot($iIndex) Then Return True
                 ; Plus selectionnable une fois un assistant choisi.
                 Return ($g_iStaffRoomSelectedAssistant < 0)
             EndIf
@@ -2268,6 +2294,7 @@ Func Hud_ShouldDrawInteractiveSlotGrayscale($iType, $iIndex = -1)
     EndIf
     If $iType = $HUD_SLOT_ACTION Then
         If Scene_IsRestRoom() Then
+            If XmasGift_IsSlot($iIndex) Then Return False
             ; Tous les assistants grises une fois un choix effectue.
             Return ($g_iStaffRoomSelectedAssistant >= 0)
         EndIf
@@ -2313,11 +2340,12 @@ Func Hud_GetActionSlotCount()
             Return 0
         EndIf
         ; Les assistants proposes, puis le bouton « Changer les assistants »
-        ; quand il y a des assistants a changer (issue #1198).
-        If StaffRoom_GetRerollSlotIndex() >= 0 Then
-            Return UBound($g_aStaffRoomAssistantSlots) + 1
-        EndIf
-        Return UBound($g_aStaffRoomAssistantSlots)
+        ; quand il y a des assistants a changer (issue #1198), puis « Ouvrir un
+        ; cadeau » tant qu'il en reste (issue #1271).
+        Local $iCount = UBound($g_aStaffRoomAssistantSlots)
+        If StaffRoom_GetRerollSlotIndex() >= 0 Then $iCount += 1
+        If XmasGift_GetSlotIndex() >= 0 Then $iCount += 1
+        Return $iCount
     EndIf
     Return 2
 EndFunc

@@ -1,5 +1,6 @@
 #include-once
 #include "CollectionItemWeights.au3"
+#include "XmasGiftRules.au3"
 
 ; Objets de collection (issue #743) : catalogue de reference charge une fois au
 ; demarrage depuis la table `collection_items`, puis lu en memoire (aucune
@@ -259,6 +260,27 @@ EndFunc
 ; si aucun ne peut sortir. Les doublons sont possibles d'un tirage a l'autre.
 Func CollectionItems_DrawWeighted($iMinRarity, $iMaxRarity, $sCurrentEvent, $bLockedOnly = False)
     Local $aWeights = CollectionItems_BuildWeights($iMinRarity, $iMaxRarity, $sCurrentEvent, $bLockedOnly)
+    Local $iDrawn = CollectionItemWeights_Draw($aWeights)
+    If $iDrawn < 0 Then Return -1
+    Return Int($g_aCollectionItemDefs[$iDrawn][$COLLECTION_ITEM_DEF_ID])
+EndFunc
+
+; Poids de chaque ligne du catalogue dans le tirage d'un cadeau de Noel (issue
+; #1271) : seuls les objets de l'evenement « xmas » sortent (XmasGiftRules).
+Func CollectionItems_BuildXmasGiftWeights()
+    Local $iCount = UBound($g_aCollectionItemDefs)
+    Local $aWeights[$iCount]
+    For $i = 0 To $iCount - 1
+        $aWeights[$i] = XmasGiftRules_ItemWeight($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY], _
+                $g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_EVENT])
+    Next
+    Return $aWeights
+EndFunc
+
+; Id de l'objet de Noel trouve dans un cadeau, -1 si le catalogue n'en a aucun.
+; Les doublons sont possibles d'un cadeau a l'autre.
+Func CollectionItems_DrawXmasGift()
+    Local $aWeights = CollectionItems_BuildXmasGiftWeights()
     Local $iDrawn = CollectionItemWeights_Draw($aWeights)
     If $iDrawn < 0 Then Return -1
     Return Int($g_aCollectionItemDefs[$iDrawn][$COLLECTION_ITEM_DEF_ID])

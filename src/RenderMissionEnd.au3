@@ -419,6 +419,9 @@ Func Mission_ValidateAndGoHome()
     BonusStudent_ResolveRewards()
     ; Statuts et recompenses des objectifs bonus avant que la mission ne soit close.
     Save_SaveMissionState()
+    ; Cadeau de Noel (issue #1271) : une mission terminee pendant Noel en rapporte
+    ; un, annonce au recap ; la sauvegarde complete ci-dessous l'enregistre.
+    Local $iGifts = XmasGift_GrantForMission()
     $g_tMission[$MISSION_STATUS] = $MISSION_STATUS_COMPLETED
     Save_PersistMissionStatusUpdate()
     ; Une mission de plus est terminee : le compteur (deblocages deco) doit se
@@ -427,6 +430,8 @@ Func Mission_ValidateAndGoHome()
 
     Scene_SetActiveScene($SCENE_TYPE_HOME)
     Room_BeginEntrance()
+    ; Le bouton « Ouvrir un cadeau » est surligne a l'arrivee a la maison.
+    If $iGifts > 0 Then XmasGift_HighlightButton()
     ; Persiste la scene HOME + le statut pour revenir au hub apres rechargement.
     Save_SaveGame()
 EndFunc
@@ -786,7 +791,8 @@ Func MissionEnd_BuildCacheKey()
             "ap" & AssistantUnlock_GetPoints() & ":" & UBound(AssistantUnlock_GetNewlyUnlocked()) & "|" & _
             "ci" & Int($g_iMissionEndConfiscatedItemId) & ":" & Int($g_iMissionEndConfiscatedPoints) & "|" & _
             "bo" & BonusStudent_GetObjectiveText(0) & Int(BonusStudent_IsTargetMet(0)) & ":" & _
-            BonusStudent_GetObjectiveText(1) & Int(BonusStudent_IsTargetMet(1)) & "|"
+            BonusStudent_GetObjectiveText(1) & Int(BonusStudent_IsTargetMet(1)) & "|" & _
+            "xg" & XmasGift_GetMissionReward() & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
                 ((Int($g_aStudents[$i][$STUDENT_HP]) <= 0) ? 1 : 0) & "|"
@@ -1008,6 +1014,24 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
                 $bReached ? $MISSION_END_TEXT_COLOR : $COLOR_BONUS_FAILED, True, $iW, 18)
         $iBonusBoxY += $iBoxH + 40
     Next
+
+    ; Cadeau de Noel rapporte par la mission (issue #1271), sous les objectifs.
+    MissionEnd_DrawRecapXmasGift($hGraphics, $iX, $iBonusBoxY, $iW)
+EndFunc
+
+; Ligne « +1 cadeau de Noel » du recap, icone du bouton « Ouvrir un cadeau » a
+; gauche. Rien si la mission n'en rapporte pas (hors de Noel).
+Func MissionEnd_DrawRecapXmasGift($hGraphics, $iX, $iY, $iW)
+    Local $iGifts = XmasGift_GetMissionReward()
+    If $iGifts <= 0 Then Return
+    Local $iIconSize = 20
+    Local $iTextX = $iX
+    If $g_aAssets[$ASSET_HUD_ACTION_GIFT] <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ACTION_GIFT], $iX, $iY, $iIconSize, $iIconSize)
+        $iTextX += $iIconSize + 6
+    EndIf
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_XmasGift", __L10n_P("n", $iGifts)), _
+            $iTextX, $iY + 1, 12, $MISSION_END_TEXT_COLOR, True, $iW - ($iTextX - $iX), 18)
 EndFunc
 
 ; Image de l'objet gagne par l'objectif bonus $iSlot, centree verticalement sur

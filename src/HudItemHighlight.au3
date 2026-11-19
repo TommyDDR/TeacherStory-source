@@ -16,6 +16,9 @@
 ; barre de l'original est reconstruite). Rien n'est persiste.
 ;
 ; Le halo est peint dans le cache HUD : chaque changement d'etat l'invalide.
+;
+; Il sert aussi au bouton « Ouvrir un cadeau » au retour d'une mission qui en a
+; rapporte un (issue #1271) : un slot d'action ($HUD_SLOT_ACTION).
 ; ============================================================================
 
 ; Couleur du halo (GlowFilter 0x2FC6FF de setHighlight) et son epaisseur en px.
@@ -23,13 +26,16 @@ Global Const $HUD_ITEM_HIGHLIGHT_GLOW_RGB = 0x2FC6FF
 Global Const $HUD_ITEM_HIGHLIGHT_GLOW_RINGS = 4
 
 Global $g_iHudItemHighlight = -1
+; Type du slot surligne ($HUD_SLOT_ITEM ou $HUD_SLOT_ACTION).
+Global $g_iHudItemHighlightType = -1
 Global $g_iHudItemHighlightSceneType = -1
 ; Vrai une fois la souris passee sur l'icone surlignee : en sortir l'eteint.
 Global $g_bHudItemHighlightHovered = False
 Global $g_hHudItemHighlightGlowBitmap = 0
 
-Func HudItemHighlight_Set($iItemIndex)
+Func HudItemHighlight_Set($iItemIndex, $iSlotType = $HUD_SLOT_ITEM)
     $g_iHudItemHighlight = Int($iItemIndex)
+    $g_iHudItemHighlightType = Int($iSlotType)
     $g_iHudItemHighlightSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
     $g_bHudItemHighlightHovered = False
     Render_InvalidateHudCache()
@@ -42,8 +48,9 @@ Func HudItemHighlight_Clear()
     Render_InvalidateHudCache()
 EndFunc
 
-Func HudItemHighlight_IsOn($iItemIndex)
+Func HudItemHighlight_IsOn($iItemIndex, $iSlotType = $HUD_SLOT_ITEM)
     If $g_iHudItemHighlight < 0 Or Int($iItemIndex) <> $g_iHudItemHighlight Then Return False
+    If Int($iSlotType) <> $g_iHudItemHighlightType Then Return False
     Return (Int($g_tScene[$SCENE_ACTIVE_TYPE]) = $g_iHudItemHighlightSceneType)
 EndFunc
 
@@ -54,7 +61,7 @@ Func HudItemHighlight_TrackHover($iHoverType, $iHoverIndex)
         HudItemHighlight_Clear()
         Return
     EndIf
-    Local $bOver = ($iHoverType = $HUD_SLOT_ITEM And Int($iHoverIndex) = $g_iHudItemHighlight)
+    Local $bOver = ($iHoverType = $g_iHudItemHighlightType And Int($iHoverIndex) = $g_iHudItemHighlight)
     If $bOver Then
         $g_bHudItemHighlightHovered = True
     ElseIf $g_bHudItemHighlightHovered Then

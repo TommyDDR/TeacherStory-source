@@ -575,3 +575,7 @@ BugReport_KeptLocally=Le rapport est gardé sur votre ordinateur : ::file::. Le 
 
 # --- Case au cadenas cliquee : infobulle (issue #1269). Reprend LockedSlot, la banque de l'original remplacee par la premiere depense de budget ---
 LockedSlotTip=Action supplémentaire|Vous débloquez cet emplacement d'action supplémentaire lors de votre première dépense de budget. Cet avantage sera acquis à vie !
+
+# --- Cadeaux de Noel hors-ligne (issue #1271) : gain au recap, ouverture au message modal ---
+MissionEnd_XmasGift=+::n:: cadeau de Noël
+XmasGift_Opened=Vous ouvrez un cadeau de Noël et vous y trouvez : **::name::** !
