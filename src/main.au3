@@ -401,9 +401,11 @@ Global Const $STUDENT_EYES_KO = 11
 ; Yeux fermes de l'eleve endormi (2e colonne, US #818) : memes regles que le KO,
 ; qui reste prioritaire sur eux.
 Global Const $STUDENT_EYES_ASLEEP = 1
-; Yeux de l'eleve qui a mal au crane (10e colonne, US #934) : poses tant qu'il
-; porte l'etat, avec la bouche $STUDENT_MOUTH_OOH (cf. $STATE_VFX_TABLE).
-Global Const $STUDENT_EYES_MAL_CRANE = 9
+; Regard mauvais (10e colonne) : celui de l'eleve enerve ou hostile, et des
+; poses SA_Evil* de l'original (Student.hx, image 9 des yeux). L'eleve qui a mal
+; au crane, qui le portait depuis l'US #934, a les yeux fermes comme dans
+; l'original (issue #1284, cf. $STATE_VFX_TABLE).
+Global Const $STUDENT_EYES_MECHANT = 9
 ; Yeux de l'eleve ramolli (4e colonne, US #934) : memes regles, avec la bouche
 ; $STUDENT_MOUTH_OH et les bulles semees sur sa tete.
 Global Const $STUDENT_EYES_RAMOLLO = 3
@@ -457,6 +459,17 @@ Global Const $STUDENT_ETAT_ID_ANGRY = 7
 Global Const $STUDENT_ETAT_ID_CRITERIUM = 26
 ; Etat « Chantonne » (issue #1201) : ses notes sont semees par StudentStateFx.au3.
 Global Const $STUDENT_ETAT_ID_SINGING = 27
+; Etats de la table `etats` qui se lisent sur le visage ou la pose de l'eleve
+; (issue #1284, Student.hx updatePose) : Debile, Tetanise, Boude et Largue ont
+; leur ligne dans $STATE_VFX_TABLE ; Discute fait parler l'eleve tourne vers son
+; interlocuteur, Travail personnel le fait ecrire (StudentStateFx.au3,
+; ExerciseWriting.au3).
+Global Const $STUDENT_ETAT_ID_DUMB = 3
+Global Const $STUDENT_ETAT_ID_TETANIZED = 5
+Global Const $STUDENT_ETAT_ID_SULK = 8
+Global Const $STUDENT_ETAT_ID_LOST = 18
+Global Const $STUDENT_ETAT_ID_CHAT = 21
+Global Const $STUDENT_ETAT_ID_PERSONAL_WORK = 25
 ; Etat « Au coin » de la table `etats` (issue #1135) : declare ici pour la meme
 ; raison -- c'est lui qui envoie l'eleve au coin et l'y tient (StudentCorner.au3).
 Global Const $STUDENT_ETAT_ID_CORNER = 37
@@ -1787,6 +1800,12 @@ Global $g_aStudentGradeFlashMs[0]
 ; ms restantes avant le prochain tirage, ms restantes de la tete tournee.
 ; Cf. Student_UpdateHeadTurns.
 Global $g_aStudentHeadTurned[0]
+; Regard AU REPOS de l'eleve (issue #1284) : -1 a gauche (le visage glisse d'un
+; pixel), +1 a droite (tete en miroir), 0 droit devant. Il vient de l'etat de jeu
+; (l'eleve qui discute regarde son interlocuteur) et ne se voit que si aucune
+; animation ne tient le regard ou le visage de l'eleve : il est remis a 0 par son
+; pilote dans ce cas (StateFx_Update). Lu par Student_GetRestLook.
+Global $g_aStudentRestLook[0]
 Global $g_aStudentHeadTurnNextRollMs[0]
 Global $g_aStudentHeadTurnEndMs[0]
 Global $g_aStudentPendingDefeatBoredomClears[0][4]

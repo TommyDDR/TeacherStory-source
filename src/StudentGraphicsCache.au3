@@ -715,6 +715,11 @@ Func Student_GetCurrentArmsIndex($iIndex)
     If Student_IsKo($iIndex) Then
         Return $STUDENT_ARMS_IDLE_STAND
     EndIf
+    ; Eleve tetanise (issue #1284, Student.hx l. 783 : skin.arms.setFrame(0)) :
+    ; meme pose au repos, et meme rang que le KO -- il est « insensible a tout ».
+    If State_StudentHasEtat($iIndex, $STUDENT_ETAT_ID_TETANIZED) Then
+        Return $STUDENT_ARMS_IDLE_STAND
+    EndIf
     If $iIndex < UBound($g_aStudentExprArms) And Int($g_aStudentExprArms[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprArms[$iIndex])
     EndIf
@@ -851,9 +856,43 @@ Func Student_SetFaceShakeX($iIndex, $iDx)
     $g_aStudentFaceShakeX[$iIndex] = Int($iDx)
 EndFunc
 
+; Le regard a gauche de l'eleve au repos (issue #1284) passe par le meme
+; decalage : lookAt(x < 0) de l'original fait glisser le visage d'un pixel. Il ne
+; se cumule jamais avec un tremblement, qui remet le regard au repos a 0.
 Func Student_GetFaceShakeX($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentFaceShakeX) Then Return 0
+    If Student_GetRestLook($iIndex) < 0 Then Return -1
     Return Int($g_aStudentFaceShakeX[$iIndex])
+EndFunc
+
+; --- Regard au repos (issue #1284) --------------------------------------------
+; -1, 0 ou +1 (cf. $g_aStudentRestLook). Hors de la classe il vaut toujours 0 :
+; son pilote ne tourne qu'en cours, et les ecrans qui rejouent un sprite d'eleve
+; (bilan, cartes) ne doivent pas heriter du dernier regard.
+Func Student_GetRestLook($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentRestLook) Then Return 0
+    If Int($g_aStudentRestLook[$iIndex]) = 0 Then Return 0
+    If Not Scene_IsSchool() Then Return 0
+    Return Int($g_aStudentRestLook[$iIndex])
+EndFunc
+
+Func Student_SetRestLook($iIndex, $iLook)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentRestLook) Then Return
+    $g_aStudentRestLook[$iIndex] = Int($iLook)
+EndFunc
+
+; Une animation tient-elle le visage ou le regard de cet eleve ? Expression posee
+; (bouche, yeux ou bras), tete tournee, visage decale ou tete deplacee : dans
+; tous ces cas le regard au repos lui cede la place, comme le currentAnim et les
+; lookAt de l'original prennent le pas sur l'attente.
+Func Student_IsPosedByAnimation($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentExprMouth) Then Return False
+    If Int($g_aStudentExprMouth[$iIndex]) >= 0 Or Int($g_aStudentExprMouth[$iIndex]) = $STUDENT_MOUTH_HIDE Then Return True
+    If Int($g_aStudentExprEyes[$iIndex]) >= 0 Or Int($g_aStudentExprArms[$iIndex]) >= 0 Then Return True
+    If Int($g_aStudentFaceShakeX[$iIndex]) <> 0 Then Return True
+    If Int($g_aStudentHeadOffsetX[$iIndex]) <> 0 Or Int($g_aStudentHeadOffsetY[$iIndex]) <> 0 Then Return True
+    If $iIndex < UBound($g_aStudentHeadTurned) And $g_aStudentHeadTurned[$iIndex] Then Return True
+    Return False
 EndFunc
 
 ; --- Teinte et bond de la tete (US #1000) ------------------------------------
@@ -932,7 +971,7 @@ Func Student_GetCurrentEyesId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return 0
     EndIf
-    Local $iStateRow = StateVfx_GetActiveRow($iIndex)
+    Local $iStateRow = StateVfx_GetTraitRow($iIndex, $STATE_VFX_EYES)
     Local $iForcedEyes = StateVfx_RowTrait($iStateRow, $STATE_VFX_EYES, $STATE_VFX_TIER_FORCE)
     If $iForcedEyes <> $STATE_VFX_KEEP Then
         Return $iForcedEyes
@@ -972,9 +1011,14 @@ Func Student_GetCurrentMouthId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return $STUDENT_MOUTH_IDLE_FIRST
     EndIf
-    Local $iStateRow = StateVfx_GetActiveRow($iIndex)
+    Local $iStateRow = StateVfx_GetTraitRow($iIndex, $STATE_VFX_MOUTH)
     Local $iForcedMouth = StateVfx_RowTrait($iStateRow, $STATE_VFX_MOUTH, $STATE_VFX_TIER_FORCE)
-    If $iForcedMouth <> $STATE_VFX_KEEP Then
+    ; L'eleve qui discute ou chantonne a sa table PARLE (issue #1284) : dans
+    ; l'original l'animation « talk » reecrit la bouche a chaque image, donc par-
+    ; dessus celle qu'un etat a posee. Elle ne cede qu'aux etats qui font taire
+    ; l'eleve (KO, endormi, tetanise), deja ecartes par StateFx_IsStudentTalking.
+    Local $bTalking = StateFx_IsStudentTalking($iIndex)
+    If $iForcedMouth <> $STATE_VFX_KEEP And Not $bTalking Then
         Return $iForcedMouth
     EndIf
     ; Bouche cachee imposee par une animation (US #1007). Lue AVANT le test
@@ -986,6 +1030,15 @@ Func Student_GetCurrentMouthId($iIndex)
     EndIf
     If $iIndex < UBound($g_aStudentExprMouth) And Int($g_aStudentExprMouth[$iIndex]) >= 0 Then
         Return Int($g_aStudentExprMouth[$iIndex])
+    EndIf
+    ; Bouche qui parle : ouverte sur l'image tiree par StateFx_UpdateTalk, fermee
+    ; sur la bouche au repos de l'eleve (mouthFrame de l'original).
+    If $bTalking Then
+        Local $iTalkMouth = StateFx_GetTalkMouth($iIndex)
+        If $iTalkMouth >= 0 Then
+            Return $iTalkMouth
+        EndIf
+        Return Int($g_aStudents[$iIndex][$STUDENT_MOUTH_IDLE_ID])
     EndIf
     Local $iDefaultMouth = StateVfx_RowTrait($iStateRow, $STATE_VFX_MOUTH, $STATE_VFX_TIER_DEFAULT)
     If $iDefaultMouth <> $STATE_VFX_KEEP Then
@@ -1094,6 +1147,11 @@ Func Student_EnsureCompositeUpper($iIndex)
         $iHeadOffsetY = Int($g_aStudentHeadOffsetY[$iIndex])
     EndIf
     Local $bHeadTurned = ($iIndex < UBound($g_aStudentHeadTurned) And $g_aStudentHeadTurned[$iIndex])
+    ; Regard au repos (issue #1284) : il se lit dans les deux memes colonnes de
+    ; cle que le tour de tete et le decalage du visage, dont il emprunte le rendu.
+    Local $iRestLook = Student_GetRestLook($iIndex)
+    If $iRestLook > 0 Then $bHeadTurned = True
+    If $iRestLook < 0 Then $iFaceShakeX = -1
     If $g_aStudentCompositeUpper[$iIndex] <> 0 And $g_aStudentCompositeMouth[$iIndex] = $iMouthId _
             And $g_aStudentCompositeArms[$iIndex] = $iArmsIndex _
             And $g_aStudentCompositeEyes[$iIndex] = $iEyesId _

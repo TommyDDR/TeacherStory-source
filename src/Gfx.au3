@@ -600,6 +600,26 @@ Func Gfx_PlayAtStudent($sName, $iStudent, $iOffsetX = 0, $iOffsetY = 0, $iParam 
     Return Gfx_Play($sName, $iAnchorX + $iOffsetX, $iAnchorY + $iOffsetY, $iParam, $iColor)
 EndFunc
 
+; « fx.sparks » (Fx.hx:338) sur un élève : la gerbe d'étincelles de sa copie
+; (Student.hx l. 957, fx.sparks(this, -3, 11, n, 0xE9E7DC), issue #1284). Le
+; décalage et la couleur sont les défauts de l'émetteur ; seul le nombre
+; d'étincelles se passe, ce que Gfx_Dispatch ne sait pas porter.
+Func Gfx_PlaySparksAtStudent($iStudent, $iCount)
+    If Not $g_bGfxReady Then
+        Return False
+    EndIf
+    If Anim_IsMuted() Then
+        Return False
+    EndIf
+    Local $iAnchorX = 0
+    Local $iAnchorY = 0
+    If Not Gfx_GetStudentAnchorPoint($iStudent, $iAnchorX, $iAnchorY) Then
+        Return False
+    EndIf
+    Fx_Sparks($iAnchorX, $iAnchorY, -1, $iCount)
+    Return True
+EndFunc
+
 ; « fx.symbols » (Fx.hx:245) : une volée de textes qui montent au-dessus d'un
 ; personnage, en coordonnées MONDE de sa tête. Le seul émetteur porté qui prend une
 ; CHAÎNE : il ne passe donc pas par Gfx_Dispatch, dont la signature n'en porte pas.

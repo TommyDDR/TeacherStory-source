@@ -193,3 +193,51 @@ EndFunc
 Func StateFx_LaughBobY($fNowMs, $iPhaseMs = 0)
     Return StateFx_LoopBobY($fNowMs, $STATE_FX_LAUGH_CYCLE_MS, $STATE_FX_LAUGH_BOB_PX, $iPhaseMs)
 EndFunc
+
+; --- Discute, Chantonne : bouche qui parle (issue #1284) ----------------------
+; Student.hx l. 880 (SA_Talk), en images a 30 fps : bouche fermee deux images,
+; puis ouverte tant que t <= 3 + random(3), le tirage etant refait a chaque image.
+Global Const $STATE_FX_FRAME_MS = 1000 / 30
+Global Const $STATE_FX_TALK_CLOSED_FRAMES = 2
+
+; Duree de la bouche fermee, en ms.
+Func StateFx_TalkClosedMs()
+    Return $STATE_FX_TALK_CLOSED_FRAMES * $STATE_FX_FRAME_MS
+EndFunc
+
+; Nombre d'images de bouche ouverte pour un tirage $fRandom dans [0, 1[.
+; A l'image 4 la bouche se ferme si random(3) = 0 (1 chance sur 3), a l'image 5
+; si random(3) <= 1 (2 sur 3 de celles qui restent), a l'image 6 a coup sur.
+Func StateFx_TalkOpenFrames($fRandom)
+    If $fRandom < 1 / 3 Then Return 4
+    If $fRandom < 7 / 9 Then Return 5
+    Return 6
+EndFunc
+
+Func StateFx_TalkOpenMs($fRandom)
+    Return StateFx_TalkOpenFrames($fRandom) * $STATE_FX_FRAME_MS
+EndFunc
+
+; Regard de l'eleve qui discute vers son interlocuteur (Student.hx l. 758,
+; lookAt(with.sprite.x - sprite.x, 0)) : -1 a gauche, +1 a droite, 0 quand ils
+; sont a la meme abscisse.
+Func StateFx_ChatLookDir($fPartnerX, $fOwnX)
+    If $fPartnerX < $fOwnX Then Return -1
+    If $fPartnerX > $fOwnX Then Return 1
+    Return 0
+EndFunc
+
+; --- Travail personnel : etincelles de la copie (issue #1284) ------------------
+; Student.hx l. 956 : cd.hasSet("bookFx", Lib.rnd(10, 20)), en images a 30 fps,
+; et Lib.irnd(1, 4) etincelles par gerbe.
+Global Const $STATE_FX_BOOK_SPARKS_MIN_FRAMES = 10
+Global Const $STATE_FX_BOOK_SPARKS_MAX_FRAMES = 20
+Global Const $STATE_FX_BOOK_SPARKS_MIN = 1
+Global Const $STATE_FX_BOOK_SPARKS_MAX = 4
+
+; Delai avant la prochaine gerbe pour un tirage $fRandom dans [0, 1[.
+Func StateFx_BookSparksDelayMs($fRandom)
+    Local $fFrames = $STATE_FX_BOOK_SPARKS_MIN_FRAMES _
+            + $fRandom * ($STATE_FX_BOOK_SPARKS_MAX_FRAMES - $STATE_FX_BOOK_SPARKS_MIN_FRAMES)
+    Return $fFrames * $STATE_FX_FRAME_MS
+EndFunc

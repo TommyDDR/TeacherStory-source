@@ -1,6 +1,9 @@
 #include-once
 
 ; Pose d'ecriture de l'etat « Exercice » ($STUDENT_ETAT_ID_EXERCISE, US #878).
+; L'eleve en « Travail personnel » ecrit de la meme facon (issue #1284,
+; Student.hx l. 733 : atSeat() && is(SState.Book) -> setAnim(SA_Write)) ; ses
+; etincelles sont semees par StudentStateFx.au3.
 ;
 ; La mise en scene du skill est une partition de l'original
 ; (SkillScore_BuildExercise, issue #1134). Ce qui reste ici n'est pas une mise en
@@ -92,7 +95,7 @@ Func Exercise_UpdateWriting()
 
         Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
         Switch $iEtatId
-            Case $STUDENT_ETAT_ID_EXERCISE
+            Case $STUDENT_ETAT_ID_EXERCISE, $STUDENT_ETAT_ID_PERSONAL_WORK
                 $g_aExerciseWriting[$iStudent] = True
             Case $STUDENT_ETAT_ID_KO, $STUDENT_ETAT_ID_ASLEEP
                 $aBlocked[$iStudent] = True
