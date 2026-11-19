@@ -696,6 +696,18 @@ Func Render_WrapColorMarkupSegments($hGraphics, $aSegs, $iMaxWidth, $bUseSmallFo
     Return $aOut
 EndFunc
 
+; Rectangle de la derniere popup dessinee par
+; Render_DrawSimpleHelperPopupToGraphics, pour l'appelant qui doit savoir ou elle
+; est tombee (clic sur l'alerte de jeu, issue #1291).
+Global $g_aHelperPopupLastRect[4] = [0, 0, 0, 0]
+
+Func Render_GetLastHelperPopupRect(ByRef $iX, ByRef $iY, ByRef $iWidth, ByRef $iHeight)
+    $iX = $g_aHelperPopupLastRect[0]
+    $iY = $g_aHelperPopupLastRect[1]
+    $iWidth = $g_aHelperPopupLastRect[2]
+    $iHeight = $g_aHelperPopupLastRect[3]
+EndFunc
+
 ; $iPointerSide : $POPUP_POINTER_VERTICAL (au-dessus / en dessous de l'ancre) ou
 ; pointeur lateral ; $iLateralPointerFromBottom : en lateral, ecart entre le
 ; pointeur et le bas de la popup (-1 = popup centree sur l'ancre).
@@ -786,6 +798,11 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
     EndIf
 
     Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, $iPopupX, $iPopupY, $bDrawBelow, $iPointerX, $iBorderColor, $bBorderOnEdge, $iBelowExtraOffsetY, $iPointerSide, $iLateralPointerFromBottom)
+
+    $g_aHelperPopupLastRect[0] = $iPopupX
+    $g_aHelperPopupLastRect[1] = $iPopupY
+    $g_aHelperPopupLastRect[2] = $iPopupWidth
+    $g_aHelperPopupLastRect[3] = $iPopupHeight
 
     Local $iContentWidth = $iPopupWidth - ($iPadding * 2)
     For $iLine = 0 To $iNumLines - 1

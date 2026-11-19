@@ -64,7 +64,7 @@ Func TurnAnnounce_Draw($hGraphics)
     If $g_hTurnAnnounceTimer = 0 Then Return
 
     Local $iElapsed = TimerDiff($g_hTurnAnnounceTimer)
-    Local $iTotal = $TURN_ANNOUNCE_RISE_MS + $TURN_ANNOUNCE_HOLD_MS + $TURN_ANNOUNCE_EXIT_MS
+    Local $iTotal = TurnAnnounce_TotalMs()
     If $iElapsed >= $iTotal Or $g_tScene[$SCENE_ACTIVE_TYPE] <> $g_iTurnAnnounceScene Then
         $g_hTurnAnnounceTimer = 0
         Return
@@ -88,13 +88,35 @@ Func TurnAnnounce_Draw($hGraphics)
     Local $iCenterX = Int(($GAME_VIEW_WIDTH - $iTextWidth) / 2)
     Local $iStartY = $GAME_VIEW_HEIGHT + $iTextHeight ; hors ecran, en bas
 
-    Local $iX = $iCenterX
+    Local $iDx = 0
     Local $fY = $TURN_ANNOUNCE_TARGET_Y
     Local $fAlpha = 1.0
+    TurnAnnounce_ComputePhase($iElapsed, $iStartY, $iDx, $fY, $fAlpha)
 
+    Local $iAlpha255 = Int(255 * $fAlpha)
+    If $iAlpha255 < 0 Then $iAlpha255 = 0
+    If $iAlpha255 > 255 Then $iAlpha255 = 255
+    Local $iColor = BitOR(BitShift($iAlpha255, -24), $TURN_ANNOUNCE_COLOR) ; blanc + alpha
+    ; Boite de layout dimensionnee au texte (+ marge) pour ne pas le tronquer.
+    Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iCenterX + $iDx, Int($fY), $TURN_ANNOUNCE_FONT, $iColor, $iTextWidth + 16, $iTextHeight + 8)
+EndFunc
+
+; Duree totale d'une annonce.
+Func TurnAnnounce_TotalMs()
+    Return $TURN_ANNOUNCE_RISE_MS + $TURN_ANNOUNCE_HOLD_MS + $TURN_ANNOUNCE_EXIT_MS
+EndFunc
+
+; Les tweens de announce() a l'instant $iElapsed : hauteur du texte, glissement
+; horizontal et opacite. $iStartY : depart, sous le bas de l'ecran. Partage avec
+; « Rejouez ! » (ReplayText.au3), que l'original annonce par le meme announce().
+Func TurnAnnounce_ComputePhase($iElapsed, $iStartY, ByRef $iDx, ByRef $fY, ByRef $fAlpha)
+    $iDx = 0
+    $fY = $TURN_ANNOUNCE_TARGET_Y
+    $fAlpha = 1.0
+    Local $fT = 0
     If $iElapsed < $TURN_ANNOUNCE_RISE_MS Then
         ; Montee ease-out jusqu'a la ligne d'arret, fondu d'entree plus court.
-        Local $fT = $iElapsed / $TURN_ANNOUNCE_RISE_MS
+        $fT = $iElapsed / $TURN_ANNOUNCE_RISE_MS
         Local $fEase = 1.0 - (1.0 - $fT) * (1.0 - $fT)
         $fY = $iStartY + $fEase * ($TURN_ANNOUNCE_TARGET_Y - $iStartY)
         $fAlpha = $iElapsed / $TURN_ANNOUNCE_FADE_IN_MS
@@ -103,15 +125,8 @@ Func TurnAnnounce_Draw($hGraphics)
         ; Arret sur la ligne.
     Else
         ; Sortie : glissement ease-in vers la droite, fondu ease-in-out.
-        Local $fT = ($iElapsed - $TURN_ANNOUNCE_RISE_MS - $TURN_ANNOUNCE_HOLD_MS) / $TURN_ANNOUNCE_EXIT_MS
-        $iX = $iCenterX + Int($fT * $fT * $TURN_ANNOUNCE_EXIT_DX)
+        $fT = ($iElapsed - $TURN_ANNOUNCE_RISE_MS - $TURN_ANNOUNCE_HOLD_MS) / $TURN_ANNOUNCE_EXIT_MS
+        $iDx = Int($fT * $fT * $TURN_ANNOUNCE_EXIT_DX)
         $fAlpha = 1.0 - $fT * $fT * (3.0 - 2.0 * $fT)
     EndIf
-
-    Local $iAlpha255 = Int(255 * $fAlpha)
-    If $iAlpha255 < 0 Then $iAlpha255 = 0
-    If $iAlpha255 > 255 Then $iAlpha255 = 255
-    Local $iColor = BitOR(BitShift($iAlpha255, -24), $TURN_ANNOUNCE_COLOR) ; blanc + alpha
-    ; Boite de layout dimensionnee au texte (+ marge) pour ne pas le tronquer.
-    Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iX, Int($fY), $TURN_ANNOUNCE_FONT, $iColor, $iTextWidth + 16, $iTextHeight + 8)
 EndFunc

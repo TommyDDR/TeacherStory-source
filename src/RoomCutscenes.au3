@@ -403,9 +403,13 @@ EndFunc
 ; camera (issue #579), puis joue le setPyjama de l'original (Manager.hx l. 4842,
 ; issue #1138) : il se tourne, ramasse, windTriple, fumee gris-bleu et
 ; explosion01, et apparait en pyjama (SceneScoreBook_Pyjama).
+Global Const $HOME_END_OF_DAY_SAY_WAIT_MS = 1000
+
 Func Home_BuildPyjamaTransitionCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ; SAY synchrone : la bulle est tenue le temps de la replique avant la suite ;
-    ; duree 0 si le groupe est vide (pas de bulle vide).
+    ; « teacher.say(tg.m_endOfDay()); 1000; setPyjama(); » (Manager.hx l. 6107,
+    ; issue #1291) : la bulle part sans retenir la cinematique, qui attend une
+    ; seconde ; elle s'efface d'elle-meme a sa duree. Duree 0 si le groupe est
+    ; vide (pas de bulle vide).
     Local $sLine = L10n_Random("m_endOfDay")
     Local $iSayMs = 0
     If $sLine <> "" Then $iSayMs = TeacherCutscene_SayDurationMs($sLine)
@@ -414,11 +418,12 @@ Func Home_BuildPyjamaTransitionCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iAr
     ; courante (il vient d'arriver de son action).
     Local $iKeepFlipX = ($g_tScene[$SCENE_PROF_FLIP_X]) ? 1 : 0
 
-    Local $aSteps[8][$TCS_COLS]
+    Local $aSteps[9][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iKeepFlipX)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, $sLine, $iSayMs, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, $sLine, $iSayMs, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_END_OF_DAY_SAY_WAIT_MS)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Pyjama")
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
@@ -709,17 +714,21 @@ Func SickLeave_FullHeal($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     EndIf
 EndFunc
 
+Global Const $SICK_LEAVE_SAY_WAIT_MS = 4000
+
 Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; Au clic sur "Se lever !", on coupe la musique d'ambiance et on joue le
     ; jingle (comme "Aller en cours") ; la scene school relancera sa musique.
-    ; Replique tiree au hasard (m_superjames) ; duree = ~1 s pour 3 mots.
+    ; Replique tiree au hasard (m_superjames) : « t.say( tg.m_superjames() );
+    ; 4000; » (Manager.hx l. 1471, issue #1291). La bulle ne retient pas la
+    ; cinematique, qui attend quatre secondes.
     ; La boucle sick.wav de l'alitement s'arrete avec la musique (skipChrono de
     ; l'original : music.stop(); ambiantLoop.stop(), issue #1151).
     Local $sSay = L10n_Random("m_superjames")
     Local $iSayMs = TeacherCutscene_SayDurationMs($sSay)
     ; James n'est plus fatigue des qu'il bondit (t.setTired(false), l. 1468,
     ; issue #1153).
-    Local $aSteps[16][$TCS_COLS] = [ _
+    Local $aSteps[17][$TCS_COLS] = [ _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
             [$TCS_CALL, "HomeMedic_CbStopSickLoop", 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
@@ -727,7 +736,8 @@ Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0
             [$TCS_ANIM, $JAMES_ANIM_FRONT_SUPER_PIJ, 0, 0, 0, 1], _
             [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
             [$TCS_WAIT, 500, 0, 0, 0, 0], _
-            [$TCS_SAY, $sSay, $iSayMs, 0, 0, 0], _
+            [$TCS_SAY, $sSay, $iSayMs, 1, 0, 0], _
+            [$TCS_WAIT, $SICK_LEAVE_SAY_WAIT_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "SickLeave_FullHeal", 0, 0, 0, 0], _
             [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_SUPER_PIJ, 1, $SICK_LEAVE_ANIM_FRAME_MS, 0, 1], _
             [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_1, 0, 0, 0, 0], _
@@ -1007,7 +1017,7 @@ Func StaffRoom_EinsteinSpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     $g_sStaffRoomEinsteinSayText = $sLine
     $g_hStaffRoomEinsteinSayTimer = TimerInit()
-    $g_iStaffRoomEinsteinSayMs = TeacherCutscene_SayDurationMs($sLine)
+    $g_iStaffRoomEinsteinSayMs = BubbleRules_AmbiantMs($sLine)
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 
     ; James lui a parle : Einstein s'endort pour le reste de la scene (la bulle de
@@ -1059,7 +1069,7 @@ Func StaffRoom_PeggySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     $g_sStaffRoomPeggySayText = $sLine
     $g_hStaffRoomPeggySayTimer = TimerInit()
-    $g_iStaffRoomPeggySayMs = TeacherCutscene_SayDurationMs($sLine)
+    $g_iStaffRoomPeggySayMs = BubbleRules_AmbiantMs($sLine)
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 
@@ -1106,7 +1116,7 @@ Func StaffRoom_EddySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     $g_sStaffRoomEddySayText = $sLine
     $g_hStaffRoomEddySayTimer = TimerInit()
-    $g_iStaffRoomEddySayMs = TeacherCutscene_SayDurationMs($sLine)
+    $g_iStaffRoomEddySayMs = BubbleRules_AmbiantMs($sLine)
     Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 

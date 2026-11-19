@@ -438,11 +438,12 @@ Func Skills_RollTurnHand()
     Skills_InvalidateVisibilityCache()
     Hud_ValidateSelection()
 
-    ; Alerte de fin de cours (#533) : au tirage de la main du tour ou il ne reste
-    ; que $TURN_END_WARNING_TRIGGER_TURNS tours de jeu, on avertit le joueur. Une
-    ; seule fois (au vrai passage au tour, pas sur un reroll) et seulement en classe.
-    If $bNewTurnRoll And Scene_IsSchool() And Mission_GetRemainingRounds() = $TURN_END_WARNING_TRIGGER_TURNS Then
-        TurnEndWarning_Trigger($TURN_END_WARNING_TRIGGER_TURNS)
+    ; Alerte de fin de cours (#533) : au tirage de la main d'un tour ou il ne
+    ; reste que $GAME_TIP_TIME_TURNS tours de jeu ou moins, on avertit le joueur.
+    ; Une fois par cours (gameTip("ttime") de L_Time, issue #1291), au vrai passage
+    ; de tour et seulement en classe.
+    If $bNewTurnRoll And Scene_IsSchool() And GameTipRules_IsTimeDue(Mission_GetRemainingRounds()) Then
+        GameTip_Request($GAME_TIP_TIME)
     EndIf
 
     ; Annonce "Tour X" (#535) : a chaque vrai passage de tour et au tirage d'entree

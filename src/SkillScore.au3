@@ -402,7 +402,6 @@ Global Const $SKS_AIRWAVE_SFX_VOLUME = 0.4
 ; t.event : la bulle de l'original a fond 0x219EE2 assombri (capBrightness 0.5),
 ; texte clair.
 Global Const $SKS_EVENT_BG_COLOR = 0xFF1B597D
-Global Const $SKS_EVENT_MS = 2500
 
 ; Manager.popAt (issue #1136) : arrivee en fondu, glissee de 23 px vers la gauche
 ; en 500 ms, puis montee de 5 px en s'effacant en 1500 ms.
@@ -1757,7 +1756,8 @@ Func SkillScore_ShowEvent($sKey, $iMs, $bLiteral = False, $iBgRgb = 0)
     If Anim_IsMuted() Then Return
     Local $sLine = $bLiteral ? $sKey : L10n_Get($sKey)
     If $sLine = "" Then Return
-    If $iMs <= 0 Then $iMs = $SKS_EVENT_MS
+    ; Iso.event : 1200 ms + 50 par caractere (issue #1291).
+    If $iMs <= 0 Then $iMs = BubbleRules_EventMs($sLine)
     ; Pas une parole : reste lisible sous le casque du templier (#1154).
     TeacherCutscene_ShowSayBubble($sLine, $iMs, True)
     $g_iTeacherCutsceneSayBgColor = $SKS_EVENT_BG_COLOR

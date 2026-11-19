@@ -8,10 +8,12 @@
 ; verre, utiliser l'eponge, prendre une Twinoide, changer de place (swap) ou
 ; choisir un chouchou. Signale au joueur qu'il peut rejouer immediatement.
 ;
-; Animation (dans l'esprit du texte d'invocation d'assistant) :
-; - Texte "Rejouez !", police small taille 2, couleur 0xBEE900, centre en X.
-; - Part du bas de l'ecran (hors champ) et monte en ease-out jusqu'a la cible.
-; - 3 phases : montee ease-out, pause, fondu sortant.
+; L'original l'annonce par announce(Tx.AnnouncePlayAgain, 0xBFFF00) (Manager.hx
+; l. 5912, issue #1291) : la meme animation que « Tour X », dans sa couleur.
+; - Texte "Rejouez !", notre police small taille 3, couleur 0xBFFF00, centre en X.
+; - Monte du bas de l'ecran en 500 ms jusqu'a la ligne de « Tour X », en
+;   apparaissant en 300 ms ; une seconde apres le depart, glisse vers la droite
+;   et s'efface en 1200 ms (TurnAnnounce_ComputePhase).
 ;
 ; Le texte est *demande* au moment de l'action (ReplayText_Request) mais ne
 ; s'affiche qu'une fois l'animation de l'action terminee (ReplayText_Update,
@@ -20,12 +22,7 @@
 
 Global Const $REPLAY_TEXT_KEY = "AnnouncePlayAgain" ; cle L10n, resolue au rendu
 Global Const $REPLAY_TEXT_FONT = 3
-Global Const $REPLAY_TEXT_COLOR = 0xBEE900
-Global Const $REPLAY_RISE_MS = 500
-Global Const $REPLAY_HOLD_MS = 500
-Global Const $REPLAY_FADE_MS = 500
-; Y cible (haut du texte) : 60% de la hauteur depuis le haut.
-Global Const $REPLAY_TARGET_Y_RATIO = 0.60
+Global Const $REPLAY_TEXT_COLOR = 0xBFFF00
 
 Global $g_hReplayTextTimer = 0   ; TimerInit() de l'anim, 0 = inactif
 Global $g_bReplayTextPending = False ; "Rejouez !" demande, en attente de la fin de l'anim
@@ -58,8 +55,7 @@ Func ReplayText_Draw($hGraphics)
     If $g_hReplayTextTimer = 0 Then Return
 
     Local $iElapsed = TimerDiff($g_hReplayTextTimer)
-    Local $iTotal = $REPLAY_RISE_MS + $REPLAY_HOLD_MS + $REPLAY_FADE_MS
-    If $iElapsed >= $iTotal Then
+    If $iElapsed >= TurnAnnounce_TotalMs() Then
         $g_hReplayTextTimer = 0
         Return
     EndIf
@@ -77,27 +73,15 @@ Func ReplayText_Draw($hGraphics)
     EndIf
     Local $iCenterX = Int(($GAME_VIEW_WIDTH - $iTextWidth) / 2)
     Local $iStartY = $GAME_VIEW_HEIGHT + $iTextHeight ; hors ecran, en bas
-    Local $iTargetY = Int($GAME_VIEW_HEIGHT * $REPLAY_TARGET_Y_RATIO)
 
-    Local $fY = $iTargetY
+    Local $iDx = 0
+    Local $fY = 0
     Local $fAlpha = 1.0
-
-    If $iElapsed < $REPLAY_RISE_MS Then
-        ; Phase 1 : montee ease-out (deceleration) jusqu'a la cible.
-        Local $fT = $iElapsed / $REPLAY_RISE_MS
-        Local $fEase = 1.0 - (1.0 - $fT) * (1.0 - $fT)
-        $fY = $iStartY + $fEase * ($iTargetY - $iStartY)
-    ElseIf $iElapsed < $REPLAY_RISE_MS + $REPLAY_HOLD_MS Then
-        ; Phase 2 : pause a la cible.
-    Else
-        ; Phase 3 : fondu sortant sur place.
-        Local $fT = ($iElapsed - $REPLAY_RISE_MS - $REPLAY_HOLD_MS) / $REPLAY_FADE_MS
-        $fAlpha = 1.0 - $fT
-    EndIf
+    TurnAnnounce_ComputePhase($iElapsed, $iStartY, $iDx, $fY, $fAlpha)
 
     Local $iAlpha255 = Int(255 * $fAlpha)
     If $iAlpha255 < 0 Then $iAlpha255 = 0
     If $iAlpha255 > 255 Then $iAlpha255 = 255
     Local $iColor = BitOR(BitShift($iAlpha255, -24), $REPLAY_TEXT_COLOR)
-    Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iCenterX, Int($fY), $REPLAY_TEXT_FONT, $iColor, $iTextWidth + 16, $iTextHeight + 8)
+    Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iCenterX + $iDx, Int($fY), $REPLAY_TEXT_FONT, $iColor, $iTextWidth + 16, $iTextHeight + 8)
 EndFunc

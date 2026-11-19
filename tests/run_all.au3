@@ -35,6 +35,8 @@
 #include "test_budget_rules.au3"
 #include "test_street_rules.au3"
 #include "test_tap_scatter.au3"
+#include "test_bubble_rules.au3"
+#include "test_game_tip_rules.au3"
 #include "test_zlib_inflate.au3"
 #include "test_james_clips.au3"
 #include "test_sfx_variants.au3"
@@ -128,6 +130,8 @@ Test_HelperOfferRules()
 Test_BudgetRules()
 Test_StreetRules()
 Test_TapScatter()
+Test_BubbleRules()
+Test_GameTipRules()
 Test_ZlibInflate()
 Test_JamesClips()
 Test_SfxVariants()

@@ -304,9 +304,19 @@ EndFunc
 ; #684), la ou TeacherCutscene_Start ecraserait la cutscene active.
 ; $bEvent : bulle d'evenement (t.event de l'original), pas une parole.
 ; $bLeft : bulle a gauche de James (TeacherBoardSay).
+; Sans duree donnee, celle de l'original pour ce type de bulle (issue #1291) :
+; event, ambiant (la bulle a gauche est celle de teacher.ambiant) ou say.
 Func TeacherCutscene_ShowSayBubble($sLine, $iDurationMs, $bEvent = False, $bLeft = False)
     If $sLine = "" Then Return
-    If $iDurationMs <= 0 Then $iDurationMs = TeacherCutscene_SayDurationMs($sLine)
+    If $iDurationMs <= 0 Then
+        If $bEvent Then
+            $iDurationMs = BubbleRules_EventMs($sLine)
+        ElseIf $bLeft Then
+            $iDurationMs = BubbleRules_AmbiantMs($sLine)
+        Else
+            $iDurationMs = TeacherCutscene_SayDurationMs($sLine)
+        EndIf
+    EndIf
     ; Habillage par defaut : une bulle posee hors script ne doit pas heriter des
     ; couleurs d'un step SAY precedent.
     $g_iTeacherCutsceneSayBgColor = 0
@@ -1739,12 +1749,7 @@ EndFunc
 ; (nombre de mots / 3) secondes, avec un minimum de 1 seconde. Utilise pour
 ; les repliques contenant "|" (plusieurs dialogues enchaines, cf issue #547).
 Func TeacherCutscene_SayDurationMs($sText)
-    Local $aWords = StringRegExp($sText, "\S+", 3)
-    Local $iWords = 0
-    If IsArray($aWords) Then $iWords = UBound($aWords)
-    Local $iMs = Int(Round(($iWords / 3.0) * 1000))
-    If $iMs < 1000 Then $iMs = 1000
-    Return $iMs
+    Return BubbleRules_SayMs($sText)
 EndFunc
 
 ; Lance le fondu enchaine (fx.crossFade). $iRgb : couleur RGB du voile.

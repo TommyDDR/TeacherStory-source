@@ -142,6 +142,11 @@
 ; decor de Noel, Eddy ou Peggy en salle des profs. Sans dependance au jeu
 ; (tests/test_light_rules.au3).
 #include "LightRules.au3"
+; Duree des bulles de parole et regles des alertes de jeu de l'original (issue
+; #1291). Sans dependance au jeu (tests/test_bubble_rules.au3,
+; tests/test_game_tip_rules.au3).
+#include "BubbleRules.au3"
+#include "GameTipRules.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -691,10 +696,9 @@ Global Const $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS = 150
 ; POCKET n'est jouee que sur ses 5 premieres frames (0..4) : la suite de la
 ; feuille ne sert pas au ramassage d'un objet.
 Global Const $CLASS_OBJECT_POCKET_LAST_FRAME = 4
-; Annonce de l'objet obtenu (bulle bloquante) puis commentaire lance en
-; asynchrone pendant le retour de James au tableau.
+; Annonce de l'objet obtenu (bulle bloquante). Le commentaire lance ensuite en
+; asynchrone, pendant le retour de James au tableau, a la duree d'une parole.
 Global Const $CLASS_OBJECT_SAY_MS = 1000
-Global Const $CLASS_OBJECT_SAY_COMMENT_MS = 1000
 ; Particules emises par l'objet au sol.
 Global Const $CLASS_OBJECT_PARTICLE_COLOR_RGB = 0xFFFFFF
 ; Le coeur de la particule part opaque et s'eteint sur toute sa duree de vie.
@@ -2310,8 +2314,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "AssistantUnlock.au3"
 #include "SkillsModel.au3"
 #include "SkillsDb.au3"
-#include "TurnEndWarning.au3"
-#include "LowSelfControlWarning.au3"
+#include "GameTip.au3"
 ; Inclus AVANT SkillsLogic.au3 et TeacherLogic.au3, qui referencent ses noms
 ; ($OFFCLASS_ACTION_*, $g_bOffClassTurnHandled).
 #include "OffClassAction.au3"
@@ -2361,8 +2364,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "AssistantComposit.au3"
-#include "ReplayText.au3"
 #include "TurnAnnounce.au3"
+#include "ReplayText.au3"
 #include "RenderTeacher.au3"
 #include "StudentWalk.au3"
 #include "RenderStudents.au3"
@@ -5607,6 +5610,13 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Alerte de jeu (issue #1291) : un clic sur sa bulle la ferme et est
+        ; consomme, comme le pointAt de l'original.
+        If $bLeftPressed And GameTip_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
         ; Selecteur d'attaque du mode debug (US #1016) : modal. Le survol met en
         ; avant la ligne visee, un clic gauche sur une ligne choisit l'attaque, un
         ; clic droit ou hors panneau annule. Le clic est consomme dans tous les cas.
@@ -6156,8 +6166,7 @@ Func Game_Update()
         Scene_UpdatePendingTurnAdvance()
         StudentAttacks_DispatchPendingTurn()
         StudentAttacks_UpdatePopup()
-        TurnEndWarning_Update()
-        LowSelfControlWarning_Update()
+        GameTip_Update()
         ; Cloture de tour des assistants (issue #615) : avant le check de fin
         ; de mission pour que l'XP bonus de Peggy compte dans le cours.
         CourseAssistant_UpdateTurnSettlement()
@@ -7073,8 +7082,7 @@ Func Render_DrawOverlays()
     ; Bulle de replique de l'eleve seule : la bulle souris, elle, est passee sous
     ; l'overlay de detail (issue #826).
     RaiseHand_DrawBubbleOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-    TurnEndWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-    LowSelfControlWarning_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
+    GameTip_DrawOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
     LateStudent_DrawNoteOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
