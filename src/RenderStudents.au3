@@ -687,20 +687,33 @@ Func Render_DrawWalkingStudent($iIndex)
     ; ensemble ($g_bStudentArrivalHeadLookRight). Chemin dedie car le flip ne
     ; porte que sur le groupe tete, mirore autour de son propre centre.
     If StudentWalk_IsStanding($iIndex) Then
-        ; Battu (US #912) : tout le sprite est dessine couche par couche ici, le
-        ; grisage passe donc par le drapeau et non par des attributs d'appelant.
-        $g_bStudentWalkDrawDefeated = $bDefeated
-        Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
-        ; Eleve KO (US #858) : ses bras ont deja ete dessines avec le bas du
-        ; sprite, ne pas les repasser ici.
-        If Not Student_IsKo($iIndex) Then
-            Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+        ; Le sprite entier vient de son composite « debout » (issue #1295), cuit
+        ; une fois par pose et blitte en 1:1 : toute la classe est debout pendant
+        ; l'arrivee en cours, et le dessin couche par couche y coutait neuf
+        ; agrandissements par eleve et par frame.
+        ; Reste en dessin direct ce que le composite ne rend pas a l'identique
+        ; (compare octet par octet aux deux chemins) :
+        ;   - un fondu : les couches fondues une a une laissent voir celles du
+        ;     dessous, pas un bitmap fondu d'un bloc ;
+        ;   - l'eleve battu : grise couche par couche, il differe d'un cran sur
+        ;     quelques pixels de bord du composite grise d'un bloc ;
+        ;   - une position qui ne tombe pas sur un pixel (eleve arrete en cours
+        ;     de trajet) : l'agrandissement de chaque couche et le blit du
+        ;     composite n'arrondissent pas toujours du meme cote ;
+        ;   - une tete deplacee (cf. Student_EnsureStandingComposite).
+        Local $hStanding = 0
+        If $g_fStudentWalkDrawAlpha >= 0.995 And Not $bDefeated And $iScrX = Int($iScrX) And $iScrY = Int($iScrY) Then
+            $hStanding = Student_EnsureStandingComposite($iIndex, $g_bStudentArrivalHeadLookRight)
         EndIf
-
-        If $g_bStudentArrivalHeadLookRight Then
-            Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+        If $hStanding <> 0 Then
+            _GDIPlus_GraphicsDrawImageRect($hGraphics, $hStanding, $iScrX + Render_ScaledOffset($STUDENT_STANDING_BOX_LEFT), _
+                    $iScrY + Render_ScaledOffset($STUDENT_STANDING_BOX_TOP), _
+                    Render_ScaledSize($STUDENT_STANDING_BOX_WIDTH), Render_ScaledSize($STUDENT_STANDING_BOX_HEIGHT))
         Else
-            Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iScrX, $iScrY)
+            ; Battu (US #912) : tout le sprite est dessine couche par couche ici, le
+            ; grisage passe donc par le drapeau et non par des attributs d'appelant.
+            $g_bStudentWalkDrawDefeated = $bDefeated
+            Student_DrawStandingToGraphics($hGraphics, $iIndex, $iScrX, $iScrY, $g_bStudentArrivalHeadLookRight)
         EndIf
 
         $g_fStudentWalkDrawAlpha = 1.0
@@ -806,6 +819,7 @@ Global Enum _
         $TABLE_GROUP_STATE_VISUAL_VERSION, _
         $TABLE_GROUP_STATE_STUDENT_VERSION, _
         $TABLE_GROUP_STATE_BAG, _
+        $TABLE_GROUP_STATE_CHAIR, _
         $TABLE_GROUP_STATE_MAX
 Global $g_aTableGroupState[0][$TABLE_GROUP_STATE_MAX]
 ; Incremente a chaque rebuild GLOBAL des composites eleves (destruction/
@@ -978,7 +992,10 @@ Func Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bD
     EndIf
 EndFunc
 
-Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1)
+; $bDrawChair = False : groupe cuit sans sa chaise (eleve debout devant elle a
+; l'arrivee en classe, issue #1295). La boite du composite garde la place de la
+; chaise : seuls ses pixels manquent.
+Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent = -1, $bDrawChair = True)
     Local $iScale = $WORLD_RENDER_SCALE
     Local $iTableX = Scene_GetTableWorldX($iTableIndex)
     Local $iTableY = Scene_GetTableWorldY($iTableIndex)
@@ -1082,7 +1099,7 @@ Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentInde
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hGfx
     $g_bRenderSkipWorldCulling = True
     _GDIPlus_GraphicsTranslateTransform($hGfx, -$iOriginScreenX, -$iOriginScreenY)
-    Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
+    Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, 0, 0, $bDrawChair)
     _GDIPlus_GraphicsResetTransform($hGfx)
     $g_bRenderSkipWorldCulling = False
     $g_tEngine[$ENGINE_LOGICAL_GFX] = $hPrevGfx
@@ -1117,17 +1134,26 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSe
     EndIf
 
     ; Eleve debout devant sa chaise (arrivee en classe, issue #1199) : la chaise
-    ; est dessinee avec lui (Render_DrawWalkingStudent) ; la table, rendue en
-    ; direct le temps de l'arrivee, ne la porte pas.
+    ; est dessinee avec lui (Render_DrawWalkingStudent), le groupe de sa table ne
+    ; la porte pas. Le groupe reste servi par son composite (issue #1295) : la
+    ; presence de la chaise est une colonne de sa cle, il est donc recuit sans
+    ; chaise a la levee et avec a l'assise, et blitte entre les deux. Ce groupe
+    ; passe avant les deux dessins directs ci-dessous, comme il le faisait.
+    Local $bDrawChair = True
     If $iOccupant >= 0 And $iOccupant < UBound($g_aStudents) And StudentWalk_IsStandingInFrontOfChair($iOccupant) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, 0, 0, False)
-        Return
+        $bDrawChair = False
+        ; Son cartable est deja a sa table pendant qu'il attend debout : dans
+        ; l'original, « stuff » (trousse et cartable, iso/Student.hx l. 114) est
+        ; un objet pose a la table des la creation de l'eleve, et l'arrivee en
+        ; classe ne le cache pas -- seuls le font l'entree d'un retardataire, la
+        ; sonnerie et les changements de place (setStuffVisibility(false)).
+        $iBagStudent = $iOccupant
     EndIf
 
     ; Deplacement de table (« Déménageur », US #775) : rendue en direct (hors
     ; cache) et sans sa chaise pendant la glisse. Bypass du cache pour ne pas y
     ; figer un composite sans chaise qui resservirait apres l'animation.
-    If MoveTableAnim_IsMovingTable($iTableIndex) Then
+    If $bDrawChair And MoveTableAnim_IsMovingTable($iTableIndex) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
         Return
     EndIf
@@ -1139,7 +1165,7 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSe
     ;
     ; Le registre porte les hooks de tous les modules concernes ; un decalage nul
     ; peut valoir revendication (cf. SkillAnim_GetTableMoveOffset).
-    If SkillAnim_GetTableMoveOffset($iTableIndex) Then
+    If $bDrawChair And SkillAnim_GetTableMoveOffset($iTableIndex) Then
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
                 $g_iSkillAnimMoveDy, $g_iSkillAnimMoveDx)
         Return
@@ -1147,7 +1173,7 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSe
 
     Render_EnsureTableGroupCacheArrays()
     If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTableGroupBitmap) Then
-        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
+        Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, 0, 0, $bDrawChair)
         Return
     EndIf
 
@@ -1185,17 +1211,19 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSe
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_BOREDOM] <> $iBarsBoredom Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BARS_PACKED] <> $iBarsPacked Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BAG] <> $iBagStudent Or _
+                $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_CHAIR] <> Int($bDrawChair) Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_STUDENT_VERSION] <> $iStudentVersion Or _
                 $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_VISUAL_VERSION] <> $g_iStudentVisualVersion)
     EndIf
 
     If $bDirty Then
-        If Not Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent) Then
-            Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent)
+        If Not Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, $bDrawChair) Then
+            Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, 0, 0, $bDrawChair)
             Return
         EndIf
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_ASSET] = $iTableAsset
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_BAG] = $iBagStudent
+        $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_CHAIR] = Int($bDrawChair)
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_OCCUPANT] = $iStudentIndex
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_DEFEATED] = Int($bDefeated)
         $g_aTableGroupState[$iTableIndex][$TABLE_GROUP_STATE_GLOW] = $iGlowKind
@@ -1245,7 +1273,10 @@ Func Render_DrawStandingStudentChair($iStudent)
     If Not StudentWalk_IsStandingInFrontOfChair($iStudent) Then Return
     For $i = 0 To UBound($g_aTables) - 1
         If Int($g_aTables[$i][$TABLE_OCCUPANT]) <> $iStudent Then ContinueLoop
-        Render_DrawTableChairToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $i)
+        ; Redessinee a chaque frame de l'arrivee : copie pre-agrandie, blit 1:1
+        ; (issue #1295), a la place exacte de Render_DrawTableChairToGraphics.
+        Render_DrawAssetWorldPrescaledToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $ASSET_CHAIR_FLIP, _
+                Scene_GetTableWorldX($i) + 11, Scene_GetTableWorldY($i) - 7)
         Return
     Next
 EndFunc

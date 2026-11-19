@@ -1222,8 +1222,9 @@ Func School_ArrivalStandAllStudents()
 EndFunc
 
 ; Rassoit tous les eleves debout depuis School_ArrivalStandAllStudents : le
-; cours commence vraiment (issue #652). Chacun glisse sur sa chaise en
-; s.pull(0, 0, Std.random(700)) (US #1161, StudentSit_EnqueueAll).
+; cours commence vraiment (issue #652). « s.canSit = true; s.pull(0, 0,
+; Std.random(700)); s.updatePose(); » : chacun prend sa pose assise aussitot et
+; glisse jusqu'a sa place (US #1161, issue #1295, StudentSit_EnqueueAll).
 Func School_ArrivalSeatAllStudents($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     StudentSit_EnqueueAll()
 EndFunc
@@ -1243,12 +1244,15 @@ EndFunc
 ; Fin de la mise en scene d'entree (US #900) : le cours commence, le bandeau
 ; vie/ennui reapparait en meme temps que le splash « Enseignez ! ». Le drapeau
 ; n'entre pas dans la cle de fraicheur du cache de groupe, la bascule impose
-; donc une invalidation (deux bascules par cours, hors boucle de rendu).
+; donc de perimer les groupes de tables, seuls a cuire le bandeau : la version
+; globale des visuels d'eleve les fait tous recuire a la frame suivante (issue
+; #1295). Jusque-la un Render_InvalidateAllCaches jetait aussi le decor
+; statique, les plans des salles et le HUD, en plein milieu de la cinematique.
 ; Idempotent : sert aussi de filet de securite en fin de cinematique.
 Func School_ArrivalRevealStudentBars($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If Not $g_bStudentBarsHiddenUntilFight Then Return
     $g_bStudentBarsHiddenUntilFight = False
-    Render_InvalidateAllCaches()
+    Render_BumpStudentVisualVersion()
 EndFunc
 
 ; Regards des eleves debout pendant l'arrivee (issue #707) : au passage du
@@ -1516,6 +1520,10 @@ Func School_IsArrivalCutsceneRunning()
 EndFunc
 
 Func School_OnArrivalCutsceneEnd()
+    ; Cinematique ecourtee (issue #1295) ? Deroulee jusqu'au bout, elle a referme
+    ; la porte et rendu les jauges par ses propres pas ; ecourtee, elle laisse
+    ; l'un ou l'autre en plan. Releve AVANT les remises en ordre ci-dessous.
+    Local $bCutShort = ($g_bSchoolIntroDoorOpen Or $g_bStudentBarsHiddenUntilFight)
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
     ; Filet de securite (issue #701) : si la variante scooter a ete ecourtee
@@ -1534,7 +1542,13 @@ Func School_OnArrivalCutsceneEnd()
     ; le step qui precede le splash, on le remet ici si la cinematique a ete
     ; ecourtee avant.
     School_ArrivalRevealStudentBars()
-    Render_InvalidateAllCaches()
+    ; Filet de securite : tous les caches refaits, mais seulement apres une
+    ; cinematique ecourtee (issue #1295). Au bout d'une cinematique complete il
+    ; n'y a rien a refaire -- la porte a reconstruit le decor en se refermant,
+    ; les jauges ont perime les groupes de tables en revenant -- et cette
+    ; reconstruction complete faisait un a-coup au moment ou le joueur reprend
+    ; la main.
+    If $bCutShort Then Render_InvalidateAllCaches()
     Teacher_StopSpecialAnimation()
     ; Maintenant seulement, on tire la main : Skills_RollTurnHand lance la
     ; roulette dans la foulee (issue #325).

@@ -107,25 +107,43 @@ Global Enum _
     $SMOVE_MAX
 Global $g_aStudentPendingMoves[0][$SMOVE_MAX]
 
-; Assise a l'arrivee en classe (issue #652, US #1161) : chaque eleve debout
-; (StudentWalk_StandBeside) glisse sur sa chaise en s.pull(0, 0,
-; Std.random(700)) -- courbe TBurnIn, duree tiree pour chacun.
-; File : [eleve, ancre de depart X/Y, temps ecoule, duree] (ms).
+; Assise a l'arrivee en classe (issue #652, US #1161, issue #1295) : chaque
+; eleve debout (StudentWalk_StandBeside) s'assoit a l'instant -- pose assise, a
+; sa table -- puis glisse jusqu'a sa place : le « s.canSit = true; s.pull(0, 0,
+; Std.random(700)); s.updatePose() » de l'original (SceneMoveRules.au3 en detaille
+; les deux mouvements). Le glissement est un decalage du corps de l'eleve dans le
+; groupe de sa table, comme les sauts et les pulls des partitions.
+; File : [eleve, temps ecoule, duree du pull] (ms).
 Global Enum _
     $SSIT_STUDENT = 0, _
-    $SSIT_FROM_X, _
-    $SSIT_FROM_Y, _
     $SSIT_ELAPSED, _
     $SSIT_DURATION, _
     $SSIT_MAX
 Global $g_aStudentPendingSits[0][$SSIT_MAX]
 
+; Ligne du registre de l'eleve, -1 s'il n'a pas de marcheur. Lue dans l'index
+; eleve -> marcheur (StudentWalkIndex.au3, issue #1295) et non par balayage du
+; registre : la question tombe plusieurs fois par eleve et par frame au rendu.
+; L'index est tenu par les trois seuls gestes qui changent le registre :
+; StudentWalk_EnsureWalker, StudentWalk_RemoveWalker et StudentWalk_FinishAll.
+;
+; GARDE : la ligne rendue par l'index est relue dans le registre. Un index
+; perime -- un futur geste qui toucherait le registre sans le tenir -- pointerait
+; sinon hors du tableau, et la ou le balayage ne trouvait simplement personne le
+; jeu s'arreterait sur une erreur d'indice. En cas de desaccord, le balayage
+; d'avant reprend la main et remet l'index d'aplomb pour cet eleve.
 Func StudentWalk_FindWalkerIndex($iStudent)
+    Local $iRow = WalkIndex_Get($iStudent)
+    If $iRow < 0 Then Return -1
+    If $iRow < UBound($g_aStudentWalkers) And Int($g_aStudentWalkers[$iRow][$SWALK_STUDENT]) = Int($iStudent) Then Return $iRow
+
     For $i = 0 To UBound($g_aStudentWalkers) - 1
-        If Int($g_aStudentWalkers[$i][$SWALK_STUDENT]) = $iStudent Then
+        If Int($g_aStudentWalkers[$i][$SWALK_STUDENT]) = Int($iStudent) Then
+            WalkIndex_Set($iStudent, $i)
             Return $i
         EndIf
     Next
+    WalkIndex_Clear($iStudent)
     Return -1
 EndFunc
 
@@ -182,18 +200,22 @@ Func StudentMove_ApplyAllPending()
 EndFunc
 
 ; Assoit TOUS les eleves debout a cote de leur chaise (issue #652) : chacun
-; glisse jusqu'a son siege en s.pull(0, 0, Std.random(700)) (US #1161).
+; prend sa pose assise aussitot et glisse jusqu'a sa place, le pull tire pour
+; chacun (US #1161, issue #1295). Animations coupees (US #1075) : assis sur
+; place, sans glissement.
 Func StudentSit_EnqueueAll()
     ReDim $g_aStudentPendingSits[0][$SSIT_MAX]
+    Local $bInstant = Anim_IsDisabled()
     For $i = 0 To UBound($g_aStudents) - 1
         If Not StudentWalk_IsStanding($i) Then ContinueLoop
+        Local $iPullMs = SceneMoveRules_SitPullMs(Random())
+        StudentWalk_SitDown($i)
+        If $bInstant Then ContinueLoop
         Local $iIdx = UBound($g_aStudentPendingSits)
         ReDim $g_aStudentPendingSits[$iIdx + 1][$SSIT_MAX]
         $g_aStudentPendingSits[$iIdx][$SSIT_STUDENT] = $i
-        $g_aStudentPendingSits[$iIdx][$SSIT_FROM_X] = Number($g_aStudents[$i][$STUDENT_WORLD_X])
-        $g_aStudentPendingSits[$iIdx][$SSIT_FROM_Y] = Number($g_aStudents[$i][$STUDENT_WORLD_Y])
         $g_aStudentPendingSits[$iIdx][$SSIT_ELAPSED] = 0
-        $g_aStudentPendingSits[$iIdx][$SSIT_DURATION] = SceneMoveRules_SitPullMs(Random())
+        $g_aStudentPendingSits[$iIdx][$SSIT_DURATION] = $iPullMs
     Next
 EndFunc
 
@@ -210,30 +232,51 @@ Func StudentSit_RemovePending($iIdx)
     ReDim $g_aStudentPendingSits[$iLast][$SSIT_MAX]
 EndFunc
 
-; Fait glisser chaque eleve de la position debout vers son siege (TBurnIn) ; a
-; la fin du pull, il s'assoit. Appele chaque frame en classe.
+; Fait avancer les glissements d'assise ; un eleve arrive a sa place (ou qui
+; n'est plus assis : leve entre-temps par une autre mise en scene) quitte la
+; file, et sa table repasse par son composite. Appele chaque frame en classe.
 Func StudentSit_UpdatePending($fDeltaMs)
     Local $i = 0
     While $i < UBound($g_aStudentPendingSits)
         Local $iStudent = Int($g_aStudentPendingSits[$i][$SSIT_STUDENT])
         Local $fElapsed = Number($g_aStudentPendingSits[$i][$SSIT_ELAPSED]) + $fDeltaMs
-        Local $fDuration = Number($g_aStudentPendingSits[$i][$SSIT_DURATION])
-        If $fElapsed >= $fDuration Or Not StudentWalk_IsStanding($iStudent) Then
-            StudentWalk_SitDown($iStudent)
+        Local $bGone = ($iStudent < 0 Or $iStudent >= UBound($g_aStudents))
+        If Not $bGone Then $bGone = Not $g_aStudents[$iStudent][$STUDENT_SEATED]
+        If $bGone Or SceneMoveRules_SitSlideDone($fElapsed, Int($g_aStudentPendingSits[$i][$SSIT_DURATION])) Then
             StudentSit_RemovePending($i)
             ContinueLoop
         EndIf
         $g_aStudentPendingSits[$i][$SSIT_ELAPSED] = $fElapsed
-        Local $fSeatX = 0, $fSeatY = 0
-        If Scene_GetSeatAnchor($g_aStudents[$iStudent][$STUDENT_ROW], $g_aStudents[$iStudent][$STUDENT_COL], $fSeatX, $fSeatY) Then
-            Local $fP = SkillScoreUnits_BurnIn($fElapsed / $fDuration)
-            Local $fFromX = Number($g_aStudentPendingSits[$i][$SSIT_FROM_X])
-            Local $fFromY = Number($g_aStudentPendingSits[$i][$SSIT_FROM_Y])
-            $g_aStudents[$iStudent][$STUDENT_WORLD_X] = $fFromX + ($fSeatX - $fFromX) * $fP
-            $g_aStudents[$iStudent][$STUDENT_WORLD_Y] = $fFromY + ($fSeatY - $fFromY) * $fP
-        EndIf
         $i += 1
     WEnd
+EndFunc
+
+; Prefiltre du dispatch de decalage de table (SkillAnim_EnsureFrameMovers) : un
+; glissement d'assise est-il en cours ?
+Func StudentSit_IsTableMoveActive()
+    Return (UBound($g_aStudentPendingSits) > 0)
+EndFunc
+
+; Decalage, en pixels ECRAN, du corps de l'eleve de cette table pendant son
+; glissement d'assise (SceneMoveRules_SitSlideOffset). Vrai tant que l'eleve de
+; la table est dans la file, MEME a zero : la table ne repasse pas par son
+; composite en plein mouvement. Sorties par globals, comme les autres hooks.
+Func StudentSit_GetTableMoveOffset($iTableIndex)
+    $g_iSkillAnimMoveDx = 0
+    $g_iSkillAnimMoveDy = 0
+    If $iTableIndex < 0 Or $iTableIndex >= UBound($g_aTables) Then Return False
+    Local $iOccupant = Int($g_aTables[$iTableIndex][$TABLE_OCCUPANT])
+    If $iOccupant < 0 Then Return False
+    For $i = 0 To UBound($g_aStudentPendingSits) - 1
+        If Int($g_aStudentPendingSits[$i][$SSIT_STUDENT]) <> $iOccupant Then ContinueLoop
+        Local $iWorldDx = 0, $iWorldDy = 0
+        SceneMoveRules_SitSlideOffset(Number($g_aStudentPendingSits[$i][$SSIT_ELAPSED]), _
+                Int($g_aStudentPendingSits[$i][$SSIT_DURATION]), $iWorldDx, $iWorldDy)
+        $g_iSkillAnimMoveDx = $iWorldDx * $WORLD_RENDER_SCALE
+        $g_iSkillAnimMoveDy = $iWorldDy * $WORLD_RENDER_SCALE
+        Return True
+    Next
+    Return False
 EndFunc
 
 ; Fin de l'assise : l'eleve debout reprend sa place, sans marcher.
@@ -278,6 +321,7 @@ Func StudentWalk_EnsureWalker($iStudent)
         $iWalker = UBound($g_aStudentWalkers)
         ReDim $g_aStudentWalkers[$iWalker + 1][$SWALK_MAX]
         $g_aStudentWalkers[$iWalker][$SWALK_STUDENT] = $iStudent
+        WalkIndex_Set($iStudent, $iWalker)
         $g_aStudentWalkers[$iWalker][$SWALK_MOVER] = NavMover_Create(NavClass_GetStudentSpeed($iStudent), $NAV_MIN_SPEED_STUDENT)
         ; Orientation par defaut (gauche) ; le premier pas la corrige selon le
         ; sens reel. Un marcheur recible garde son orientation courante.
@@ -528,6 +572,10 @@ Func StudentWalk_RemoveWalker($iWalker)
         Return
     EndIf
     NavMover_Free(Int($g_aStudentWalkers[$iWalker][$SWALK_MOVER]))
+    ; Index eleve -> marcheur (issue #1295), avant le deplacement de la derniere
+    ; ligne : les deux eleves sont encore a lire a leur place.
+    WalkIndex_OnSwapRemove($iWalker, $iLast + 1, Int($g_aStudentWalkers[$iWalker][$SWALK_STUDENT]), _
+            Int($g_aStudentWalkers[$iLast][$SWALK_STUDENT]))
     If $iWalker < $iLast Then
         For $i = 0 To $SWALK_MAX - 1
             $g_aStudentWalkers[$iWalker][$i] = $g_aStudentWalkers[$iLast][$i]
@@ -618,6 +666,7 @@ Func StudentWalk_FinishAll()
         StudentWalk_SeatStudent($iSeatStudent)
     Next
     ReDim $g_aStudentWalkers[0][$SWALK_MAX]
+    WalkIndex_Reset()
     ; Porte laissee ouverte par une sortie d'exclusion interrompue : refermee.
     StudentExclude_CloseDoor()
 EndFunc

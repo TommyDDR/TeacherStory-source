@@ -128,6 +128,9 @@ Func Student_DisposeCompositeCache()
     ; Les composites par groupe de table referencent ces bitmaps : toute
     ; destruction/reconstruction doit invalider leurs caches.
     Render_BumpStudentVisualVersion()
+    ; Composites de la pose debout (issue #1295) : cuits depuis les memes
+    ; calques, ils partent avec eux.
+    Student_DisposeStandingComposites()
     For $i = 0 To UBound($g_aStudentCompositeLower) - 1
         If $g_aStudentCompositeLower[$i] <> 0 Then
             _GDIPlus_BitmapDispose($g_aStudentCompositeLower[$i])
@@ -693,6 +696,96 @@ Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArms
         $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
     EndIf
     Student_DrawLookArmsToGraphics($hGraphics, $g_aStudents[$iIndex][$STUDENT_SEX], $iArmsIndex, Student_GetSkinRgb($iIndex), $iDstX, $iDstY)
+EndFunc
+
+; --- Eleve debout (issue #1295) ----------------------------------------------
+; Un eleve plante debout (arrivee en classe, appel au tableau, coin) n'a ni
+; table entre le bas et le haut de son sprite, ni pieds a animer : tout son
+; corps tient en un seul dessin, toujours dans le meme ordre. Jusqu'a cette US
+; ce dessin etait rejoue couche par couche a chaque frame -- neuf agrandissements
+; par eleve, et toute la classe est debout pendant l'arrivee en cours.
+
+; Dessin complet de l'eleve debout : bas sans les pieds (bras compris s'il est
+; KO, US #858), bras, puis groupe tete -- tourne a droite quand $bLookRight
+; (regard de l'attente a l'arrivee, issue #707). SEUL endroit ou vit cet ordre :
+; le dessin direct et la cuisson du composite passent tous deux par ici.
+Func Student_DrawStandingToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $bLookRight)
+    Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    ; Eleve KO (US #858) : ses bras ont deja ete dessines avec le bas du
+    ; sprite, ne pas les repasser ici.
+    If Not Student_IsKo($iIndex) Then
+        Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    EndIf
+    If $bLookRight Then
+        Student_DrawUpperHeadGroupMirroredToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    Else
+        Student_DrawUpperHeadGroupToGraphics($hGraphics, $iIndex, $iDstX, $iDstY)
+    EndIf
+EndFunc
+
+; Composite de l'eleve debout, a blitter en 1:1 au coin de sa boite
+; ($STUDENT_STANDING_BOX_LEFT/TOP), ou 0 quand le dessin doit rester direct :
+;   - tete deplacee par une animation (bond, decalage libre) : le dessin direct
+;     n'est pas borne a la boite du composite, le bitmap le rognerait ;
+;   - cuisson impossible.
+; La cle porte tout ce que lit Student_DrawStandingToGraphics et qui peut changer
+; au fil du cours ; le look lui-meme (peau, vetements, cheveux) ne change qu'avec
+; la cohorte, et Student_DisposeCompositeCache jette alors ces bitmaps.
+; Ni fondu ni grisage ne sont cuits : l'appelant garde le dessin direct pour un
+; eleve fondu ou battu (cf. Render_DrawWalkingStudent).
+Func Student_EnsureStandingComposite($iIndex, $bLookRight)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then Return 0
+    If Student_GetHeadBobY($iIndex) <> 0 Or Student_GetHeadOffsetX($iIndex) <> 0 Or Student_GetHeadOffsetY($iIndex) <> 0 Then
+        Return 0
+    EndIf
+
+    ; La couleur de teinte ne compte que si un palier est pose.
+    Local $iTintStep = Student_GetHeadTintStep($iIndex)
+    Local $iTintRgb = ($iTintStep > 0 ? Student_GetHeadTintRgb($iIndex) : 0)
+    Local $sKey = (Student_IsKo($iIndex) ? 1 : 0) & "|" & Student_GetCurrentArmsIndex($iIndex) & "|" & _
+            Student_GetCurrentMouthId($iIndex) & "|" & Student_GetCurrentEyesId($iIndex) & "|" & _
+            Student_GetFaceShakeX($iIndex) & "|" & $iTintStep & "|" & $iTintRgb & "|" & ($bLookRight ? 1 : 0)
+
+    If $iIndex >= UBound($g_aStudentStandingBitmap) Then
+        ReDim $g_aStudentStandingBitmap[UBound($g_aStudents)]
+        ReDim $g_aStudentStandingKey[UBound($g_aStudents)]
+    EndIf
+    If $g_aStudentStandingBitmap[$iIndex] <> 0 And $g_aStudentStandingKey[$iIndex] == $sKey Then
+        Return $g_aStudentStandingBitmap[$iIndex]
+    EndIf
+
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_STANDING_BOX_WIDTH), Render_ScaledSize($STUDENT_STANDING_BOX_HEIGHT), $hGraphics)
+    If $hBitmap = 0 Then Return 0
+    Render_ConfigurePixelArtGraphics($hGraphics)
+    ; Un composite est un CACHE : il se cuit opaque et non grise, quel que soit
+    ; le marcheur en cours de rendu (cf. Render_DrawStudentUpperSprite).
+    Local $fWalkAlpha = $g_fStudentWalkDrawAlpha
+    Local $bWalkDefeated = $g_bStudentWalkDrawDefeated
+    $g_fStudentWalkDrawAlpha = 1.0
+    $g_bStudentWalkDrawDefeated = False
+    Student_DrawStandingToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_STANDING_BOX_LEFT), _
+            Render_ScaledOffset(-$STUDENT_STANDING_BOX_TOP), $bLookRight)
+    $g_fStudentWalkDrawAlpha = $fWalkAlpha
+    $g_bStudentWalkDrawDefeated = $bWalkDefeated
+    _GDIPlus_GraphicsDispose($hGraphics)
+
+    If $g_aStudentStandingBitmap[$iIndex] <> 0 Then
+        _GDIPlus_BitmapDispose($g_aStudentStandingBitmap[$iIndex])
+    EndIf
+    $g_aStudentStandingBitmap[$iIndex] = $hBitmap
+    $g_aStudentStandingKey[$iIndex] = $sKey
+    Return $hBitmap
+EndFunc
+
+Func Student_DisposeStandingComposites()
+    For $i = 0 To UBound($g_aStudentStandingBitmap) - 1
+        If $g_aStudentStandingBitmap[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_aStudentStandingBitmap[$i])
+        EndIf
+    Next
+    ReDim $g_aStudentStandingBitmap[0]
+    ReDim $g_aStudentStandingKey[0]
 EndFunc
 
 ; Image de l'animation « walk » d'un eleve qui marche (marcheur, ou retardataire

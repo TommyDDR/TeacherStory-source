@@ -1,4 +1,7 @@
 #include-once
+; Unites de l'original (taille d'une case, courbe TBurnIn, cadence) : module
+; sans dependance lui aussi.
+#include "SkillScoreUnits.au3"
 
 ; Vitesses et enchainements des deplacements mis en scene en classe (US #1161).
 ;
@@ -29,6 +32,34 @@ Global Const $SMR_ARRIVAL_DESK_PULL_MS = 400
 Global Const $SMR_ARRIVAL_BACK_PULL_MS = 300
 ; Std.random(700) : de 0 a 699 ms.
 Global Const $SMR_ARRIVAL_SIT_PULL_MAX_MS = 700
+
+;--- Eleves : attente debout puis assise a l'arrivee (l. 1128-1133, 1209-1213) --
+;     s.canSit = false; s.pull(0.6, 0.3);                       (attente)
+;     s.canSit = true; s.pull(0, 0, Std.random(700)); s.updatePose();   (assise)
+; Deux mouvements s'additionnent a l'assise, et l'eleve prend sa pose assise des
+; le premier instant (updatePose : atSeat() est vrai, les bras passent sur la
+; table) :
+;   - le pull revient de (0.6, 0.3) a (0, 0) en TBurnIn sur la duree tiree ;
+;   - canSit change la place de l'eleve DANS sa case (Student.getInCasePos) : de
+;     (0.5, 0.5) debout a (0.5, 0.95) assis. Iso.update l'y ramene a pas fixe,
+;     recalSpd = spd x 0.6 par image, spd valant minSpeed (0.13) a l'arret, et
+;     saute au but des qu'il en est a moins d'un pas : 0.578, 0.656, 0.734,
+;     0.812 puis 0.95, soit cinq images.
+; Les deux ne vont pas dans le meme sens a l'ecran : l'eleve ne glisse pas en
+; ligne droite.
+Global Const $SMR_ARRIVAL_STAND_PULL_X = 0.6
+Global Const $SMR_ARRIVAL_STAND_PULL_Y = 0.3
+; Ecart de place dans la case entre debout et assis : 0.95 - 0.5.
+Global Const $SMR_SEAT_INCASE_DROP = 0.45
+; Pas du recalage par image de l'original : minSpeed 0.13 x 0.6.
+Global Const $SMR_SEAT_RECAL_STEP = 0.078
+; L'original tronque la position du sprite au pixel (Iso.updateSprite :
+; Std.int). Un eleve assis tombe a (0.7, 0.15) pixel de l'original apres le
+; pixel de son ancre : (cx - cy - 0.45) x 14 et (cx + cy + 0.45) x 7 finissent
+; toujours par .7 et .15. Ce reste decide du pixel ou tombe chaque position du
+; glissement -- et il redonne, a l'instant 0, les (11, 3) de l'attente debout.
+Global Const $SMR_SEAT_PIXEL_REST_X = 0.7
+Global Const $SMR_SEAT_PIXEL_REST_Y = 0.15
 
 ;--- James : fin de cours (ring, l. 4707-4741) ----------------------------------
 ;     teacher.goto(DESK) > end; ... teacher.goto(EXIT, 0.6) > end; [porte]
@@ -142,6 +173,52 @@ Func SceneMoveRules_SitPullMs($fRandom)
     If $iMs < 0 Then $iMs = 0
     If $iMs >= $SMR_ARRIVAL_SIT_PULL_MAX_MS Then $iMs = $SMR_ARRIVAL_SIT_PULL_MAX_MS - 1
     Return $iMs
+EndFunc
+
+; Nombre d'images de l'original que prend le recalage dans la case a l'assise :
+; la premiere ou il reste au plus un pas a faire.
+Func SceneMoveRules_SitRecalFrames()
+    Return Ceiling($SMR_SEAT_INCASE_DROP / $SMR_SEAT_RECAL_STEP) - 1
+EndFunc
+
+; Ce qu'il reste du recalage dans la case (en cases, de 0.45 a 0) $fElapsedMs
+; apres l'assise. Aux images de l'original, les valeurs de l'original ; entre
+; deux, interpolees -- le jeu tourne plus vite que ses 30 images par seconde.
+Func SceneMoveRules_SitRecalLeft($fElapsedMs)
+    If $fElapsedMs <= 0 Then Return $SMR_SEAT_INCASE_DROP
+    Local $fFrames = $fElapsedMs * $SKS_UNITS_ORIG_FPS / 1000
+    Local $iLast = SceneMoveRules_SitRecalFrames()
+    If $fFrames >= $iLast Then Return 0
+    ; Avant la derniere image : un pas par image.
+    If $fFrames <= $iLast - 1 Then Return $SMR_SEAT_INCASE_DROP - $SMR_SEAT_RECAL_STEP * $fFrames
+    ; Derniere image : le saut au but, du reste de l'avant-derniere a 0.
+    Local $fBeforeLast = $SMR_SEAT_INCASE_DROP - $SMR_SEAT_RECAL_STEP * ($iLast - 1)
+    Return $fBeforeLast * ($iLast - $fFrames)
+EndFunc
+
+; Part du pull qu'il reste a rendre (de 1 a 0) : s.pull(0, 0, duree) en TBurnIn.
+; Duree nulle : le pull est rendu d'un coup, comme dans l'original.
+Func SceneMoveRules_SitPullLeft($fElapsedMs, $iDurationMs)
+    If $iDurationMs <= 0 Then Return 0
+    Return 1 - SkillScoreUnits_BurnIn($fElapsedMs / $iDurationMs)
+EndFunc
+
+; Decalage de l'eleve par rapport a sa place assise, en PIXELS de l'original
+; (unites monde), $fElapsedMs apres le debut d'une assise de $iDurationMs. Pull
+; et recalage additionnes, puis tronques au pixel comme le fait l'original.
+Func SceneMoveRules_SitSlideOffset($fElapsedMs, $iDurationMs, ByRef $iWorldDx, ByRef $iWorldDy)
+    Local $fPull = SceneMoveRules_SitPullLeft($fElapsedMs, $iDurationMs)
+    Local $fCaseX = $SMR_ARRIVAL_STAND_PULL_X * $fPull
+    Local $fCaseY = $SMR_ARRIVAL_STAND_PULL_Y * $fPull - SceneMoveRules_SitRecalLeft($fElapsedMs)
+    $iWorldDx = Floor($SMR_SEAT_PIXEL_REST_X + SkillScoreUnits_CaseToWorldX($fCaseX, $fCaseY))
+    $iWorldDy = Floor($SMR_SEAT_PIXEL_REST_Y + SkillScoreUnits_CaseToWorldY($fCaseX, $fCaseY))
+EndFunc
+
+; L'assise est-elle terminee ? Le pull rendu ET le recalage acheve : le plus
+; long des deux decide (un pull de 0 ms laisse encore cinq images de recalage).
+Func SceneMoveRules_SitSlideDone($fElapsedMs, $iDurationMs)
+    If $fElapsedMs < $iDurationMs Then Return False
+    Return ($fElapsedMs * $SKS_UNITS_ORIG_FPS / 1000 >= SceneMoveRules_SitRecalFrames())
 EndFunc
 
 ; Vitesse effective (cases par image) d'un acteur a pleine allure :

@@ -1,6 +1,7 @@
 ; Harnais de mesure de performances (issue #565).
 ; Deroule automatiquement des scenarios reproductibles (idle par scene, survol
-; HUD, traveling camera, fenetre en arriere-plan) avec le profiler F4 actif,
+; HUD, traveling camera, arrivee en classe, fenetre en arriere-plan) avec le
+; profiler F4 actif,
 ; et logge "phase | fps | sections" toutes les 500 ms dans perf_log.txt a la
 ; racine du projet. Sans interaction : utilisable depuis une session ou le
 ; focus ne peut pas etre donne au jeu (verrou foreground Windows).
@@ -113,7 +114,21 @@ Func PerfAutopilot_Update()
         Case $iMs < 73000
             $sPhase = "settle-3"
             PerfAutopilot_ReleaseCameraTravel()
-        Case $iMs < 83000
+        Case $iMs < 103000
+            ; Retour en classe : la cinematique d'arrivee se joue en entier (issue
+            ; #1295). Trente secondes couvrent la variante du matin, la plus longue
+            ; (scooter, cravate, « Bonjour ») ; l'apres-midi, la fin de la phase
+            ; mesure la classe au repos, les jauges revenues.
+            $sPhase = "classroom-arrival"
+            PerfAutopilot_ClearHover()
+            If Not Scene_IsSchool() Then
+                ; Graine fixe juste avant de composer la classe : memes places et
+                ; memes tables d'un lancement a l'autre, sans quoi les sections
+                ; tab / prs de deux journaux ne se comparent pas.
+                SRandom(1295)
+                Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
+            EndIf
+        Case $iMs < 113000
             ; Fenetre reellement inactive + bypass coupe = mesure "arriere-plan".
             $sPhase = "classroom-bg"
             If Not Scene_IsSchool() Then Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
@@ -127,7 +142,10 @@ Func PerfAutopilot_Update()
 
     If $sPhase <> $g_sPerfApLastPhase Then
         $g_sPerfApLastPhase = $sPhase
-        PerfAutopilot_Log("PHASE | " & $sPhase)
+        ; Effectif et nombre de tables de la scene mesuree : la classe d'un cours
+        ; n'a pas toujours autant de tables, et les sections tab / prs en
+        ; dependent -- sans eux deux journaux ne se comparent pas (issue #1295).
+        PerfAutopilot_Log("PHASE | " & $sPhase & " | " & UBound($g_aStudents) & " eleves, " & UBound($g_aTables) & " tables")
     EndIf
 
     If TimerDiff($g_hPerfApLogTimer) >= 500 Then
