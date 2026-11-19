@@ -572,3 +572,6 @@ BugReport_SendFailed=L'envoi du rapport a échoué (pas de connexion internet ?)
 BugReport_SendBusy=Trop de rapports ont été envoyés depuis votre connexion : réessayez plus tard.
 BugReport_SendTooLarge=Le rapport est trop gros pour être envoyé (10 Mo au plus).
 BugReport_KeptLocally=Le rapport est gardé sur votre ordinateur : ::file::. Le dossier des rapports va s'ouvrir, vous pouvez envoyer ce fichier vous-même à l'auteur du jeu.
+
+# --- Case au cadenas cliquee : infobulle (issue #1269). Reprend LockedSlot, la banque de l'original remplacee par la premiere depense de budget ---
+LockedSlotTip=Action supplémentaire|Vous débloquez cet emplacement d'action supplémentaire lors de votre première dépense de budget. Cet avantage sera acquis à vie !

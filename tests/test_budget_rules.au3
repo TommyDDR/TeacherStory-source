@@ -76,4 +76,77 @@ Func Test_BudgetRules()
     $mName["sname"] = "Tizoc"
     _eq(L10n_Get("ChooseHelperTitle", $mName), "Engager Tizoc pour le cours suivant", "ChooseHelperTitle nomme l'assistant")
     _ok(L10n_Has("_Err_NotEnoughMoney"), "le message de budget insuffisant existe")
+
+    _Test_BudgetRules_LockedSlot()
+    _Test_BudgetRules_SingleSpendEntry()
 EndFunc
+
+; Emplacement au cadenas (issue #1269) : debloque a vie par la premiere depense
+; de budget, quelle qu'elle soit.
+Func _Test_BudgetRules_LockedSlot()
+    _Test_Section("Emplacement au cadenas a la premiere depense (#1269)")
+
+    _ok(BudgetRules_SpendUnlocksSlot(False, $BUDGET_COST_MORE_SLOTS), "premiere depense (Plus de choix) : la case se debloque")
+    _ok(BudgetRules_SpendUnlocksSlot(False, $BUDGET_COST_REROLL_HELPERS), "premiere depense (changer les assistants) : la case se debloque")
+    _ok(BudgetRules_SpendUnlocksSlot(False, 1), "la plus petite depense suffit")
+    _ok(BudgetRules_SpendUnlocksSlot(False, "40"), "un prix lu en base (chaine) compte")
+    _ok(Not BudgetRules_SpendUnlocksSlot(False, 0), "un cout nul ne debloque rien")
+    _ok(Not BudgetRules_SpendUnlocksSlot(True, $BUDGET_COST_MORE_SLOTS), "case deja debloquee : la depense ne la debloque pas une 2e fois")
+
+    _ok(BudgetRules_SlotUnlockedAfter(False, 5), "apres une depense, la case est debloquee")
+    _ok(Not BudgetRules_SlotUnlockedAfter(False, 0), "apres un cout nul, la case reste verrouillee")
+    _ok(BudgetRules_SlotUnlockedAfter(True, 0), "debloquee a vie : un cout nul ne la reverrouille pas")
+
+    ; Une partie : rien d'achete, puis un premier achat, puis d'autres.
+    Local $bUnlocked = False
+    Local $aCosts[4] = [0, $BUDGET_COST_REROLL_HELPERS, $BUDGET_COST_MORE_SLOTS, $BUDGET_COST_CHOOSE_HELPER]
+    Local $sTrace = ""
+    For $i = 0 To UBound($aCosts) - 1
+        $sTrace &= (BudgetRules_SpendUnlocksSlot($bUnlocked, $aCosts[$i]) ? "U" : "-")
+        $bUnlocked = BudgetRules_SlotUnlockedAfter($bUnlocked, $aCosts[$i])
+    Next
+    _eq($sTrace, "-U--", "seule la premiere vraie depense debloque la case")
+    _ok($bUnlocked, "la case reste debloquee")
+
+    L10n_Init("fr")
+    Local $sTip = L10n_Get("LockedSlotTip")
+    _ok(StringInStr($sTip, "|") > 0, "l'infobulle de la case suit le format Titre|Texte (" & $sTip & ")")
+EndFunc
+
+; Un seul point d'entree retire du budget (issue #1269) : Budget_Spend, seul
+; appelant de BudgetRules_Spend. Sinon une depense oublierait de debloquer la
+; case au cadenas. Balayage des sources, lignes de commentaire exclues.
+Func _Test_BudgetRules_SingleSpendEntry()
+    _Test_Section("Point d'entree unique des depenses de budget (#1269)")
+
+    Local $sDir = @ScriptDir & "\..\src\"
+    Local $hSearch = FileFindFirstFile($sDir & "*.au3")
+    If $hSearch = -1 Then
+        _ok(False, "sources introuvables")
+        Return
+    EndIf
+
+    Local $sSpendCallers = "", $sDirectWithdrawals = ""
+    While 1
+        Local $sFile = FileFindNextFile($hSearch)
+        If @error Then ExitLoop
+
+        Local $aLines = StringSplit(StringReplace(FileRead($sDir & $sFile), @CRLF, @LF), @LF, 2)
+        For $i = 0 To UBound($aLines) - 1
+            Local $sLine = StringStripWS($aLines[$i], 1)
+            If StringLeft($sLine, 1) = ";" Then ContinueLoop
+            If StringInStr($sLine, "BudgetRules_Spend(") And Not StringRegExp($sLine, "^Func\s") Then
+                $sSpendCallers &= $sFile & " "
+            EndIf
+            ; Retrait direct : « BUDGET] = ... - x » ou « BUDGET] -= x ».
+            If StringRegExp($sLine, "SCENE_PROF_BUDGET\]\s*(-=|=[^=].*\-\s*\S)") Then
+                $sDirectWithdrawals &= $sFile & ":" & ($i + 1) & " "
+            EndIf
+        Next
+    WEnd
+    FileClose($hSearch)
+
+    _eq(StringStripWS($sSpendCallers, 3), "SkillsLogic.au3", "BudgetRules_Spend n'est appele qu'une fois, par Budget_Spend")
+    _eq($sDirectWithdrawals, "", "aucun fichier ne retire de budget sans Budget_Spend")
+EndFunc
+

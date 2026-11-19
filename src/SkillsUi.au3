@@ -80,6 +80,16 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
         Return
     EndIf
 
+    ; Case au cadenas cliquee (issue #1269) : l'infobulle « depensez du budget »
+    ; remplace la popup du skill tant que la souris reste sur la case.
+    If Skills_IsLockedSlotTipShown() Then
+        Local $iTipX = 0, $iTipY = 0, $iTipW = 0, $iTipH = 0
+        Hud_GetSlotRect($HUD_SLOT_SKILL, $g_iHudHoverIndex, $iTipX, $iTipY, $iTipW, $iTipH)
+        $iTipY -= ($g_tEngine[$ENGINE_HUD_TOP] - $iHudY)
+        Render_DrawHudTipPopupToGraphics($hGraphics, L10n_Get("LockedSlotTip"), $iTipX + Int($iTipW / 2), $iTipY, "hud_lockedslottip")
+        Return
+    EndIf
+
     Local $iSkillId = SkillsUi_GetFocusedSkillId()
     If $iSkillId < 0 Then
         Return

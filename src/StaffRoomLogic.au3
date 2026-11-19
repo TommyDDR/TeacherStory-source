@@ -207,8 +207,7 @@ Func StaffRoom_HireAssistantSlot($iSlotIndex)
         Return False
     EndIf
 
-    Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
-    If Not BudgetRules_CanAfford($iBudget, $BUDGET_COST_CHOOSE_HELPER) Then
+    If Not BudgetRules_CanAfford(Int($g_tScene[$SCENE_PROF_BUDGET]), $BUDGET_COST_CHOOSE_HELPER) Then
         ErrorOverlay_Show("_Err_NotEnoughMoney")
         Return False
     EndIf
@@ -216,7 +215,7 @@ Func StaffRoom_HireAssistantSlot($iSlotIndex)
         Return False
     EndIf
 
-    $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $BUDGET_COST_CHOOSE_HELPER)
+    Budget_Spend($BUDGET_COST_CHOOSE_HELPER)
     Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     Return True
 EndFunc
@@ -232,14 +231,13 @@ Func StaffRoom_BuyAssistantReroll()
         Return False
     EndIf
 
-    Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
-    If Not BudgetRules_CanAfford($iBudget, $BUDGET_COST_REROLL_HELPERS) Then
+    If Not BudgetRules_CanAfford(Int($g_tScene[$SCENE_PROF_BUDGET]), $BUDGET_COST_REROLL_HELPERS) Then
         ErrorOverlay_Show("_Err_NotEnoughMoney")
         Return False
     EndIf
 
     StaffRoom_RerollAssistantOffers()
-    $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $BUDGET_COST_REROLL_HELPERS)
+    Budget_Spend($BUDGET_COST_REROLL_HELPERS)
     Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
     ; L_RerollHelpers : for (h in av) mainBar.shuffleAnim(h); (issue #1211). Les
     ; assistants proposes occupent les premiers slots d'action.

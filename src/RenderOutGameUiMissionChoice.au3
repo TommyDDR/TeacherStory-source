@@ -582,11 +582,9 @@ Func RenderOutGameUi_BuyMissionOfferPsy($iOfferIndex)
     If $iCost <= 0 Then
         Return
     EndIf
-    If Int($g_tScene[$SCENE_PROF_BUDGET]) < $iCost Then
+    If Not Budget_Spend($iCost) Then
         Return
     EndIf
-
-    $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) - $iCost
     $g_aMissionOffers[$iOfferIndex][$MISSION_PSY_UNLOCKED] = 1
     Mission_SetOffersDirty(True)
     Save_SaveGame()

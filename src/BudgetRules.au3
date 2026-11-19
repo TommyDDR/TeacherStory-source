@@ -15,6 +15,11 @@
 ;   - changer les assistants proposes.
 ; Le budget n'est debite que si l'action a lieu : un budget insuffisant la refuse
 ; avec le message _Err_NotEnoughMoney, sans rien changer.
+;
+; En jeu, toute depense passe par Budget_Spend (SkillsLogic.au3), seul appelant
+; de BudgetRules_Spend : il retire le budget et debloque l'emplacement au cadenas
+; a la premiere depense (issue #1269). tests\test_budget_rules.au3 verifie
+; qu'aucun autre fichier ne retire de budget.
 
 ;--- Couts --------------------------------------------------------------------
 
@@ -35,6 +40,27 @@ EndFunc
 Func BudgetRules_Spend($iBudget, $iCost)
     If Not BudgetRules_CanAfford($iBudget, $iCost) Then Return Int($iBudget)
     Return Int($iBudget) - Int($iCost)
+EndFunc
+
+;--- Emplacement au cadenas (issue #1269) ----------------------------------------
+
+; Dans l'original, la case de gauche de la rangee des skills (skill 74, cadenas)
+; se debloquait a vie au premier achat en banque (UnlockSlot, Manager.hx). La
+; banque n'existe pas ici : la premiere depense de budget, quelle qu'elle soit,
+; la remplace.
+
+; Cette depense debloque-t-elle la case ? Seulement si elle ne l'etait pas encore
+; et que la depense retire vraiment du budget : un cout nul ne compte pas.
+Func BudgetRules_SpendUnlocksSlot($bSlotUnlocked, $iCost)
+    If $bSlotUnlocked Then Return False
+    Return (Int($iCost) > 0)
+EndFunc
+
+; Etat « case debloquee » apres une depense. Acquis a vie : il ne repasse jamais
+; a faux.
+Func BudgetRules_SlotUnlockedAfter($bSlotUnlocked, $iCost)
+    If $bSlotUnlocked Then Return True
+    Return BudgetRules_SpendUnlocksSlot($bSlotUnlocked, $iCost)
 EndFunc
 
 ;--- « Plus de choix » : confirmation au premier achat du cours ------------------

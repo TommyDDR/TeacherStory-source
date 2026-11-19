@@ -83,6 +83,9 @@ Global $g_iProfSkillTempBonus = 0
 ; premier achat du cours passe par la popup de confirmation. Jamais sauvegarde :
 ; une partie rechargee redemande la confirmation.
 Global $g_bSkillsMoreChoicesBought = False
+; Infobulle de la case au cadenas, posee par un clic sur la case et retiree des
+; que la souris la quitte (issue #1269, Skills_IsLockedSlotTipShown).
+Global $g_bSkillsLockedSlotTipShown = False
 ; Tirage de la main bloque tant que la cinematique d'arrivee en classe joue : la
 ; main n'est tiree (et animee en roulette) qu'a la fin de l'entree (issue #325).
 Global $g_bSkillsRollPendingArrival = False
@@ -3438,7 +3441,7 @@ Func Skills_ApplyScriptedLogicByIndex($iSkillIndex, $iTargetStudent)
         Case "more_choices"
             Return Skills_HandleMoreChoicesAction()
         Case "add_actions"
-            Return Skills_HandleAddActionsUnlock()
+            Return Skills_HandleLockedPurchaseSlot()
         Case "select_favorite"
             Return Skills_HandleSelectFavorite($iTargetStudent)
         Case "counter_attack"
@@ -3875,8 +3878,7 @@ Func Skills_HandleMoreChoicesAction()
         Return False
     EndIf
 
-    Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
-    If Not BudgetRules_CanAfford($iBudget, $BUDGET_COST_MORE_SLOTS) Then
+    If Not BudgetRules_CanAfford(Int($g_tScene[$SCENE_PROF_BUDGET]), $BUDGET_COST_MORE_SLOTS) Then
         $g_sSkillsLastError = "Budget insuffisant."
         ErrorOverlay_Show("_Err_NotEnoughMoney")
         Return False
@@ -3888,8 +3890,11 @@ Func Skills_HandleMoreChoicesAction()
         Return False
     EndIf
 
-    $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $BUDGET_COST_MORE_SLOTS)
+    ; Les actions ajoutees comptent dans la main AVANT la depense : si elle
+    ; debloque la case au cadenas (issue #1269), le decalage de la main les
+    ; emporte avec les autres.
     $g_iProfSkillTempBonus += $iAddedCount
+    Budget_Spend($BUDGET_COST_MORE_SLOTS)
     Skills_InvalidateVisibilityCache()
     Hud_ValidateSelection()
 
@@ -3961,22 +3966,61 @@ Func Skills_AddTemporaryTurnHandSkills($iRequestedCount)
     Return $iAddedCount
 EndFunc
 
-Func Skills_HandleAddActionsUnlock()
-    If Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) > 0 Then
-        $g_sSkillsLastError = "Emplacement deja debloque."
+; Seul point d'entree des depenses de budget (issue #1269) : « Plus de choix »,
+; assistants, objets, dossiers du psy et toute depense future passent par ici.
+; Budget insuffisant : rien ne change, False. Sinon le budget est debite et la
+; premiere depense debloque a vie l'emplacement au cadenas (MONEY_SPENT, garde en
+; sauvegarde) ; en classe, la case se remplit tout de suite.
+Func Budget_Spend($iCost)
+    Local $iBudget = Int($g_tScene[$SCENE_PROF_BUDGET])
+    If Not BudgetRules_CanAfford($iBudget, $iCost) Then
         Return False
     EndIf
 
+    Local $bSlotUnlocked = (Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) > 0)
+    $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $iCost)
+    If BudgetRules_SpendUnlocksSlot($bSlotUnlocked, $iCost) Then
+        Skills_UnlockPurchaseSlot()
+    EndIf
+    Return True
+EndFunc
+
+; Deblocage a vie de l'emplacement au cadenas. En classe, la case recoit tout de
+; suite une action, tiree comme le « + » ; hors classe, la main du prochain cours
+; la comptera d'elle-meme (Skills_GetBaseHandSize ne retire plus la case).
+Func Skills_UnlockPurchaseSlot()
+    Local $bWasConfigured = Skills_HasLockedPurchaseSlot()
     Local $iOldHandSize = Skills_GetCurrentHandSize()
     $g_tScene[$SCENE_PROF_MONEY_SPENT] = 1
-    If Not Skills_FillUnlockedPurchaseSlot($iOldHandSize) Then
-        $g_tScene[$SCENE_PROF_MONEY_SPENT] = 0
-        Return False
+    If $bWasConfigured Then
+        ; Echec du tirage (aucune action disponible) : la case reste vide jusqu'a
+        ; la main du tour suivant, le deblocage, lui, est acquis.
+        Skills_FillUnlockedPurchaseSlot($iOldHandSize)
     EndIf
 
     Skills_InvalidateVisibilityCache()
+    Render_InvalidateHudCache()
     Hud_ValidateSelection()
+EndFunc
+
+; Clic sur la case au cadenas : elle ne se debloque plus au clic (issue #1269),
+; une infobulle rappelle qu'il faut depenser du budget. Le clic est consomme.
+Func Skills_HandleLockedPurchaseSlot()
+    $g_bSkillsLockedSlotTipShown = True
+    Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
     Return True
+EndFunc
+
+; Infobulle de la case au cadenas : affichee apres un clic, tant que la souris
+; reste sur la case.
+Func Skills_IsLockedSlotTipShown()
+    If Not $g_bSkillsLockedSlotTipShown Then
+        Return False
+    EndIf
+    If $g_iHudHoverType <> $HUD_SLOT_SKILL Or Not Skills_IsLockedPurchaseSlotIndex($g_iHudHoverIndex) Then
+        $g_bSkillsLockedSlotTipShown = False
+    EndIf
+    Return $g_bSkillsLockedSlotTipShown
 EndFunc
 
 Func Skills_FillUnlockedPurchaseSlot($iOldHandSize)
@@ -3992,6 +4036,16 @@ Func Skills_FillUnlockedPurchaseSlot($iOldHandSize)
     If UBound($aPicked) = 0 Then
         $g_sSkillsLastError = "Aucun nouveau skill disponible."
         Return False
+    EndIf
+
+    ; La main s'allonge d'une case : le tableau doit la contenir, sinon le
+    ; decalage perdrait la derniere action (« Plus de choix » deja en main).
+    If $iNewHandSize > UBound($g_aProfTurnSkills) Then
+        Local $iOldSize = UBound($g_aProfTurnSkills)
+        ReDim $g_aProfTurnSkills[$iNewHandSize]
+        For $i = $iOldSize To $iNewHandSize - 1
+            $g_aProfTurnSkills[$i] = -1
+        Next
     EndIf
 
     Local $iShiftEnd = $iOldHandSize
@@ -4103,10 +4157,6 @@ EndFunc
 
 Func Skills_IsLockedPurchaseSlotIndex($iSlotIndex)
     Return (Skills_HasLockedPurchaseSlot() And Int($iSlotIndex) = 0)
-EndFunc
-
-Func Skills_HandleLockedPurchaseSlot()
-    Return Skills_HandleAddActionsUnlock()
 EndFunc
 
 ; Cap des slots permanents achetables (hors passif extra_action_draw et bonus
