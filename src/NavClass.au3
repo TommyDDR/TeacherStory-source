@@ -53,6 +53,8 @@ Global Const $NAV_DEBUG_BLOCKED_COLOR = 0x99E03030
 Global Const $NAV_DEBUG_FREE_COLOR = 0x33FFFF66
 Global Const $NAV_DEBUG_SEAT_COLOR = 0x8830A0FF
 Global Const $NAV_DEBUG_PATH_COLOR = 0xCC40FF60
+; Police des coordonnees de case (issue #1311).
+Global Const $NAV_DEBUG_LABEL_FONT = 1
 
 ; Grille construite pour cette disposition (salle active + tables).
 Global $g_sNavClassSignature = ""
@@ -643,6 +645,8 @@ Func NavClass_DrawDebug($hGraphics)
             EndIf
         Next
     Next
+    ; Coordonnees de chaque case de la piece, pour relever une case en jeu.
+    NavClass_DrawDebugCellLabels($hGraphics)
     ; Chemin restant de James.
     Local $iMover = NavClass_GetTeacherMover()
     Local $iCount = $g_aNavMovers[$iMover][$NAVM_PATH_COUNT]
@@ -654,6 +658,25 @@ Func NavClass_DrawDebug($hGraphics)
     _GDIPlus_BrushDispose($hSeat)
     _GDIPlus_BrushDispose($hPathBrush)
     _GDIPlus_PenDispose($hFreePen)
+EndFunc
+
+; Etiquette "x,y" centree sur chaque case de la piece (issue #1311). Texte non
+; traduit, comme le reste de la grille. Ombre noire puis texte blanc : pas de
+; cache de texte borde, la grille compte plus de cases que ce cache n'en garde.
+Func NavClass_DrawDebugCellLabels($hGraphics)
+    Local $fWx = 0, $fWy = 0
+    For $x = 0 To $g_iNavRwid - 1
+        For $y = 0 To $g_iNavRhei - 1
+            Local $sLabel = $x & "," & $y
+            Local $aSize = Render_MeasureSmallText($hGraphics, $sLabel, $NAV_DEBUG_LABEL_FONT)
+            If Not IsArray($aSize) Then Return
+            NavClass_CaseToFeet($x, $y, $fWx, $fWy)
+            Local $iLx = Render_WorldToScreenX($fWx) - Int($aSize[0] / 2)
+            Local $iLy = Render_WorldToScreenY($fWy) - Int($aSize[1] / 2)
+            Render_DrawSmallTextOnGraphics($hGraphics, $sLabel, $iLx + 1, $iLy + 1, $NAV_DEBUG_LABEL_FONT, $COLOR_BLACK, $aSize[0], $aSize[1])
+            Render_DrawSmallTextOnGraphics($hGraphics, $sLabel, $iLx, $iLy, $NAV_DEBUG_LABEL_FONT, $COLOR_WHITE, $aSize[0], $aSize[1])
+        Next
+    Next
 EndFunc
 
 ; Losange d'une case a l'ecran ($fHalf : demi-taille, 0.5 = la case entiere).
