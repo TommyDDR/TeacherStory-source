@@ -139,4 +139,20 @@ Func Test_ValeursHats()
     ; James fatigue (issue #1153) : une feuille fatiguee tete nue et par chapeau.
     _eq(_Test_CountMissingHatSheets("_fatigue"), 0, "fatigue : feuille de James fatigue presente tete nue et pour chaque cle")
     _eq(_Test_CountMisfitHatSheets("_fatigue"), 0, "fatigue : feuilles fatiguees a la taille de james.png")
+
+    ; --- Encart « Chapeaux » de Chez soi (issue #1267) ----------------------
+    ; La case N affiche hats/hatN.png et se debloque avec le chapeau d'id N : les
+    ; icones de l'original suivent l'ordre des grades, une permutation des cles
+    ; ferait afficher le mauvais chapeau sans aucune erreur.
+    Local $iMissingIcons = 0
+    For $iSlot = 1 To 11
+        If Not FileExists(_Test_RepoPath("assets/images/hats/hat" & $iSlot & ".png")) Then $iMissingIcons += 1
+    Next
+    _eq($iMissingIcons, 0, "encart chapeaux : 11 icones hats/hatN.png presentes")
+    Local $aIconKeys[8] = ["cowboy", "tricorne", "templier", "centurion", "egyptien", "peruvien", "trex", "tizoc"]
+    Local $iKeyMismatch = 0
+    For $iId = 1 To 8
+        If Valeurs_GetFieldById($iId, $VALEUR_DEF_CHAPEAU) <> $aIconKeys[$iId - 1] Then $iKeyMismatch += 1
+    Next
+    _eq($iKeyMismatch, 0, "encart chapeaux : chapeau d'id N = icone hatN (ordre de l'original)")
 EndFunc
