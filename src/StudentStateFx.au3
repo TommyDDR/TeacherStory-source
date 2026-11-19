@@ -11,7 +11,11 @@
 ;   - Mort de rire : la tete pompe d'1 px, en boucle, tant que l'etat tient ;
 ;   - Criterium    : un bruit de clic revient a intervalle ALEATOIRE ;
 ;   - Chantonne    : des notes s'envolent chaque seconde (issue #1201).
-; Ce module tient ces trois horloges. Les courbes elles-memes sont dans
+; Trois de plus depuis l'issue #1284, tous lus dans updatePose de l'original :
+;   - Discute, Chantonne : a sa table, l'eleve PARLE (bouche qui s'ouvre et se
+;                    ferme) ; celui qui discute regarde son interlocuteur ;
+;   - Travail personnel : des etincelles jaillissent de sa copie.
+; Ce module tient ces horloges. Les courbes elles-memes sont dans
 ; StateFxTiming.au3, sans dependance au jeu, pour etre couvertes depuis tests\.
 ;
 ; Depuis l'US #1007, deux de ces mecaniques ne sont plus reservees aux etats :
@@ -55,6 +59,22 @@ Global $g_aStateFxSingNextMs[0]
 Global $g_aStateFxIsLaughing[0]
 Global $g_aStateFxHasCriterium[0]
 Global $g_aStateFxIsSinging[0]
+; Drapeaux de l'issue #1284, memes regles : l'eleve discute (et avec qui : la
+; source de son etat, data.speakers.first() de l'original), il est en travail
+; personnel, il porte un etat qui le fait taire (KO, endormi, tetanise).
+Global $g_aStateFxIsChatting[0]
+Global $g_aStateFxChatPartner[0]
+Global $g_aStateFxHasBook[0]
+Global $g_aStateFxIsSilenced[0]
+; Bouche qui parle : l'eleve parle-t-il a cette frame, l'image de bouche ouverte
+; en cours (-1 = bouche fermee, sa bouche au repos) et la date du prochain
+; basculement, en ms depuis $g_hStateFxTimer.
+Global $g_aStateFxIsTalking[0]
+Global $g_aStateFxTalkMouth[0]
+Global $g_aStateFxTalkNextMs[0]
+; Date de la prochaine gerbe d'etincelles du travail personnel. -1 = aucune
+; programmee : la premiere part des que l'eleve se met a ecrire.
+Global $g_aStateFxBookNextMs[0]
 ; Bond de tete tenu par une ANIMATION (US #1007). Tant qu'il l'est, la passe du
 ; rire ci-dessous ne touche plus au bond de cet eleve -- ni pour le poser, ni
 ; pour le remettre a 0, ce qu'elle fait par frame et qui ecraserait en silence
@@ -90,6 +110,15 @@ Func StateFx_EnsureSchedule()
     ReDim $g_aStateFxHasCriterium[$iNew]
     ReDim $g_aStateFxIsSinging[$iNew]
     ReDim $g_aStateFxBobAnimOwned[$iNew]
+    ReDim $g_aStateFxIsChatting[$iNew]
+    ReDim $g_aStateFxChatPartner[$iNew]
+    ReDim $g_aStateFxHasBook[$iNew]
+    ReDim $g_aStateFxIsSilenced[$iNew]
+    ReDim $g_aStateFxIsTalking[$iNew]
+    ReDim $g_aStateFxTalkMouth[$iNew]
+    ReDim $g_aStateFxTalkNextMs[$iNew]
+    ReDim $g_aStateFxBookNextMs[$iNew]
+    ReDim $g_aStudentRestLook[$iNew]
     For $i = $iOld To $iNew - 1
         $g_aStateFxTintStartMs[$i] = -1
         $g_aStateFxTintRgb[$i] = $COLOR_STUDENT_HEAD_ANGER_RGB
@@ -101,6 +130,15 @@ Func StateFx_EnsureSchedule()
         $g_aStateFxHasCriterium[$i] = False
         $g_aStateFxIsSinging[$i] = False
         $g_aStateFxBobAnimOwned[$i] = False
+        $g_aStateFxIsChatting[$i] = False
+        $g_aStateFxChatPartner[$i] = -1
+        $g_aStateFxHasBook[$i] = False
+        $g_aStateFxIsSilenced[$i] = False
+        $g_aStateFxIsTalking[$i] = False
+        $g_aStateFxTalkMouth[$i] = -1
+        $g_aStateFxTalkNextMs[$i] = 0
+        $g_aStateFxBookNextMs[$i] = -1
+        $g_aStudentRestLook[$i] = 0
     Next
 EndFunc
 
@@ -126,6 +164,15 @@ Func StateFx_Reset()
     ReDim $g_aStateFxHasCriterium[0]
     ReDim $g_aStateFxIsSinging[0]
     ReDim $g_aStateFxBobAnimOwned[0]
+    ReDim $g_aStateFxIsChatting[0]
+    ReDim $g_aStateFxChatPartner[0]
+    ReDim $g_aStateFxHasBook[0]
+    ReDim $g_aStateFxIsSilenced[0]
+    ReDim $g_aStateFxIsTalking[0]
+    ReDim $g_aStateFxTalkMouth[0]
+    ReDim $g_aStateFxTalkNextMs[0]
+    ReDim $g_aStateFxBookNextMs[0]
+    ReDim $g_aStudentRestLook[0]
 EndFunc
 
 ; Coup d'envoi du flash de l'enerve : la teinte de sa tete, son nuage et ses
@@ -182,6 +229,10 @@ Func StateFx_Update()
         $g_aStateFxIsLaughing[$i] = False
         $g_aStateFxHasCriterium[$i] = False
         $g_aStateFxIsSinging[$i] = False
+        $g_aStateFxIsChatting[$i] = False
+        $g_aStateFxChatPartner[$i] = -1
+        $g_aStateFxHasBook[$i] = False
+        $g_aStateFxIsSilenced[$i] = False
     Next
 
     For $i = 0 To UBound($g_aStudentActiveStates) - 1
@@ -196,6 +247,13 @@ Func StateFx_Update()
                 $g_aStateFxHasCriterium[$iStudent] = True
             Case $STUDENT_ETAT_ID_SINGING
                 $g_aStateFxIsSinging[$iStudent] = True
+            Case $STUDENT_ETAT_ID_CHAT
+                $g_aStateFxIsChatting[$iStudent] = True
+                $g_aStateFxChatPartner[$iStudent] = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_SOURCE_ID])
+            Case $STUDENT_ETAT_ID_PERSONAL_WORK
+                $g_aStateFxHasBook[$iStudent] = True
+            Case $STUDENT_ETAT_ID_KO, $STUDENT_ETAT_ID_ASLEEP, $STUDENT_ETAT_ID_TETANIZED
+                $g_aStateFxIsSilenced[$iStudent] = True
         EndSwitch
     Next
 
@@ -206,7 +264,101 @@ Func StateFx_Update()
         StateFx_UpdateLaughBob($i, $fNowMs, $g_aStateFxIsLaughing[$i] And $bVisible)
         StateFx_UpdateCriteriumNoise($i, $fNowMs, $g_aStateFxHasCriterium[$i] And $bVisible)
         StateFx_UpdateSingNotes($i, $fNowMs, $g_aStateFxIsSinging[$i] And $bVisible)
+        ; Discute et Chantonne ne font parler l'eleve qu'a sa table (Student.hx
+        ; l. 754 et 771 : if( atSeat() ) setAnim(SA_Talk)).
+        Local $bTalking = ($bVisible And $g_aStudents[$i][$STUDENT_SEATED] And Not $g_aStateFxIsSilenced[$i] _
+                And ($g_aStateFxIsChatting[$i] Or $g_aStateFxIsSinging[$i]))
+        StateFx_UpdateTalk($i, $fNowMs, $bTalking, $g_aStateFxIsSinging[$i])
+        StateFx_UpdateBookSparks($i, $fNowMs, $g_aStateFxHasBook[$i] And $bVisible And Exercise_IsStudentWriting($i))
+        Student_SetRestLook($i, StateFx_ResolveRestLook($i, $bTalking And $g_aStateFxIsChatting[$i]))
     Next
+EndFunc
+
+; Bouche qui parle (Student.hx l. 880, SA_Talk) : fermee deux images sur la
+; bouche au repos, puis ouverte quatre a six images sur l'image 0 ou 1, tiree a
+; chaque ouverture. L'eleve qui se met a chantonner part de la bouche 6, que
+; l'original pose juste apres avoir lance l'animation (l. 773).
+Func StateFx_UpdateTalk($iStudent, $fNowMs, $bTalking, $bSinging)
+    If Not $bTalking Then
+        $g_aStateFxIsTalking[$iStudent] = False
+        Return
+    EndIf
+
+    If Not $g_aStateFxIsTalking[$iStudent] Then
+        $g_aStateFxIsTalking[$iStudent] = True
+        If $bSinging Then
+            $g_aStateFxTalkMouth[$iStudent] = $STUDENT_MOUTH_O
+            $g_aStateFxTalkNextMs[$iStudent] = $fNowMs + StateFx_TalkOpenMs(Random())
+        Else
+            $g_aStateFxTalkMouth[$iStudent] = -1
+            $g_aStateFxTalkNextMs[$iStudent] = $fNowMs + StateFx_TalkClosedMs()
+        EndIf
+        Return
+    EndIf
+    If $fNowMs < $g_aStateFxTalkNextMs[$iStudent] Then
+        Return
+    EndIf
+
+    If Int($g_aStateFxTalkMouth[$iStudent]) < 0 Then
+        ; skin.mouth.setFrame(Std.random(2)) : « ooh » ou bouche ouverte.
+        $g_aStateFxTalkMouth[$iStudent] = (Random(0, 1, 1) = 0) ? $STUDENT_MOUTH_OOH : $STUDENT_MOUTH_OUVERTE
+        $g_aStateFxTalkNextMs[$iStudent] = $fNowMs + StateFx_TalkOpenMs(Random())
+    Else
+        $g_aStateFxTalkMouth[$iStudent] = -1
+        $g_aStateFxTalkNextMs[$iStudent] = $fNowMs + StateFx_TalkClosedMs()
+    EndIf
+EndFunc
+
+; L'eleve parle-t-il ? Lu par Student_GetCurrentMouthId, par eleve et par frame.
+; Faux hors de la classe : le pilote n'y tourne plus, et les ecrans qui rejouent
+; un sprite d'eleve ne doivent pas garder la bouche de la derniere frame du cours.
+Func StateFx_IsStudentTalking($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStateFxIsTalking) Then Return False
+    If Not $g_aStateFxIsTalking[$iStudent] Then Return False
+    Return Scene_IsSchool()
+EndFunc
+
+; Image de bouche ouverte de l'eleve qui parle, ou -1 quand sa bouche est fermee.
+Func StateFx_GetTalkMouth($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStateFxTalkMouth) Then Return -1
+    Return Int($g_aStateFxTalkMouth[$iStudent])
+EndFunc
+
+; Etincelles du travail personnel (Student.hx l. 956) : une gerbe de 1 a 4
+; etincelles des que l'eleve ecrit, puis une toutes les 10 a 20 images.
+Func StateFx_UpdateBookSparks($iStudent, $fNowMs, $bWriting)
+    If Not $bWriting Then
+        $g_aStateFxBookNextMs[$iStudent] = -1
+        Return
+    EndIf
+    If $g_aStateFxBookNextMs[$iStudent] >= 0 And $fNowMs < $g_aStateFxBookNextMs[$iStudent] Then
+        Return
+    EndIf
+
+    $g_aStateFxBookNextMs[$iStudent] = $fNowMs + StateFx_BookSparksDelayMs(Random())
+    Gfx_PlaySparksAtStudent($iStudent, Random($STATE_FX_BOOK_SPARKS_MIN, $STATE_FX_BOOK_SPARKS_MAX, 1))
+EndFunc
+
+; Regard au repos de l'eleve a cette frame (cf. $g_aStudentRestLook). Une
+; animation qui tient son visage ou son regard passe devant. Sinon, celui qui
+; discute a sa table regarde son interlocuteur si lui aussi est a la sienne
+; (Student.hx l. 756 : atSeat() && with != null && with.atSeat()).
+Func StateFx_ResolveRestLook($iStudent, $bChatTalking)
+    If Not $bChatTalking Then
+        Return 0
+    EndIf
+    If Student_IsPosedByAnimation($iStudent) Then
+        Return 0
+    EndIf
+
+    Local $iPartner = Int($g_aStateFxChatPartner[$iStudent])
+    If $iPartner < 0 Or $iPartner >= UBound($g_aStudents) Or $iPartner = $iStudent Then
+        Return 0
+    EndIf
+    If Not $g_aStudents[$iPartner][$STUDENT_SEATED] Or Not StateVfx_IsVisibleFor($iPartner) Then
+        Return 0
+    EndIf
+    Return StateFx_ChatLookDir($g_aStudents[$iPartner][$STUDENT_WORLD_X], $g_aStudents[$iStudent][$STUDENT_WORLD_X])
 EndFunc
 
 ; Teinte de la tete au fil de sa courbe. Celle-ci repasse d'elle-meme par 0 a la

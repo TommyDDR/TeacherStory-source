@@ -237,4 +237,24 @@ Func Test_StateFxTiming()
     _eq(StateFx_NextSingMs(10, $iSing + 250), StateFx_NextSingMs(10, 250), "dephasage pris modulo la periode")
     Local $fNext = StateFx_NextSingMs(123456.7, 750)
     _eq(StateFx_NextSingMs($fNext, 750) - $fNext, $iSing, "une gerbe par periode, loin dans l'horloge")
+
+    ; --- Bouche qui parle (issue #1284) --------------------------------------
+    _ok(Abs(StateFx_TalkClosedMs() - 66.67) < 0.01, "bouche fermee deux images")
+    _eq(StateFx_TalkOpenFrames(0), 4, "bouche ouverte : 4 images au plus court")
+    _eq(StateFx_TalkOpenFrames(0.33), 4, "1 chance sur 3 de fermer a l'image 4")
+    _eq(StateFx_TalkOpenFrames(0.34), 5, "sinon l'image 5...")
+    _eq(StateFx_TalkOpenFrames(0.77), 5, "... jusqu'a 7 chances sur 9 cumulees")
+    _eq(StateFx_TalkOpenFrames(0.78), 6, "au-dela, l'image 6")
+    _eq(StateFx_TalkOpenFrames(0.999), 6, "jamais plus de 6 images")
+    _ok(Abs(StateFx_TalkOpenMs(0.5) - 166.67) < 0.01, "5 images de bouche ouverte en ms")
+
+    ; --- Regard de celui qui discute -----------------------------------------
+    _eq(StateFx_ChatLookDir(10, 40), -1, "interlocuteur a gauche : regard a gauche")
+    _eq(StateFx_ChatLookDir(70, 40), 1, "interlocuteur a droite : regard a droite")
+    _eq(StateFx_ChatLookDir(40, 40), 0, "meme abscisse : regard droit")
+
+    ; --- Etincelles du travail personnel -------------------------------------
+    _ok(Abs(StateFx_BookSparksDelayMs(0) - 333.33) < 0.01, "gerbe au plus tot apres 10 images")
+    _ok(Abs(StateFx_BookSparksDelayMs(0.5) - 500) < 0.01, "tirage median : 15 images")
+    _ok(StateFx_BookSparksDelayMs(0.999) < 666.67, "jamais au-dela de 20 images")
 EndFunc

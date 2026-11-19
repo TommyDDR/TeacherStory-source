@@ -170,11 +170,16 @@ Func Student_ResetHeadTurns()
     ReDim $g_aStudentHeadTurnEndMs[0]
 EndFunc
 
+; Le regard a droite de l'eleve au repos (issue #1284) se rend comme un tour de
+; tete : lookAt(x > 0) de l'original met la tete en miroir.
 Func Student_IsHeadTurned($iStudent)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudentHeadTurned) Then
         Return False
     EndIf
-    Return $g_aStudentHeadTurned[$iStudent]
+    If $g_aStudentHeadTurned[$iStudent] Then
+        Return True
+    EndIf
+    Return (Student_GetRestLook($iStudent) > 0)
 EndFunc
 
 ; Le composite haut de l'eleve porte le tour de tete : le changement de valeur
