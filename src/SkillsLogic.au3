@@ -3986,21 +3986,44 @@ Func Budget_Spend($iCost)
 EndFunc
 
 ; Deblocage a vie de l'emplacement au cadenas. En classe, la case recoit tout de
-; suite une action, tiree comme le « + » ; hors classe, la main du prochain cours
-; la comptera d'elle-meme (Skills_GetBaseHandSize ne retire plus la case).
+; suite une action, tiree comme le « + » et revelee par la roulette ; hors classe,
+; la main du prochain cours la comptera d'elle-meme (Skills_GetBaseHandSize ne
+; retire plus la case).
 Func Skills_UnlockPurchaseSlot()
     Local $bWasConfigured = Skills_HasLockedPurchaseSlot()
     Local $iOldHandSize = Skills_GetCurrentHandSize()
     $g_tScene[$SCENE_PROF_MONEY_SPENT] = 1
+    ; Echec du tirage (aucune action disponible) : la case reste vide jusqu'a la
+    ; main du tour suivant, le deblocage, lui, est acquis.
+    Local $bFilled = False
     If $bWasConfigured Then
-        ; Echec du tirage (aucune action disponible) : la case reste vide jusqu'a
-        ; la main du tour suivant, le deblocage, lui, est acquis.
-        Skills_FillUnlockedPurchaseSlot($iOldHandSize)
+        $bFilled = Skills_FillUnlockedPurchaseSlot($iOldHandSize)
     EndIf
 
     Skills_InvalidateVisibilityCache()
     Render_InvalidateHudCache()
     Hud_ValidateSelection()
+
+    If $bFilled Then
+        Skills_StartUnlockedSlotRoulette(Int($g_aProfTurnSkills[0]))
+    EndIf
+EndFunc
+
+; Roue sur la case qui vient de se debloquer (issue #1269). Elle tourne seule,
+; a cote de la roulette de « Plus de choix » qui peut demarrer dans la foulee,
+; sans bloquer les actions. Les actions d'evenement passent avant la main dans
+; la rangee : on cherche donc le slot qui porte l'action tiree.
+Func Skills_StartUnlockedSlotRoulette($iSkillId)
+    If $iSkillId < 0 Then
+        Return
+    EndIf
+    For $i = 0 To Hud_GetSkillSlotCount() - 1
+        If Skills_GetHudSlotSkillId($i) = $iSkillId Then
+            Local $aReels[1] = [$i]
+            SkillRoulette_StartSlots($HUD_SLOT_SKILL, $aReels)
+            Return
+        EndIf
+    Next
 EndFunc
 
 ; Clic sur la case au cadenas : elle ne se debloque plus au clic (issue #1269),

@@ -664,7 +664,9 @@ EndFunc
 Func Render_DrawHudSkillSlotToGraphics($hGraphics, $iHudY, $iSlotIndex, $iDrawIndex, $iLiftPx = 0)
     ; Roue animee par la roulette : son icone est dessinee par l'overlay
     ; (Render_DrawSkillRouletteOverlay), on laisse le slot vide ici (issue #325).
-    If SkillRoulette_IsReelAnimated($iDrawIndex) Then
+    ; Idem pour la roue seule de la case au cadenas debloquee (issue #1269),
+    ; dessinee par Render_DrawSkillRouletteSlotOverlay.
+    If SkillRoulette_IsReelAnimated($iDrawIndex) Or SkillRoulette_IsSlotAnimated($HUD_SLOT_SKILL, $iSlotIndex) Then
         Return
     EndIf
 
