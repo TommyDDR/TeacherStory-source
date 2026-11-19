@@ -120,13 +120,13 @@ Global Enum _
     $SSIT_MAX
 Global $g_aStudentPendingSits[0][$SSIT_MAX]
 
+; Ligne du registre de l'eleve, -1 s'il n'a pas de marcheur. Lue dans l'index
+; eleve -> marcheur (StudentWalkIndex.au3, issue #1295) et non par balayage du
+; registre : la question tombe plusieurs fois par eleve et par frame au rendu.
+; L'index est tenu par les trois seuls gestes qui changent le registre :
+; StudentWalk_EnsureWalker, StudentWalk_RemoveWalker et StudentWalk_FinishAll.
 Func StudentWalk_FindWalkerIndex($iStudent)
-    For $i = 0 To UBound($g_aStudentWalkers) - 1
-        If Int($g_aStudentWalkers[$i][$SWALK_STUDENT]) = $iStudent Then
-            Return $i
-        EndIf
-    Next
-    Return -1
+    Return WalkIndex_Get($iStudent)
 EndFunc
 
 Func StudentWalk_IsWalking($iStudent)
@@ -278,6 +278,7 @@ Func StudentWalk_EnsureWalker($iStudent)
         $iWalker = UBound($g_aStudentWalkers)
         ReDim $g_aStudentWalkers[$iWalker + 1][$SWALK_MAX]
         $g_aStudentWalkers[$iWalker][$SWALK_STUDENT] = $iStudent
+        WalkIndex_Set($iStudent, $iWalker)
         $g_aStudentWalkers[$iWalker][$SWALK_MOVER] = NavMover_Create(NavClass_GetStudentSpeed($iStudent), $NAV_MIN_SPEED_STUDENT)
         ; Orientation par defaut (gauche) ; le premier pas la corrige selon le
         ; sens reel. Un marcheur recible garde son orientation courante.
@@ -528,6 +529,10 @@ Func StudentWalk_RemoveWalker($iWalker)
         Return
     EndIf
     NavMover_Free(Int($g_aStudentWalkers[$iWalker][$SWALK_MOVER]))
+    ; Index eleve -> marcheur (issue #1295), avant le deplacement de la derniere
+    ; ligne : les deux eleves sont encore a lire a leur place.
+    WalkIndex_OnSwapRemove($iWalker, $iLast + 1, Int($g_aStudentWalkers[$iWalker][$SWALK_STUDENT]), _
+            Int($g_aStudentWalkers[$iLast][$SWALK_STUDENT]))
     If $iWalker < $iLast Then
         For $i = 0 To $SWALK_MAX - 1
             $g_aStudentWalkers[$iWalker][$i] = $g_aStudentWalkers[$iLast][$i]
@@ -618,6 +623,7 @@ Func StudentWalk_FinishAll()
         StudentWalk_SeatStudent($iSeatStudent)
     Next
     ReDim $g_aStudentWalkers[0][$SWALK_MAX]
+    WalkIndex_Reset()
     ; Porte laissee ouverte par une sortie d'exclusion interrompue : refermee.
     StudentExclude_CloseDoor()
 EndFunc
