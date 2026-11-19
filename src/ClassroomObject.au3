@@ -29,9 +29,6 @@
 
 ;--- Etats -------------------------------------------------------------------
 
-; Evenement saisonnier en cours : le jeu n'en a pas (objets « xmas » exclus du
-; tirage).
-Global Const $CLASS_OBJECT_CURRENT_EVENT = ""
 ; Profondeur de l'objet au sol, relative aux pieds de sa case.
 Global Const $CLASS_OBJECT_DEPTH_FEET_OFFSET = 3
 ; Point de l'objet dans sa case (xr, yr de iso.DroppedObject).
@@ -195,16 +192,7 @@ EndFunc
 ; sa rarete, triple pour un objet de l'evenement en cours, exclu hors de son
 ; evenement. Les doublons sont possibles. -1 si le catalogue ne fournit rien.
 Func ClassroomObject_RollPassedItemId()
-    Local $iCount = UBound($g_aCollectionItemDefs)
-    If $iCount = 0 Then Return -1
-    Local $aWeights[$iCount]
-    For $i = 0 To $iCount - 1
-        $aWeights[$i] = StudentAttackRules_ObjectWeight($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY], _
-                $g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_EVENT], $CLASS_OBJECT_CURRENT_EVENT)
-    Next
-    Local $iDrawn = StudentTurnRules_DrawWeighted($aWeights)
-    If $iDrawn < 0 Then Return -1
-    Return Int($g_aCollectionItemDefs[$iDrawn][$COLLECTION_ITEM_DEF_ID])
+    Return CollectionItems_DrawWeighted($SAR_OBJECT_MIN_RARITY, $SAR_OBJECT_MAX_RARITY, Xmas_GetCurrentItemEvent())
 EndFunc
 
 ; Case ou tombe l'objet : la premiere case libre autour de la place de la cible,

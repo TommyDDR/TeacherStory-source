@@ -45,6 +45,12 @@ Func Xmas_IsActive()
     Return LightRules_IsXmas(@MON, $g_iXmasForce)
 EndFunc
 
+; Evenement en cours pour les tirages d'objets de collection (#1272) : « xmas »
+; tant que Noel est actif, aucun sinon.
+Func Xmas_GetCurrentItemEvent()
+    Return CollectionItemWeights_CurrentEvent(Xmas_IsActive())
+EndFunc
+
 ; Touche N : inverse l'etat du moment, puis le force.
 Func Xmas_ToggleDebug()
     $g_iXmasForce = (Xmas_IsActive() ? 0 : 1)

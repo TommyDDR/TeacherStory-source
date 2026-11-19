@@ -71,24 +71,10 @@ EndFunc
 
 ;--- Objet de « Passe un truc » ---------------------------------------------------
 
-; Rarete au-dela de laquelle un objet n'est jamais passe.
+; Bornes de rarete de l'objet passe (St 4855 : rarete <= 3). Son poids suit la
+; regle commune des objets de collection (CollectionItemWeights.au3, #1272).
+Global Const $SAR_OBJECT_MIN_RARITY = 0
 Global Const $SAR_OBJECT_MAX_RARITY = 3
-; Poids d'un objet selon sa rarete (Data, table d'index 0 a 5 : 50, 40, 30, 20,
-; 10, 4 -- les deux derniers ne servent pas ici).
-Global $g_aSarObjectRarityWeights[4] = [50, 40, 30, 20]
-; Un objet de l'evenement en cours pese trois fois plus.
-Global Const $SAR_OBJECT_EVENT_FACTOR = 3
-
-; Poids de l'objet dans le tirage (St 4855). 0 : il ne peut pas sortir -- rarete
-; trop haute, ou objet d'un autre evenement que celui en cours.
-Func StudentAttackRules_ObjectWeight($iRarity, $sItemEvent, $sCurrentEvent)
-    $iRarity = Int($iRarity)
-    If $iRarity < 0 Or $iRarity > $SAR_OBJECT_MAX_RARITY Then Return 0
-    Local $iWeight = $g_aSarObjectRarityWeights[$iRarity]
-    If String($sItemEvent) = "" Then Return $iWeight
-    If String($sItemEvent) <> String($sCurrentEvent) Then Return 0
-    Return $iWeight * $SAR_OBJECT_EVENT_FACTOR
-EndFunc
 
 ; Points de chute de l'objet autour de la case de sa cible, dans l'ordre ou on
 ; les essaie (Manager.hx, L_LaunchItem) : le premier libre l'emporte, la case de

@@ -56,11 +56,8 @@ Func Test_StudentAttackRules()
     _eq(StudentAttackRules_ApplyReceiverStates(-3, $aBoth), 2, "Largué puis Débile : dans l'ordre de pose")
 
     ; --- Objet de « Passe un truc » (St 4855) ---------------------------------
-    _eq(StudentAttackRules_ObjectWeight(0, "", ""), 50, "rarete 0 : poids 50")
-    _eq(StudentAttackRules_ObjectWeight(3, "", ""), 20, "rarete 3 : poids 20")
-    _eq(StudentAttackRules_ObjectWeight(4, "", ""), 0, "rarete 4 : jamais passe")
-    _eq(StudentAttackRules_ObjectWeight(1, "xmas", ""), 0, "objet d'evenement hors de son evenement : exclu")
-    _eq(StudentAttackRules_ObjectWeight(1, "xmas", "xmas"), 120, "objet de l'evenement en cours : poids x 3")
+    ; Poids : regle commune des objets de collection (test_collection_item_weights).
+    _eq($SAR_OBJECT_MIN_RARITY & ".." & $SAR_OBJECT_MAX_RARITY, "0..3", "raretes passees : 0 a 3")
     _eq($g_aSarDropSpots[0][0] & "," & $g_aSarDropSpots[0][1], "-1,1", "point de chute : d'abord en bas a gauche")
     _eq($g_aSarDropSpots[$SAR_DROP_SPOT_COUNT - 1][0] & "," & $g_aSarDropSpots[$SAR_DROP_SPOT_COUNT - 1][1], "0,0", _
             "point de chute : la case de la cible en dernier")
