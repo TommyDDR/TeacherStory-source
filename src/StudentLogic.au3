@@ -153,20 +153,16 @@ Func Student_GetGradeFlashAlpha($iStudent)
     Return Int(255 * ($fRemaining / $STUDENT_GRADE_FLASH_FADE_MS))
 EndFunc
 
-; Tours de tete des eleves assis (US #741) : toutes les 10 s chaque eleve a 5 %
-; de chance de tourner la tete, qu'il soit en forme ou vaincu, et la remet droite
-; entre 1 et 3 s plus tard. Micro-mouvement de vie : aucun impact gameplay, rien
-; n'est sauvegarde. Le rendu ne fait pivoter que le groupe tete (tete, yeux,
-; bouche, cheveux), comme le regard des eleves debout au passage du scooter
-; (issue #707) ; cf. Student_DrawUpperHeadGroupMirroredToGraphics.
-Global Const $STUDENT_HEAD_TURN_ROLL_PERIOD_MS = 10000
-Global Const $STUDENT_HEAD_TURN_CHANCE_PERCENT = 5
-Global Const $STUDENT_HEAD_TURN_MIN_MS = 1000
-Global Const $STUDENT_HEAD_TURN_MAX_MS = 3000
-
+; Tete tournee des eleves assis. Le rendu ne fait pivoter que le groupe tete
+; (tete, yeux, bouche, cheveux), comme le regard des eleves debout au passage du
+; scooter (issue #707) ; cf. Student_DrawUpperHeadGroupMirroredToGraphics.
+; Ce module ne tient plus que les tours de tete IMPOSES par une mise en scene
+; (Student_TurnHeadFor). Le tirage de l'US #741 (5 % de chance toutes les 10 s,
+; a droite seulement) a laisse la place a l'attente de l'original, bien plus
+; vivante : un regard tire toutes les 1 a 3,3 s et un clignement, pilotes par
+; StateFx_Update (issue #1285).
 Func Student_ResetHeadTurns()
     ReDim $g_aStudentHeadTurned[0]
-    ReDim $g_aStudentHeadTurnNextRollMs[0]
     ReDim $g_aStudentHeadTurnEndMs[0]
 EndFunc
 
@@ -194,11 +190,10 @@ Func Student_SetHeadTurned($iStudent, $bTurned)
 EndFunc
 
 ; Tour de tete IMPOSE par une mise en scene (issue #1067, « Sonnerie de la mort ») :
-; meme rendu que le tour de tete de vie -- groupe tete en miroir, l'eleve regarde a
-; droite --, mais pour une duree choisie. Il passe par les horloges de
-; Student_UpdateHeadTurns, qui le redresse a l'echeance comme un tour tire au
-; hasard : poser le seul drapeau ne suffirait pas, la boucle de vie lit une echeance
-; nulle hors tour de tete et redresserait la tete des la frame suivante.
+; groupe tete en miroir, l'eleve regarde a droite, pour une duree choisie. Il
+; passe par l'horloge de Student_UpdateHeadTurns, qui le redresse a l'echeance :
+; poser le seul drapeau ne suffirait pas, la boucle lit une echeance nulle hors
+; tour de tete et redresserait la tete des la frame suivante.
 Func Student_TurnHeadFor($iStudent, $iDurationMs)
     Student_EnsureHeadTurnArrays()
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudentHeadTurned) Then
@@ -211,9 +206,7 @@ Func Student_TurnHeadFor($iStudent, $iDurationMs)
     Student_SetHeadTurned($iStudent, True)
 EndFunc
 
-; Tirages et horloges par eleve : chaque eleve tourne la tete de son cote, aucun
-; mouvement de groupe. Le premier tirage est reparti au hasard dans la periode
-; pour que les 24 eleves ne testent pas leur chance a la meme frame.
+; Horloges par eleve, alignees sur l'effectif.
 Func Student_EnsureHeadTurnArrays()
     Local $iCount = UBound($g_aStudents)
     If UBound($g_aStudentHeadTurned) = $iCount Then
@@ -225,11 +218,9 @@ Func Student_EnsureHeadTurnArrays()
         Return
     EndIf
     ReDim $g_aStudentHeadTurned[$iCount]
-    ReDim $g_aStudentHeadTurnNextRollMs[$iCount]
     ReDim $g_aStudentHeadTurnEndMs[$iCount]
     For $i = 0 To $iCount - 1
         $g_aStudentHeadTurned[$i] = False
-        $g_aStudentHeadTurnNextRollMs[$i] = Random(0, $STUDENT_HEAD_TURN_ROLL_PERIOD_MS, 1)
         $g_aStudentHeadTurnEndMs[$i] = 0
     Next
 EndFunc
@@ -247,7 +238,7 @@ Func Student_UpdateHeadTurns()
     EndIf
 
     For $i = 0 To $iCount - 1
-        ; Debout, en marche, exclu ou aux toilettes : le tour de tete ne vaut qu'a
+        ; Debout, en marche, exclu ou aux toilettes : la tete tournee ne vaut qu'a
         ; sa table. L'attente debout a son propre regard, pilote en groupe par la
         ; cinematique d'arrivee (issue #707).
         If Not $g_aStudents[$i][$STUDENT_SEATED] Then
@@ -255,8 +246,7 @@ Func Student_UpdateHeadTurns()
             ContinueLoop
         EndIf
 
-        ; Eleve KO (US #856) : plus eligible au tour de tete, et une tete deja
-        ; tournee au moment du KO est remise droite.
+        ; Eleve KO (US #856) : une tete tournee au moment du KO est remise droite.
         If Student_IsKo($i) Then
             Student_SetHeadTurned($i, False)
             ContinueLoop
@@ -266,23 +256,8 @@ Func Student_UpdateHeadTurns()
             $g_aStudentHeadTurnEndMs[$i] -= $fDeltaMs
             If $g_aStudentHeadTurnEndMs[$i] <= 0 Then
                 Student_SetHeadTurned($i, False)
-                ; Tete remise droite : la periode complete repart avant le
-                ; prochain tirage (pas deux tours de tete qui s'enchainent).
-                $g_aStudentHeadTurnNextRollMs[$i] = $STUDENT_HEAD_TURN_ROLL_PERIOD_MS
             EndIf
-            ContinueLoop
         EndIf
-
-        $g_aStudentHeadTurnNextRollMs[$i] -= $fDeltaMs
-        If $g_aStudentHeadTurnNextRollMs[$i] > 0 Then
-            ContinueLoop
-        EndIf
-        $g_aStudentHeadTurnNextRollMs[$i] = $STUDENT_HEAD_TURN_ROLL_PERIOD_MS
-        If Random(1, 100, 1) > $STUDENT_HEAD_TURN_CHANCE_PERCENT Then
-            ContinueLoop
-        EndIf
-        $g_aStudentHeadTurnEndMs[$i] = Random($STUDENT_HEAD_TURN_MIN_MS, $STUDENT_HEAD_TURN_MAX_MS, 1)
-        Student_SetHeadTurned($i, True)
     Next
 EndFunc
 

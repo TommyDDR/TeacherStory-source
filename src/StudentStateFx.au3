@@ -15,6 +15,9 @@
 ;   - Discute, Chantonne : a sa table, l'eleve PARLE (bouche qui s'ouvre et se
 ;                    ferme) ; celui qui discute regarde son interlocuteur ;
 ;   - Travail personnel : des etincelles jaillissent de sa copie.
+; Et l'ATTENTE de l'eleve que rien n'occupe (issue #1285, Student.hx l. 905) : un
+; regard tire toutes les 30 a 100 images parmi gauche, centre et droite, et un
+; clignement a chaque tirage.
 ; Ce module tient ces horloges. Les courbes elles-memes sont dans
 ; StateFxTiming.au3, sans dependance au jeu, pour etre couvertes depuis tests\.
 ;
@@ -75,6 +78,15 @@ Global $g_aStateFxTalkNextMs[0]
 ; Date de la prochaine gerbe d'etincelles du travail personnel. -1 = aucune
 ; programmee : la premiere part des que l'eleve se met a ecrire.
 Global $g_aStateFxBookNextMs[0]
+; Attente de l'eleve (issue #1285) : son regard tire (-1, 0, +1), les ms qui
+; restent avant le prochain tirage (waitingCpt de l'original, decompte seulement
+; quand rien ne l'occupe), le depart de son clignement en ms depuis
+; $g_hStateFxTimer (-1 = aucun) et les yeux que ce clignement lui donne a cette
+; frame (-1 = les siens).
+Global $g_aStateFxIdleLook[0]
+Global $g_aStateFxIdleWaitMs[0]
+Global $g_aStateFxBlinkStartMs[0]
+Global $g_aStateFxBlinkEyes[0]
 ; Bond de tete tenu par une ANIMATION (US #1007). Tant qu'il l'est, la passe du
 ; rire ci-dessous ne touche plus au bond de cet eleve -- ni pour le poser, ni
 ; pour le remettre a 0, ce qu'elle fait par frame et qui ecraserait en silence
@@ -119,6 +131,10 @@ Func StateFx_EnsureSchedule()
     ReDim $g_aStateFxTalkNextMs[$iNew]
     ReDim $g_aStateFxBookNextMs[$iNew]
     ReDim $g_aStudentRestLook[$iNew]
+    ReDim $g_aStateFxIdleLook[$iNew]
+    ReDim $g_aStateFxIdleWaitMs[$iNew]
+    ReDim $g_aStateFxBlinkStartMs[$iNew]
+    ReDim $g_aStateFxBlinkEyes[$iNew]
     For $i = $iOld To $iNew - 1
         $g_aStateFxTintStartMs[$i] = -1
         $g_aStateFxTintRgb[$i] = $COLOR_STUDENT_HEAD_ANGER_RGB
@@ -139,6 +155,12 @@ Func StateFx_EnsureSchedule()
         $g_aStateFxTalkNextMs[$i] = 0
         $g_aStateFxBookNextMs[$i] = -1
         $g_aStudentRestLook[$i] = 0
+        ; Premier tirage reparti sur la plage : les eleves ne tournent pas tous
+        ; la tete a la meme frame en debut de cours.
+        $g_aStateFxIdleLook[$i] = 0
+        $g_aStateFxIdleWaitMs[$i] = Random() * StateFx_IdleWaitMs(Random())
+        $g_aStateFxBlinkStartMs[$i] = -1
+        $g_aStateFxBlinkEyes[$i] = -1
     Next
 EndFunc
 
@@ -173,6 +195,10 @@ Func StateFx_Reset()
     ReDim $g_aStateFxTalkNextMs[0]
     ReDim $g_aStateFxBookNextMs[0]
     ReDim $g_aStudentRestLook[0]
+    ReDim $g_aStateFxIdleLook[0]
+    ReDim $g_aStateFxIdleWaitMs[0]
+    ReDim $g_aStateFxBlinkStartMs[0]
+    ReDim $g_aStateFxBlinkEyes[0]
 EndFunc
 
 ; Coup d'envoi du flash de l'enerve : la teinte de sa tete, son nuage et ses
@@ -258,6 +284,7 @@ Func StateFx_Update()
     Next
 
     Local $fNowMs = StateFx_NowMs()
+    Local $fDeltaMs = $g_tEngine[$ENGINE_DELTA_MS]
     For $i = 0 To $iStudentCount - 1
         Local $bVisible = StateVfx_IsVisibleFor($i)
         StateFx_UpdateHeadTint($i, $fNowMs)
@@ -270,7 +297,13 @@ Func StateFx_Update()
                 And ($g_aStateFxIsChatting[$i] Or $g_aStateFxIsSinging[$i]))
         StateFx_UpdateTalk($i, $fNowMs, $bTalking, $g_aStateFxIsSinging[$i])
         StateFx_UpdateBookSparks($i, $fNowMs, $g_aStateFxHasBook[$i] And $bVisible And Exercise_IsStudentWriting($i))
-        Student_SetRestLook($i, StateFx_ResolveRestLook($i, $bTalking And $g_aStateFxIsChatting[$i]))
+        ; L'attente ne vaut que pour l'eleve que rien n'occupe : a sa table, ni
+        ; hors d'etat (allowWaitAnim), ni pris par une animation d'etat
+        ; (currentAnim : il parle, il ecrit, il rit).
+        Local $bIdle = ($bVisible And $g_aStudents[$i][$STUDENT_SEATED] And Not $g_aStateFxIsSilenced[$i] _
+                And Not $bTalking And Not $g_aStateFxIsLaughing[$i] And Not Exercise_IsStudentWriting($i))
+        Student_SetRestLook($i, StateFx_ResolveRestLook($i, $bTalking And $g_aStateFxIsChatting[$i], $bIdle, $fNowMs, $fDeltaMs))
+        StateFx_UpdateBlink($i, $fNowMs, $bIdle)
     Next
 EndFunc
 
@@ -342,23 +375,69 @@ EndFunc
 ; Regard au repos de l'eleve a cette frame (cf. $g_aStudentRestLook). Une
 ; animation qui tient son visage ou son regard passe devant. Sinon, celui qui
 ; discute a sa table regarde son interlocuteur si lui aussi est a la sienne
-; (Student.hx l. 756 : atSeat() && with != null && with.atSeat()).
-Func StateFx_ResolveRestLook($iStudent, $bChatTalking)
-    If Not $bChatTalking Then
-        Return 0
-    EndIf
+; (Student.hx l. 756 : atSeat() && with != null && with.atSeat()). Sinon encore,
+; l'eleve que rien n'occupe promene son regard (issue #1285).
+Func StateFx_ResolveRestLook($iStudent, $bChatTalking, $bIdle, $fNowMs, $fDeltaMs)
     If Student_IsPosedByAnimation($iStudent) Then
+        ; Le regard pose par une animation remet celui de l'attente droit et
+        ; repousse le prochain tirage (Student.hx l. 372 : waitingCpt += 32 * 3).
+        $g_aStateFxIdleLook[$iStudent] = 0
+        If $g_aStateFxIdleWaitMs[$iStudent] < StateFx_IdleLookHoldMs() Then
+            $g_aStateFxIdleWaitMs[$iStudent] = StateFx_IdleLookHoldMs()
+        EndIf
         Return 0
     EndIf
 
-    Local $iPartner = Int($g_aStateFxChatPartner[$iStudent])
-    If $iPartner < 0 Or $iPartner >= UBound($g_aStudents) Or $iPartner = $iStudent Then
+    If $bChatTalking Then
+        Local $iPartner = Int($g_aStateFxChatPartner[$iStudent])
+        If $iPartner < 0 Or $iPartner >= UBound($g_aStudents) Or $iPartner = $iStudent Then
+            Return 0
+        EndIf
+        If Not $g_aStudents[$iPartner][$STUDENT_SEATED] Or Not StateVfx_IsVisibleFor($iPartner) Then
+            Return 0
+        EndIf
+        Return StateFx_ChatLookDir($g_aStudents[$iPartner][$STUDENT_WORLD_X], $g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    EndIf
+
+    If Not $bIdle Then
+        ; Occupe ou hors d'etat : regard droit, et le decompte ne tourne pas.
+        $g_aStateFxIdleLook[$iStudent] = 0
         Return 0
     EndIf
-    If Not $g_aStudents[$iPartner][$STUDENT_SEATED] Or Not StateVfx_IsVisibleFor($iPartner) Then
-        Return 0
+
+    $g_aStateFxIdleWaitMs[$iStudent] -= $fDeltaMs
+    If $g_aStateFxIdleWaitMs[$iStudent] <= 0 Then
+        $g_aStateFxIdleLook[$iStudent] = StateFx_IdleLook(Random())
+        $g_aStateFxIdleWaitMs[$iStudent] = StateFx_IdleWaitMs(Random())
+        ; Un clignement a chaque tirage. Il ne se VOIT que si l'eleve a les yeux
+        ; au repos : c'est Student_GetCurrentEyesId qui en decide.
+        $g_aStateFxBlinkStartMs[$iStudent] = $fNowMs
     EndIf
-    Return StateFx_ChatLookDir($g_aStudents[$iPartner][$STUDENT_WORLD_X], $g_aStudents[$iStudent][$STUDENT_WORLD_X])
+    Return Int($g_aStateFxIdleLook[$iStudent])
+EndFunc
+
+; Clignement en cours : les yeux qu'il donne a l'eleve a cette frame. Coupe net
+; si l'eleve n'est plus au repos.
+Func StateFx_UpdateBlink($iStudent, $fNowMs, $bIdle)
+    If $g_aStateFxBlinkStartMs[$iStudent] < 0 Then
+        Return
+    EndIf
+    Local $fElapsedMs = $fNowMs - $g_aStateFxBlinkStartMs[$iStudent]
+    If Not $bIdle Or StateFx_IsBlinkOver($fElapsedMs) Then
+        $g_aStateFxBlinkStartMs[$iStudent] = -1
+        $g_aStateFxBlinkEyes[$iStudent] = -1
+        Return
+    EndIf
+    $g_aStateFxBlinkEyes[$iStudent] = StateFx_BlinkEyes($fElapsedMs, $STUDENT_EYES_ASLEEP, $STUDENT_EYES_NEUTRE)
+EndFunc
+
+; Yeux du clignement de cet eleve, ou -1. Lu par Student_GetCurrentEyesId, par
+; eleve et par frame. -1 hors de la classe, comme la bouche qui parle.
+Func StateFx_GetBlinkEyes($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStateFxBlinkEyes) Then Return -1
+    If Int($g_aStateFxBlinkEyes[$iStudent]) < 0 Then Return -1
+    If Not Scene_IsSchool() Then Return -1
+    Return Int($g_aStateFxBlinkEyes[$iStudent])
 EndFunc
 
 ; Teinte de la tete au fil de sa courbe. Celle-ci repasse d'elle-meme par 0 a la

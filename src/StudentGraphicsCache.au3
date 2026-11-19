@@ -983,6 +983,13 @@ Func Student_GetCurrentEyesId($iIndex)
     If $iDefaultEyes <> $STATE_VFX_KEEP Then
         Return $iDefaultEyes
     EndIf
+    ; Clignement de l'attente (issue #1285). Lu ICI, quand plus rien ne dit quels
+    ; yeux porter : c'est le « skin.eyes.getFrame() == 0 » de l'original, seul un
+    ; eleve aux yeux au repos cligne.
+    Local $iBlinkEyes = StateFx_GetBlinkEyes($iIndex)
+    If $iBlinkEyes >= 0 Then
+        Return $iBlinkEyes
+    EndIf
     Return Int($g_aStudents[$iIndex][$STUDENT_EYES_ID])
 EndFunc
 
