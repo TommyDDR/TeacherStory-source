@@ -21,6 +21,12 @@
 ; - Entree : ease-out depuis le haut de l'ecran (hors-champ) en 250 ms.
 ; - Maintien : 2 s a position fixe.
 ; - Sortie : fondu (fade out) en 1 s.
+;
+; Hors classe (issue #1286) : la meme banniere annonce la salle des profs et la
+; maison a l'arrivee de James, comme announcePlace de l'original (Manager.hx
+; l. 1058 : placeName(Tx.PlaceNameHq / PlaceNameHome, 0xFFFFFF, 2)). Une seule
+; ligne, en blanc, dans la police de la matiere ; elle peut partir en differe
+; (« 1000 >> announcePlace() » de l'entree a la maison).
 ; ============================================================================
 
 Global Const $COURSE_ARRIVAL_BANNER_SUBJECT_FONT = 3
@@ -35,10 +41,20 @@ Global Const $COURSE_ARRIVAL_BANNER_ENTER_MS = 250
 Global Const $COURSE_ARRIVAL_BANNER_HOLD_MS = 2000
 Global Const $COURSE_ARRIVAL_BANNER_EXIT_MS = 1000
 Global Const $COURSE_ARRIVAL_BANNER_PLACE_DELAY_MS = 1000 ; "Salle 42" entre 1 s apres la matiere
+; Lieu hors classe : blanc de l'original, contour a 40 % de luminosite comme le
+; GlowFilter de placeName (Color.setLuminosityInt(col, 0.4)).
+Global Const $COURSE_ARRIVAL_BANNER_ROOM_COLOR = $COLOR_WHITE
+Global Const $COURSE_ARRIVAL_BANNER_ROOM_OUTLINE = 0xFF666666
+; Entree a la maison : « 1000 >> announcePlace() » (Manager.hx l. 1361).
+Global Const $COURSE_ARRIVAL_BANNER_HOME_DELAY_MS = 1000
 
 Global $g_hCourseArrivalBannerTimer = 0    ; TimerInit() de l'anim, 0 = inactif
 Global $g_sCourseArrivalBannerSubject = "" ; texte matiere, fige au declenchement
-Global $g_sCourseArrivalBannerPlace = ""   ; texte salle, fige au declenchement
+Global $g_sCourseArrivalBannerPlace = ""   ; texte salle, fige au declenchement ("" : pas de 2e ligne)
+; Couleurs de la premiere ligne et retard de depart, figes au declenchement.
+Global $g_iCourseArrivalBannerSubjectColor = $COURSE_ARRIVAL_BANNER_SUBJECT_COLOR
+Global $g_iCourseArrivalBannerSubjectOutline = $COURSE_ARRIVAL_BANNER_SUBJECT_OUTLINE
+Global $g_iCourseArrivalBannerDelayMs = 0
 
 ; Arme la banniere avec la matiere de la mission en cours et le nom de la salle.
 Func CourseArrivalBanner_Trigger($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -46,7 +62,31 @@ Func CourseArrivalBanner_Trigger($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If Anim_IsDisabled() Then Return
     $g_sCourseArrivalBannerSubject = Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
     $g_sCourseArrivalBannerPlace = L10n_Get("PlaceNameClass")
+    $g_iCourseArrivalBannerSubjectColor = $COURSE_ARRIVAL_BANNER_SUBJECT_COLOR
+    $g_iCourseArrivalBannerSubjectOutline = $COURSE_ARRIVAL_BANNER_SUBJECT_OUTLINE
+    $g_iCourseArrivalBannerDelayMs = 0
     $g_hCourseArrivalBannerTimer = TimerInit()
+EndFunc
+
+; Arme la banniere d'un lieu hors classe : son nom seul (cle L10n), apres
+; $iDelayMs.
+Func CourseArrivalBanner_TriggerRoom($sPlaceKey, $iDelayMs = 0)
+    If Anim_IsDisabled() Then Return
+    $g_sCourseArrivalBannerSubject = L10n_Get($sPlaceKey)
+    $g_sCourseArrivalBannerPlace = ""
+    $g_iCourseArrivalBannerSubjectColor = $COURSE_ARRIVAL_BANNER_ROOM_COLOR
+    $g_iCourseArrivalBannerSubjectOutline = $COURSE_ARRIVAL_BANNER_ROOM_OUTLINE
+    $g_iCourseArrivalBannerDelayMs = Int($iDelayMs)
+    $g_hCourseArrivalBannerTimer = TimerInit()
+EndFunc
+
+; Salle des profs : pas de cinematique (signature de $TCS_CALL).
+Func CourseArrivalBanner_TriggerStaffRoom($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    CourseArrivalBanner_TriggerRoom("PlaceNameHq")
+EndFunc
+
+Func CourseArrivalBanner_TriggerHome($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    CourseArrivalBanner_TriggerRoom("PlaceNameHome", $COURSE_ARRIVAL_BANNER_HOME_DELAY_MS)
 EndFunc
 
 ; Epaisseur de bordure proportionnelle a la police, calibree sur le splash
@@ -91,9 +131,11 @@ Func CourseArrivalBanner_Draw($hGraphics)
     If $hGraphics = 0 Then Return
     If $g_hCourseArrivalBannerTimer = 0 Then Return
 
-    Local $iElapsed = TimerDiff($g_hCourseArrivalBannerTimer)
+    Local $iElapsed = TimerDiff($g_hCourseArrivalBannerTimer) - $g_iCourseArrivalBannerDelayMs
+    If $iElapsed < 0 Then Return
+    Local $bHasPlace = ($g_sCourseArrivalBannerPlace <> "")
     Local $iLineTotalMs = $COURSE_ARRIVAL_BANNER_ENTER_MS + $COURSE_ARRIVAL_BANNER_HOLD_MS + $COURSE_ARRIVAL_BANNER_EXIT_MS
-    If $iElapsed >= $COURSE_ARRIVAL_BANNER_PLACE_DELAY_MS + $iLineTotalMs Then
+    If $iElapsed >= ($bHasPlace ? $COURSE_ARRIVAL_BANNER_PLACE_DELAY_MS : 0) + $iLineTotalMs Then
         $g_hCourseArrivalBannerTimer = 0
         Return
     EndIf
@@ -106,27 +148,33 @@ Func CourseArrivalBanner_Draw($hGraphics)
         $iSubjectHeight = $aSubjectMeasure[1]
     EndIf
 
-    Local $aPlaceMeasure = Render_MeasureSmallText($hGraphics, $g_sCourseArrivalBannerPlace, $COURSE_ARRIVAL_BANNER_PLACE_FONT)
-    Local $iPlaceWidth = Render_NormalizeFontSize($COURSE_ARRIVAL_BANNER_PLACE_FONT)
-    Local $iPlaceHeight = $iPlaceWidth
-    If IsArray($aPlaceMeasure) Then
-        $iPlaceWidth = $aPlaceMeasure[0]
-        $iPlaceHeight = $aPlaceMeasure[1]
+    Local $iPlaceWidth = 0
+    Local $iPlaceHeight = 0
+    If $bHasPlace Then
+        Local $aPlaceMeasure = Render_MeasureSmallText($hGraphics, $g_sCourseArrivalBannerPlace, $COURSE_ARRIVAL_BANNER_PLACE_FONT)
+        $iPlaceWidth = Render_NormalizeFontSize($COURSE_ARRIVAL_BANNER_PLACE_FONT)
+        $iPlaceHeight = $iPlaceWidth
+        If IsArray($aPlaceMeasure) Then
+            $iPlaceWidth = $aPlaceMeasure[0]
+            $iPlaceHeight = $aPlaceMeasure[1]
+        EndIf
     EndIf
 
     Local $iSubjectTargetY = $COURSE_ARRIVAL_BANNER_TOP_Y
     Local $iPlaceTargetY = $iSubjectTargetY + $iSubjectHeight + $COURSE_ARRIVAL_BANNER_LINE_GAP
     ; Point de depart hors-ecran commun aux deux lignes (juste au-dessus de la
     ; salle, la plus basse des deux) : elles descendent depuis le meme bord haut.
-    Local $iOffscreenDistance = $iPlaceTargetY + $iPlaceHeight
+    ; Une ligne seule part de son propre bas.
+    Local $iOffscreenDistance = $bHasPlace ? ($iPlaceTargetY + $iPlaceHeight) : ($iSubjectTargetY + $iSubjectHeight)
 
     Local $fSubjectOffsetY = 0.0, $fSubjectAlpha = 1.0
     If CourseArrivalBanner_ComputeLinePhase($iElapsed, $iOffscreenDistance, $fSubjectOffsetY, $fSubjectAlpha) Then
         Local $iSubjectX = Int(($GAME_VIEW_WIDTH - $iSubjectWidth) / 2)
         Local $iSubjectY = Int($iSubjectTargetY + $fSubjectOffsetY)
-        Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $g_sCourseArrivalBannerSubject, $iSubjectX, $iSubjectY, $COURSE_ARRIVAL_BANNER_SUBJECT_FONT, $COURSE_ARRIVAL_BANNER_SUBJECT_COLOR, $COURSE_ARRIVAL_BANNER_SUBJECT_OUTLINE, $fSubjectAlpha, CourseArrivalBanner_GetOutlineThickness($COURSE_ARRIVAL_BANNER_SUBJECT_FONT))
+        Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $g_sCourseArrivalBannerSubject, $iSubjectX, $iSubjectY, $COURSE_ARRIVAL_BANNER_SUBJECT_FONT, $g_iCourseArrivalBannerSubjectColor, $g_iCourseArrivalBannerSubjectOutline, $fSubjectAlpha, CourseArrivalBanner_GetOutlineThickness($COURSE_ARRIVAL_BANNER_SUBJECT_FONT))
     EndIf
 
+    If Not $bHasPlace Then Return
     Local $fPlaceOffsetY = 0.0, $fPlaceAlpha = 1.0
     If CourseArrivalBanner_ComputeLinePhase($iElapsed - $COURSE_ARRIVAL_BANNER_PLACE_DELAY_MS, $iOffscreenDistance, $fPlaceOffsetY, $fPlaceAlpha) Then
         Local $iPlaceX = Int(($GAME_VIEW_WIDTH - $iPlaceWidth) / 2)
