@@ -84,6 +84,8 @@ Func Save_LoadGame()
     Skills_LoadCooldownsFromDb()
     ; Bulles du tutoriel deja vues (issue #1204).
     Tutorial_LoadFromDb()
+    ; Chapeaux de Noel obtenus (issue #1268).
+    XmasHats_LoadOwned()
 
     Return ($bHasTeacher And $bHasClassroom)
 EndFunc

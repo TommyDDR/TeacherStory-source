@@ -241,7 +241,7 @@ EndFunc
 
 ; Le delayer d'onBeginTurn, l. 4510.
 Func Tutorial_RunBeginTurnChecks()
-    If Hats_GetUnlockedCount() > 0 Then
+    If Hats_GetGradeUnlockedCount() > 0 Then
         Tutorial_Show("Tuto_Hat1", $TUT_ANCHOR_TEACHER, 50)
         Tutorial_Show("Tuto_Hat2", $TUT_ANCHOR_TEACHER, 80)
     EndIf

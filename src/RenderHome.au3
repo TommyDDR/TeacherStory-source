@@ -11,7 +11,7 @@
 ;  Declarations en tete (visibles du hover block main.au3) ; fonctions en
 ;  fin de fichier.
 ; =====================================================================
-Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER, $HOME_HIT_LIGHT_SWITCH
+Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER, $HOME_HIT_LIGHT_SWITCH, $HOME_HIT_XMAS_STAR
 Global Const $HOME_CAND_ASSET = $HT_COL_USER0
 Global Const $HOME_CAND_WX = $HT_COL_USER0 + 1
 Global Const $HOME_CAND_WY = $HT_COL_USER0 + 2
@@ -489,7 +489,7 @@ EndFunc
 ; Construit la liste des candidats interactifs de la chambre, arriere->avant.
 Func Scene_BuildHomeHitCandidates()
     Local $aItems = Scene_BuildHomeDecorItems()
-    Local $aCand[10][$HOME_CAND_COLS]
+    Local $aCand[11][$HOME_CAND_COLS]
     Local $iRow = 0
 
     ; Interrupteur (issue #1177) : sur le mur, derriere tout le mobilier.
@@ -508,11 +508,14 @@ Func Scene_BuildHomeHitCandidates()
     If Mission_HasActive() Then
         __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COPIES, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48, False)
     EndIf
+    ; Etoile du sapin (issue #1268) : le sapin est dessine apres le mobilier de
+    ; la piece. Pas en arret maladie : seuls les objets de decor y repondent.
+    If Not HomeMedic_IsSickAtHome() Then XmasHats_AddStarCandidate($aCand, $iRow, $HOME_HIT_XMAS_STAR, $XMAS_HAT_PLACE_HOME)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 3) ; WC (groupe mur SdB, devant)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 4) ; lavabo
     __HomeAddDecorCand($aCand, $iRow, $aItems, 5) ; baignoire
 
-    ; La liste peut avoir une ligne de moins (copies absentes) : renvoyer le
+    ; La liste peut avoir des lignes de moins (copies, etoile absentes) : renvoyer le
     ; sous-tableau reellement rempli pour ne pas laisser une ligne vide (asset 0)
     ; que le resolveur interpreterait comme un candidat sans boite.
     If $iRow < UBound($aCand, 1) Then
@@ -547,6 +550,7 @@ EndFunc
 ; n'est pas un decor (canape/ordi/copies) ou rien. Consomme le cache.
 Func Scene_GetHomeDecorHoverNameResolved()
     If $g_iHomeHoverKind = $HOME_HIT_LIGHT_SWITCH Then Return "LightSwitch"
+    If $g_iHomeHoverKind = $HOME_HIT_XMAS_STAR Then Return "XmasStar"
     If $g_iHomeHoverKind <> $HOME_HIT_DECOR Or $g_iHomeHoverDecorIndex < 0 Then
         Return ""
     EndIf
@@ -574,6 +578,8 @@ Func Scene_HandleHomeClick($iMouseX, $iMouseY)
             Return Teacher_StartShareExperienceAction()
         Case $HOME_HIT_LIGHT_SWITCH
             Return HomeLight_StartSwitch()
+        Case $HOME_HIT_XMAS_STAR
+            Return XmasHats_HandleStarClick($XMAS_HAT_PLACE_HOME)
         Case $HOME_HIT_DECOR
             If $iDecorIndex < 0 Then
                 Return False

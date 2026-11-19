@@ -889,6 +889,8 @@ Func ChezSoi_BuildCacheKey()
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
     ; Le grade debloque les chapeaux de l'encart « Chapeaux » (issue #1267).
     $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE])
+    ; ... et l'etoile des sapins, ceux de Noel (issue #1268).
+    $sKey &= "|xh" & XmasHats_GetOwnedCount()
     $sKey &= "|sb" & Int(RenderOutGameUi_GetSeasonBreakOffset())
     $sKey &= "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     $sKey &= "|co" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()

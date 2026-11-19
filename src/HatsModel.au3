@@ -1,4 +1,5 @@
 #include-once
+#include "XmasHatRules.au3"
 
 ; Chapeaux de James debloques selon le grade (issue #444).
 ;
@@ -20,6 +21,8 @@
 ;   Hats_SyncBodySheet suit aussi cet etat.
 
 ; Cles ordonnees : index 0 = chapeau du grade 2, ... index 7 = chapeau du grade 9.
+; Les chapeaux de Noel (cases 9..11) viennent de la table `xmas_hats`
+; (XmasHats.au3, issue #1268).
 Global $g_aHatKeys[0]
 ; Cases de l'encart « Chapeaux » de Chez soi (issue #1267), une par icone
 ; hats/hatN.png : 1..8 = chapeaux de grade (meme ordre que $g_aHatKeys),
@@ -52,58 +55,34 @@ Func Hats_GetBodySheetPath($sKey, $bTired = False)
     Return $sPath & TeacherTiredRules_SheetSuffix($bTired) & ".png"
 EndFunc
 
-; Nombre de chapeaux debloques selon le grade courant (grade - 1, borne).
-Func Hats_GetUnlockedCount()
-    Local $iCount = Int($g_tScene[$SCENE_PROF_GRADE]) - 1
-    If $iCount < 0 Then $iCount = 0
-    If $iCount > UBound($g_aHatKeys) Then $iCount = UBound($g_aHatKeys)
-    Return $iCount
+; Nombre de chapeaux de grade debloques (grade - 1, borne). Les chapeaux de
+; Noel (issue #1268) n'y entrent pas : c'est le compte des chapeaux d'ancetres
+; (bulle de tutoriel Tuto_Hat1).
+Func Hats_GetGradeUnlockedCount()
+    Return XmasHatRules_GradeUnlockedCount($g_tScene[$SCENE_PROF_GRADE], UBound($g_aHatKeys))
+EndFunc
+
+; Ensemble des chapeaux portables (issue #1268) : ceux du grade, puis les
+; chapeaux de Noel obtenus, dans l'ordre des cases de l'encart.
+Func Hats_GetUnlockedKeys()
+    Return XmasHatRules_UnlockedKeys($g_aHatKeys, $g_tScene[$SCENE_PROF_GRADE], XmasHats_GetKeys(), XmasHats_GetOwnedMap())
 EndFunc
 
 ; Case $iSlot (1..$HATS_ICON_COUNT) de l'encart « Chapeaux » debloquee ?
-; Cases de grade : selon Hats_GetUnlockedCount. Cases de Noel : toujours
-; verrouillees tant que rien ne les debloque (US #1268).
+; Cases de grade : selon le grade. Cases de Noel (9..11) : chapeau obtenu en
+; cliquant sur l'etoile d'un sapin (XmasHats.au3).
 Func Hats_IsIconUnlocked($iSlot)
     If $iSlot < 1 Or $iSlot > $HATS_ICON_COUNT Then Return False
-    If $iSlot > UBound($g_aHatKeys) Then Return False
-    Return $iSlot <= Hats_GetUnlockedCount()
-EndFunc
-
-; Index (dans $g_aHatKeys) du chapeau porte, ou -1 si tete nue / introuvable.
-Func Hats_GetSelectedIndex()
-    If $g_sSelectedHat = "" Then Return -1
-    For $i = 0 To UBound($g_aHatKeys) - 1
-        If $g_aHatKeys[$i] = $g_sSelectedHat Then Return $i
-    Next
-    Return -1
+    If $iSlot > UBound($g_aHatKeys) Then Return XmasHats_IsSlotOwned($iSlot)
+    Return $iSlot <= Hats_GetGradeUnlockedCount()
 EndFunc
 
 ; Touche « c » : fait defiler le chapeau porte parmi [tete nue] + [debloques],
 ; puis reboucle. Persiste immediatement.
 Func Hats_CycleSelected()
-    Local $iUnlocked = Hats_GetUnlockedCount()
-    If $iUnlocked <= 0 Then
-        ; Grade 1 : aucun chapeau disponible.
-        If $g_sSelectedHat <> "" Then
-            $g_sSelectedHat = ""
-            Save_SaveTeacherState()
-        EndIf
-        Return
-    EndIf
-
-    ; Position courante dans le cycle : 0 = tete nue, 1..iUnlocked = chapeaux.
-    Local $iPos = 0
-    Local $iSel = Hats_GetSelectedIndex()
-    If $iSel >= 0 And $iSel < $iUnlocked Then
-        $iPos = $iSel + 1
-    EndIf
-
-    Local $iNext = Mod($iPos + 1, $iUnlocked + 1)
-    If $iNext = 0 Then
-        $g_sSelectedHat = ""
-    Else
-        $g_sSelectedHat = $g_aHatKeys[$iNext - 1]
-    EndIf
+    Local $sNext = XmasHatRules_NextHat(Hats_GetUnlockedKeys(), $g_sSelectedHat)
+    If $sNext == $g_sSelectedHat Then Return
+    $g_sSelectedHat = $sNext
     Save_SaveTeacherState()
 EndFunc
 
