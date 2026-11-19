@@ -333,27 +333,33 @@ Func ForeignAssistant_Draw()
         Return
     EndIf
 
-    Local $iAsset = ForeignAssistant_GetCurrentAsset()
+    ForeignAssistant_DrawAt($g_tEngine[$ENGINE_LOGICAL_GFX], ForeignAssistant_GetCurrentAsset(), ForeignAssistant_GetWorldX(), _
+            ForeignAssistant_GetWorldY(), ForeignAssistant_GetHopOffsetY(), $g_iForeignAssistantFrame)
+EndFunc
+
+; Assistant $iAsset, pieds en ($fFeetX, $fFeetY) monde, souleve de $fHopY : image
+; $iFrame (0 au repos, 1 tete tournee). Partage par la classe et le bestiaire du
+; forum (issue #1266).
+Func ForeignAssistant_DrawAt($hGraphics, $iAsset, $fFeetX, $fFeetY, $fHopY, $iFrame)
     Local $iFrameWidth = 0, $iFrameHeight = 0
     If Not ForeignAssistant_GetFrameSize($iAsset, $iFrameWidth, $iFrameHeight) Then
         Return
     EndIf
-    Local $iDstX = 0, $iDstY = 0, $iDstWidth = 0, $iDstHeight = 0
-    If Not ForeignAssistant_ComputeSpriteOrigin($iAsset, $iDstX, $iDstY, $iDstWidth, $iDstHeight) Then
-        Return
-    EndIf
+    Local $iDstWidth = Render_ScaledSize($iFrameWidth)
+    Local $iDstHeight = Render_ScaledSize($iFrameHeight)
+    Local $iDstX = Render_WorldToScreenX($fFeetX) - Int($iDstWidth / 2)
+    Local $iDstY = Render_WorldToScreenY($fFeetY + $fHopY) - $iDstHeight
 
     ; Ombre au sol (issue #690), sous les pieds de l'assistant.
-    Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
-            Render_WorldToScreenX(ForeignAssistant_GetWorldX()) + Render_ScaledOffset($FOREIGN_ASSISTANT_OMBRE_OFFSET_X), _
-            Render_WorldToScreenY(ForeignAssistant_GetWorldY()) + Render_ScaledOffset($FOREIGN_ASSISTANT_OMBRE_OFFSET_Y))
+    Render_DrawCharacterShadow($hGraphics, _
+            Render_WorldToScreenX($fFeetX) + Render_ScaledOffset($FOREIGN_ASSISTANT_OMBRE_OFFSET_X), _
+            Render_WorldToScreenY($fFeetY) + Render_ScaledOffset($FOREIGN_ASSISTANT_OMBRE_OFFSET_Y))
 
-    Local $iFrame = $g_iForeignAssistantFrame
     If $iFrame < 0 Or $iFrame > 1 Then
         $iFrame = 0
     EndIf
 
-    _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], _
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], _
             $iFrame * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, _
             $iDstX, $iDstY, $iDstWidth, $iDstHeight)
 EndFunc

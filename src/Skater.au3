@@ -119,10 +119,14 @@ Func Skater_DrawToGraphics($hGraphics)
     ; porte l'ombre au sol.
     Local $fBaseX = 0, $fBaseY = 0
     StreetActor_GetPosition($STREET_ACTOR_SKATER, $fBaseX, $fBaseY)
+    Skater_DrawAt($hGraphics, $fBaseX, $fBaseY, Skater_GetHopOffsetY())
+EndFunc
 
+; Skateur a la position de reference ($fBaseX, $fBaseY), souleve de $fHopOffsetY.
+; Partage par la rue et le bestiaire du forum (issue #1266).
+Func Skater_DrawAt($hGraphics, $fBaseX, $fBaseY, $fHopOffsetY)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKATER_OMBRE, $fBaseX + $SKATER_OMBRE_OFFSET_X, $fBaseY + $SKATER_OMBRE_OFFSET_Y)
 
     ; Corps : meme trajectoire + saut occasionnel d'1 px, dessine par-dessus l'ombre.
-    Local $fHopOffsetY = Skater_GetHopOffsetY()
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SKATER, $fBaseX + $SKATER_BODY_OFFSET_X, $fBaseY + $SKATER_BODY_OFFSET_Y + $fHopOffsetY)
 EndFunc

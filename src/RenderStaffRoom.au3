@@ -961,7 +961,12 @@ EndFunc
 
 ; Asset de la frame de bouche courante, cyclee par le temps (independant du reste).
 Func StaffRoom_GetEinsteinMouthAsset()
-    Local $iIdx = Mod(Int(TimerDiff($g_hStaffRoomEinsteinSayTimer) / $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_MS), $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_COUNT)
+    Return StaffRoom_GetEinsteinMouthAssetAt(TimerDiff($g_hStaffRoomEinsteinSayTimer))
+EndFunc
+
+; Asset de bouche $fElapsedMs apres le debut de la replique.
+Func StaffRoom_GetEinsteinMouthAssetAt($fElapsedMs)
+    Local $iIdx = Mod(Int($fElapsedMs / $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_MS), $STAFF_ROOM_EINSTEIN_MOUTH_FRAME_COUNT)
     Return $ASSET_EINSTEIN_MOUTH_1 + $iIdx
 EndFunc
 
@@ -1039,33 +1044,30 @@ Func StaffRoom_SpawnEinsteinSleepNoise()
     Next
 EndFunc
 
-; Dessine la frame courante de la bulle de sommeil (feuille pre-miroir), ancree
-; a la bouche d'Einstein, a l'echelle monde. No-op si asset absent.
-Func Render_DrawStaffRoomEinsteinBubble($hGraphics, $iWorldX, $iWorldY)
+; Image de la bulle de sommeil $fElapsedMs apres l'endormissement. Timeline (index
+; de frame 0-based ; duree de maintien en ms) : 1|150, 2|150, 3|1500, 2|150,
+; 1|500, puis boucle.
+Func StaffRoom_GetEinsteinBubbleFrameAt($fElapsedMs)
+    Local $aSeq[5][2] = [[0, 150], [1, 150], [2, 1500], [1, 150], [0, 500]]
+    Local $iTotalMs = 0
+    For $i = 0 To UBound($aSeq) - 1
+        $iTotalMs += $aSeq[$i][1]
+    Next
+    Local $iElapsed = Mod(Int($fElapsedMs), $iTotalMs)
+    Local $iAcc = 0
+    For $i = 0 To UBound($aSeq) - 1
+        $iAcc += $aSeq[$i][1]
+        If $iElapsed < $iAcc Then Return $aSeq[$i][0]
+    Next
+    Return 0
+EndFunc
+
+; Image $iFrame de la bulle de sommeil (feuille pre-miroir), ancree a la bouche
+; d'Einstein pose en ($iWorldX, $iWorldY), a l'echelle monde. No-op si asset absent.
+Func Render_DrawStaffRoomEinsteinBubbleFrame($hGraphics, $iWorldX, $iWorldY, $iFrame)
     If $g_aAssets[$ASSET_EINSTEIN_BUBBLE_FLIP] = 0 Then
         Return
     EndIf
-
-    ; Timeline de l'animation (index de frame 0-based ; duree de maintien en ms) :
-    ; 1|150, 2|150, 3|1500, 2|150, 1|500, puis boucle.
-    Local $aSeq[5][2] = [[0, 150], [1, 150], [2, 1500], [1, 150], [0, 500]]
-    Local $iFrame = 0
-    If $g_hStaffRoomEinsteinBubbleFrameTimer <> 0 Then
-        Local $iTotalMs = 0
-        For $i = 0 To UBound($aSeq) - 1
-            $iTotalMs += $aSeq[$i][1]
-        Next
-        Local $iElapsed = Mod(Int(TimerDiff($g_hStaffRoomEinsteinBubbleFrameTimer)), $iTotalMs)
-        Local $iAcc = 0
-        For $i = 0 To UBound($aSeq) - 1
-            $iAcc += $aSeq[$i][1]
-            If $iElapsed < $iAcc Then
-                $iFrame = $aSeq[$i][0]
-                ExitLoop
-            EndIf
-        Next
-    EndIf
-
     Local $iScreenX = Render_WorldToScreenX($iWorldX + $STAFF_ROOM_EINSTEIN_BUBBLE_OFFSET_X)
     Local $iScreenY = Render_WorldToScreenY($iWorldY + $STAFF_ROOM_EINSTEIN_BUBBLE_OFFSET_Y)
     Local $iDstW = $STAFF_ROOM_EINSTEIN_BUBBLE_FRAME_W * $WORLD_RENDER_SCALE
@@ -1088,16 +1090,6 @@ Func Render_DrawStaffRoomEinstein($hGraphics)
     Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EINSTEIN_OFFSET_X
     Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EINSTEIN_OFFSET_Y
 
-    ; Ombre au sol (issue #690), sous le sprite d'Einstein.
-    Render_DrawCharacterShadow($hGraphics, _
-            Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2) + $STAFF_ROOM_EINSTEIN_OMBRE_OFFSET_X), _
-            Render_WorldToScreenY($iWorldY + Render_GetAssetHeight($ASSET_EINSTEIN) + $STAFF_ROOM_EINSTEIN_OMBRE_OFFSET_Y))
-
-    If $g_iStaffRoomHoverKind = $SR_HIT_EINSTEIN Then
-        Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($ASSET_EINSTEIN), $ASSET_EINSTEIN, $iWorldX, $iWorldY, 1.0)
-    EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EINSTEIN, $iWorldX, $iWorldY)
-
     ; Yeux fermes : en continu quand il dort (une fois sa bulle de replique
     ; disparue, cf. StaffRoom_IsEinsteinBubbleVisible), sinon clignement periodique
     ; quand il est reveille / en train de parler. Meme mecanique que Peggy (#688).
@@ -1106,17 +1098,45 @@ Func Render_DrawStaffRoomEinstein($hGraphics)
         StaffRoom_UpdateEinsteinBlink()
         $bEinsteinEyesClosed = $g_bStaffRoomEinsteinBlinking
     EndIf
-    If $bEinsteinEyesClosed And $g_aAssets[$ASSET_EINSTEIN_BLINK] <> 0 Then
+    Local $iMouthAsset = -1
+    Local $iBubbleFrame = -1
+    If StaffRoom_IsEinsteinSaying() Then
+        $iMouthAsset = StaffRoom_GetEinsteinMouthAsset()
+    ElseIf StaffRoom_IsEinsteinBubbleVisible() Then
+        $iBubbleFrame = 0
+        If $g_hStaffRoomEinsteinBubbleFrameTimer <> 0 Then
+            $iBubbleFrame = StaffRoom_GetEinsteinBubbleFrameAt(TimerDiff($g_hStaffRoomEinsteinBubbleFrameTimer))
+        EndIf
+    EndIf
+    Render_DrawStaffRoomEinsteinAt($hGraphics, $iWorldX, $iWorldY, ($g_iStaffRoomHoverKind = $SR_HIT_EINSTEIN), _
+            $bEinsteinEyesClosed, $iMouthAsset, $iBubbleFrame)
+EndFunc
+
+; Einstein pose en ($iWorldX, $iWorldY) (coin haut-gauche du sprite) : ombre, glow
+; de survol, sprite, yeux fermes, bouche ($iMouthAsset, -1 : aucune) ou bulle de
+; sommeil ($iBubbleFrame, -1 : aucune). Partage par la salle des profs et le
+; bestiaire du forum (issue #1266).
+Func Render_DrawStaffRoomEinsteinAt($hGraphics, $iWorldX, $iWorldY, $bGlow, $bEyesClosed, $iMouthAsset, $iBubbleFrame)
+    ; Ombre au sol (issue #690), sous le sprite d'Einstein.
+    Render_DrawCharacterShadow($hGraphics, _
+            Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2) + $STAFF_ROOM_EINSTEIN_OMBRE_OFFSET_X), _
+            Render_WorldToScreenY($iWorldY + Render_GetAssetHeight($ASSET_EINSTEIN) + $STAFF_ROOM_EINSTEIN_OMBRE_OFFSET_Y))
+
+    If $bGlow Then
+        Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($ASSET_EINSTEIN), $ASSET_EINSTEIN, $iWorldX, $iWorldY, 1.0)
+    EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EINSTEIN, $iWorldX, $iWorldY)
+
+    If $bEyesClosed And $g_aAssets[$ASSET_EINSTEIN_BLINK] <> 0 Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EINSTEIN_BLINK, $iWorldX + $STAFF_ROOM_EINSTEIN_BLINK_OFFSET_X, $iWorldY + $STAFF_ROOM_EINSTEIN_BLINK_OFFSET_Y)
     EndIf
 
-    If StaffRoom_IsEinsteinSaying() Then
-        Local $iMouthAsset = StaffRoom_GetEinsteinMouthAsset()
-        If $iMouthAsset >= 0 And $iMouthAsset < UBound($g_aAssets) And $g_aAssets[$iMouthAsset] <> 0 Then
+    If $iMouthAsset >= 0 Then
+        If $iMouthAsset < UBound($g_aAssets) And $g_aAssets[$iMouthAsset] <> 0 Then
             Render_DrawAssetWorldToGraphics($hGraphics, $iMouthAsset, $iWorldX + $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_X, $iWorldY + $STAFF_ROOM_EINSTEIN_MOUTH_OFFSET_Y)
         EndIf
-    ElseIf StaffRoom_IsEinsteinBubbleVisible() Then
-        Render_DrawStaffRoomEinsteinBubble($hGraphics, $iWorldX, $iWorldY)
+    ElseIf $iBubbleFrame >= 0 Then
+        Render_DrawStaffRoomEinsteinBubbleFrame($hGraphics, $iWorldX, $iWorldY, $iBubbleFrame)
     EndIf
 EndFunc
 
@@ -1332,25 +1352,35 @@ Func Render_DrawStaffRoomPeggy($hGraphics)
     ; bouche ne s'anime que pendant la replique (donc toujours a l'endroit) et le
     ; clin, centre sur le visage, est symetrique : leurs offsets restent valables.
     Local $iBaseAsset = ($g_aAssets[$ASSET_PEGGY_FLIP] <> 0 And Not StaffRoom_IsTeacherTalkingToPeggy()) ? $ASSET_PEGGY_FLIP : $ASSET_PEGGY
+    Local $iMouthFrame = -1
+    If StaffRoom_IsPeggySaying() Then
+        $iMouthFrame = Mod(Int(TimerDiff($g_hStaffRoomPeggySayTimer) / $STAFF_ROOM_PEGGY_MOUTH_FRAME_MS), $STAFF_ROOM_PEGGY_MOUTH_FRAME_COUNT)
+    EndIf
+    Render_DrawStaffRoomPeggyAt($hGraphics, $iWorldX, $iWorldY, $iBaseAsset, ($g_iStaffRoomHoverKind = $SR_HIT_PEGGY), _
+            $iMouthFrame, $g_bStaffRoomPeggyBlinking)
+EndFunc
 
+; Peggy posee en ($iWorldX, $iWorldY) avec le sprite $iBaseAsset (de face ou
+; flippee) : ombre, glow de survol, sprite, bouche ($iMouthFrame, -1 : fermee) et
+; clin. Partage par la salle des profs et le bestiaire du forum (issue #1266).
+Func Render_DrawStaffRoomPeggyAt($hGraphics, $iWorldX, $iWorldY, $iBaseAsset, $bGlow, $iMouthFrame, $bBlink)
     ; Ombre au sol (issue #690), sous le sprite de Peggy.
     Render_DrawCharacterShadow($hGraphics, _
             Render_WorldToScreenX($iWorldX + Int(Render_GetAssetWidth($iBaseAsset) / 2) + $STAFF_ROOM_PEGGY_OMBRE_OFFSET_X), _
             Render_WorldToScreenY($iWorldY + Render_GetAssetHeight($iBaseAsset) + $STAFF_ROOM_PEGGY_OMBRE_OFFSET_Y))
 
-    If $g_iStaffRoomHoverKind = $SR_HIT_PEGGY Then
+    If $bGlow Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($iBaseAsset), $iBaseAsset, $iWorldX, $iWorldY, 1.0)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $iBaseAsset, $iWorldX, $iWorldY)
 
-    If StaffRoom_IsPeggySaying() Then
-        Local $iMouthFrame = Mod(Int(TimerDiff($g_hStaffRoomPeggySayTimer) / $STAFF_ROOM_PEGGY_MOUTH_FRAME_MS), $STAFF_ROOM_PEGGY_MOUTH_FRAME_COUNT)
+    If $iMouthFrame >= 0 Then
         Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_PEGGY_MOUTH, $iMouthFrame, _
                 $STAFF_ROOM_PEGGY_MOUTH_FRAME_W, $STAFF_ROOM_PEGGY_MOUTH_FRAME_H, _
                 $iWorldX + $STAFF_ROOM_PEGGY_MOUTH_OFFSET_X, $iWorldY + $STAFF_ROOM_PEGGY_MOUTH_OFFSET_Y)
     EndIf
 
-    If $g_bStaffRoomPeggyBlinking Then
+    If $bBlink Then
         Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_PEGGY_BLINK, 0, _
                 $STAFF_ROOM_PEGGY_BLINK_FRAME_W, $STAFF_ROOM_PEGGY_BLINK_FRAME_H, _
                 $iWorldX + $STAFF_ROOM_PEGGY_BLINK_OFFSET_X, $iWorldY + $STAFF_ROOM_PEGGY_BLINK_OFFSET_Y)
@@ -1654,19 +1684,29 @@ Func Render_DrawStaffRoomEddy($hGraphics)
     Local $iWorldX = $STAFF_ROOM_RENDER_X + $STAFF_ROOM_EDDY_OFFSET_X
     Local $iWorldY = $STAFF_ROOM_RENDER_Y + $STAFF_ROOM_EDDY_OFFSET_Y
 
-    If $g_iStaffRoomHoverKind = $SR_HIT_EDDY Then
+    Local $iMouthFrame = -1
+    If StaffRoom_IsEddySaying() Then
+        $iMouthFrame = Mod(Int(TimerDiff($g_hStaffRoomEddySayTimer) / $STAFF_ROOM_EDDY_MOUTH_FRAME_MS), $STAFF_ROOM_EDDY_MOUTH_FRAME_COUNT)
+    EndIf
+    Render_DrawStaffRoomEddyAt($hGraphics, $iWorldX, $iWorldY, ($g_iStaffRoomHoverKind = $SR_HIT_EDDY), $iMouthFrame, $g_bStaffRoomEddyBlinking)
+EndFunc
+
+; Eddy pose en ($iWorldX, $iWorldY) : glow de survol, sprite, bouche ($iMouthFrame,
+; -1 : fermee) et clin. Partage par la salle des profs et le bestiaire du forum
+; (issue #1266).
+Func Render_DrawStaffRoomEddyAt($hGraphics, $iWorldX, $iWorldY, $bGlow, $iMouthFrame, $bBlink)
+    If $bGlow Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($ASSET_EDDY), $ASSET_EDDY, $iWorldX, $iWorldY, 1.0)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_EDDY, $iWorldX, $iWorldY)
 
-    If StaffRoom_IsEddySaying() Then
-        Local $iMouthFrame = Mod(Int(TimerDiff($g_hStaffRoomEddySayTimer) / $STAFF_ROOM_EDDY_MOUTH_FRAME_MS), $STAFF_ROOM_EDDY_MOUTH_FRAME_COUNT)
+    If $iMouthFrame >= 0 Then
         Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_EDDY_MOUTH, $iMouthFrame, _
                 $STAFF_ROOM_EDDY_MOUTH_FRAME_W, $STAFF_ROOM_EDDY_MOUTH_FRAME_H, _
                 $iWorldX + $STAFF_ROOM_EDDY_MOUTH_OFFSET_X, $iWorldY + $STAFF_ROOM_EDDY_MOUTH_OFFSET_Y)
     EndIf
 
-    If $g_bStaffRoomEddyBlinking Then
+    If $bBlink Then
         Render_DrawStaffRoomPeggySheetFrame($hGraphics, $ASSET_EDDY_BLINK, 0, _
                 $STAFF_ROOM_EDDY_BLINK_FRAME_W, $STAFF_ROOM_EDDY_BLINK_FRAME_H, _
                 $iWorldX + $STAFF_ROOM_EDDY_BLINK_OFFSET_X, $iWorldY + $STAFF_ROOM_EDDY_BLINK_OFFSET_Y)

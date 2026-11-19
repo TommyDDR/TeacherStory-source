@@ -127,17 +127,22 @@ Func Vieux_DrawToGraphics($hGraphics)
 
     Local $fBaseX = 0, $fBaseY = 0
     StreetActor_GetPosition($STREET_ACTOR_VIEUX, $fBaseX, $fBaseY)
+    Vieux_DrawAt($hGraphics, $fBaseX, $fBaseY, $g_iVieuxBodyFrame)
+EndFunc
 
+; Vieux monsieur a la position de reference ($fBaseX, $fBaseY), image $iFrame de sa
+; marche. Partage par la rue et le bestiaire du forum (issue #1266).
+Func Vieux_DrawAt($hGraphics, $fBaseX, $fBaseY, $iFrame)
     ; Ombre au sol (reutilise l'ombre generique du passant : aucun sprite
     ; dedie fourni pour le vieux).
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PASSANT_OMBRE, $fBaseX + $VIEUX_OMBRE_OFFSET_X, $fBaseY + $VIEUX_OMBRE_OFFSET_Y)
 
     ; Corps (cycle de marche), puis tete statique par-dessus.
-    Vieux_DrawBody($hGraphics, $fBaseX + $VIEUX_BODY_OFFSET_X, $fBaseY + $VIEUX_BODY_OFFSET_Y)
+    Vieux_DrawBody($hGraphics, $fBaseX + $VIEUX_BODY_OFFSET_X, $fBaseY + $VIEUX_BODY_OFFSET_Y, $iFrame)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_VIEUX_TETE, $fBaseX + $VIEUX_TETE_OFFSET_X, $fBaseY + $VIEUX_TETE_OFFSET_Y)
 EndFunc
 
-Func Vieux_DrawBody($hGraphics, $fWorldX, $fWorldY)
-    StreetActor_DrawSheetCell($hGraphics, Vieux_GetBodySheet(), $g_iVieuxBodyFrame, _
+Func Vieux_DrawBody($hGraphics, $fWorldX, $fWorldY, $iFrame)
+    StreetActor_DrawSheetCell($hGraphics, Vieux_GetBodySheet(), $iFrame, _
             $VIEUX_BODY_FRAME_W, $VIEUX_BODY_FRAME_H, $fWorldX, $fWorldY)
 EndFunc

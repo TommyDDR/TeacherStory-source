@@ -200,15 +200,21 @@ Func PassantDog_DrawToGraphics($hGraphics)
 
     Local $fBaseX = 0, $fBaseY = 0
     StreetActor_GetPosition($STREET_ACTOR_PASSANT_DOG, $fBaseX, $fBaseY)
+    Local $fWobbleX = 0, $fWobbleY = 0
+    PassantDog_GetWobbleOffsets($fWobbleX, $fWobbleY)
+    PassantDog_DrawAt($hGraphics, $fBaseX, $fBaseY, $g_iPassantDogFeetFrame, $fWobbleX, $fWobbleY)
+EndFunc
 
+; Passant et son caniche a la position de reference ($fBaseX, $fBaseY) : image
+; $iFeetFrame des pieds, caniche decale de ($fWobbleX, $fWobbleY). Partage par la
+; rue et le bestiaire du forum (issue #1266).
+Func PassantDog_DrawAt($hGraphics, $fBaseX, $fBaseY, $iFeetFrame, $fWobbleX, $fWobbleY)
     ; Ancre reelle du passant (position du corps, apres son propre offset) :
     ; la laisse part de sa main, donc elle doit suivre CETTE ancre, pas la
     ; ligne de marche brute ni la position (flottante) du chien.
     Local $fPassantX = $fBaseX + $PASSANT_DOG_BODY_OFFSET_X
     Local $fPassantY = $fBaseY + $PASSANT_DOG_BODY_OFFSET_Y
 
-    Local $fWobbleX = 0, $fWobbleY = 0
-    PassantDog_GetWobbleOffsets($fWobbleX, $fWobbleY)
     Local $fDogX = $fBaseX + $PASSANT_DOG_DOG_BASE_OFFSET_X + $fWobbleX
     Local $fDogY = $fBaseY + $PASSANT_DOG_DOG_BASE_OFFSET_Y + $fWobbleY
 
@@ -218,12 +224,12 @@ Func PassantDog_DrawToGraphics($hGraphics)
 
     ; Corps du passant, puis pieds (cycle de marche) par-dessus, puis laisse et chien.
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PASSANT, $fPassantX, $fPassantY)
-    PassantDog_DrawFeet($hGraphics, $fBaseX + $PASSANT_DOG_FEET_OFFSET_X, $fBaseY + $PASSANT_DOG_FEET_OFFSET_Y)
+    PassantDog_DrawFeet($hGraphics, $fBaseX + $PASSANT_DOG_FEET_OFFSET_X, $fBaseY + $PASSANT_DOG_FEET_OFFSET_Y, $iFeetFrame)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANICHE, $fDogX, $fDogY)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANICHE_LAISSE, $fPassantX + $PASSANT_DOG_LEASH_OFFSET_X, $fPassantY + $PASSANT_DOG_LEASH_OFFSET_Y)
 EndFunc
 
-Func PassantDog_DrawFeet($hGraphics, $fWorldX, $fWorldY)
-    StreetActor_DrawSheetCell($hGraphics, PassantDog_GetFeetSheet(), $g_iPassantDogFeetFrame, _
+Func PassantDog_DrawFeet($hGraphics, $fWorldX, $fWorldY, $iFrame)
+    StreetActor_DrawSheetCell($hGraphics, PassantDog_GetFeetSheet(), $iFrame, _
             $PASSANT_DOG_FEET_FRAME_W, $PASSANT_DOG_FEET_FRAME_H, $fWorldX, $fWorldY)
 EndFunc

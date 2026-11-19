@@ -171,9 +171,15 @@ Func Voleur_DrawToGraphics($hGraphics)
     ; qui porte l'ombre au sol.
     Local $fBaseX = 0, $fBaseY = 0
     StreetActor_GetPosition($STREET_ACTOR_VOLEUR, $fBaseX, $fBaseY)
+    Voleur_DrawAt($hGraphics, $fBaseX, $fBaseY, $g_iVoleurBodyFrame, $g_iVoleurHeadFrame)
+EndFunc
 
-    Local $fBounceOffsetY = Voleur_GetBounceOffsetYForFrame($g_iVoleurBodyFrame)
-    Local $iSacFrame = Mod($g_iVoleurBodyFrame - 1 + $VOLEUR_BODY_FRAME_COUNT, $VOLEUR_BODY_FRAME_COUNT)
+; Voleur a la position de reference ($fBaseX, $fBaseY) : images $iBodyFrame du
+; corps et $iHeadFrame de la tete. Partage par la rue et le bestiaire du forum
+; (issue #1266).
+Func Voleur_DrawAt($hGraphics, $fBaseX, $fBaseY, $iBodyFrame, $iHeadFrame)
+    Local $fBounceOffsetY = Voleur_GetBounceOffsetYForFrame($iBodyFrame)
+    Local $iSacFrame = Mod($iBodyFrame - 1 + $VOLEUR_BODY_FRAME_COUNT, $VOLEUR_BODY_FRAME_COUNT)
     Local $fSacBounceOffsetY = Voleur_GetBounceOffsetYForFrame($iSacFrame)
 
     ; Ombre au sol : trajectoire fixe, aucun rebond.
@@ -183,20 +189,20 @@ Func Voleur_DrawToGraphics($hGraphics)
     Voleur_DrawSac($hGraphics, $fBaseX + $VOLEUR_SAC_OFFSET_X, $fBaseY + $VOLEUR_SAC_OFFSET_Y + $fSacBounceOffsetY)
 
     ; Corps puis tete (solidaire du corps, meme rebond), par-dessus le sac.
-    Voleur_DrawBody($hGraphics, $fBaseX + $VOLEUR_BODY_OFFSET_X, $fBaseY + $VOLEUR_BODY_OFFSET_Y + $fBounceOffsetY)
-    Voleur_DrawHead($hGraphics, $fBaseX + $VOLEUR_HEAD_OFFSET_X, $fBaseY + $VOLEUR_HEAD_OFFSET_Y + $fBounceOffsetY)
+    Voleur_DrawBody($hGraphics, $fBaseX + $VOLEUR_BODY_OFFSET_X, $fBaseY + $VOLEUR_BODY_OFFSET_Y + $fBounceOffsetY, $iBodyFrame)
+    Voleur_DrawHead($hGraphics, $fBaseX + $VOLEUR_HEAD_OFFSET_X, $fBaseY + $VOLEUR_HEAD_OFFSET_Y + $fBounceOffsetY, $iHeadFrame)
 EndFunc
 
 Func Voleur_DrawSac($hGraphics, $fWorldX, $fWorldY)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_VOLEUR_SAC, $fWorldX, $fWorldY)
 EndFunc
 
-Func Voleur_DrawBody($hGraphics, $fWorldX, $fWorldY)
-    StreetActor_DrawSheetCell($hGraphics, Voleur_GetBodySheet(), $g_iVoleurBodyFrame, _
+Func Voleur_DrawBody($hGraphics, $fWorldX, $fWorldY, $iFrame)
+    StreetActor_DrawSheetCell($hGraphics, Voleur_GetBodySheet(), $iFrame, _
             $VOLEUR_BODY_FRAME_W, $VOLEUR_BODY_FRAME_H, $fWorldX, $fWorldY)
 EndFunc
 
-Func Voleur_DrawHead($hGraphics, $fWorldX, $fWorldY)
-    StreetActor_DrawSheetCell($hGraphics, Voleur_GetHeadSheet(), $g_iVoleurHeadFrame, _
+Func Voleur_DrawHead($hGraphics, $fWorldX, $fWorldY, $iFrame)
+    StreetActor_DrawSheetCell($hGraphics, Voleur_GetHeadSheet(), $iFrame, _
             $VOLEUR_HEAD_FRAME_W, $VOLEUR_HEAD_FRAME_H, $fWorldX, $fWorldY)
 EndFunc
