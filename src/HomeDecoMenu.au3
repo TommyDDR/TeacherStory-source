@@ -608,6 +608,19 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
     Render_DrawSmallTextOnGraphics($hGfx, HomeDecoMenu_RowLabel($iRow), $iTextX, $iTextY, $HOMEDECO_MENU_TEXT_SIZE, $iTextColor, $iW, $iH)
 EndFunc
 
+; isEmpty() de l'original : le menu n'a que son en-tete, aucune categorie n'a de
+; variante debloquee au-dela de la base.
+Func HomeDecoMenu_IsEmpty()
+    Return (UBound(HomeDecoMenu_GetVisibleRows(True)) <= 1)
+EndFunc
+
+; Le message de l'original, dans son overlay modal. Le « _ » du texte est
+; l'espace insecable de l'export, son « ** » l'emphase.
+Func HomeDecoMenu_ShowNothingToCustomize()
+    Sound_PlaySfx("assets/sounds/sfx/82__SFX_error01.wav")
+    MessageOverlay_Show(HtmlText_ToColorMarkup(StringReplace(L10n_Get("NothingToCustomize"), "_", " "), "[0xAFBAC7]", "[0xFFFFFF]"))
+EndFunc
+
 ; Gere un clic souris. Renvoie True si le clic a ete consomme par le menu.
 Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
@@ -653,6 +666,13 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
                 $g_iHomeDecoPickerCategory = -1
                 Local $sSfx = "assets/sounds/sfx/56__SFX_actionSelect.wav"
                 If $iKind = $HOMEDECO_ROW_HEADER Then
+                    ; Rien a personnaliser (HomeCustomizer.hx l. 114, issue #1292) :
+                    ; « SBANK.error01().play(); man.message(Tx.NothingToCustomize); »,
+                    ; le menu ne s'ouvre pas.
+                    If HomeDecoMenu_IsEmpty() Then
+                        HomeDecoMenu_ShowNothingToCustomize()
+                        Return True
+                    EndIf
                     $g_bHomeDecoMenuOpen = Not $g_bHomeDecoMenuOpen
                     ; Son d'annulation a la fermeture uniquement (issue #646) ;
                     ; l'ouverture garde le son de selection standard.
