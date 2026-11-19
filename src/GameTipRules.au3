@@ -19,7 +19,14 @@
 ;   L_SelfControl (l. 5906) : pas en arrêt maladie, selfControl <= 5.
 ; L'alerte en attente s'affiche 600 ms après le début du tour (onBeginTurn,
 ; l. 4563) et reste jusqu'au clic sur la bulle ou à l'action suivante
-; (hidePointer dans sendAction, l. 4151).
+; (hidePointer dans sendAction, l. 4151). Elle arrive en glissant de 20 px vers
+; le bas en 500 ms (pointAt, l. 3027 : wrapper.y -= 20 ; tw.create(wrapper, "y",
+; wrapper.y + 20, TEaseOut, 500)).
+;
+; Cours rechargé : l'original rejoue en accéléré les actions déjà faites
+; (onInit, l. 1387), ce qui consomme les sujets dont le seuil avait déjà été
+; franchi, puis jette l'alerte en attente (delayedTip = null). Une alerte déjà
+; due au chargement ne s'affiche donc plus de tout le cours.
 ;
 ; Module sans dépendance au jeu : couvert par tests\test_game_tip_rules.au3.
 ; ============================================================================
@@ -29,6 +36,9 @@ Global Enum $GAME_TIP_NONE = -1, $GAME_TIP_TIME = 0, $GAME_TIP_HEAL, $GAME_TIP_C
 Global Const $GAME_TIP_TIME_TURNS = 3
 Global Const $GAME_TIP_HEAL_SELF_CONTROL = 5
 Global Const $GAME_TIP_SHOW_DELAY_MS = 600
+Global Const $GAME_TIP_SLIDE_MS = 500
+; 20 px d'écran de l'original, soit 10 px du dessin du HUD.
+Global Const $GAME_TIP_SLIDE_HUD_PX = 10
 
 ; La demande d'alerte est-elle retenue ? $iPending : alerte déjà en attente
 ; ($GAME_TIP_NONE si aucune) ; $bSeen : ce sujet a déjà été annoncé dans le cours.
@@ -57,4 +67,20 @@ EndFunc
 
 Func GameTipRules_IsWaitOver($fWaitMs)
     Return ($fWaitMs >= $GAME_TIP_SHOW_DELAY_MS)
+EndFunc
+
+; Part du glissement d'entrée qui reste à parcourir, de 1 (bulle 20 px plus haut)
+; à 0 (en place). TEaseOut : la bulle ralentit en arrivant.
+Func GameTipRules_SlideRemaining($fElapsedMs)
+    If $fElapsedMs <= 0 Then Return 1
+    If $fElapsedMs >= $GAME_TIP_SLIDE_MS Then Return 0
+    Local $fT = 1 - ($fElapsedMs / $GAME_TIP_SLIDE_MS)
+    Return $fT * $fT
+EndFunc
+
+; Cours rechargé : ce sujet a-t-il déjà été consommé avant la sauvegarde ?
+Func GameTipRules_IsSeenOnLoad($iKind, $iRemainingTurns, $iSelfControl)
+    If Int($iKind) = $GAME_TIP_TIME Then Return GameTipRules_IsTimeDue($iRemainingTurns)
+    If Int($iKind) = $GAME_TIP_HEAL Then Return GameTipRules_IsHealDue($iSelfControl)
+    Return False
 EndFunc

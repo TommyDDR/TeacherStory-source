@@ -24,4 +24,18 @@ Func Test_BubbleRules()
     _eq(BubbleRules_SayMs($sLong), 800 + StringLen($sLong) * 50, "say : replique longue")
     _ok(BubbleRules_AmbiantMs($sLong) < BubbleRules_SayMs($sLong), "ambiant plus court que say sur une replique longue")
     _ok(BubbleRules_EventMs($sLong) > BubbleRules_SayMs($sLong), "event toujours plus long que say")
+
+    ; --- Bouche qui remue : 0,8 image par caractere --------------------------
+    _eq(Round(BubbleRules_TalkMs("Bonjour.")), 213, "bouche : 8 caracteres, 6,4 images")
+    _eq(BubbleRules_TalkMs(""), 0, "bouche : texte vide, immobile")
+    _ok(BubbleRules_TalkMs($sLong) < BubbleRules_SayMs($sLong), "la bouche s'arrete avant la fin de la bulle")
+    _eq(BubbleRules_IsTalking(0, 213), True, "bouche : remue au depart")
+    _eq(BubbleRules_IsTalking(212, 213), True, "bouche : remue jusqu'au bout de sa duree")
+    _eq(BubbleRules_IsTalking(213, 213), False, "bouche : immobile ensuite")
+    _eq(BubbleRules_IsTalking(-1, 213), False, "bouche : immobile avant la replique")
+    _eq(BubbleRules_IsTalking(0, 0), False, "bouche : immobile pour un texte vide")
+    _eq(Round(BubbleRules_MouthHoldMs(0)), 67, "bouche tenue deux images au moins")
+    _eq(Round(BubbleRules_MouthHoldMs(0.49)), 67, "premiere moitie du tirage : deux images")
+    _eq(Round(BubbleRules_MouthHoldMs(0.5)), 100, "seconde moitie : trois images")
+    _eq(Round(BubbleRules_MouthHoldMs(1)), 100, "tirage a 1 : borne a trois images")
 EndFunc

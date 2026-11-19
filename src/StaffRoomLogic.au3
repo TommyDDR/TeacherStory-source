@@ -235,7 +235,7 @@ Func StaffRoom_HireAssistantSlot($iSlotIndex)
     EndIf
 
     Budget_Spend($BUDGET_COST_CHOOSE_HELPER)
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
     Return True
 EndFunc
 
@@ -257,7 +257,7 @@ Func StaffRoom_BuyAssistantReroll()
 
     StaffRoom_RerollAssistantOffers()
     Budget_Spend($BUDGET_COST_REROLL_HELPERS)
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
     ; L_RerollHelpers : for (h in av) mainBar.shuffleAnim(h); (issue #1211). Les
     ; assistants proposes occupent les premiers slots d'action.
     Local $aReels[UBound($g_aStaffRoomAssistantSlots)]

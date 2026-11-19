@@ -268,6 +268,8 @@ Func BuyPopup_HandleClick($iMouseX, $iMouseY)
     Local $iKind = $g_iBuyPopupKind
     Local $iArg = $g_iBuyPopupArg
     BuyPopup_Close()
+    ; Choix valide : l'action part (sendAction de l'original, issue #1291).
+    ActionLock_NotifyActionSent()
     Switch $iKind
         Case $BUY_POPUP_KIND_MORE_SLOTS
             Skills_BuyMoreChoices()
@@ -298,6 +300,8 @@ Func BuyPopup_ConfirmItem($iRow)
         ErrorOverlay_Show("_Err_NotEnoughMoney")
         Return True
     EndIf
+    ; Achat valide : l'action part (sendAction(TAction.Buy), issue #1291).
+    ActionLock_NotifyActionSent()
     If Not Livreur_TryStart($iItemIndex, $iQty, BuyPopup_GetItemId()) Then
         Scene_SetProfItemCount($iItemIndex, Scene_GetProfItemCount($iItemIndex) + $iQty)
         Sound_PlaySfx("assets/sounds/sfx/85__SFX_grabItem.wav")

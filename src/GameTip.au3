@@ -14,10 +14,13 @@
 ;  GameTipRules.au3) :
 ;    - une alerte par sujet et par cours, une seule en attente a la fois ;
 ;    - elle s'affiche 600 ms apres le debut du tour, quand le joueur a la main ;
-;    - elle reste jusqu'au clic sur la bulle, ou jusqu'a l'action suivante.
+;    - elle arrive en glissant de 20 px vers le bas en 500 ms ;
+;    - elle reste jusqu'au clic sur la bulle, ou jusqu'a l'action suivante ;
+;    - sur un cours recharge, une alerte deja due ne s'affiche plus.
 ;
-;  « L'action suivante » se lit dans le verrou des interactions : des que le jeu
-;  reprend la main (mise en scene d'une action, tour des eleves), la bulle part.
+;  « L'action suivante » est l'envoi d'une action par le joueur, comme le
+;  hidePointer de sendAction : ActionLock_NotifyActionSent, par ou passent tous
+;  les envois, appelle GameTip_Hide.
 ;
 ;  La bulle est une popup du jeu (Render_DrawSimpleHelperPopupToGraphics), ancree
 ;  sur l'element vise comme avant, avec le fond et l'emphase de pointAt.
@@ -36,8 +39,10 @@ Global $g_aGameTipSeen[$GAME_TIP_COUNT] = [False, False]
 ; Alerte en attente du debut du tour (delayedTip) et son attente cumulee.
 Global $g_iGameTipPending = $GAME_TIP_NONE
 Global $g_fGameTipWaitMs = 0
-; Alerte affichee (curPointer) et son rectangle a l'ecran, pour le clic.
+; Alerte affichee (curPointer), le temps ecoule depuis son apparition (pour le
+; glissement d'entree) et son rectangle a l'ecran, pour le clic.
 Global $g_iGameTipVisible = $GAME_TIP_NONE
+Global $g_fGameTipShownMs = 0
 Global $g_aGameTipRect[4] = [0, 0, 0, 0]
 
 ; gameTip(key, ...) : demande une alerte. Sans effet si une autre attend deja ou
@@ -67,21 +72,30 @@ Func GameTip_Reset()
     $g_iGameTipVisible = $GAME_TIP_NONE
 EndFunc
 
+; Cours repris d'une sauvegarde : les sujets dont le seuil est deja franchi sont
+; consommes, comme par le rejeu des actions de l'original. A appeler une fois
+; l'etat du cours relu.
+Func GameTip_OnCourseLoaded()
+    GameTip_Reset()
+    If Not Scene_IsSchool() Or Not Mission_HasActive() Then Return
+    For $i = 0 To $GAME_TIP_COUNT - 1
+        $g_aGameTipSeen[$i] = GameTipRules_IsSeenOnLoad($i, Mission_GetRemainingRounds(), $g_tScene[$SCENE_PROF_HP])
+    Next
+EndFunc
+
 ; A appeler chaque frame en classe.
 Func GameTip_Update()
-    Local $bLocked = Hud_AreInteractionsLocked()
-
-    ; Le jeu a repris la main : le joueur a agi, la bulle part (sendAction).
-    If $g_iGameTipVisible <> $GAME_TIP_NONE And $bLocked Then
-        GameTip_Hide()
+    If $g_iGameTipVisible <> $GAME_TIP_NONE Then
+        $g_fGameTipShownMs += $g_tEngine[$ENGINE_DELTA_MS]
     EndIf
 
     If $g_iGameTipPending = $GAME_TIP_NONE Then Return
-    $g_fGameTipWaitMs = GameTipRules_AdvanceWait($g_fGameTipWaitMs, $g_tEngine[$ENGINE_DELTA_MS], $bLocked)
+    $g_fGameTipWaitMs = GameTipRules_AdvanceWait($g_fGameTipWaitMs, $g_tEngine[$ENGINE_DELTA_MS], Hud_AreInteractionsLocked())
     If Not GameTipRules_IsWaitOver($g_fGameTipWaitMs) Then Return
 
     ; pointAt remplace la bulle en place.
     $g_iGameTipVisible = $g_iGameTipPending
+    $g_fGameTipShownMs = 0
     $g_iGameTipPending = $GAME_TIP_NONE
     $g_fGameTipWaitMs = 0
 EndFunc
@@ -134,10 +148,13 @@ Func GameTip_DrawOverlay($hGraphics)
     If $sContent = "" Then Return
     Local $iAnchorX = 0, $iAnchorY = 0
     GameTip_GetAnchor($g_iGameTipVisible, $iAnchorX, $iAnchorY)
+    ; Glissement d'entree : la bulle part plus haut et descend sur son ancre.
+    $iAnchorY -= Int(GameTipRules_SlideRemaining($g_fGameTipShownMs) * Render_HudScaled($GAME_TIP_SLIDE_HUD_PX))
 
     ; Meme alerte au meme endroit : son calque est repose tel quel, sans refaire
     ; son dessin a chaque frame (issue #1193). Le rectangle retenu au dernier
-    ; dessin reste donc celui de la bulle.
+    ; dessin reste donc celui de la bulle. Pendant le glissement l'ancre bouge,
+    ; donc la cle aussi : le calque est redessine, une demi-seconde durant.
     Local $sKey = $sContent & "|" & $iAnchorX & "|" & $iAnchorY
     If PopupAnim_ReuseLayer($hGraphics, "game_tip", $sKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "game_tip")

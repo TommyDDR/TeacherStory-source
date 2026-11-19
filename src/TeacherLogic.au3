@@ -733,7 +733,7 @@ Func Teacher_StartPillAnimation()
     $g_aProfItemUsedThisTurn[2] = 1
     Hud_ClearSelection()
     ; Envoi de l'action, comme un skill (sendAction de l'original, issue #1175).
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Twinoid*.
     SceneScore_StartTwinoid()
     ReplayText_Request() ; action sans cout de tour : "Rejouez !" (#463)
@@ -769,7 +769,7 @@ Func Teacher_StartDrinkAnimation()
     $g_aProfItemUsedThisTurn[0] = 1
     Hud_ClearSelection()
     ; Envoi de l'action, comme un skill (sendAction de l'original, issue #1175).
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Drink*. Le
     ; soin tombe a la fin du geste (la resolution de l'original).
     SceneScore_StartDrink(Teacher_GetDrinkAnimation())
@@ -824,7 +824,7 @@ Func Teacher_StartSickLeaveAction()
     Hud_ClearSelection()
     $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
     SickLeave_StartVoluntaryCutscene()
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
     Return True
 EndFunc
 
@@ -895,7 +895,7 @@ Func Teacher_StartGoToClassAction()
         If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
             Return False
         EndIf
-        Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+        ActionLock_OnActionSent()
         ; Hub post-mission (mission validee) : le bouton « Nouvelle mission »
         ; joue la meme cinematique « aller au lit » que « Aller en cours »,
         ; puis ouvre l'ecran de choix de mission a la fin du fondu.
@@ -912,7 +912,7 @@ Func Teacher_StartGoToClassAction()
     If ($g_tScene[$SCENE_TURN_MAX] - $g_tScene[$SCENE_TURN_ELAPSED]) > 0 Then
         Return False
     EndIf
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
 
     ; Le choix de skill (level-up) s'intercale desormais APRES la cinematique
     ; (cf. StaffRoom_OnGoToClassEnd), pas au clic.
@@ -996,7 +996,7 @@ Func Teacher_StartSpongeAnimation($iStudent)
     $g_aProfItemUsedThisTurn[1] = 1
     Hud_ClearSelection()
     ; Envoi de l'action sur l'eleve vise, comme un skill (issue #1175).
-    Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+    ActionLock_OnActionSent()
     ; Mise en scene de l'original (issue #1138) : SceneScoreBook_Sponge. L'effet
     ; tombe a l'impact (Student_ApplySpongeEffect).
     SceneScore_StartSponge($iStudent)

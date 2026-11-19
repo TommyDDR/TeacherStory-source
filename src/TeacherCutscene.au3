@@ -145,6 +145,9 @@ Global $g_sTeacherCutsceneSayText = ""
 Global $g_bTeacherCutsceneSayLeft = False
 Global $g_hTeacherCutsceneSayTimer = 0
 Global $g_iTeacherCutsceneSayDurationMs = 0
+; Temps pendant lequel la bouche de James remue pour la replique en cours
+; (0,8 image par caractere, issue #1291). 0 : il ne parle pas.
+Global $g_fTeacherCutsceneTalkMs = 0
 ; Habillage de la bulle SAY courante : 0 = couleurs par defaut ($TCS_SAY_*).
 ; Un step SAY peut imposer un fond (col 4) et une couleur de texte (col 5),
 ; cf. l'annonce d'objet de collection (US #745).
@@ -293,10 +296,15 @@ Func TeacherCutscene_IsSaying()
 EndFunc
 
 ; Vrai quand James PRONONCE la replique affichee : declenche l'animation de
-; bouche (issue #549). Une bulle muette ($TCS_SAY_SILENT) affiche une indication
-; au joueur sans que James parle.
+; bouche (issue #549). Une bulle muette ($TCS_SAY_SILENT) ou d'evenement affiche
+; une indication au joueur sans que James parle. Sa bouche ne remue pas tant que
+; la bulle est la, mais 0,8 image par caractere (cd "talking" de l'original,
+; issue #1291) : elle se referme avant que la bulle ne parte.
 Func TeacherCutscene_IsSayingAloud()
-    Return (TeacherCutscene_IsSaying() And Not $g_bTeacherCutsceneSaySilent)
+    If Not TeacherCutscene_IsSaying() Or $g_bTeacherCutsceneSaySilent Then Return False
+    ; Bulle posee sans horloge : pas de duree a compter, il parle.
+    If $g_hTeacherCutsceneSayTimer = 0 Then Return ($g_fTeacherCutsceneTalkMs > 0)
+    Return BubbleRules_IsTalking(TimerDiff($g_hTeacherCutsceneSayTimer), $g_fTeacherCutsceneTalkMs)
 EndFunc
 
 ; Affiche une bulle SAY sans passer par un script de cutscene : permet a une
@@ -336,6 +344,9 @@ EndFunc
 Func TeacherCutscene_SetSayText($sLine, $bSpoken)
     If $bSpoken Then $sLine = TeacherSpeech_ForHat($sLine, $g_sSelectedHat, "TeacherCutscene_PickMumble")
     $g_sTeacherCutsceneSayText = $sLine
+    ; La bouche compte sur le texte affiche (str = distortSpeech(str) avant le
+    ; cd "talking" de l'original).
+    $g_fTeacherCutsceneTalkMs = $bSpoken ? BubbleRules_TalkMs($sLine) : 0
     $g_bTeacherCutsceneSayLeft = False
 EndFunc
 
