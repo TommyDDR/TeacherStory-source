@@ -565,7 +565,7 @@ Func Teacher_Update()
         Local $bHatKeyNow = Input_IsKeyDown(0x43)
         ; Interface verrouillee par une bulle du tutoriel (issue #1204).
         If $bHatKeyNow And Not $bHatKeyDown And Not Tutorial_IsVisible() Then
-            Hats_CycleSelected()
+            Hats_OnCycleKey()
         EndIf
         $bHatKeyDown = $bHatKeyNow
 
