@@ -209,6 +209,53 @@ Func _Test_AmbienceLeaves($sAmbience)
     Next
     _ok($bLevels, "paliers d'alpha : memes valeurs que l'ancien arrondi au 1/16")
     _eq(AmbLeaves_LevelAlpha($AMB_LEAF_ALPHA_STEPS), 255, "palier max : blanc opaque")
+
+    ; Rangement par palier pour le dessin par lots.
+    AmbLeaves_Reset()
+    ; Paliers attendus : 16, 0 (sous le seuil), 8, 16, 0 (en attente), 8, 4.
+    AmbLeaves_Push(0, 0, 0, 0, 1, 1, 0, 0, 50, 1)
+    AmbLeaves_Push(1, 0, 0, 0, 1, 0.01, 0, 0, 50, 1)
+    AmbLeaves_Push(2, 0, 0, 0, 1, 0.5, 0, 0, 50, 1)
+    AmbLeaves_Push(3, 0, 0, 0, 1, 1, 0, 0, 50, 1)
+    AmbLeaves_Push(4, 0, 0, 0, 1, 1, 0, 5, 50, 1)
+    AmbLeaves_Push(5, 0, 0, 0, 0.5, 1, 0, 0, 50, 1)
+    AmbLeaves_Push(6, 0, 0, 0, 0.25, 1, 0, 0, 50, 1)
+    Local $aiLv[0], $aiSt[0]
+    AmbLeaves_BucketLevels($aiLv, $aiSt)
+    _eq(_Test_AmbienceJoin($aiLv), "16,0,8,16,0,8,4", "palier de chaque feuille, 0 = pas dessinee")
+    _eq(UBound($aiSt), $AMB_LEAF_ALPHA_STEPS + 2, "un debut par palier, plus la fin")
+    _eq($aiSt[$AMB_LEAF_ALPHA_STEPS + 1], 5, "cinq rectangles a dessiner")
+    _ok($aiSt[4] = 0 And $aiSt[5] = 1 And $aiSt[8] = 1 And $aiSt[9] = 3 And $aiSt[16] = 3 And $aiSt[17] = 5, _
+            "lots dans l'ordre croissant des paliers : 1 au palier 4, 2 au palier 8, 2 au palier 16")
+    ; Le palier en ligne de BucketLevels = AmbLeaves_AlphaLevel.
+    AmbLeaves_Reset()
+    SRandom(13298)
+    For $i = 0 To 299
+        AmbLeaves_Push(0, 0, 0, 0, Random(0.4, 1), Random(0, 1), 0, ((Random() < 0.2) ? Random(0, 16) : 0), 50, 1)
+    Next
+    AmbLeaves_BucketLevels($aiLv, $aiSt)
+    Local $bInline = True
+    For $i = 0 To 299
+        If $aiLv[$i] <> AmbLeaves_AlphaLevel($i) Then $bInline = False
+    Next
+    _ok($bInline, "palier calcule en ligne : le meme que AmbLeaves_AlphaLevel")
+
+    ; GpRect ecrit en deux entiers de 64 bits, relu en quatre entiers de 32 bits.
+    Local $t64 = DllStructCreate("int64[2]")
+    DllStructSetData($t64, 1, AmbLeaves_PackPair(-24, 377), 1)
+    DllStructSetData($t64, 1, 2 * $AMB_LEAF_PACK_SQUARE, 2)
+    Local $t32 = DllStructCreate("int[4]", DllStructGetPtr($t64))
+    _eq(DllStructGetData($t32, 1, 1) & "," & DllStructGetData($t32, 1, 2) & "," & DllStructGetData($t32, 1, 3) & "," & DllStructGetData($t32, 1, 4), _
+            "-24,377,2,2", "rectangle packe : x negatif, y, largeur, hauteur relus intacts")
+    DllStructSetData($t64, 1, AmbLeaves_PackPair(700, -5), 1)
+    _eq(DllStructGetData($t32, 1, 1) & "," & DllStructGetData($t32, 1, 2), "700,-5", "rectangle packe : y negatif")
+
+    AmbLeaves_Reset()
+    AmbLeaves_BucketLevels($aiLv, $aiSt)
+    _ok(UBound($aiLv) = 0 And $aiSt[$AMB_LEAF_ALPHA_STEPS + 1] = 0, "aucune feuille : aucun lot")
+    _ok(StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_DrawLeaves"), "GdipFillRectanglesI", 1) > 0 And _
+            StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_DrawLeaves"), "GdipFillRectangle""", 1) = 0, _
+            "feuilles : un remplissage par lot de palier, plus un par feuille")
     AmbLeaves_Reset()
 
     ; Lecture statique : plus de ReDim par naissance ni par mort.
@@ -218,6 +265,14 @@ Func _Test_AmbienceLeaves($sAmbience)
             "feuilles : ni ReDim a la naissance, ni decalage a la mort")
     _ok(StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_DrawLeaves"), "Render_GetSolidBrush", 1) = 0, _
             "feuilles : brosses des paliers en table, sans recherche par point")
+EndFunc
+
+Func _Test_AmbienceJoin(ByRef $a)
+    Local $s = ""
+    For $i = 0 To UBound($a) - 1
+        $s &= ($i = 0 ? "" : ",") & $a[$i]
+    Next
+    Return $s
 EndFunc
 
 ; L'ancien pas des feuilles (avant #1298), reference du test.

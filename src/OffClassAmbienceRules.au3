@@ -184,6 +184,50 @@ Func AmbLeaves_AlphaLevel($i)
     Return $iLevel
 EndFunc
 
+; Feuilles rangees par palier d'alpha pour un dessin par lots (issue #1298) : un
+; seul remplissage de rectangles par palier au lieu d'un par feuille. Remplit
+; $aiLevel[i] (palier de la feuille i, 0 = pas dessinee) et $aiStart[k] (rang du
+; premier rectangle du palier k dans la liste rangee ; $aiStart[k + 1] -
+; $aiStart[k] rectangles). Paliers croissants, et dans un palier l'ordre des
+; feuilles. Ordre de dessin change donc : la ou deux points se recouvrent, le
+; melange peut differer de +-1/255.
+Func AmbLeaves_BucketLevels(ByRef $aiLevel, ByRef $aiStart)
+    Local $iCount = $g_iAmbLeafCount
+    ReDim $aiLevel[$iCount]
+    Local $aiNew[$AMB_LEAF_ALPHA_STEPS + 2]
+    For $k = 0 To $AMB_LEAF_ALPHA_STEPS + 1
+        $aiNew[$k] = 0
+    Next
+    ; AmbLeaves_AlphaLevel en ligne : un appel de fonction par feuille pesait
+    ; ~2 us d'interpreteur, 30 fois par seconde.
+    For $i = 0 To $iCount - 1
+        Local $iLevel = 0
+        If $g_afAmbLeafDelay[$i] <= 0 Then
+            Local $fA = $g_afAmbLeafAlpha[$i] * $g_afAmbLeafFill[$i]
+            If $fA > $AMB_LEAF_ALPHA_MIN Then
+                $iLevel = Round($fA * $AMB_LEAF_ALPHA_STEPS)
+                If $iLevel > $AMB_LEAF_ALPHA_STEPS Then $iLevel = $AMB_LEAF_ALPHA_STEPS
+            EndIf
+        EndIf
+        $aiLevel[$i] = $iLevel
+        If $iLevel > 0 Then $aiNew[$iLevel + 1] += 1
+    Next
+    For $k = 1 To $AMB_LEAF_ALPHA_STEPS + 1
+        $aiNew[$k] += $aiNew[$k - 1]
+    Next
+    $aiStart = $aiNew
+EndFunc
+
+; Deux entiers de 32 bits ecrits en un seul entier de 64 bits (petit-boutiste :
+; $iLow d'abord, $iHigh ensuite), pour remplir les GpRect en deux ecritures au
+; lieu de quatre. $iLow negatif : son complement a deux sur 32 bits.
+Global Const $AMB_LEAF_PACK_HIGH = 4294967296       ; 2^32
+Global Const $AMB_LEAF_PACK_SQUARE = 4294967297     ; c x (2^32 + 1) = (c, c)
+Func AmbLeaves_PackPair($iLow, $iHigh)
+    If $iLow < 0 Then $iLow += $AMB_LEAF_PACK_HIGH
+    Return $iHigh * $AMB_LEAF_PACK_HIGH + $iLow
+EndFunc
+
 ; Alpha (0..255) d'un palier : le meme arrondi que l'ancien dessin.
 Func AmbLeaves_LevelAlpha($iLevel)
     Local $iA = Int($iLevel * 255 / $AMB_LEAF_ALPHA_STEPS)
