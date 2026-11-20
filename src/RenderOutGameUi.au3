@@ -612,7 +612,7 @@ Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
         Case $OUT_UI_CACHE_FIXED
             ReDim $g_aOutUiMissionOfferHitRects[0][4]
             ReDim $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
-            RenderOutGameUi_DrawBackground($hCacheGraphics)
+            RenderOutGameUi_DrawBackground($hCacheGraphics, Not Mission_ShouldChooseOffer())
             RenderOutGameUi_DrawPaper($hCacheGraphics)
             RenderOutGameUi_DrawFrame($hCacheGraphics)
         Case $OUT_UI_CACHE_TOP_STATUS
@@ -628,7 +628,7 @@ Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
         Case $OUT_UI_CACHE_MISSION_CHOICE
             ReDim $g_aOutUiMissionOfferHitRects[0][4]
             ReDim $g_aOutUiMissionPsyHitRects[0][$OUT_UI_MISSION_PSY_HIT_FIELDS]
-            RenderOutGameUi_DrawBackground($hCacheGraphics)
+            RenderOutGameUi_DrawBackground($hCacheGraphics, Not Mission_ShouldChooseOffer())
             RenderOutGameUi_ClampMissionChoiceScroll()
             RenderOutGameUi_DrawMissionChoicePage($hCacheGraphics)
         Case $OUT_UI_CACHE_MISSION_END
@@ -820,14 +820,13 @@ Func RenderOutGameUi_DrawGameView()
     Perf_End($PERF_SECTION_VIEW_BLIT)
 EndFunc
 
-Func RenderOutGameUi_DrawBackground($hGraphics)
+; Fond bois et decorations du haut. $bDecorations = False : la page du choix de
+; mission dessine elle-meme les decorations (elles defilent avec elle). Les
+; ecrans pleins (Chez soi, Classement, Forums, Grandes vacances) les veulent
+; toujours, meme ouverts par-dessus le choix de mission (issue #1319).
+Func RenderOutGameUi_DrawBackground($hGraphics, $bDecorations = True)
     RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_BG, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
-
-    If Mission_ShouldChooseOffer() Then
-        Return
-    EndIf
-
-    RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
+    If $bDecorations Then RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
 EndFunc
 
 Func RenderOutGameUi_DrawBackgroundDecorations($hGraphics, $iOffsetY)
