@@ -36,10 +36,7 @@ Func RenderOutGameUi_GetMissionChoicePageBottom()
 EndFunc
 
 Func RenderOutGameUi_GetMissionChoiceDecorationBottom()
-    Local $iBottom = Render_GetAssetHeight($ASSET_WWW_BG_TOP_LEFT)
-    Local $iRightBottom = Render_GetAssetHeight($ASSET_WWW_BG_TOP_RIGHT)
-    If $iRightBottom > $iBottom Then $iBottom = $iRightBottom
-    Return $iBottom
+    Return RenderOutGameUi_GetBorderImagesBottom()
 EndFunc
 
 Func RenderOutGameUi_GetMissionChoiceScrollableBottom()

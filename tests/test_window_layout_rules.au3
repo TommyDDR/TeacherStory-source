@@ -2,27 +2,30 @@
 #include "..\src\WindowLayoutRules.au3"
 #include "_assert.au3"
 
-; Fenetre redimensionnable et zoom entier (issue #1338).
+; Fenetre redimensionnable et zoom de la zone de jeu (issue #1338).
 Func Test_WindowLayoutRules()
     _Test_Section("WindowLayoutRules")
 
-    ; --- Taille logique : zone cliente / zoom, arrondie au pixel superieur ----
-    _eq(WindowLayoutRules_LogicalSize(1350, 1, 1350), 1350, "x1 : taille de base")
-    _eq(WindowLayoutRules_LogicalSize(1600, 1, 1350), 1600, "x1 : fenetre elargie")
-    _eq(WindowLayoutRules_LogicalSize(2700, 2, 1350), 1350, "x2 : taille de base doublee")
-    _eq(WindowLayoutRules_LogicalSize(2801, 2, 1350), 1401, "x2 : pixel du jeu entame compte")
-    _eq(WindowLayoutRules_LogicalSize(1000, 1, 1350), 1350, "jamais sous la taille de base")
-    _eq(WindowLayoutRules_LogicalSize(1350, 0, 1350), 1350, "zoom nul ramene a 1")
+    ; --- Taille minimale : base + ce que gagne la zone de jeu (714 x 492) ------
+    _eq(WindowLayoutRules_MinSize(1350, 714, 1), 1350, "x1 : largeur de base")
+    _eq(WindowLayoutRules_MinSize(1350, 714, 2), 2064, "x2 : la zone gagne 714 px")
+    _eq(WindowLayoutRules_MinSize(1350, 714, 3), 2778, "x3 : la zone gagne 2 x 714 px")
+    _eq(WindowLayoutRules_MinSize(754, 492, 2), 1246, "x2 : hauteur")
+    _eq(WindowLayoutRules_MinSize(754, 492, 0), 754, "zoom nul ramene a 1")
 
-    ; --- Zoom maximal selon l'ecran -------------------------------------------
-    ; Base 1350 x 754, cadre 16 x 39.
-    _eq(WindowLayoutRules_MaxZoom(1920, 1040, 16, 39, 1350, 754), 1, "1080p : x1 seulement")
-    _eq(WindowLayoutRules_MaxZoom(2716, 1547, 16, 39, 1350, 754), 2, "x2 tient tout juste")
-    _eq(WindowLayoutRules_MaxZoom(2715, 1547, 16, 39, 1350, 754), 1, "x2 manque d'un pixel en largeur")
-    _eq(WindowLayoutRules_MaxZoom(2716, 1546, 16, 39, 1350, 754), 1, "x2 manque d'un pixel en hauteur")
-    _eq(WindowLayoutRules_MaxZoom(5120, 2840, 16, 39, 1350, 754), 3, "5K : x3")
-    _eq(WindowLayoutRules_MaxZoom(7680, 4280, 16, 39, 1350, 754), 3, "plafonne a x3")
-    _eq(WindowLayoutRules_MaxZoom(800, 600, 16, 39, 1350, 754), 1, "ecran trop petit : x1 quand meme")
+    ; --- Taille logique : la zone cliente, jamais sous le minimum ---------------
+    _eq(WindowLayoutRules_LogicalSize(1600, 1350), 1600, "fenetre elargie")
+    _eq(WindowLayoutRules_LogicalSize(1000, 1350), 1350, "jamais sous le minimum")
+
+    ; --- Zoom maximal selon l'ecran (cadre 16 x 39) -----------------------------
+    _eq(WindowLayoutRules_MaxZoom(1920, 1032, 16, 39, 1350, 754, 714, 492), 1, "1080p : x1 seulement")
+    _eq(WindowLayoutRules_MaxZoom(5120, 1392, 16, 39, 1350, 754, 714, 492), 2, "5120 x 1440 : x2")
+    _eq(WindowLayoutRules_MaxZoom(2080, 1285, 16, 39, 1350, 754, 714, 492), 2, "x2 tient tout juste")
+    _eq(WindowLayoutRules_MaxZoom(2079, 1285, 16, 39, 1350, 754, 714, 492), 1, "x2 manque d'un pixel en largeur")
+    _eq(WindowLayoutRules_MaxZoom(2080, 1284, 16, 39, 1350, 754, 714, 492), 1, "x2 manque d'un pixel en hauteur")
+    _eq(WindowLayoutRules_MaxZoom(3840, 2112, 16, 39, 1350, 754, 714, 492), 3, "4K : x3")
+    _eq(WindowLayoutRules_MaxZoom(7680, 4280, 16, 39, 1350, 754, 714, 492), 3, "plafonne a x3")
+    _eq(WindowLayoutRules_MaxZoom(800, 600, 16, 39, 1350, 754, 714, 492), 1, "ecran trop petit : x1 quand meme")
 
     ; --- Bornage et cycle du bouton -------------------------------------------
     _eq(WindowLayoutRules_ClampZoom(3, 2), 2, "zoom retenu trop grand pour l'ecran")
@@ -38,14 +41,23 @@ Func Test_WindowLayoutRules()
     _eq(WindowLayoutRules_OriginX(1350, 1009), 170, "largeur de base : origine historique")
     _eq(WindowLayoutRules_OriginX(1600, 1009), 295, "fenetre elargie : contenu recentre")
 
+    ; --- Zone agrandie <-> x1 ----------------------------------------------------
+    _eq(WindowLayoutRules_ZoneToBase(500, 400, 1), 500, "x1 : identite")
+    _eq(WindowLayoutRules_ZoneToBase(500, 400, 2), 450, "x2 : moitie de l'ecart au coin")
+    _eq(WindowLayoutRules_ZoneToBase(501, 400, 2), 450, "x2 : pixel entame arrondi en dessous")
+    _eq(WindowLayoutRules_ZoneToBase(399, 400, 2), 399, "x2 : juste avant le coin")
+    _eq(WindowLayoutRules_BaseToZone(450, 400, 2), 500, "x2 : retour vers l'ecran")
+    _eq(WindowLayoutRules_BaseToZone(450, 400, 3), 550, "x3 : retour vers l'ecran")
+
     ; --- Images des bords ------------------------------------------------------
-    ; Zone plus etroite que l'image : centree (debordement egal des deux cotes).
-    _eq(WindowLayoutRules_LeftBorderImageX(0, 170, 424), -127, "gauche : zone etroite, centree")
-    _eq(WindowLayoutRules_RightBorderImageX(1179, 171, 386), 1072, "droite : zone etroite, centree")
-    ; Zone exactement de la largeur de l'image : collee aux deux bords a la fois.
-    _eq(WindowLayoutRules_LeftBorderImageX(0, 424, 424), 0, "gauche : zone egale a l'image")
-    _eq(WindowLayoutRules_RightBorderImageX(1000, 386, 386), 1000, "droite : zone egale a l'image")
-    ; Zone plus large : collee au bord exterieur.
-    _eq(WindowLayoutRules_LeftBorderImageX(0, 600, 424), 0, "gauche : zone large, collee a gauche")
-    _eq(WindowLayoutRules_RightBorderImageX(1500, 600, 386), 1714, "droite : zone large, collee a droite")
+    _eq(WindowLayoutRules_BorderImageScale(170, 424), 1, "zone etroite : x1")
+    _eq(WindowLayoutRules_BorderImageScale(424, 424), 1, "zone egale a l'image : x1")
+    _eq(WindowLayoutRules_BorderImageScale(847, 424), 1, "pas tout a fait la place pour x2")
+    _eq(WindowLayoutRules_BorderImageScale(848, 424), 2, "x2 tient tout juste")
+    _eq(WindowLayoutRules_BorderImageScale(2055, 424), 4, "gauche sur 5120 : x4")
+    _eq(WindowLayoutRules_BorderImageScale(2055, 386), 5, "droite sur 5120 : x5")
+    _eq(WindowLayoutRules_BorderImageScale(500, 0), 1, "image absente : x1")
+    _eq(WindowLayoutRules_BorderImageX(0, 170, 424), -127, "zone etroite : centree, deborde des deux cotes")
+    _eq(WindowLayoutRules_BorderImageX(1179, 171, 386), 1072, "droite, zone etroite : centree")
+    _eq(WindowLayoutRules_BorderImageX(0, 2055, 1696), 179, "zone large : image agrandie centree")
 EndFunc

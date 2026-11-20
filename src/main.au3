@@ -162,8 +162,7 @@ Opt("MustDeclareVars", 1)
 Global Const $GAME_TITLE = "Teacher Story"
 Global Const $GAME_TARGET_FPS = 500
 Global Const $GAME_FRAME_MS = 1000 / $GAME_TARGET_FPS
-; Zoom de depart, avant lecture du zoom retenu par le joueur (issue #1338).
-Global Const $GAME_DEFAULT_SCALE = 1
+Global Const $GAME_DEFAULT_SCALE = 1 ; Zoom final
 Global Const $WORLD_RENDER_SCALE = 2
 Global Const $GAME_VIEW_WIDTH = 340 * 2
 Global Const $GAME_VIEW_HEIGHT = 195 * 2
@@ -2976,7 +2975,7 @@ Func Render_ResizeLogicalTarget($iWidth, $iHeight)
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iHeight
     Render_CreateLogicalTarget()
     Gfx_InvalidateTargetBits()
-    RenderOutGameUi_SetLogicalWidth($iWidth)
+    RenderOutGameUi_ApplyLayout($iWidth, RenderOutGameUi_GetEffectiveZoom())
     RenderOutGameUi_RequestRedraw()
 EndFunc
 
@@ -6553,6 +6552,9 @@ Func Render_Frame()
     Perf_Begin($PERF_SECTION_GFX_COMPOSITE)
     Gfx_Composite()
     Perf_End($PERF_SECTION_GFX_COMPOSITE)
+    ; Zoom de la zone de jeu (issue #1338) : la vue, particules comprises, est
+    ; grossie depuis son coin. Rien a faire en x1.
+    RenderOutGameUi_ZoomGameView()
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
     ; Seulement quand l'UI hors-jeu vient d'etre redessinee (issue #1193) : ils
@@ -7164,12 +7166,10 @@ Func Render_Present()
     PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
     PopupAnim_EndFrame()
 
-    ; Zoom entier (issue #1338) : chaque pixel logique couvre exactement zoom x
-    ; zoom pixels. La taille logique arrondit la fenetre au pixel superieur : la
-    ; derniere colonne ou ligne deborde de la zone cliente de moins d'un pixel.
-    Local $iZoom = $g_tEngine[$ENGINE_DISPLAY_SCALE]
-    _WinAPI_StretchBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH] * $iZoom, $g_tEngine[$ENGINE_LOGICAL_HEIGHT] * $iZoom, _
-            $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $SRCCOPY)
+    ; Pixel pour pixel (issue #1338) : le zoom ne grossit que la zone de jeu, au
+    ; rendu. Le buffer n'est jamais plus petit que la zone cliente.
+    _WinAPI_BitBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
+            $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $SRCCOPY)
 
     ; Brosses partagees evincees du cache pendant la frame : detruites seulement
     ; maintenant, tous les draws ayant ete emis (cf. Render_GetSolidBrush).

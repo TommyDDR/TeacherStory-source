@@ -1,36 +1,40 @@
 #include-once
 
 ; ============================================================================
-; Fenetre redimensionnable et zoom entier (issue #1338) : regles pures, sans
-; dependance au jeu (tests/test_window_layout_rules.au3).
+; Fenetre redimensionnable et zoom de la zone de jeu (issue #1338) : regles
+; pures, sans dependance au jeu (tests/test_window_layout_rules.au3).
 ; ----------------------------------------------------------------------------
-; Le jeu n'est jamais mis a l'echelle autrement que par un zoom entier (x1, x2,
-; x3) : chaque pixel du jeu fait exactement zoom x zoom pixels a l'ecran. La
-; fenetre peut etre plus grande que la taille de base multipliee par le zoom :
-; la zone logique s'etend alors (largeur et hauteur), l'interface reste centree
-; horizontalement et collee en haut, le fond remplit le reste.
+; La fenetre s'affiche pixel pour pixel. Le zoom (x1, x2, x3) ne grossit que la
+; « zone de jeu » du hub : la timeline et le cadre de la vue de jeu, de leur coin
+; haut-gauche, par un facteur entier (pixels pleins). La feuille, la colonne de
+; gauche, le bandeau, les boutons et le fond restent en x1 ; la feuille s'etend
+; pour loger la zone agrandie. La fenetre peut etre plus grande que le minimum :
+; le contenu reste centre horizontalement et colle en haut.
 ; ============================================================================
 
 ; Zoom maximal propose au joueur.
 Global Const $WINDOW_ZOOM_MAX = 3
 
-; Taille logique sur un axe : la zone cliente divisee par le zoom, arrondie au
-; pixel du jeu superieur (la derniere colonne ou ligne peut deborder de moins
-; d'un pixel du jeu), jamais en dessous de la taille de base.
-Func WindowLayoutRules_LogicalSize($iClient, $iZoom, $iBase)
+; Taille minimale sur un axe au zoom $iZoom : la taille de base, plus ce que la
+; zone de jeu ($iZone en x1) gagne en grossissant.
+Func WindowLayoutRules_MinSize($iBase, $iZone, $iZoom)
     If $iZoom < 1 Then $iZoom = 1
-    Local $iSize = Ceiling($iClient / $iZoom)
-    If $iSize < $iBase Then $iSize = $iBase
-    Return $iSize
+    Return $iBase + $iZone * ($iZoom - 1)
 EndFunc
 
-; Plus grand zoom (1..$iZoomCap) pour lequel la fenetre, cadre compris, tient
+; Taille logique sur un axe : la zone cliente, jamais sous le minimum.
+Func WindowLayoutRules_LogicalSize($iClient, $iMin)
+    If $iClient < $iMin Then Return $iMin
+    Return $iClient
+EndFunc
+
+; Plus grand zoom (1..$iZoomCap) dont la fenetre minimale, cadre compris, tient
 ; dans la zone de travail de l'ecran. Toujours au moins 1.
-Func WindowLayoutRules_MaxZoom($iWorkW, $iWorkH, $iFrameW, $iFrameH, $iBaseW, $iBaseH, $iZoomCap = $WINDOW_ZOOM_MAX)
+Func WindowLayoutRules_MaxZoom($iWorkW, $iWorkH, $iFrameW, $iFrameH, $iBaseW, $iBaseH, $iZoneW, $iZoneH, $iZoomCap = $WINDOW_ZOOM_MAX)
     Local $iBest = 1
     For $iZoom = 2 To $iZoomCap
-        If $iBaseW * $iZoom + $iFrameW > $iWorkW Then ExitLoop
-        If $iBaseH * $iZoom + $iFrameH > $iWorkH Then ExitLoop
+        If WindowLayoutRules_MinSize($iBaseW, $iZoneW, $iZoom) + $iFrameW > $iWorkW Then ExitLoop
+        If WindowLayoutRules_MinSize($iBaseH, $iZoneH, $iZoom) + $iFrameH > $iWorkH Then ExitLoop
         $iBest = $iZoom
     Next
     Return $iBest
@@ -59,16 +63,29 @@ Func WindowLayoutRules_OriginX($iLogicalW, $iContentW)
     Return Int(($iLogicalW - $iContentW) / 2)
 EndFunc
 
-; Images des bords du fond (bg_top_left / bg_top_right) dans les zones vides a
-; gauche et a droite de la feuille : centrees dans leur zone, sauf si la zone est
-; plus large que l'image, auquel cas l'image de gauche se colle au bord gauche
-; de sa zone et celle de droite au bord droit de la sienne.
-Func WindowLayoutRules_LeftBorderImageX($iZoneX, $iZoneW, $iImageW)
-    If $iZoneW > $iImageW Then Return $iZoneX
-    Return $iZoneX + Int(($iZoneW - $iImageW) / 2)
+; Point de la zone agrandie (coordonnee ecran $iPos, coin de la zone $iOrigin)
+; ramene a sa coordonnee en x1, et l'inverse.
+Func WindowLayoutRules_ZoneToBase($iPos, $iOrigin, $iZoom)
+    If $iZoom <= 1 Then Return $iPos
+    Return $iOrigin + Floor(($iPos - $iOrigin) / $iZoom)
 EndFunc
 
-Func WindowLayoutRules_RightBorderImageX($iZoneX, $iZoneW, $iImageW)
-    If $iZoneW > $iImageW Then Return $iZoneX + $iZoneW - $iImageW
-    Return $iZoneX + Int(($iZoneW - $iImageW) / 2)
+Func WindowLayoutRules_BaseToZone($iPos, $iOrigin, $iZoom)
+    If $iZoom <= 1 Then Return $iPos
+    Return $iOrigin + ($iPos - $iOrigin) * $iZoom
+EndFunc
+
+; Images des bords du fond (bg_top_left / bg_top_right) : agrandies du plus
+; grand facteur entier qui tient dans la largeur de leur zone vide (au moins 1),
+; puis centrees dans cette zone. Une zone plus etroite que l'image la laisse en
+; x1, centree (elle deborde des deux cotes).
+Func WindowLayoutRules_BorderImageScale($iZoneW, $iImageW)
+    If $iImageW < 1 Then Return 1
+    Local $iScale = Floor($iZoneW / $iImageW)
+    If $iScale < 1 Then Return 1
+    Return $iScale
+EndFunc
+
+Func WindowLayoutRules_BorderImageX($iZoneX, $iZoneW, $iDrawnW)
+    Return $iZoneX + Int(($iZoneW - $iDrawnW) / 2)
 EndFunc
