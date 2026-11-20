@@ -525,39 +525,17 @@ Func Teacher_Update()
     ; est prise plus bas, a l'arrivee.
     If NavRoom_UpdateFreeWalk() Then Return
 
-    ; Release (#1090) : deplacement au clavier (ZQSD), gel de James (Ctrl) et
-    ; copie de ses coordonnees (²) sont des outils de developpement. La touche C
-    ; (chapeaux), elle, reste aux joueurs.
+    ; Release (#1090) : gel de James (Ctrl) et copie de ses coordonnees (²) sont
+    ; des outils de developpement. La touche C (chapeaux), elle, reste aux
+    ; joueurs. Plus de deplacement au clavier (ZQSD) : la touche Q bascule la
+    ; qualite reduite de l'original (issue #1297), James marche au clic.
     Local $bDevKeys = Not $GAME_IS_RELEASE
-    Local $bMoveUpLeft = $bDevKeys And Input_IsKeyDown(0x51)
-    Local $bMoveDownRight = $bDevKeys And Input_IsKeyDown(0x44)
-    Local $bMoveUpRight = $bDevKeys And Input_IsKeyDown(0x5A)
-    Local $bMoveDownLeft = $bDevKeys And Input_IsKeyDown(0x53)
-    Local $fMoveX = 0
-    Local $fMoveY = 0
-    ; Pas pose AXE PAR AXE (et non sur la distance euclidienne comme les autres
-    ; marcheurs) : au clavier, une diagonale iso doit avancer d'un pas plein en
-    ; X et d'un demi-pas en Y, sinon les touches Q/D/Z/S ne se valent plus.
-    Local $fDeltaSeconds = Engine_GetMoveDeltaSeconds()
-    Local $fIsoStepX = $JAMES_MOVE_SPEED * $fDeltaSeconds
-    Local $fIsoStepY = ($JAMES_MOVE_SPEED * 0.5) * $fDeltaSeconds
     Local $bCtrlNow = $bDevKeys And (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
 
     If $bCtrlNow Then
         Teacher_SetAnimation($JAMES_ANIM_FRONT_STAND)
         Teacher_UpdateAnimationFrame()
         Return
-    EndIf
-
-    ; James se leve du canape des qu'on le deplace au clavier. L'ancienne
-    ; sortie de repos "au timer" ($SCENE_PROF_REST_TIMER), qui teleportait au
-    ; node REST_EXIT et consommait le tour, a ete supprimee (issue #812) : le
-    ; repos est une cinematique depuis longtemps, elle laisse ce timer a 0 et
-    ; la consommation du tour appartient desormais au seul
-    ; OffClass_FinishAction.
-    If $g_tScene[$SCENE_PROF_RESTING] And ($bMoveUpLeft Or $bMoveDownRight Or $bMoveUpRight Or $bMoveDownLeft) Then
-        $g_tScene[$SCENE_PROF_RESTING] = False
-        $g_tScene[$SCENE_PROF_REST_TIMER] = 0
     EndIf
 
     If Engine_IsGameWindowActive() Then
@@ -570,39 +548,6 @@ Func Teacher_Update()
         EndIf
         $bHatKeyDown = $bHatKeyNow
 
-        If $bMoveUpLeft Then
-            $fMoveX -= $fIsoStepX
-            $fMoveY -= $fIsoStepY
-            $g_tScene[$SCENE_PROF_FLIP_X] = True
-            $g_tScene[$SCENE_PROF_FACING_BACK] = True
-        EndIf
-        If $bMoveDownRight Then
-            $fMoveX += $fIsoStepX
-            $fMoveY += $fIsoStepY
-            $g_tScene[$SCENE_PROF_FLIP_X] = False
-            $g_tScene[$SCENE_PROF_FACING_BACK] = False
-        EndIf
-        If $bMoveUpRight Then
-            $fMoveX += $fIsoStepX
-            $fMoveY -= $fIsoStepY
-            $g_tScene[$SCENE_PROF_FACING_BACK] = True
-            $g_tScene[$SCENE_PROF_FLIP_X] = False
-        EndIf
-        If $bMoveDownLeft Then
-            $fMoveX -= $fIsoStepX
-            $fMoveY += $fIsoStepY
-            $g_tScene[$SCENE_PROF_FACING_BACK] = False
-            $g_tScene[$SCENE_PROF_FLIP_X] = True
-        EndIf
-
-        $g_tScene[$SCENE_PROF_X] += $fMoveX
-        $g_tScene[$SCENE_PROF_Y] += $fMoveY
-        If $fMoveX <> 0 Or $fMoveY <> 0 Then
-            Teacher_AdvanceWalkCadence(WalkCadence_PxPerSecToCasesPerFrame($JAMES_MOVE_SPEED, $NAV_CASE_WORLD_LENGTH), $fDeltaSeconds * 1000)
-        EndIf
-        If($fMoveX <> 0 Or $fMoveY <> 0) Then
-            ;ConsoleWrite("James : " & $g_tScene[$SCENE_PROF_X] + $g_tScene[$SCENE_ACTIVE_ROOM_X] & ", " & $g_tScene[$SCENE_PROF_Y] + $g_tScene[$SCENE_ACTIVE_ROOM_Y] & @CRLF)
-        EndIf
         if($bDevKeys And Input_IsKeyDown(0xDE)) then
             ClipPut(Round($g_tScene[$SCENE_PROF_X]) & ", " & Round($g_tScene[$SCENE_PROF_Y]))
         EndIf
@@ -632,32 +577,17 @@ Func Teacher_Update()
         $iNextAnim = $JAMES_ANIM_FRONT_STAND
     EndIf
 
-    If $fMoveX <> 0 Or $fMoveY <> 0 Then
-        If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-            $iNextAnim = $JAMES_ANIM_BACK_WALK
-        Else
-            $iNextAnim = $JAMES_ANIM_FRONT_WALK
-        EndIf
-    ElseIf $g_tScene[$SCENE_PROF_RESTING] Then
+    If $g_tScene[$SCENE_PROF_RESTING] Then
         $iNextAnim = $JAMES_ANIM_FRONT_RELAX
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
         $g_tScene[$SCENE_PROF_FLIP_X] = True
     EndIf
 
-    ; Chez soi, apres une action, James est en pyjama : ses deplacements (et la
-    ; pose immobile) basculent sur les poses pyjama de l'original (marche
-    ; « pijama », arret « standPij », #1141). Le repos (RELAX) garde sa propre
-    ; anim et n'est pas concerne.
+    ; Chez soi, apres une action, James est en pyjama : la pose immobile bascule
+    ; sur celle de l'original (arret « standPij », #1141). Le repos (RELAX) garde
+    ; sa propre anim et n'est pas concerne.
     If $g_bHomePyjama And Scene_IsHome() And Not $g_tScene[$SCENE_PROF_RESTING] Then
-        Local $bMovingNow = ($fMoveX <> 0 Or $fMoveY <> 0)
-        If $g_tScene[$SCENE_PROF_FACING_BACK] Then
-            $iNextAnim = ($bMovingNow ? $JAMES_ANIM_BACK_PIJAMA : $JAMES_ANIM_BACK_STAND_PIJ)
-        Else
-            $iNextAnim = ($bMovingNow ? $JAMES_ANIM_FRONT_PIJAMA : $JAMES_ANIM_FRONT_STAND_PIJ)
-        EndIf
-        Teacher_SetAnimation($iNextAnim)
-        Teacher_UpdateAnimationFrame()
-        Return
+        $iNextAnim = ($g_tScene[$SCENE_PROF_FACING_BACK] ? $JAMES_ANIM_BACK_STAND_PIJ : $JAMES_ANIM_FRONT_STAND_PIJ)
     EndIf
     Teacher_SetAnimation($iNextAnim)
     Teacher_UpdateAnimationFrame()

@@ -111,6 +111,9 @@ Func HudOrbFx_Update()
     If Not $g_bGfxReady Or Not HudOrbFx_IsActive() Then
         Return
     EndIf
+    ; Fx.orb : `if( Const.LOWQ ) return` (issue #1297). Le moteur de particules
+    ; retombe ainsi au repos entre deux effets.
+    If Quality_IsLow() Then Return
 
     If $g_hHudOrbFxTimer = 0 Then
         $g_hHudOrbFxTimer = TimerInit()

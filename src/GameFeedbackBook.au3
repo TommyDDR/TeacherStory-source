@@ -157,10 +157,11 @@ EndFunc
 ; doneAnim (l. 4622), jouee en PARALLELE :
 ;   300; s.setAnim(SA_Happy); s.jump(2); fx.done(s, LEARN_TXT_COLOR);
 ;   SBANK.levelUp().play(); fx.grade(s, noteDiv(gain));
-;   fx.explosion(s, 0xFFAD33) > 150; fx.flashBang(0.35, 600);
+;   if( !Const.LOWQ ) { fx.explosion(s, 0xFFAD33) > 150; fx.flashBang(0.35, 600); }
 ;   1100; s.setDone(); s.updatePose();
-; La note s'affiche deja a l'echelle du jeu : pas de noteDiv.
-Func GameFeedbackBook_Defeat($fGain)
+; La note s'affiche deja a l'echelle du jeu : pas de noteDiv. En qualite reduite
+; (issue #1297), ni explosion, ni flash, ni les 150 ms qui les separent.
+Func GameFeedbackBook_Defeat($fGain, $bLowQuality = False)
     Local $aSteps[0][$SAT_COLS]
     GameFeedbackBook_Wait($aSteps, 300)
     GameFeedbackBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_HAPPY)
@@ -168,9 +169,11 @@ Func GameFeedbackBook_Defeat($fGain)
     GameFeedbackBook_Add($aSteps, $SKS_FX, $TCS_GFX_DONE, $SKS_WHO_EACH, "", $FX_COL_ORIG_LEARN_TXT)
     GameFeedbackBook_Add($aSteps, $SKS_SFX, $GFB_SFX_LEVEL_UP)
     GameFeedbackBook_Add($aSteps, $SKS_FX, $TCS_GFX_GRADE, $SKS_WHO_EACH, String(Number($fGain)), $PAL_SOURCE)
-    GameFeedbackBook_Add($aSteps, $SKS_FX, $TCS_GFX_EXPLOSION, $SKS_WHO_EACH, "", $FX_COL_ORIG_DONE_BLAST)
-    GameFeedbackBook_Wait($aSteps, 150)
-    GameFeedbackBook_Add($aSteps, $SKS_FLASH, 0.35, 600)
+    If Not $bLowQuality Then
+        GameFeedbackBook_Add($aSteps, $SKS_FX, $TCS_GFX_EXPLOSION, $SKS_WHO_EACH, "", $FX_COL_ORIG_DONE_BLAST)
+        GameFeedbackBook_Wait($aSteps, 150)
+        GameFeedbackBook_Add($aSteps, $SKS_FLASH, 0.35, 600)
+    EndIf
     GameFeedbackBook_Wait($aSteps, 1100)
     GameFeedbackBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
     Return $aSteps

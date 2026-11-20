@@ -36,6 +36,12 @@ Global $g_bSimDirty = True
 ; (le HUD, lui, a son propre compteur cote demo).
 Global $g_fEngineFps = $CFG_FPS
 
+; Qualite reduite de l'original (Const.LOWQ, issue #1297), posee par l'hote via
+; Engine_SetLowQuality. Le moteur en lit trois effets : le plafond de particules
+; (Fx.update), les effectifs reduits de smokeNova, explosion, dotsExplosion et
+; smallExplosion, et l'impact a l'arrivee des projectiles de projDots.
+Global $g_bEngineLowQuality = False
+
 ; Rectangle englobant des particules ancrees a l'ecran, tel qu'il est CUIT dans la couche
 ; (unites de couche, marge de trace comprise). Releve a chaque pas de simulation, il decrit
 ; donc l'image que l'hote compose jusqu'au pas suivant. Cf. Engine_GetScreenAnchoredBounds.
@@ -56,6 +62,24 @@ Func Engine_Startup()
 	Particle_Clear()
 	Projectile_Clear()                             ; le second pool (brique "projectile")
 EndFunc   ;==>Engine_Startup
+
+; Fx.update : Particle.LIMIT = Const.LOWQ ? 40 : 130 (seul le plafond de la qualite
+; reduite est porte, cf. $CFG_PARTICLE_LIMIT_LOWQ).
+Func Engine_SetLowQuality($bLow)
+	$g_bEngineLowQuality = ($bLow = True)
+	Particle_SetLimit($g_bEngineLowQuality ? $CFG_PARTICLE_LIMIT_LOWQ : 0)
+EndFunc   ;==>Engine_SetLowQuality
+
+Func Engine_IsLowQuality()
+	Return $g_bEngineLowQuality
+EndFunc   ;==>Engine_IsLowQuality
+
+; Effectif d'un effet : `Const.LOWQ ? low : normal` du source. Un compte passe
+; explicitement par l'appelant (different du defaut) est garde tel quel.
+Func Engine_QualityCount($iCount, $iNormal, $iLow)
+	If $g_bEngineLowQuality And $iCount = $iNormal Then Return $iLow
+	Return $iCount
+EndFunc   ;==>Engine_QualityCount
 
 Func Engine_Shutdown()
 	Utils_RunDisposers()
@@ -261,6 +285,7 @@ EndFunc   ;==>Engine_SetMouse
 ; =====================================================================================
 Func Engine_Explode($fCenterX, $fCenterY, $iColor = -1, $fPower = 1.0, $iCount = $CFG_EXPLOSION_COUNT)
 	Local $iSlot = Engine_ResolveSlot($iColor, $PAL_VAR_STANDARD, $FX_COL_EXPLOSION)
+	$iCount = Engine_QualityCount($iCount, $CFG_EXPLOSION_COUNT, $CFG_EXPLOSION_COUNT_LOWQ)
 	$g_bSimDirty = True                            ; visible des la frame suivante
 
 	For $i = 0 To $iCount - 1
@@ -4534,6 +4559,7 @@ EndFunc   ;==>Fx_MoveFeedBack
 Func Fx_SmokeNova($fX, $fY, $iColor = -1, $fSizeRatio = 1, _
 		$bShrink = $CFG_SMOKENOVA_DEMO_SHRINK, $fSpd = 1, $iCount = $CFG_SMOKENOVA_COUNT)
 	Local $iSlot = Engine_ResolveSlot($iColor, $PAL_VAR_SURPRISE, $FX_COL_SMOKENOVA)
+	$iCount = Engine_QualityCount($iCount, $CFG_SMOKENOVA_COUNT, $CFG_SMOKENOVA_COUNT_LOWQ)
 	$g_bSimDirty = True                            ; visible des la frame suivante
 
 	; s et d ne dependent pas de i : hors de la boucle, comme le -18 de rainLines.
@@ -4602,6 +4628,7 @@ EndFunc   ;==>Fx_SmokeNova
 ; =====================================================================================
 Func Fx_DotsExplosion($fX, $fY, $iColor = -1, $fPower = 1, $iCount = $CFG_DOTSEXPL_COUNT)
 	Local $iSlot = Engine_ResolveSlot($iColor, $PAL_VAR_SURPRISE, $FX_COL_DOTSEXPL)
+	$iCount = Engine_QualityCount($iCount, $CFG_DOTSEXPL_COUNT, $CFG_DOTSEXPL_COUNT_LOWQ)
 	$g_bSimDirty = True                            ; visible des la frame suivante
 
 	For $i = 0 To $iCount - 1
@@ -4677,6 +4704,7 @@ EndFunc   ;==>Fx_DotsExplosion
 ; =====================================================================================
 Func Fx_SmallExplosion($fX, $fY, $iColor = -1, $iCount = $CFG_SMALLEXPL_DOT_COUNT)
 	Local $iSlot = Engine_ResolveSlot($iColor, $PAL_VAR_STANDARD, $FX_COL_SMALLEXPL)
+	$iCount = Engine_QualityCount($iCount, $CFG_SMALLEXPL_DOT_COUNT, $CFG_SMALLEXPL_DOT_COUNT_LOWQ)
 	$g_bSimDirty = True                            ; visible des la frame suivante
 
 	; --- 1. Le flash central --------------------------------------------------------
@@ -6158,8 +6186,8 @@ Func Fx_ProjDots($fFromX, $fFromY, $fToX, $fToY, $iColor = -1, _
 		Projectile_SetTarget($iJ, $fTx, $fTy)
 		Projectile_SetPixel($iJ, True)             ; p.pixel = true : le SEUL du fichier
 		Projectile_SetSpeed($iJ, $fSpeed)          ; p.speed = rnd(4.5,7)*spd
-		; `if( !Const.LOWQ )` : toujours vrai ici, le portage n'a pas de mode basse qualite.
-		Projectile_SetEnd($iJ, $PRJ_END_HIT, $iColor)
+		; `if( !Const.LOWQ )` : pas d'impact a l'arrivee en qualite reduite (issue #1297).
+		If Not $g_bEngineLowQuality Then Projectile_SetEnd($iJ, $PRJ_END_HIT, $iColor)
 		Projectile_SetGlow($iJ)                    ; GlowFilter(col, 1, 4,4, 8)
 	Next
 EndFunc   ;==>Fx_ProjDots

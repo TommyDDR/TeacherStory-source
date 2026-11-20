@@ -251,12 +251,12 @@ Func GameFeedback_NoteDefeat($iStudent, $fGain)
         $g_mGfbDefeatGain[String($iStudent)] = Number($fGain)
         Return
     EndIf
-    GameFeedback_StartParallel(GameFeedbackBook_Defeat($fGain), $iStudent)
+    GameFeedback_StartParallel(GameFeedbackBook_Defeat($fGain, Quality_IsLow()), $iStudent)
 EndFunc
 
 ; Step CALL de la partition d'un coup qui abat l'eleve : doneAnim(s, gain).
 Func GameFeedback_CbStartDefeat($iStudent, $fGain, $iArg3 = 0, $iArg4 = 0)
-    GameFeedback_StartParallel(GameFeedbackBook_Defeat(Number($fGain)), Int($iStudent))
+    GameFeedback_StartParallel(GameFeedbackBook_Defeat(Number($fGain), Quality_IsLow()), Int($iStudent))
 EndFunc
 
 ; Id de l'attaque d'eleve en train de s'appliquer, -1 hors attaque (le « from »

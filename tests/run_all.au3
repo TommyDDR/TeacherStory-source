@@ -57,6 +57,7 @@
 #include "test_home_medic.au3"
 #include "test_decor_anims.au3"
 #include "test_off_class_ambience.au3"
+#include "test_quality_rules.au3"
 #include "test_teacher_speech.au3"
 #include "test_teacher_tired.au3"
 #include "test_light_rules.au3"
@@ -161,6 +162,7 @@ Test_SceneScore()
 Test_HomeMedic()
 Test_DecorAnims()
 Test_OffClassAmbience()
+Test_QualityRules()
 Test_TeacherSpeech()
 Test_TeacherTired()
 Test_LightRules()

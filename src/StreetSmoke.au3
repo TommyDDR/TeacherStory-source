@@ -90,6 +90,9 @@ EndFunc
 ; reference du vehicule sur l'axe, ($iOffsetX, $iOffsetY) = point d'emission
 ; (arriere du vehicule), propre a chaque vehicule.
 Func StreetSmoke_EmitIfDue($iEmitter, $fBaseX, $fBaseY, $iOffsetX, $iOffsetY)
+    ; iso.Bike : `if( running && !Const.LOWQ ) fx.scooterSmoke(...)` (issue #1297).
+    ; Le scooter de James, lui, fume dans les deux qualites (Manager.hx l. 1106).
+    If $iEmitter = $STREET_SMOKE_MOTO And Quality_IsLow() Then Return
     If $g_ahStreetSmokeEmitTimer[$iEmitter] = 0 Then
         StreetSmoke_ArmNextEmit($iEmitter)
         Return
