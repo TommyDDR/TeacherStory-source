@@ -184,7 +184,7 @@ EndFunc
 ; === Rendu ==================================================================
 
 Func GrandesVacances_BuildCacheKey()
-    Local $sKey = "gv|from" & ($g_bGvFromChezSoi ? 1 : 0)
+    Local $sKey = "gv|from" & ($g_bGvFromChezSoi ? 1 : 0) & "|z" & ZoomedPage_GetZoom()
     $sKey &= "|sel" & $g_sGvSelType & ":" & $g_iGvSelId
     ; Signature de déblocages : change à un déblocage ou une montée de niveau.
     $sKey &= "|sig" & UBound($g_aSkillChoices) & ":" & Int($g_tScene[$SCENE_PROF_LEVEL]) & ":" & Int($g_tScene[$SCENE_PROF_GRADE])
@@ -246,15 +246,26 @@ Func GrandesVacances_Render()
     Local $iZoneY = $OUT_UI_PAPER_Y
     Local $iZoneW = $OUT_UI_PAPER_W
     Local $iZoneH = $OUT_UI_PAPER_H
-    RenderOutGameUi_TileAsset($hDst, $ASSET_WWW_PAPER, $iZoneX, $iZoneY, $iZoneW, $iZoneH)
+    ; Feuille a sa taille finale ; les deux panneaux sont agrandis par le zoom de
+    ; la fenetre (issue #1340), mis en page en x1.
+    RenderOutGameUi_DrawSheet($hDst, $iZoneY, ZoomedPage_ToPageY($iZoneY + $iZoneH) - $iZoneY)
 
     Local $iLeftW = Int($iZoneW * 2 / 3)
     Local $iRightW = $iZoneW - $iLeftW
     Local $iLeftX = $iZoneX
     Local $iRightX = $iLeftX + $iLeftW
 
-    GrandesVacances_DrawLeftPanel($hDst, $iLeftX, $iZoneY, $iLeftW, $iZoneH)
-    GrandesVacances_DrawRightPanel($hDst, $iRightX, $iZoneY, $iRightW, $iZoneH)
+    Local $hZone = ZoomedPage_BeginZone($hDst, $iZoneY, $iZoneY + $iZoneH)
+    GrandesVacances_DrawLeftPanel($hZone, $iLeftX, $iZoneY, $iLeftW, $iZoneH)
+    GrandesVacances_DrawRightPanel($hZone, $iRightX, $iZoneY, $iRightW, $iZoneH)
+    ZoomedPage_EndZone($hDst)
+
+    ; Zones de clic et de survol : coordonnees de base -> ecran (la page ne
+    ; defile pas).
+    ZoomedPage_ScaleRectCols($g_aGvSkillRects, 0, 1, 2, 3)
+    ZoomedPage_ScaleRect1D($g_aGvBoxRect)
+    ZoomedPage_ScaleRect1D($g_aGvConfirmRect)
+    ZoomedPage_ScaleRect1D($g_aGvStayRect)
 
     $g_sGvCacheKey = $sKey
     If $g_hGvPageCache <> 0 Then

@@ -819,10 +819,18 @@ Func MissionEnd_Draw($hGraphics)
 
     RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_BG, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
     RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
-    RenderOutGameUi_DrawPaper($hGraphics)
+    ; Feuille a sa taille finale : son bas suit l'agrandissement du contenu par le
+    ; zoom de la fenetre (issue #1340).
+    RenderOutGameUi_DrawSheet($hGraphics, $OUT_UI_PAPER_Y, _
+            ZoomedPage_ToPageY($OUT_UI_PAPER_Y + RenderOutGameUi_GetPaperHeight()) - $OUT_UI_PAPER_Y)
+    Local $iZoneBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H
 
     If $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
-        MissionEnd_DrawRecap($hGraphics)
+        ; Recapitulatif : tout le contenu de la feuille est agrandi.
+        Local $hRecapZone = ZoomedPage_BeginZone($hGraphics, $OUT_UI_TIMELINE_Y, $iZoneBottom)
+        MissionEnd_DrawRecap($hRecapZone)
+        ZoomedPage_EndZone($hGraphics)
+        ZoomedPage_ScaleRectCols($g_aMissionEndBonusItemRects, 0, 1, 2, 3)
         Return
     EndIf
 
@@ -842,10 +850,44 @@ Func MissionEnd_Draw($hGraphics)
     Local $iMiddleW = $iRightX - $MISSION_END_COL_GAP - $iMiddleX
 
     MissionEnd_DrawLeftPanel($hGraphics, $iLeftX, $iContentTop, $iLeftW, $iContentBottom - $iContentTop)
-    MissionEnd_DrawMiddlePanel($hGraphics, $iMiddleX, $iSideContentTop, $iMiddleW)
-    MissionEnd_DrawRightPanel($hGraphics, $iRightX, $iSideContentTop, $iRightW, $iContentBottom - $iSideContentTop)
+    ; Colonnes du milieu et de droite : agrandies par le zoom de la fenetre (issue
+    ; #1340), la colonne de gauche reste en x1.
+    Local $hZone = ZoomedPage_BeginZone($hGraphics, $iContentTop, $iZoneBottom)
+    MissionEnd_DrawMiddlePanel($hZone, $iMiddleX, $iSideContentTop, $iMiddleW)
+    MissionEnd_DrawRightPanel($hZone, $iRightX, $iSideContentTop, $iRightW, $iContentBottom - $iSideContentTop)
+    ZoomedPage_EndZone($hGraphics)
+    MissionEnd_ScaleZoneRects()
     ; Le bouton Continuer / Valider est dessine hors cache, par-dessus le calque
     ; (MissionEnd_DrawContinueButtonOverlay), pour le survol (issue #599).
+EndFunc
+
+; Partie du bilan agrandie par le zoom de la fenetre (issue #1340) : colonnes du
+; milieu et de droite, decalage depuis le bord gauche de la feuille en x1.
+Func MissionEnd_GetBilanZoneOffset()
+    Return $OUT_UI_PAPER_PAD_X + $MISSION_END_LEFT_COL_W + $MISSION_END_COL_GAP
+EndFunc
+
+Func MissionEnd_IsRecapPhase()
+    Return $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP
+EndFunc
+
+; Zones de survol posees par les colonnes agrandies du bilan : coordonnees de
+; base -> ecran (zoom de la fenetre, issue #1340). Le bilan ne defile pas.
+Func MissionEnd_ScaleZoneRects()
+    If Not ZoomedPage_IsZoomed() Then Return
+    ZoomedPage_ScaleRect($g_iMissionEndAssistantRectX, $g_iMissionEndAssistantRectY, $g_iMissionEndAssistantRectW, $g_iMissionEndAssistantRectH)
+    ZoomedPage_ScaleRect($g_iMissionEndAssistantBlockX, $g_iMissionEndAssistantBlockY, $g_iMissionEndAssistantBlockW, $g_iMissionEndAssistantBlockH)
+    ZoomedPage_ScaleRect($g_iMissionEndConfiscatedRectX, $g_iMissionEndConfiscatedRectY, $g_iMissionEndConfiscatedRectW, $g_iMissionEndConfiscatedRectH)
+    ; Bloc d'experience (jauge d'XP et grade, RenderOutGameUi_DrawTopStatusAt).
+    ZoomedPage_ScaleRect($g_iOutUiXpRectX, $g_iOutUiXpRectY, $g_iOutUiXpRectW, $g_iOutUiXpRectH)
+    ZoomedPage_ScaleRect($g_iOutUiGradeRectX, $g_iOutUiGradeRectY, $g_iOutUiGradeRectW, $g_iOutUiGradeRectH)
+    ; Encadre « Objectif en cours » de la colonne de droite.
+    ZoomedPage_ScaleRectRow($g_aOutUiMissionBoxRewardRects, $OUT_UI_MISSION_BOX_SLOT_MISSION_END, _
+            $OUT_UI_MISSION_LINE_HOVER_X, $OUT_UI_MISSION_LINE_HOVER_Y, $OUT_UI_MISSION_LINE_HOVER_W, $OUT_UI_MISSION_LINE_HOVER_H, _
+            $OUT_UI_MISSION_LINE_HOVER_ANCHOR_X, $OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y)
+    ZoomedPage_ScaleRectRow($g_aOutUiMissionBoxObjectiveRects, $OUT_UI_MISSION_BOX_SLOT_MISSION_END, _
+            $OUT_UI_MISSION_LINE_HOVER_X, $OUT_UI_MISSION_LINE_HOVER_Y, $OUT_UI_MISSION_LINE_HOVER_W, $OUT_UI_MISSION_LINE_HOVER_H, _
+            $OUT_UI_MISSION_LINE_HOVER_ANCHOR_X, $OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y)
 EndFunc
 
 ; Ecran « Mission accomplie ! » : recapitulatif affiche apres validation de la
@@ -1093,14 +1135,7 @@ EndFunc
 Func MissionEnd_DrawRecapContinueButton($hGraphics)
     Local $sLabel = L10n_Get("MissionEnd_Continue")
     Local $iButtonW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, 12, True)
-    $g_iMissionEndContinueX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iButtonW) / 2)
-    $g_iMissionEndContinueY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
-    $g_iMissionEndContinueW = $iButtonW
-    $g_iMissionEndContinueH = $MISSION_END_BUTTON_H
-
-    RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
-            $g_iMissionEndContinueW, $g_iMissionEndContinueH, 12, True, _
-            RenderOutGameUi_IsRectHoveredNow($g_iMissionEndContinueX, $g_iMissionEndContinueY, $g_iMissionEndContinueW, $g_iMissionEndContinueH))
+    MissionEnd_DrawContinueButtonAt($hGraphics, $sLabel, $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iButtonW) / 2), $iButtonW)
 EndFunc
 
 Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
@@ -1417,15 +1452,26 @@ Func MissionEnd_DrawContinueButton($hGraphics)
         $sLabel = L10n_Get("MissionEnd_ValidateMission")
     EndIf
     Local $iButtonW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, 12, True)
+    MissionEnd_DrawContinueButtonAt($hGraphics, $sLabel, $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $iButtonW, $iButtonW)
+EndFunc
 
-    $g_iMissionEndContinueX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $iButtonW
-    $g_iMissionEndContinueY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
-    $g_iMissionEndContinueW = $iButtonW
-    $g_iMissionEndContinueH = $MISSION_END_BUTTON_H
+; Bouton Continuer / Valider en ($iX, bas de la feuille), coordonnees de base. Il
+; est dans la partie agrandie par le zoom de la fenetre (issue #1340) : dessine
+; en x1 dans un calque etire, son rect de clic passe en coordonnees ecran.
+Func MissionEnd_DrawContinueButtonAt($hGraphics, $sLabel, $iX, $iW)
+    Local $iY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
+    Local $iH = $MISSION_END_BUTTON_H
+    Local $bHovered = ZoomedPage_IsBaseRectHoveredNow($iX, $iY, $iW, $iH)
 
-    RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $g_iMissionEndContinueX, $g_iMissionEndContinueY, _
-            $g_iMissionEndContinueW, $g_iMissionEndContinueH, 12, True, _
-            RenderOutGameUi_IsRectHoveredNow($g_iMissionEndContinueX, $g_iMissionEndContinueY, $g_iMissionEndContinueW, $g_iMissionEndContinueH))
+    Local $hZone = ZoomedPage_BeginZone($hGraphics, $iY - 2, $iY + $iH + 2)
+    RenderOutGameUi_DrawButtonRect($hZone, $sLabel, $iX, $iY, $iW, $iH, 12, True, $bHovered)
+    ZoomedPage_EndZone($hGraphics)
+
+    ZoomedPage_ScaleRect($iX, $iY, $iW, $iH)
+    $g_iMissionEndContinueX = $iX
+    $g_iMissionEndContinueY = $iY
+    $g_iMissionEndContinueW = $iW
+    $g_iMissionEndContinueH = $iH
 EndFunc
 
 ; Bouton Continuer / Valider dessine hors du calque en cache, par-dessus le blit

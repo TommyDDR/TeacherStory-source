@@ -39,8 +39,10 @@ Func RenderOutGameUi_GetMissionChoiceDecorationBottom()
     Return RenderOutGameUi_GetBorderImagesBottom()
 EndFunc
 
+; En pixels ecran : le contenu de la page est agrandi par le zoom de la fenetre
+; (issue #1340).
 Func RenderOutGameUi_GetMissionChoiceScrollableBottom()
-    Return RenderOutGameUi_GetMissionChoicePageBottom() + $OUT_UI_MISSION_CHOICE_EXTRA_BOTTOM_SCROLL
+    Return ZoomedPage_ToPageY(RenderOutGameUi_GetMissionChoicePageBottom()) + $OUT_UI_MISSION_CHOICE_EXTRA_BOTTOM_SCROLL
 EndFunc
 
 Func RenderOutGameUi_GetMissionChoiceRenderHeight()
@@ -62,27 +64,28 @@ EndFunc
 Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     Local $iPageH = RenderOutGameUi_GetMissionChoiceRenderHeight()
 
-    Local $hPageGraphics = 0
-    Local $hPageBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH, $hPageGraphics)
-    If $hPageBitmap = 0 Then
+    ; Page defilante : bitmap en x1, dessin direct decale du defilement en zoom
+    ; (issue #1340).
+    Local $hPageGraphics = ZoomedPage_BeginPage($hGraphics, $iPageH, $g_iOutUiMissionChoiceScrollY)
+    If $hPageGraphics = 0 Then
         Return
     EndIf
 
-    Render_ConfigurePixelArtGraphics($hPageGraphics)
-
     RenderOutGameUi_DrawBackgroundDecorations($hPageGraphics, 0)
-    RenderOutGameUi_DrawPaperAt($hPageGraphics, $OUT_UI_PAPER_Y)
+    ; Feuille a sa taille finale, contenu agrandi compris.
+    Local $iPaperBottom = $OUT_UI_PAPER_Y + RenderOutGameUi_GetPaperHeight()
+    RenderOutGameUi_DrawSheet($hPageGraphics, $OUT_UI_PAPER_Y, ZoomedPage_ToPageY($iPaperBottom) - $OUT_UI_PAPER_Y)
     ; Le bandeau superieur n'est plus dessine dans le bitmap de page mis en cache :
     ; il est compose en overlay (avec offset -scrollY) apres le blit, pour que son
     ; survol ne reconstruise plus toute la page (issue #421).
-    RenderOutGameUi_DrawMissionChoice($hPageGraphics, 0)
+    ; Tout le contenu de la feuille est agrandi par le zoom de la fenetre.
+    Local $hZoneGraphics = ZoomedPage_BeginZone($hPageGraphics, $OUT_UI_TIMELINE_Y, $iPaperBottom, $g_iOutUiMissionChoiceScrollY, True)
+    RenderOutGameUi_DrawMissionChoice($hZoneGraphics, 0)
+    ZoomedPage_EndZone($hPageGraphics)
 
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hPageBitmap, 0, $g_iOutUiMissionChoiceScrollY, _
-            $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
-            0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
-    _GDIPlus_GraphicsDispose($hPageGraphics)
-    _GDIPlus_BitmapDispose($hPageBitmap)
+    ZoomedPage_EndPage($hGraphics)
 
+    RenderOutGameUi_ScaleMissionChoiceRects()
     RenderOutGameUi_OffsetMissionOfferHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionPsyHitRects(-$g_iOutUiMissionChoiceScrollY)
     RenderOutGameUi_OffsetMissionCharacterHoverRects(-$g_iOutUiMissionChoiceScrollY)
@@ -92,6 +95,22 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     ; Les hit-rects du bandeau sont desormais poses par l'overlay DrawTopBar (avec
     ; son propre offset de scroll), plus besoin de les reajuster ici (issue #421).
     RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+EndFunc
+
+; Zones de survol et de clic des cartes : coordonnees de base -> page, avant le
+; decalage du defilement (zoom de la fenetre, issue #1340).
+Func RenderOutGameUi_ScaleMissionChoiceRects()
+    If Not ZoomedPage_IsZoomed() Then Return
+    ZoomedPage_ScaleRectCols($g_aOutUiMissionOfferHitRects, $OUT_UI_MISSION_OFFER_HIT_X, $OUT_UI_MISSION_OFFER_HIT_Y, _
+            $OUT_UI_MISSION_OFFER_HIT_W, $OUT_UI_MISSION_OFFER_HIT_H)
+    ZoomedPage_ScaleRectCols($g_aOutUiMissionPsyHitRects, $OUT_UI_MISSION_PSY_HIT_X, $OUT_UI_MISSION_PSY_HIT_Y, _
+            $OUT_UI_MISSION_PSY_HIT_W, $OUT_UI_MISSION_PSY_HIT_H)
+    ZoomedPage_ScaleRectCols($g_aOutUiMissionCharacterHoverRects, 3, 4, 5, 6, 7, 8)
+    ZoomedPage_ScaleRectCols($g_aOutUiMissionDifficultyHoverRects, 0, 1, 2, 3, 4, 5)
+    ZoomedPage_ScaleRectCols($g_aOutUiMissionRewardHoverRects, $OUT_UI_MISSION_LINE_HOVER_X, $OUT_UI_MISSION_LINE_HOVER_Y, _
+            $OUT_UI_MISSION_LINE_HOVER_W, $OUT_UI_MISSION_LINE_HOVER_H, $OUT_UI_MISSION_LINE_HOVER_ANCHOR_X, $OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y)
+    ZoomedPage_ScaleRectCols($g_aOutUiMissionObjectiveHoverRects, $OUT_UI_MISSION_LINE_HOVER_X, $OUT_UI_MISSION_LINE_HOVER_Y, _
+            $OUT_UI_MISSION_LINE_HOVER_W, $OUT_UI_MISSION_LINE_HOVER_H, $OUT_UI_MISSION_LINE_HOVER_ANCHOR_X, $OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y)
 EndFunc
 
 Func RenderOutGameUi_OffsetMissionOfferHitRects($iOffsetY)

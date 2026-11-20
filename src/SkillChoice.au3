@@ -762,9 +762,15 @@ Func SkillChoice_BuildCacheKey()
     Return $sKey
 EndFunc
 
-; Hauteur totale du contenu de la page. Elle dépasse l'écran : la page est
-; alors défilable à la molette, comme le choix de mission.
+; Bas de la page en pixels ecran : le contenu est agrandi par le zoom de la
+; fenetre (issue #1340). Elle dépasse l'écran : la page est alors défilable à la
+; molette, comme le choix de mission.
 Func SkillChoice_ComputePageBottom()
+    Return ZoomedPage_ToPageY(SkillChoice_ComputeContentBottom())
+EndFunc
+
+; Bas du contenu de la page, en coordonnees de base (x1).
+Func SkillChoice_ComputeContentBottom()
     SkillChoice_EnsureGridActives()
     SkillChoice_EnsurePassiveDefs()
 
@@ -866,7 +872,8 @@ Func SkillChoice_Draw($hGraphics)
 
     SkillChoice_ClampScroll()
 
-    Local $iPageBottom = SkillChoice_ComputePageBottom()
+    Local $iContentBottom = SkillChoice_ComputeContentBottom()
+    Local $iPageBottom = ZoomedPage_ToPageY($iContentBottom)
     ; Le bitmap couvre aussi la marge d'over-scroll pour ne jamais blitter
     ; au-delà du fond (sinon bande noire en bas de page).
     Local $iPageH = $iPageBottom + $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL
@@ -874,35 +881,37 @@ Func SkillChoice_Draw($hGraphics)
         $iPageH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
     EndIf
 
-    Local $hPageGraphics = 0
-    Local $hPageBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH, $hPageGraphics)
-    If $hPageBitmap = 0 Then
+    ; Page defilante : bitmap en x1, dessin direct decale du defilement en zoom
+    ; (issue #1340).
+    Local $hPageGraphics = ZoomedPage_BeginPage($hGraphics, $iPageH, $g_iSkillChoiceScrollY)
+    If $hPageGraphics = 0 Then
         Return
     EndIf
-    Render_ConfigurePixelArtGraphics($hPageGraphics)
 
     RenderOutGameUi_TileAsset($hPageGraphics, $ASSET_WWW_BG, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $iPageH)
     RenderOutGameUi_DrawBackgroundDecorations($hPageGraphics, 0)
-    ; Papier étendu jusqu'au bas du contenu.
-    Local $iPaperH = $OUT_UI_PAPER_H
-    If ($iPageBottom - $OUT_UI_PAPER_Y) > $iPaperH Then
-        $iPaperH = $iPageBottom - $OUT_UI_PAPER_Y
+    ; Papier étendu jusqu'au bas du contenu, à sa taille finale.
+    Local $iPaperBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H
+    If $iContentBottom > $iPaperBottom Then
+        $iPaperBottom = $iContentBottom
     EndIf
-    RenderOutGameUi_TileAsset($hPageGraphics, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $OUT_UI_PAPER_Y, $OUT_UI_PAPER_W, $iPaperH)
+    RenderOutGameUi_DrawSheet($hPageGraphics, $OUT_UI_PAPER_Y, ZoomedPage_ToPageY($iPaperBottom) - $OUT_UI_PAPER_Y)
 
     Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
     Local $iContentX = $OUT_UI_LEFT_X
     Local $iContentW = ($OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X) - $iContentX
 
+    ; Tout le contenu de la feuille est agrandi par le zoom (issue #1340).
+    Local $hZoneGraphics = ZoomedPage_BeginZone($hPageGraphics, $iContentTop, $iContentBottom, $g_iSkillChoiceScrollY, True)
     Local $mLevel[]
     $mLevel["n"] = $iLevel
-    RenderOutGameUi_DrawText($hPageGraphics, L10n_Get("SkillChoice_LevelTitle", $mLevel), $iContentX, $iContentTop, 16, $SKILL_CHOICE_TITLE_COLOR, True, $iContentW, 26)
-    RenderOutGameUi_DrawText($hPageGraphics, L10n_Get("SkillChoice_ChooseNew"), $iContentX, $iContentTop + 34, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iContentW, 20)
+    RenderOutGameUi_DrawText($hZoneGraphics, L10n_Get("SkillChoice_LevelTitle", $mLevel), $iContentX, $iContentTop, 16, $SKILL_CHOICE_TITLE_COLOR, True, $iContentW, 26)
+    RenderOutGameUi_DrawText($hZoneGraphics, L10n_Get("SkillChoice_ChooseNew"), $iContentX, $iContentTop + 34, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iContentW, 20)
 
     Local $iRowY = $iContentTop + 64
     ReDim $g_aSkillChoiceCardRects[$iRowCount][4]
     For $i = 0 To $iRowCount - 1
-        SkillChoice_DrawRow($hPageGraphics, False, $sType, Int(Number($aProposals[$i])), $iContentX, $iRowY, $iContentW)
+        SkillChoice_DrawRow($hZoneGraphics, False, $sType, Int(Number($aProposals[$i])), $iContentX, $iRowY, $iContentW)
         $g_aSkillChoiceCardRects[$i][0] = $iContentX
         $g_aSkillChoiceCardRects[$i][1] = $iRowY
         $g_aSkillChoiceCardRects[$i][2] = $iContentW
@@ -910,14 +919,12 @@ Func SkillChoice_Draw($hGraphics)
         $iRowY += $SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP
     Next
 
-    SkillChoice_DrawCurrentSkillsPanel($hPageGraphics, $iRowY + 16)
+    SkillChoice_DrawCurrentSkillsPanel($hZoneGraphics, $iRowY + 16)
+    ZoomedPage_EndZone($hPageGraphics)
 
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hPageBitmap, 0, $g_iSkillChoiceScrollY, _
-            $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
-            0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
-    _GDIPlus_GraphicsDispose($hPageGraphics)
-    _GDIPlus_BitmapDispose($hPageBitmap)
+    ZoomedPage_EndPage($hGraphics)
 
+    ZoomedPage_ScaleRectCols($g_aSkillChoiceCardRects, 0, 1, 2, 3)
     SkillChoice_OffsetCardRects(-$g_iSkillChoiceScrollY)
     SkillChoice_DrawScrollBar($hGraphics)
 EndFunc
@@ -981,9 +988,17 @@ Func SkillChoice_DrawHoverOverlay($hGraphics)
     Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
     Local $iContentX = $OUT_UI_LEFT_X
     Local $iContentW = ($OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X) - $iContentX
-    Local $iRowY = $iContentTop + 64 + ($g_iSkillChoiceHoveredCard * ($SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP)) - $g_iSkillChoiceScrollY
+    Local $iRowY = $iContentTop + 64 + ($g_iSkillChoiceHoveredCard * ($SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP))
 
-    SkillChoice_DrawRow($hGraphics, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY, $iContentW)
+    ; Zoom de la fenetre (issue #1340) : la ligne est dessinee en x1 dans un
+    ; calque, agrandie et decalee du defilement a la pose.
+    If ZoomedPage_IsZoomed() Then
+        Local $hZone = ZoomedPage_BeginZone($hGraphics, $iRowY - 2, $iRowY + $SKILL_CHOICE_ROW_H + 2, $g_iSkillChoiceScrollY)
+        SkillChoice_DrawRow($hZone, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY, $iContentW)
+        ZoomedPage_EndZone($hGraphics)
+        Return
+    EndIf
+    SkillChoice_DrawRow($hGraphics, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY - $g_iSkillChoiceScrollY, $iContentW)
 EndFunc
 
 ; Bandeau du haut, dessine hors cache par-dessus le calque blitte et decale du

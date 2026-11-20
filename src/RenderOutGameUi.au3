@@ -30,6 +30,21 @@ Global Const $OUT_UI_TIMELINE_FRAME_GAP = 68
 ; haut de la timeline. Taille en x1.
 Global Const $OUT_UI_ZOOM_ZONE_W = $OUT_UI_FRAME_W
 Global Const $OUT_UI_ZOOM_ZONE_H = $OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H
+; Ecrans plein ecran (issue #1340) : la zone agrandie la plus grande est toute la
+; largeur interieure de la feuille (choix de mission, choix de skill, grandes
+; vacances), sur la hauteur de la feuille hors marge du haut. Taille en x1. La
+; fenetre minimale loge la plus grande des deux zones.
+Global Const $OUT_UI_PAGE_ZOOM_ZONE_W = $OUT_UI_CONTENT_W - (2 * $OUT_UI_PAPER_PAD_X)
+Global Const $OUT_UI_PAGE_ZOOM_ZONE_H = $OUT_UI_ZOOM_ZONE_H + $OUT_UI_PAPER_BOTTOM_PAD
+Global Const $OUT_UI_WINDOW_ZOOM_ZONE_W = ($OUT_UI_PAGE_ZOOM_ZONE_W > $OUT_UI_ZOOM_ZONE_W) ? $OUT_UI_PAGE_ZOOM_ZONE_W : $OUT_UI_ZOOM_ZONE_W
+Global Const $OUT_UI_WINDOW_ZOOM_ZONE_H = ($OUT_UI_PAGE_ZOOM_ZONE_H > $OUT_UI_ZOOM_ZONE_H) ? $OUT_UI_PAGE_ZOOM_ZONE_H : $OUT_UI_ZOOM_ZONE_H
+; Mise en page de l'ecran affiche : le hub (zone de jeu agrandie), ou un ecran
+; plein ecran dont une partie de la feuille est agrandie (issue #1340) :
+;   - SIDE : tout sauf la colonne de gauche (Chez soi, classement, forums) ;
+;   - WIDE : toute la largeur interieure de la feuille (choix de mission, choix
+;     de skill, grandes vacances, recapitulatif de fin de mission) ;
+;   - BILAN : les deux colonnes de droite du bilan de cours.
+Global Enum $OUT_UI_PAGE_HUB = 0, $OUT_UI_PAGE_SIDE, $OUT_UI_PAGE_WIDE, $OUT_UI_PAGE_BILAN
 ; Geometrie dependant de la largeur de la fenetre et du zoom de la zone de jeu :
 ; variables, recalculees par RenderOutGameUi_ApplyLayout (issue #1338). Le zoom
 ; grossit la timeline et le cadre depuis le coin haut-gauche de la timeline ; la
@@ -37,7 +52,19 @@ Global Const $OUT_UI_ZOOM_ZONE_H = $OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H
 ; a la largeur de base.
 Global $g_iOutUiZoom = 1
 Global $g_iOutUiLayoutWidth = $GAME_BASE_WIDTH
+; Zoom demande et mise en page ($OUT_UI_PAGE_*) de la derniere ApplyLayout.
+Global $g_iOutUiLayoutZoom = 1
+Global $g_iOutUiPageKind = $OUT_UI_PAGE_HUB
 Global $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W
+; Feuille dessinee, a sa taille finale (issue #1340). Sur le hub, c'est la
+; feuille de la mise en page ; sur un ecran plein ecran agrandi, le contenu est
+; mis en page en x1 ($OUT_UI_PAPER_* = largeur de base) et seule la feuille
+; tuilee s'etend pour loger la partie agrandie.
+Global $g_iOutUiSheetX = Int(($GAME_BASE_WIDTH - $OUT_UI_CONTENT_W) / 2)
+Global $g_iOutUiSheetW = $OUT_UI_CONTENT_W
+; Grands carreaux des fonds tuiles (RenderOutGameUi_GetBigTile), par asset.
+Global Const $OUT_UI_BIG_TILE_MIN = 512
+Global $g_mOutUiBigTiles[]
 Global $OUT_UI_ORIGIN_X = Int(($GAME_BASE_WIDTH - $OUT_UI_CONTENT_W) / 2)
 Global $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
 Global $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
@@ -313,37 +340,89 @@ Global $g_aOutUiReportBugHit[4] = [0, 0, 0, 0]
 ; $iZoom de la zone de jeu (issue #1338). La timeline et le cadre grossissent
 ; depuis le haut-gauche de la timeline ; la feuille s'etend d'autant et le tout
 ; reste centre.
-Func RenderOutGameUi_ApplyLayout($iLogicalW, $iZoom)
-    $g_iOutUiZoom = $iZoom
+;
+; Ecrans plein ecran ($iPageKind <> $OUT_UI_PAGE_HUB, issue #1340) : la zone de
+; jeu reste en x1 ; le contenu est mis en page en x1, origine comprise, et une
+; partie de la feuille (ZoomedPage) est agrandie depuis son coin haut-gauche.
+; Seule la feuille tuilee ($g_iOutUiSheet*) s'etend pour la loger.
+Func RenderOutGameUi_ApplyLayout($iLogicalW, $iZoom, $iPageKind = $OUT_UI_PAGE_HUB)
+    If $iZoom < 1 Then $iZoom = 1
+    $g_iOutUiLayoutZoom = $iZoom
+    $g_iOutUiPageKind = $iPageKind
     $g_iOutUiLayoutWidth = $iLogicalW
-    $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W + $OUT_UI_FRAME_W * ($iZoom - 1)
-    $OUT_UI_ORIGIN_X = WindowLayoutRules_OriginX($iLogicalW, $OUT_UI_PAPER_W)
+
+    Local $iZoneOffset = 0, $iZoneW = 0
+    Local $iHubZoom = $iZoom
+    If $iPageKind <> $OUT_UI_PAGE_HUB Then
+        $iHubZoom = 1
+        RenderOutGameUi_GetPageZone($iPageKind, $iZoneOffset, $iZoneW)
+    EndIf
+
+    $g_iOutUiZoom = $iHubZoom
+    $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W + $OUT_UI_FRAME_W * ($iHubZoom - 1)
+    $g_iOutUiSheetW = $OUT_UI_PAPER_W
+    If $iPageKind <> $OUT_UI_PAGE_HUB Then $g_iOutUiSheetW = WindowLayoutRules_MinSize($OUT_UI_CONTENT_W, $iZoneW, $iZoom)
+    $OUT_UI_ORIGIN_X = WindowLayoutRules_OriginX($iLogicalW, $g_iOutUiSheetW)
+    $g_iOutUiSheetX = $OUT_UI_ORIGIN_X
     $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
     $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
     $OUT_UI_PAPER_X = $OUT_UI_ORIGIN_X
     $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
-    $OUT_UI_FRAME_Y = $OUT_UI_TIMELINE_Y + $OUT_UI_TIMELINE_FRAME_GAP * $iZoom
-    $OUT_UI_GAME_X = $OUT_UI_FRAME_X + $OUT_UI_FRAME_GAME_OFFSET_X * $iZoom
-    $OUT_UI_GAME_Y = $OUT_UI_FRAME_Y + $OUT_UI_FRAME_GAME_OFFSET_Y * $iZoom
-    $OUT_UI_PAPER_H = ($OUT_UI_FRAME_Y + $OUT_UI_FRAME_H * $iZoom + $OUT_UI_PAPER_BOTTOM_PAD) - $OUT_UI_PAPER_Y
-    $OUT_UI_GAME_ZONE_NO_TIMELINE_OFFSET = $OUT_UI_TIMELINE_FRAME_GAP * $iZoom
+    $OUT_UI_FRAME_Y = $OUT_UI_TIMELINE_Y + $OUT_UI_TIMELINE_FRAME_GAP * $iHubZoom
+    $OUT_UI_GAME_X = $OUT_UI_FRAME_X + $OUT_UI_FRAME_GAME_OFFSET_X * $iHubZoom
+    $OUT_UI_GAME_Y = $OUT_UI_FRAME_Y + $OUT_UI_FRAME_GAME_OFFSET_Y * $iHubZoom
+    $OUT_UI_PAPER_H = ($OUT_UI_FRAME_Y + $OUT_UI_FRAME_H * $iHubZoom + $OUT_UI_PAPER_BOTTOM_PAD) - $OUT_UI_PAPER_Y
+    $OUT_UI_GAME_ZONE_NO_TIMELINE_OFFSET = $OUT_UI_TIMELINE_FRAME_GAP * $iHubZoom
+
+    If $iPageKind = $OUT_UI_PAGE_HUB Then
+        ZoomedPage_SetZone(1, 0, 0, 0)
+    Else
+        ZoomedPage_SetZone($iZoom, $OUT_UI_ORIGIN_X + $iZoneOffset, $OUT_UI_TIMELINE_Y, $iZoneW)
+    EndIf
 EndFunc
 
-; Zoom de la zone de jeu sur l'ecran affiche : celui du joueur sur le hub et les
-; scenes (timeline + cadre), x1 sur les ecrans plein ecran, qui n'ont pas de
-; zone de jeu (issue #1338).
-Func RenderOutGameUi_GetEffectiveZoom()
-    If Mission_ShouldChooseOffer() Or ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Or _
-            GrandesVacances_IsActive() Or RankingScreen_IsActive() Or ForumScreen_IsActive() Then Return 1
-    Return WindowZoom_GetZoom()
+; Partie agrandie d'un ecran plein ecran (issue #1340) : decalage depuis le bord
+; gauche de la feuille et largeur, en x1.
+Func RenderOutGameUi_GetPageZone($iPageKind, ByRef $iOffset, ByRef $iWidth)
+    Switch $iPageKind
+        Case $OUT_UI_PAGE_SIDE
+            ; Contenu a droite de la colonne de gauche : la place du cadre du hub.
+            $iOffset = $OUT_UI_LEFT_REGION_W
+            $iWidth = $OUT_UI_FRAME_W
+        Case $OUT_UI_PAGE_BILAN
+            ; Colonnes du milieu et de droite du bilan, apres la colonne de gauche
+            ; (titre du cours, personnage) et son ecart.
+            $iOffset = MissionEnd_GetBilanZoneOffset()
+            $iWidth = $OUT_UI_CONTENT_W - $OUT_UI_PAPER_PAD_X - $iOffset
+        Case Else
+            $iOffset = $OUT_UI_PAPER_PAD_X
+            $iWidth = $OUT_UI_PAGE_ZOOM_ZONE_W
+    EndSwitch
+EndFunc
+
+; Mise en page de l'ecran affiche, dans l'ordre de priorite de Render_Frame : un
+; ecran plein ecran peut s'ouvrir par-dessus le choix de mission.
+Func RenderOutGameUi_GetPageKind()
+    If GrandesVacances_IsActive() Then Return $OUT_UI_PAGE_WIDE
+    If ChezSoi_IsActive() Or RankingScreen_IsActive() Or ForumScreen_IsActive() Then Return $OUT_UI_PAGE_SIDE
+    If SkillChoice_IsActive() Then Return $OUT_UI_PAGE_WIDE
+    If MissionEnd_IsActive() Then
+        If MissionEnd_IsRecapPhase() Then Return $OUT_UI_PAGE_WIDE
+        Return $OUT_UI_PAGE_BILAN
+    EndIf
+    If Mission_ShouldChooseOffer() Then Return $OUT_UI_PAGE_WIDE
+    Return $OUT_UI_PAGE_HUB
 EndFunc
 
 ; La largeur vient de Render_ResizeLogicalTarget ($g_iOutUiLayoutWidth), pas de
 ; $ENGINE_LOGICAL_WIDTH : celle-ci prend la taille de la vue de jeu le temps de
 ; son rendu.
 Func RenderOutGameUi_UpdateLayout()
-    Local $iZoom = RenderOutGameUi_GetEffectiveZoom()
-    If $iZoom <> $g_iOutUiZoom Then RenderOutGameUi_ApplyLayout($g_iOutUiLayoutWidth, $iZoom)
+    Local $iZoom = WindowZoom_GetZoom()
+    Local $iPageKind = RenderOutGameUi_GetPageKind()
+    If $iZoom <> $g_iOutUiLayoutZoom Or $iPageKind <> $g_iOutUiPageKind Then
+        RenderOutGameUi_ApplyLayout($g_iOutUiLayoutWidth, $iZoom, $iPageKind)
+    EndIf
     $g_tEngine[$ENGINE_GAME_VIEW_X] = $OUT_UI_GAME_X
     $g_tEngine[$ENGINE_GAME_VIEW_Y] = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY()
     $g_tEngine[$ENGINE_GAME_VIEW_WIDTH] = $GAME_VIEW_WIDTH
@@ -364,7 +443,7 @@ EndFunc
 ; frame de la cle complete (alpha de flash de note) n'est volontairement PAS ici
 ; mais geree par $g_bOutUiAnyGradeFlashActive dans ShouldRedraw.
 Func RenderOutGameUi_BuildCheapKey()
-    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom & _
+    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom & "p" & ZoomedPage_GetZoom() & _
             "|m:" & Int($g_tMission[$MISSION_STATUS]) & "," & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
             "," & Int($g_tMission[$MISSION_CURRENT_ROUND]) & "," & Int($g_tMission[$MISSION_MAX_ROUNDS]) & _
             "," & Int($g_tMission[$MISSION_XP_REWARD]) & "," & Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]) & _
@@ -453,7 +532,10 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
         ; Bandeau dessine en overlay hors cache, decale du scroll pour defiler avec
         ; la page (issue #263) sans la reconstruire au survol (issue #421).
         RenderOutGameUi_DrawTopBar($hGraphics, -$g_iOutUiMissionChoiceScrollY)
+        ; Infobulles des cartes, agrandies avec elles (issue #1340).
+        ZoomedPage_BeginPopup()
         RenderOutGameUi_DrawMissionChoicePopup($hGraphics)
+        ZoomedPage_EndPopup()
         $g_sOutUiDrawKey = $sDrawKey
         Return True
     EndIf
@@ -574,7 +656,7 @@ Func RenderOutGameUi_DisposeCacheLayer($iCacheIndex)
 EndFunc
 
 Func RenderOutGameUi_BuildLayoutCacheKey()
-    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom
+    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom & "p" & ZoomedPage_GetZoom()
 EndFunc
 
 Func RenderOutGameUi_BuildFixedCacheKey()
@@ -982,10 +1064,12 @@ EndFunc
 Func RenderOutGameUi_GetBorderImageLayout($bRight, ByRef $iX, ByRef $iScale)
     Local $iAsset = ($bRight ? $ASSET_WWW_BG_TOP_RIGHT : $ASSET_WWW_BG_TOP_LEFT)
     Local $iImageW = Render_GetAssetWidth($iAsset)
+    ; Zones vides de part et d'autre de la feuille dessinee (agrandie sur les
+    ; ecrans plein ecran, issue #1340).
     Local $iZoneX = 0
-    Local $iZoneW = $OUT_UI_PAPER_X
+    Local $iZoneW = $g_iOutUiSheetX
     If $bRight Then
-        $iZoneX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W
+        $iZoneX = $g_iOutUiSheetX + $g_iOutUiSheetW
         $iZoneW = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iZoneX
     EndIf
     If $iImageW <= 0 Or $iZoneW <= 0 Then Return False
@@ -1013,7 +1097,13 @@ Func RenderOutGameUi_DrawPaper($hGraphics)
 EndFunc
 
 Func RenderOutGameUi_DrawPaperAt($hGraphics, $iY)
-    RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $iY, $OUT_UI_PAPER_W, RenderOutGameUi_GetPaperHeight())
+    RenderOutGameUi_DrawSheet($hGraphics, $iY, RenderOutGameUi_GetPaperHeight())
+EndFunc
+
+; Feuille tuilee a sa taille finale (issue #1340) : sur un ecran plein ecran
+; agrandi, plus large que la mise en page x1 du contenu qu'elle porte.
+Func RenderOutGameUi_DrawSheet($hGraphics, $iY, $iH)
+    RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_PAPER, $g_iOutUiSheetX, $iY, $g_iOutUiSheetW, $iH)
 EndFunc
 
 Func RenderOutGameUi_GetPaperHeight()
@@ -2196,6 +2286,17 @@ Func RenderOutGameUi_TileAsset($hGraphics, $iAsset, $iX, $iY, $iW, $iH)
         Return
     EndIf
 
+    ; Grand carreau (le motif repete en bloc, issue #1340) : une feuille agrandie
+    ; par le zoom de la fenetre ferait des dizaines de milliers de poses du
+    ; carreau de 19 px. Meme motif au pixel pres, aligne sur ($iX, $iY).
+    Local $hImage = $g_aAssets[$iAsset]
+    Local $hBig = RenderOutGameUi_GetBigTile($iAsset, $iTileW, $iTileH)
+    If $hBig <> 0 Then
+        $hImage = $hBig
+        $iTileW = _GDIPlus_ImageGetWidth($hBig)
+        $iTileH = _GDIPlus_ImageGetHeight($hBig)
+    EndIf
+
     For $iDrawY = $iY To $iY + $iH - 1 Step $iTileH
         For $iDrawX = $iX To $iX + $iW - 1 Step $iTileW
             Local $iDrawW = $iTileW
@@ -2206,9 +2307,42 @@ Func RenderOutGameUi_TileAsset($hGraphics, $iAsset, $iX, $iY, $iW, $iH)
             If $iDrawY + $iDrawH > $iY + $iH Then
                 $iDrawH = ($iY + $iH) - $iDrawY
             EndIf
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iDrawW, $iDrawH, $iDrawX, $iDrawY, $iDrawW, $iDrawH)
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hImage, 0, 0, $iDrawW, $iDrawH, $iDrawX, $iDrawY, $iDrawW, $iDrawH)
         Next
     Next
+EndFunc
+
+; Carreau $iAsset repete en un bloc d'au moins $OUT_UI_BIG_TILE_MIN px de cote
+; (nombre entier de carreaux), cree a la premiere demande. 0 si l'allocation
+; echoue (le carreau seul est alors pose).
+Func RenderOutGameUi_GetBigTile($iAsset, $iTileW, $iTileH)
+    Local $sKey = String($iAsset)
+    If MapExists($g_mOutUiBigTiles, $sKey) Then Return $g_mOutUiBigTiles[$sKey]
+
+    Local $iCols = Ceiling($OUT_UI_BIG_TILE_MIN / $iTileW)
+    Local $iRows = Ceiling($OUT_UI_BIG_TILE_MIN / $iTileH)
+    Local $hGfx = 0
+    Local $hBig = Render_CreateOffscreenBitmap($iCols * $iTileW, $iRows * $iTileH, $hGfx)
+    If $hBig = 0 Then Return 0
+    Render_ConfigurePixelArtGraphics($hGfx)
+    For $iRow = 0 To $iRows - 1
+        For $iCol = 0 To $iCols - 1
+            _GDIPlus_GraphicsDrawImageRectRect($hGfx, $g_aAssets[$iAsset], 0, 0, $iTileW, $iTileH, _
+                    $iCol * $iTileW, $iRow * $iTileH, $iTileW, $iTileH)
+        Next
+    Next
+    _GDIPlus_GraphicsDispose($hGfx)
+    $g_mOutUiBigTiles[$sKey] = $hBig
+    Render_RegisterDisposer("RenderOutGameUi_DisposeBigTiles")
+    Return $hBig
+EndFunc
+
+Func RenderOutGameUi_DisposeBigTiles()
+    For $sKey In MapKeys($g_mOutUiBigTiles)
+        If $g_mOutUiBigTiles[$sKey] <> 0 Then _GDIPlus_BitmapDispose($g_mOutUiBigTiles[$sKey])
+    Next
+    Local $mEmpty[]
+    $g_mOutUiBigTiles = $mEmpty
 EndFunc
 
 Func RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, $iColor)

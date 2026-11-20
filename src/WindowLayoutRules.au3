@@ -10,6 +10,8 @@
 ; gauche, le bandeau, les boutons et le fond restent en x1 ; la feuille s'etend
 ; pour loger la zone agrandie. La fenetre peut etre plus grande que le minimum :
 ; le contenu reste centre horizontalement et colle en haut.
+; Ecrans plein ecran (issue #1340) : meme principe, la zone agrandie est le
+; contenu de la feuille hors colonne de gauche (ou toute la feuille).
 ; ============================================================================
 
 ; Zoom maximal propose au joueur.
@@ -73,6 +75,28 @@ EndFunc
 Func WindowLayoutRules_BaseToZone($iPos, $iOrigin, $iZoom)
     If $iZoom <= 1 Then Return $iPos
     Return $iOrigin + ($iPos - $iOrigin) * $iZoom
+EndFunc
+
+; Ecrans plein ecran (issue #1340) : la page defile en pixels ecran. Tranche de
+; la zone en x1 visible entre $iScreenTop et $iScreenBottom (coordonnees page,
+; defilement compris) : premiere ligne x1 entamee, et ligne x1 juste apres la
+; derniere entamee.
+Func WindowLayoutRules_VisibleBaseTop($iScreenTop, $iOrigin, $iZoom)
+    Return WindowLayoutRules_ZoneToBase($iScreenTop, $iOrigin, $iZoom)
+EndFunc
+
+Func WindowLayoutRules_VisibleBaseBottom($iScreenBottom, $iOrigin, $iZoom)
+    If $iZoom <= 1 Then Return $iScreenBottom
+    Return $iOrigin + Ceiling(($iScreenBottom - $iOrigin) / $iZoom)
+EndFunc
+
+; Position d'un bord de fenetre de taille $iSize ramenee dans [$iWorkMin,
+; $iWorkMax] (zone de travail de l'ecran) : le bord bas/droit d'abord, puis le
+; bord haut/gauche, qui l'emporte si la fenetre est plus grande que la zone.
+Func WindowLayoutRules_ClampWindowPos($iPos, $iSize, $iWorkMin, $iWorkMax)
+    If $iPos + $iSize > $iWorkMax Then $iPos = $iWorkMax - $iSize
+    If $iPos < $iWorkMin Then $iPos = $iWorkMin
+    Return $iPos
 EndFunc
 
 ; Images des bords du fond (bg_top_left / bg_top_right) : agrandies du plus

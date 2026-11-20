@@ -69,6 +69,9 @@ Global $g_hForumPageCacheGfx = 0
 Global $g_sForumCacheKey = ""
 ; Bas de page memoise pour la vue $g_sForumBottomView ("" : a mesurer).
 Global $g_iForumBottom = 0
+; Bas (coordonnees de base, x1) de la colonne de contenu, agrandie par le zoom de
+; la fenetre (issue #1340), memoise avec $g_iForumBottom.
+Global $g_iForumZoneBottom = 0
 Global $g_sForumBottomView = ""
 Global $g_iForumCacheW = 0
 Global $g_iForumCacheH = 0
@@ -187,14 +190,22 @@ Func ForumScreen_GetContentY($iTabsY)
     Return $iTabsY + $FORUM_TAB_H + $FORUM_BOX_PAD
 EndFunc
 
-; Bas de page (coordonnees page) : le plus bas de la colonne de gauche et de la
-; vue active.
-Func ForumScreen_GetContentBottom($hGfx)
+; Bas (coordonnees de base, x1) de la colonne de contenu, partie agrandie par
+; le zoom de la fenetre (issue #1340).
+Func ForumScreen_GetZoneBottom($hGfx)
     Local $iSideX, $iSideW, $iMainX, $iMainW, $iBaseY
     ForumScreen_GetLayout($iSideX, $iSideW, $iMainX, $iMainW, $iBaseY)
     Local $iContentY = ForumScreen_GetContentY(ForumScreen_GetTabsY($iBaseY))
     Local $iContentH = ForumScreen_LayoutView($hGfx, $iMainX + $FORUM_BOX_PAD, $iContentY, $iMainW - (2 * $FORUM_BOX_PAD), False)
-    Local $iBottom = $iContentY + $iContentH + $FORUM_BOX_PAD + 16
+    Return $iContentY + $iContentH + $FORUM_BOX_PAD + 16
+EndFunc
+
+; Bas de page (coordonnees page) : le plus bas de la colonne de gauche et de la
+; vue active (agrandie).
+Func ForumScreen_GetContentBottom($iZoneBottom)
+    Local $iSideX, $iSideW, $iMainX, $iMainW, $iBaseY
+    ForumScreen_GetLayout($iSideX, $iSideW, $iMainX, $iMainW, $iBaseY)
+    Local $iBottom = ZoomedPage_ToPageY($iZoneBottom)
     Local $iSideBottom = ForumScreen_GetSideBlockY($iBaseY) + ForumScreen_GetSideBlockHeight() + 16
     If $iSideBottom > $iBottom Then $iBottom = $iSideBottom
     Return $iBottom
@@ -212,9 +223,10 @@ Func ForumScreen_Render()
 
     ; Mesure memoisee par vue (onglet + sujet ouvert) : la mesure enroule du
     ; texte, trop cher a refaire a chaque image.
-    Local $sView = $g_iForumTab & "|" & $g_iForumOpen
+    Local $sView = $g_iForumTab & "|" & $g_iForumOpen & "|z" & ZoomedPage_GetZoom()
     If $g_sForumBottomView <> $sView Then
-        $g_iForumBottom = ForumScreen_GetContentBottom($hGfx)
+        $g_iForumZoneBottom = ForumScreen_GetZoneBottom($hGfx)
+        $g_iForumBottom = ForumScreen_GetContentBottom($g_iForumZoneBottom)
         $g_sForumBottomView = $sView
     EndIf
     Local $iContentBottom = $g_iForumBottom
@@ -237,31 +249,38 @@ Func ForumScreen_Render()
     _GDIPlus_GraphicsClear($hDst, $BG_COLOR)
     RenderOutGameUi_DrawBackground($hDst)
 
-    Local $hPageGfx = 0
-    Local $hPage = Render_CreateOffscreenBitmap($iLogicalW, $iPageH, $hPageGfx)
-    If $hPage = 0 Then Return
-    Render_ConfigurePixelArtGraphics($hPageGfx)
+    ; Page defilante : bitmap en x1, dessin direct decale du defilement en zoom
+    ; (issue #1340).
+    Local $hPageGfx = ZoomedPage_BeginPage($hDst, $iPageH, $g_iForumScrollY)
+    If $hPageGfx = 0 Then Return
 
-    RenderOutGameUi_TileAsset($hPageGfx, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $OUT_UI_PAPER_Y, $OUT_UI_PAPER_W, $iContentBottom - $OUT_UI_PAPER_Y)
+    RenderOutGameUi_DrawSheet($hPageGfx, $OUT_UI_PAPER_Y, $iContentBottom - $OUT_UI_PAPER_Y)
 
     ; Colonne de gauche : bloc XP (zones de survol partagees) et encart du forum.
     RenderOutGameUi_DrawTopStatus($hPageGfx)
     ForumScreen_DrawSideBlock($hPageGfx, $iSideX, ForumScreen_GetSideBlockY($iBaseY), $iSideW)
 
-    RenderOutGameUi_DrawText($hPageGfx, L10n_Get("Forum_Title"), $iMainX, $iBaseY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iMainW, 20)
+    ; Colonne de contenu : agrandie par le zoom de la fenetre (issue #1340).
+    Local $hZoneGfx = ZoomedPage_BeginZone($hPageGfx, $iBaseY, $g_iForumZoneBottom, $g_iForumScrollY, True)
+    RenderOutGameUi_DrawText($hZoneGfx, L10n_Get("Forum_Title"), $iMainX, $iBaseY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iMainW, 20)
     Local $iTabsY = ForumScreen_GetTabsY($iBaseY)
     Local $iContentY = ForumScreen_GetContentY($iTabsY)
     Local $iInnerX = $iMainX + $FORUM_BOX_PAD
     Local $iInnerW = $iMainW - (2 * $FORUM_BOX_PAD)
-    Local $iContentH = ForumScreen_LayoutView($hPageGfx, $iInnerX, $iContentY, $iInnerW, False)
-    ForumScreen_DrawTabs($hPageGfx, $iMainX, $iTabsY, $iMainW, $iContentH)
+    Local $iContentH = ForumScreen_LayoutView($hZoneGfx, $iInnerX, $iContentY, $iInnerW, False)
+    ForumScreen_DrawTabs($hZoneGfx, $iMainX, $iTabsY, $iMainW, $iContentH)
     ReDim $g_aForumRowRects[0][5]
     $g_aForumBackRect[2] = 0
-    ForumScreen_LayoutView($hPageGfx, $iInnerX, $iContentY, $iInnerW, True)
+    ForumScreen_LayoutView($hZoneGfx, $iInnerX, $iContentY, $iInnerW, True)
+    ZoomedPage_EndZone($hPageGfx)
 
-    _GDIPlus_GraphicsDrawImageRectRect($hDst, $hPage, 0, $g_iForumScrollY, $iLogicalW, $iLogicalH, 0, 0, $iLogicalW, $iLogicalH)
-    _GDIPlus_GraphicsDispose($hPageGfx)
-    _GDIPlus_BitmapDispose($hPage)
+    ZoomedPage_EndPage($hDst)
+
+    ; Partie agrandie : coordonnees de base -> page (issue #1340). Les cases du
+    ; bestiaire restent en base : son clic et ses personnages s'y ramenent.
+    ZoomedPage_ScaleRectCols($g_aForumTabRects, 0, 1, 2, 3)
+    ZoomedPage_ScaleRectCols($g_aForumRowRects, 0, 1, 2, 3)
+    ZoomedPage_ScaleRect1D($g_aForumBackRect)
 
     ; Zones cliquables / survolables : coordonnees page -> ecran.
     For $i = 0 To $FORUM_TAB_COUNT - 1
@@ -286,9 +305,17 @@ EndFunc
 
 ; Personnages animes des onglets du bestiaire, par-dessus la page en cache et
 ; sous le bandeau.
+; Zoom de la fenetre (issue #1340) : dessines en x1 dans le calque de la tranche
+; visible de la zone, puis agrandis comme le reste du contenu.
 Func ForumScreen_DrawAnimated($hGfx)
     If Not ForumScreen_IsBestiaryTab($g_iForumTab) Then Return
-    BestiaryScreen_DrawAnimated($hGfx, ($g_iForumTab = $FORUM_TAB_NPCS), $g_iForumScrollY)
+    If Not ZoomedPage_IsZoomed() Then
+        BestiaryScreen_DrawAnimated($hGfx, ($g_iForumTab = $FORUM_TAB_NPCS), $g_iForumScrollY)
+        Return
+    EndIf
+    Local $hZoneGfx = ZoomedPage_BeginZone($hGfx, $OUT_UI_TIMELINE_Y, $g_iForumZoneBottom, $g_iForumScrollY)
+    BestiaryScreen_DrawAnimated($hZoneGfx, ($g_iForumTab = $FORUM_TAB_NPCS), 0, $g_iForumZoneBottom)
+    ZoomedPage_EndZone($hGfx)
 EndFunc
 
 Func ForumScreen_IsBestiaryTab($iTab)
@@ -317,7 +344,7 @@ EndFunc
 
 ; Vue, defilement, survol, non lus (un sujet ouvert passe lu) et bloc XP.
 Func ForumScreen_BuildCacheKey()
-    Local $sKey = "forum|t" & $g_iForumTab & "|o" & $g_iForumOpen & "|s" & $g_iForumScrollY & "|m" & $g_iForumMaxScrollY
+    Local $sKey = "forum|t" & $g_iForumTab & "|o" & $g_iForumOpen & "|s" & $g_iForumScrollY & "|m" & $g_iForumMaxScrollY & "|z" & ZoomedPage_GetZoom()
     $sKey &= "|h" & $g_iForumHoverRow & "|u" & Forum_GetUnreadCount()
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
     $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE]) & "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
@@ -656,7 +683,10 @@ Func ForumScreen_HandleClick($iMouseX, $iMouseY)
         EndIf
     Next
     If ForumScreen_IsBestiaryTab($g_iForumTab) Then
-        Return BestiaryScreen_HandleClick(($g_iForumTab = $FORUM_TAB_NPCS), $iMouseX, $iMouseY, $g_iForumScrollY)
+        ; Cases du bestiaire en coordonnees de base : la souris y est ramenee
+        ; (zoom de la fenetre, issue #1340).
+        Return BestiaryScreen_HandleClick(($g_iForumTab = $FORUM_TAB_NPCS), ZoomedPage_ToBaseX($iMouseX), _
+                ZoomedPage_ToBaseY($iMouseY + $g_iForumScrollY), 0)
     EndIf
     If $g_iForumOpen >= 0 Then
         If $g_aForumBackRect[2] > 0 And HitTest_PointInRectWH($iMouseX, $iMouseY, $g_aForumBackRect[0], $g_aForumBackRect[1], _

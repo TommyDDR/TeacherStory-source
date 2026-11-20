@@ -68,9 +68,11 @@ Global $g_aRankingHonorWorst[0][5]
 Global $g_hRankingPageCache = 0
 Global $g_hRankingPageCacheGfx = 0
 Global $g_sRankingCacheKey = ""
-; Bas de page memoise pour l'onglet $g_iRankingBottomTab (-1 : a mesurer).
+; Bas de page (et bas de la partie agrandie) memoise pour la cle
+; $g_sRankingBottomKey, onglet et zoom ("" : a mesurer).
 Global $g_iRankingBottom = 0
-Global $g_iRankingBottomTab = -1
+Global $g_sRankingBottomKey = ""
+Global $g_iRankingZoneBottom = 0
 Global $g_iRankingCacheW = 0
 Global $g_iRankingCacheH = 0
 
@@ -92,7 +94,7 @@ Func RankingScreen_Enter()
     $g_iRankingTab = $iTab
     $g_iRankingScrollY = 0
     $g_sRankingCacheKey = ""
-    $g_iRankingBottomTab = -1
+    $g_sRankingBottomKey = ""
     $g_bRankingScreenActive = True
 EndFunc
 
@@ -177,14 +179,22 @@ Func RankingScreen_GetContentY($iTabsY)
     Return $iTabsY + $RANKING_TAB_H + $RANKING_BOX_PAD
 EndFunc
 
-; Bas de page (coordonnees page) : le plus bas de la colonne de gauche et de
-; l'onglet actif.
-Func RankingScreen_GetContentBottom($hGfx)
+; Bas (coordonnees de base, x1) de la colonne de contenu, partie agrandie par
+; le zoom de la fenetre (issue #1340).
+Func RankingScreen_GetZoneBottom($hGfx)
     Local $iSideX, $iSideW, $iMainX, $iMainW, $iBaseY
     RankingScreen_GetLayout($iSideX, $iSideW, $iMainX, $iMainW, $iBaseY)
     Local $iContentY = RankingScreen_GetContentY(RankingScreen_GetTabsY($iBaseY))
     Local $iContentH = RankingScreen_LayoutTab($hGfx, $iMainX + $RANKING_BOX_PAD, $iContentY, $iMainW - (2 * $RANKING_BOX_PAD), False)
-    Local $iBottom = $iContentY + $iContentH + $RANKING_BOX_PAD + 16
+    Return $iContentY + $iContentH + $RANKING_BOX_PAD + 16
+EndFunc
+
+; Bas de page (coordonnees page) : le plus bas de la colonne de gauche et de
+; l'onglet actif (agrandi).
+Func RankingScreen_GetContentBottom($iZoneBottom)
+    Local $iSideX, $iSideW, $iMainX, $iMainW, $iBaseY
+    RankingScreen_GetLayout($iSideX, $iSideW, $iMainX, $iMainW, $iBaseY)
+    Local $iBottom = ZoomedPage_ToPageY($iZoneBottom)
     Local $iSideBottom = RankingScreen_GetSideBlockY($iBaseY) + RankingScreen_GetSideBlockHeight() + 16
     If $iSideBottom > $iBottom Then $iBottom = $iSideBottom
     Return $iBottom
@@ -202,9 +212,12 @@ Func RankingScreen_Render()
 
     ; Mesure memoisee par onglet : les donnees ne changent pas ecran ouvert, et la
     ; mesure enroule du texte (trop cher a refaire a chaque image).
-    If $g_iRankingBottomTab <> $g_iRankingTab Then
-        $g_iRankingBottom = RankingScreen_GetContentBottom($hGfx)
-        $g_iRankingBottomTab = $g_iRankingTab
+    ; Le zoom de la fenetre change la hauteur de page (issue #1340).
+    Local $sBottomKey = $g_iRankingTab & "|z" & ZoomedPage_GetZoom()
+    If $g_sRankingBottomKey <> $sBottomKey Then
+        $g_iRankingZoneBottom = RankingScreen_GetZoneBottom($hGfx)
+        $g_iRankingBottom = RankingScreen_GetContentBottom($g_iRankingZoneBottom)
+        $g_sRankingBottomKey = $sBottomKey
     EndIf
     Local $iContentBottom = $g_iRankingBottom
     Local $iPageH = $iContentBottom + $RANKING_EXTRA_BOTTOM_SCROLL
@@ -225,29 +238,33 @@ Func RankingScreen_Render()
     _GDIPlus_GraphicsClear($hDst, $BG_COLOR)
     RenderOutGameUi_DrawBackground($hDst)
 
-    Local $hPageGfx = 0
-    Local $hPage = Render_CreateOffscreenBitmap($iLogicalW, $iPageH, $hPageGfx)
-    If $hPage = 0 Then Return
-    Render_ConfigurePixelArtGraphics($hPageGfx)
+    ; Page defilante : bitmap en x1, dessin direct decale du defilement en zoom
+    ; (issue #1340).
+    Local $hPageGfx = ZoomedPage_BeginPage($hDst, $iPageH, $g_iRankingScrollY)
+    If $hPageGfx = 0 Then Return
 
-    RenderOutGameUi_TileAsset($hPageGfx, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $OUT_UI_PAPER_Y, $OUT_UI_PAPER_W, $iContentBottom - $OUT_UI_PAPER_Y)
+    RenderOutGameUi_DrawSheet($hPageGfx, $OUT_UI_PAPER_Y, $iContentBottom - $OUT_UI_PAPER_Y)
 
     ; Colonne de gauche : bloc XP (zones de survol partagees) et encart du mois.
     RenderOutGameUi_DrawTopStatus($hPageGfx)
     RankingScreen_DrawSideBlock($hPageGfx, $iSideX, RankingScreen_GetSideBlockY($iBaseY), $iSideW)
 
-    RenderOutGameUi_DrawText($hPageGfx, L10n_Get("Ranking_Title"), $iMainX, $iBaseY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iMainW, 20)
+    ; Colonne de contenu : agrandie par le zoom de la fenetre (issue #1340).
+    Local $hZoneGfx = ZoomedPage_BeginZone($hPageGfx, $iBaseY, $g_iRankingZoneBottom, $g_iRankingScrollY, True)
+    RenderOutGameUi_DrawText($hZoneGfx, L10n_Get("Ranking_Title"), $iMainX, $iBaseY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iMainW, 20)
     Local $iTabsY = RankingScreen_GetTabsY($iBaseY)
     Local $iContentY = RankingScreen_GetContentY($iTabsY)
     Local $iInnerX = $iMainX + $RANKING_BOX_PAD
     Local $iInnerW = $iMainW - (2 * $RANKING_BOX_PAD)
-    Local $iContentH = RankingScreen_LayoutTab($hPageGfx, $iInnerX, $iContentY, $iInnerW, False)
-    RankingScreen_DrawTabs($hPageGfx, $iMainX, $iTabsY, $iMainW, $iContentH)
-    RankingScreen_LayoutTab($hPageGfx, $iInnerX, $iContentY, $iInnerW, True)
+    Local $iContentH = RankingScreen_LayoutTab($hZoneGfx, $iInnerX, $iContentY, $iInnerW, False)
+    RankingScreen_DrawTabs($hZoneGfx, $iMainX, $iTabsY, $iMainW, $iContentH)
+    RankingScreen_LayoutTab($hZoneGfx, $iInnerX, $iContentY, $iInnerW, True)
+    ZoomedPage_EndZone($hPageGfx)
 
-    _GDIPlus_GraphicsDrawImageRectRect($hDst, $hPage, 0, $g_iRankingScrollY, $iLogicalW, $iLogicalH, 0, 0, $iLogicalW, $iLogicalH)
-    _GDIPlus_GraphicsDispose($hPageGfx)
-    _GDIPlus_BitmapDispose($hPage)
+    ZoomedPage_EndPage($hDst)
+
+    ; Onglets de la partie agrandie : coordonnees de base -> page (issue #1340).
+    ZoomedPage_ScaleRectCols($g_aRankingTabRects, 0, 1, 2, 3)
 
     ; Zones cliquables / survolables : coordonnees page -> ecran.
     For $i = 0 To $RANKING_TAB_COUNT - 1
@@ -288,7 +305,7 @@ EndFunc
 ; Les donnees ne changent pas tant que l'ecran est ouvert : onglet, defilement
 ; et bloc XP suffisent.
 Func RankingScreen_BuildCacheKey()
-    Local $sKey = "ranking|t" & $g_iRankingTab & "|s" & $g_iRankingScrollY & "|m" & $g_iRankingMaxScrollY
+    Local $sKey = "ranking|t" & $g_iRankingTab & "|s" & $g_iRankingScrollY & "|m" & $g_iRankingMaxScrollY & "|z" & ZoomedPage_GetZoom()
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
     $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE]) & "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     ; Temps de jeu affiche a la seconde : la page se redessine une fois par
