@@ -672,6 +672,14 @@ Func ForumScreen_HandleClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
+; Retour arriere (issue #1319) : un sujet ouvert revient a la liste. Renvoie True
+; si consomme ; sinon l'ecran precedent prend le relais (ScreenNav).
+Func ForumScreen_HandleBack()
+    If Not $g_bForumScreenActive Or $g_iForumOpen < 0 Then Return False
+    ForumScreen_ShowList()
+    Return True
+EndFunc
+
 ; Molette : defilement de la page. Renvoie True si consomme.
 Func ForumScreen_HandleScroll($iWheelDelta)
     If Not $g_bForumScreenActive Then Return False

@@ -19,6 +19,9 @@
 ;      eleve dans les deux listes, departage par anciennete.
 ;   5. LA BASE : cinq collegues de reference avec leur sprite, tables du
 ;      classement dans la sauvegarde.
+;   6. L'EQUILIBRAGE (issue #1319) : aucun collegue n'a un facteur moyen
+;      au-dessus de 100 % ; James a XP pleine gagne un peu plus d'un mois sur
+;      deux, M. Nuke environ un sur six (simulation a graine fixe).
 
 Func Test_RankingRules()
     _Test_Section("Classement (#1264)")
@@ -96,6 +99,60 @@ Func Test_RankingRules()
             "bornes des profils coherentes")
     _eq(_Test_Count("save.ranking_scores"), 0, "sauvegarde neuve : aucun score")
     _eq(_Test_Count("save.honor_roll"), 0, "sauvegarde neuve : tableau d'honneur vide")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM ranking_teachers WHERE character_key <> ''"), 3, _
+            "trois assistants dessines avec leur sprite du jeu")
+
+    ; --- 6. Equilibrage -------------------------------------------------------
+    Local $aRes, $iRows, $iCols
+    _SQLite_GetTable2d($g_hSaveDb, "SELECT name, factor_min, factor_max, trend, factor_floor, factor_ceil, " & _
+            "jackpot_pct, jackpot_mult FROM ranking_teachers ORDER BY sort_order, id", $aRes, $iRows, $iCols)
+    Local $iAbove = 0
+    For $r = 1 To $iRows
+        For $iPeriod = 0 To 30
+            RankingRules_GetFactorRange($aRes[$r][1], $aRes[$r][2], $aRes[$r][3], $aRes[$r][4], $aRes[$r][5], $iPeriod, $iLo, $iHi)
+            If ($iLo + $iHi) / 2 > 100 Then $iAbove += 1
+        Next
+    Next
+    _eq($iAbove, 0, "aucun collegue au-dessus de 100 % en moyenne, a aucun mois")
+
+    Local $iJamesWins = 0, $iNukeWins = 0, $iMonths = 0
+    _Test_Ranking_SimulateMonths($aRes, $iRows, 3, 24, 40, $iJamesWins, $iNukeWins, $iMonths)
+    Local $fJames = 100 * $iJamesWins / $iMonths
+    Local $fNuke = 100 * $iNukeWins / $iMonths
+    _ok($fJames >= 45 And $fJames <= 70, "James a XP pleine gagne environ un mois sur deux (" & Round($fJames) & " %)")
+    _ok($fNuke >= 8 And $fNuke <= 25, "M. Nuke gagne environ un mois sur six (" & Round($fNuke) & " %)")
+EndFunc
+
+; Simule $iPerPeriod mois a chacune des periodes $iFrom..$iTo : James marque l'XP
+; pleine de chaque mission, chaque collegue son tirage. Graine fixe.
+Func _Test_Ranking_SimulateMonths(ByRef $aRes, $iRows, $iFrom, $iTo, $iPerPeriod, ByRef $iJamesWins, ByRef $iNukeWins, ByRef $iMonths)
+    SRandom(1319)
+    Local $iLo, $iHi
+    Local $iNukeIdx = -1
+    For $r = 1 To $iRows
+        If $aRes[$r][0] = "Monsieur Nuke" Then $iNukeIdx = $r
+    Next
+    For $iPeriod = $iFrom To $iTo
+        For $m = 1 To $iPerPeriod
+            Local $aScores[$iRows + 1], $aOrder[$iRows + 1]
+            For $i = 0 To $iRows
+                $aScores[$i] = 0
+                $aOrder[$i] = $i
+            Next
+            For $iMission = 1 To $RANKING_PERIOD_MISSIONS
+                Local $iRefXp = 10 * Random(4, 12, 1)
+                $aScores[0] += $iRefXp
+                For $r = 1 To $iRows
+                    RankingRules_GetFactorRange($aRes[$r][1], $aRes[$r][2], $aRes[$r][3], $aRes[$r][4], $aRes[$r][5], $iPeriod, $iLo, $iHi)
+                    $aScores[$r] += RankingRules_ComputeGain($iRefXp, $iLo, $iHi, $aRes[$r][6], $aRes[$r][7], Random(), Random(0, 99, 1))
+                Next
+            Next
+            Local $iWinner = RankingRules_GetWinnerIndex($aScores, $aOrder)
+            If $iWinner = 0 Then $iJamesWins += 1
+            If $iWinner = $iNukeIdx Then $iNukeWins += 1
+            $iMonths += 1
+        Next
+    Next
 EndFunc
 
 Func _Test_Ranking_Join($aValues)

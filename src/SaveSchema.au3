@@ -240,20 +240,24 @@ Func Save_EnsureSchema()
 
     ; Classement (issue #1264). Scores du « professeur du mois » de la periode en
     ; cours : une ligne par professeur (0 = James, sinon id de `ranking_teachers`),
-    ; avec ses titres gagnes et son dernier gain (affiche a cote du score).
+    ; avec ses titres gagnes, son dernier gain (affiche a cote du score) et son
+    ; score final du mois precedent (tableau final, issue #1319).
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.ranking_scores (" & _
             "teacher_id INTEGER PRIMARY KEY, " & _
             "score INTEGER NOT NULL DEFAULT 0, " & _
             "titles INTEGER NOT NULL DEFAULT 0, " & _
-            "last_gain INTEGER NOT NULL DEFAULT 0)")
+            "last_gain INTEGER NOT NULL DEFAULT 0, " & _
+            "last_month_score INTEGER NOT NULL DEFAULT 0)")
     ; Une seule ligne (slot 1) : periodes closes, missions de la periode en cours,
-    ; serie de missions finies dans les temps et dernier professeur du mois.
+    ; serie de missions finies dans les temps, dernier professeur du mois et prime
+    ; du mois pas encore versee (versee a la fermeture du message, issue #1319).
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.ranking_state (" & _
             "slot INTEGER PRIMARY KEY, " & _
             "period INTEGER NOT NULL DEFAULT 0, " & _
             "missions_in_period INTEGER NOT NULL DEFAULT 0, " & _
             "in_time_streak INTEGER NOT NULL DEFAULT 0, " & _
-            "last_winner INTEGER NOT NULL DEFAULT -1)")
+            "last_winner INTEGER NOT NULL DEFAULT -1, " & _
+            "pending_reward INTEGER NOT NULL DEFAULT 0)")
     ; Records personnels : une ligne par record deja etabli ($RANKING_RECORD_*).
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.records (" & _
             "record_key TEXT PRIMARY KEY, " & _
@@ -640,6 +644,13 @@ EndFunc
 ; entre factor_min et factor_max, decales de `trend` par periode close et bornes
 ; a [factor_floor, factor_ceil] ; avec jackpot_pct % de chances, le facteur est
 ; multiplie par jackpot_mult %. Cf. RankingRules.au3.
+; Equilibrage (issue #1319) : James marque l'XP de la mission (100 % dans les
+; temps). Aucun collegue n'est durablement au-dessus de 100 % : a XP pleine,
+; James gagne un peu plus d'un mois sur deux sur la duree, M. Nuke environ un sur
+; six (simulation dans tests	est_ranking_rules.au3).
+; `sprite` : portrait du forum. `character_key` : personnage du bestiaire
+; (BestiaryRules) dessine a la place du portrait dans le classement, s'il est
+; renseigne (sprite du jeu plutot que l'encart de convocation, issue #1319).
 Func Save_EnsureRankingTeachers()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS ranking_teachers (" & _
             "id INTEGER PRIMARY KEY, " & _
@@ -647,6 +658,7 @@ Func Save_EnsureRankingTeachers()
             "name TEXT NOT NULL, " & _
             "profile TEXT NOT NULL, " & _
             "sprite TEXT NOT NULL, " & _
+            "character_key TEXT NOT NULL DEFAULT '', " & _
             "factor_min INTEGER NOT NULL, " & _
             "factor_max INTEGER NOT NULL, " & _
             "trend INTEGER NOT NULL DEFAULT 0, " & _
@@ -656,11 +668,11 @@ Func Save_EnsureRankingTeachers()
             "jackpot_mult INTEGER NOT NULL DEFAULT 100)")
 
     Local $aSql[5] = [ _
-        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (1, 1, 'Einstein', 'En fin de carrière', 'assets/images/www/ranking/einstein.png', 110, 130, -10, 50, 130, 0, 100);", _
-        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (2, 2, 'Monsieur Ledru', 'Régulier', 'assets/images/www/ranking/prof_couloir.png', 90, 110, 0, 90, 110, 0, 100);", _
-        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (3, 3, 'Peggy Douz', 'Jeune ambitieuse', 'assets/images/assistants/assist_peggy.png', 50, 70, 10, 50, 130, 0, 100);", _
-        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (4, 4, 'Monsieur Nuke', 'En dents de scie', 'assets/images/assistants/assist_nuke.png', 40, 160, 0, 40, 160, 0, 100);", _
-        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (5, 5, 'Eddy Throttle', 'Fumiste', 'assets/images/assistants/assist_eddy.png', 30, 90, 0, 30, 90, 10, 200);" _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, character_key, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (1, 1, 'Einstein', 'En fin de carrière', 'assets/images/www/ranking/einstein.png', '', 92, 108, -2, 70, 108, 0, 100);", _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, character_key, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (2, 2, 'Monsieur Ledru', 'Régulier', 'assets/images/www/ranking/prof_couloir.png', '', 87, 108, 0, 87, 108, 0, 100);", _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, character_key, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (3, 3, 'Peggy Douz', 'Jeune ambitieuse', 'assets/images/assistants/assist_peggy.png', 'AssistPeggy', 60, 80, 2, 60, 99, 0, 100);", _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, character_key, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (4, 4, 'Monsieur Nuke', 'En dents de scie', 'assets/images/assistants/assist_nuke.png', 'AssistNuke', 40, 130, 0, 40, 130, 0, 100);", _
+        "INSERT INTO ranking_teachers (id, sort_order, name, profile, sprite, character_key, factor_min, factor_max, trend, factor_floor, factor_ceil, jackpot_pct, jackpot_mult) VALUES (5, 5, 'Eddy Throttle', 'Fumiste', 'assets/images/assistants/assist_eddy.png', 'AssistEddy', 30, 90, 0, 30, 90, 10, 200);" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion ranking_teachers")
@@ -702,7 +714,7 @@ Func Save_EnsureForum()
         "INSERT INTO forum_events (event, weight) VALUES ('ranking_place', 30);", _
         "INSERT INTO forum_events (event, weight) VALUES ('record_beaten', 25);", _
         "INSERT INTO forum_events (event, weight) VALUES ('level_up', 20);", _
-        "INSERT INTO forum_events (event, weight) VALUES ('item_unlocked', 12);", _
+        "INSERT INTO forum_events (event, weight) VALUES ('item_unlocked', 20);", _
         "INSERT INTO forum_events (event, weight) VALUES ('mission_late', 10);", _
         "INSERT INTO forum_events (event, weight) VALUES ('mission_done', 6);", _
         "INSERT INTO forum_templates (id, event, event_key, title_key) VALUES (1, 'mission_done', '', 'Forum_T1_Title');", _

@@ -53,6 +53,14 @@ Func Test_ForumRules()
     _eq(ForumRules_GetPlaceKey(1), $FORUM_PLACE_KEY_FIRST, "premiere place : cle first")
     _eq(ForumRules_GetPlaceKey(3), $FORUM_PLACE_KEY_UP, "autre place : cle up")
 
+    ; Evenements non tires (issue #1319) : les durables restent notes.
+    _ok(ForumRules_IsEventKeptPending($FORUM_EVENT_ITEM_UNLOCKED), "objet debloque non tire : garde")
+    _ok(ForumRules_IsEventKeptPending($FORUM_EVENT_RECORD_BEATEN), "record non tire : garde")
+    _ok(ForumRules_IsEventKeptPending($FORUM_EVENT_LEVEL_UP), "niveau non tire : garde")
+    _ok(Not ForumRules_IsEventKeptPending($FORUM_EVENT_RANKING_PLACE), "place gagnee : perimee apres sa mission")
+    _ok(Not ForumRules_IsEventKeptPending($FORUM_EVENT_MONTH_WON), "fin de mois : perimee apres sa mission")
+    _ok(Not ForumRules_IsEventKeptPending($FORUM_EVENT_MISSION_DONE), "mission finie : perimee apres sa mission")
+
     ; --- 3. Astuces -----------------------------------------------------------
     _ok(ForumRules_IsTipUnlocked(0, 0, 1, 0), "astuce de depart : debloquee")
     _ok(Not ForumRules_IsTipUnlocked(0, 3, 9, 2), "astuce a 3 missions : bloquee a 2")

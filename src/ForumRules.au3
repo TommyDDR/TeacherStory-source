@@ -12,6 +12,9 @@
 ;     l'evenement est tire au poids parmi les notes (reference `forum_events`),
 ;     puis le modele parmi ceux de l'evenement (reference `forum_templates`), en
 ;     evitant les $FORUM_RECENT_TEMPLATES derniers modeles utilises.
+;   - Un evenement durable (niveau, objet debloque, record) qui n'est pas tire
+;     reste note pour les missions suivantes (issue #1319) ; les autres (mission,
+;     place, fin de mois) ne valent que pour leur mission.
 ;   - Le forum garde les $FORUM_MAX_THREADS fils les plus recents.
 ;   - Les fils « Astuces » (reference `forum_tips`) se debloquent a un niveau et
 ;     a un nombre de missions validees.
@@ -41,6 +44,17 @@ Global Const $FORUM_PLACE_KEY_UP = "up"
 ; Separateurs de la serialisation des valeurs d'un fil (jamais saisis au clavier).
 Global Const $FORUM_PARAM_PAIR_SEP = Chr(30)
 Global Const $FORUM_PARAM_KV_SEP = Chr(31)
+
+; Un evenement note mais pas tire reste-t-il note pour la mission suivante ?
+; Seuls les evenements durables : un niveau, un objet ou un record ne se perime
+; pas, une place ou une fin de mois si (issue #1319).
+Func ForumRules_IsEventKeptPending($sEvent)
+    Switch $sEvent
+        Case $FORUM_EVENT_LEVEL_UP, $FORUM_EVENT_ITEM_UNLOCKED, $FORUM_EVENT_RECORD_BEATEN
+            Return True
+    EndSwitch
+    Return False
+EndFunc
 
 ; Index tire au poids dans $aWeights ($fRoll dans [0, 1[). -1 si aucun poids
 ; positif. Un poids nul ou negatif n'est jamais tire.

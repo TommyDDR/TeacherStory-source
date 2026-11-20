@@ -564,6 +564,23 @@ Func BestiaryScreen_DrawAssistant($hGfx, $sKey, $sAnim, $fMs, $fFx, $fFy)
     AssistVisual_DrawSpriteAt($hGfx, $hSheet, $fFx - 7, $fFy - 21, 0, $iLine, $iFrame, False, 1.0, 0, 0)
 EndFunc
 
+; Personnage $sKey du bestiaire (assistant de cours, « AssistPeggy »...) fige sur
+; la premiere image de face, pieds en ($iFeetX, $iFeetY) dans le repere de
+; $hGfx. Sert de portrait dans le classement (issue #1319). Renvoie False si la
+; cle n'est pas un assistant.
+Func BestiaryScreen_DrawAssistantStill($hGfx, $sKey, $iFeetX, $iFeetY)
+    If __BestiaryScreen_AssistRoster($sKey) < 0 Then Return False
+    Local $fFx = 0, $fFy = 0
+    __BestiaryScreen_ScreenToWorld(__BestiaryScreen_Even($iFeetX), __BestiaryScreen_Even($iFeetY), $fFx, $fFy)
+    ; Le repere de $hGfx (page defilante) n'est pas l'ecran : pas de tri de
+    ; visibilite cale sur la camera.
+    Local $bSkipCulling = $g_bRenderSkipWorldCulling
+    $g_bRenderSkipWorldCulling = True
+    BestiaryScreen_DrawAssistant($hGfx, $sKey, "Stand", 0, $fFx, $fFy)
+    $g_bRenderSkipWorldCulling = $bSkipCulling
+    Return True
+EndFunc
+
 Func __BestiaryScreen_AssistRoster($sKey)
     Switch $sKey
         Case "AssistDwayne"
