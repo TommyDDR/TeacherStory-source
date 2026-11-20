@@ -256,7 +256,9 @@ Func ClassLight_EnsureDarkness($fDarkness)
     Render_RegisterDisposer("ClassLight_Dispose")
 EndFunc
 
-; Par-dessus la salle et ses acteurs (DP_MASK).
+; Obscurite seule, par-dessus la salle et ses acteurs (DP_MASK). Repli de
+; ClassLight_DrawSurround quand la piece des alentours manque : sinon
+; l'obscurite est cuite dans cette piece (issue #1296, point 3).
 Func ClassLight_DrawDarkness($hGraphics)
     If $hGraphics = 0 Then Return
     Local $fDarkness = ClassLight_GetDarknessAlpha()
@@ -288,6 +290,10 @@ EndFunc
 ; vaut l'aplat. La marge d'elan de la cuisson, plus le pixel du lissage et
 ; celui de l'agrandissement bilineaire.
 Global Const $CLASS_LIGHT_SURROUND_REACH = $CLASS_LIGHT_SURROUND_STAGE_PAD + 2
+; Marge de la piece du losange autour de sa boite, unites monde : la portee du
+; flou des alentours, et assez pour contenir l'obscurite (flou de
+; $LIGHT_ROOM_BLUR_X), cuite dans la piece (issue #1296, point 3).
+Global Const $CLASS_LIGHT_SURROUND_PIECE_PAD = $LIGHT_ROOM_BLUR_X + 2
 ; Cote des tuiles des bords du rectangle, unites monde.
 Global Const $CLASS_LIGHT_SURROUND_TILE = 128
 
@@ -299,6 +305,9 @@ Global $g_aClassLightSurroundInner[4] = [0, 0, 0, 0]
 ; Pixel brut de l'aplat, -1 tant qu'il n'est pas relu.
 Global $g_iClassLightSurroundFlat = -1
 Global $g_hClassLightSurroundFlat = 0
+; Piece du losange avec l'obscurite cuite dedans (ClassLight_GetSurroundPiece).
+Global $g_hClassLightSurroundLit = 0
+Global $g_sClassLightSurroundLitKey = ""
 Global $g_sClassLightSurroundFlatKey = ""
 ; Tuiles des bords : cle "i|j" -> bitmap (0 si la cuisson a echoue).
 Global $g_mClassLightSurroundTiles[]
@@ -360,14 +369,14 @@ Func ClassLight_EnsureSurround()
     Local $aPoly = LightLayers_ClassRoomPolygon()
     Local $fMinX = 0, $fMinY = 0, $fMaxX = 0, $fMaxY = 0
     LightLayers_PolygonBounds($aPoly, $fMinX, $fMinY, $fMaxX, $fMaxY)
-    $g_fClassLightSurroundX = Floor($fMinX) - $CLASS_LIGHT_SURROUND_REACH
+    $g_fClassLightSurroundX = Floor($fMinX) - $CLASS_LIGHT_SURROUND_PIECE_PAD
     ; Origine x paire, comme les tuiles : le flou de GDI+ ecarte d'une unite
     ; certains pixels selon la parite de l'origine x de l'etage (l'ancien calque
     ; changeait ainsi a chaque recuisson sur une camera impaire).
     If BitAND($g_fClassLightSurroundX, 1) Then $g_fClassLightSurroundX -= 1
-    $g_fClassLightSurroundY = Floor($fMinY) - $CLASS_LIGHT_SURROUND_REACH
-    Local $fRight = Ceiling($fMaxX) + $CLASS_LIGHT_SURROUND_REACH
-    Local $fBottom = Ceiling($fMaxY) + $CLASS_LIGHT_SURROUND_REACH
+    $g_fClassLightSurroundY = Floor($fMinY) - $CLASS_LIGHT_SURROUND_PIECE_PAD
+    Local $fRight = Ceiling($fMaxX) + $CLASS_LIGHT_SURROUND_PIECE_PAD
+    Local $fBottom = Ceiling($fMaxY) + $CLASS_LIGHT_SURROUND_PIECE_PAD
     ; La piece doit tenir dans l'interieur : son pourtour y vaut l'aplat.
     If Not LightRules_RectInside($g_fClassLightSurroundX, $g_fClassLightSurroundY, $fRight, $fBottom, $g_aClassLightSurroundInner) Then Return False
     $g_hClassLightSurround = ClassLight_BakeSurroundRegion($g_fClassLightSurroundX, $g_fClassLightSurroundY, _
@@ -376,6 +385,39 @@ Func ClassLight_EnsureSurround()
     ; Coin de la piece : a la portee du flou de tout bord, il vaut l'aplat.
     $g_iClassLightSurroundFlat = LightLayers_ReadRawPixel($g_hClassLightSurround, 0, 0)
     Return True
+EndFunc
+
+; Piece du losange avec l'obscurite cuite dedans (issue #1296, point 3) : un
+; seul calque plein ecran pose par frame au lieu de deux. Refaite quand la
+; luminosite change (six valeurs possibles). Le melange des deux voiles cuit
+; d'avance peut s'ecarter de +-1/255 de leur pose successive sur les bords
+; flous ou ils se recouvrent. Rend la piece a poser (celle des alentours seuls
+; quand il n'y a pas d'obscurite).
+Func ClassLight_GetSurroundPiece()
+    Local $fDarkness = ClassLight_GetDarknessAlpha()
+    If $fDarkness <= 0.001 Then Return $g_hClassLightSurround
+    ClassLight_EnsureDarkness($fDarkness)
+    If $g_hClassLightDarkness = 0 Then Return $g_hClassLightSurround
+    Local $sKey = $g_sClassLightSurroundKey & "|" & $g_sClassLightDarknessKey
+    If $sKey == $g_sClassLightSurroundLitKey And $g_hClassLightSurroundLit <> 0 Then Return $g_hClassLightSurroundLit
+    $g_sClassLightSurroundLitKey = $sKey
+    If $g_hClassLightSurroundLit <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightSurroundLit)
+    Local $iW = _GDIPlus_ImageGetWidth($g_hClassLightSurround)
+    Local $iH = _GDIPlus_ImageGetHeight($g_hClassLightSurround)
+    $g_hClassLightSurroundLit = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $g_hClassLightSurroundLit = 0 Then Return $g_hClassLightSurround
+    Local $hGfx = _GDIPlus_ImageGetGraphicsContext($g_hClassLightSurroundLit)
+    ; Copie des alentours, puis l'obscurite par-dessus en melange normal, a son
+    ; decalage dans la piece (unites entieres : pas de reechantillonnage).
+    _GDIPlus_GraphicsSetCompositingMode($hGfx, 1)
+    _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hClassLightSurround, 0, 0, $iW, $iH)
+    _GDIPlus_GraphicsSetCompositingMode($hGfx, 0)
+    _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hClassLightDarkness, _
+            ($g_fClassLightDarknessX - $g_fClassLightSurroundX) * $WORLD_RENDER_SCALE, _
+            ($g_fClassLightDarknessY - $g_fClassLightSurroundY) * $WORLD_RENDER_SCALE, _
+            _GDIPlus_ImageGetWidth($g_hClassLightDarkness), _GDIPlus_ImageGetHeight($g_hClassLightDarkness))
+    _GDIPlus_GraphicsDispose($hGfx)
+    Return $g_hClassLightSurroundLit
 EndFunc
 
 ; Aplat de la taille de la vue et de sa marge, rempli du pixel brut de
@@ -413,11 +455,15 @@ Func ClassLight_ClipWorldRect($hGraphics, $fX0, $fY0, $fX1, $fY1, $iMode)
     _GDIPlus_GraphicsSetClipRect($hGraphics, $iX, $iY, Render_WorldToScreenX($fX1) - $iX, Render_WorldToScreenY($fY1) - $iY, $iMode)
 EndFunc
 
-; Par-dessus toute la scene, autour de la salle active (DP_MASK). Couvre la vue
-; et sa marge de tremblement, comme l'ancien calque taille sur la vue.
+; Par-dessus toute la scene (DP_MASK) : les alentours de la salle active et son
+; obscurite, reunis. Couvre la vue et sa marge de tremblement, comme l'ancien
+; calque taille sur la vue.
 Func ClassLight_DrawSurround($hGraphics)
     If $hGraphics = 0 Then Return
-    If Not ClassLight_EnsureSurround() Then Return
+    If Not ClassLight_EnsureSurround() Then
+        ClassLight_DrawDarkness($hGraphics)
+        Return
+    EndIf
     Local $iViewW = $g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE + 2 * $CLASS_LIGHT_SURROUND_PAD
     Local $iViewH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] / $WORLD_RENDER_SCALE + 2 * $CLASS_LIGHT_SURROUND_PAD
     Local $aView[4]
@@ -438,9 +484,9 @@ Func ClassLight_DrawSurround($hGraphics)
         LightLayers_Draw($hGraphics, $g_hClassLightSurroundFlat, $aView[0], $aView[1])
     EndIf
 
-    ; Piece du losange, dans l'interieur.
+    ; Piece du losange, dans l'interieur, obscurite comprise.
     ClassLight_ClipWorldRect($hGraphics, $aView[0], $aView[1], $aView[2], $aView[3], 0)
-    LightLayers_Draw($hGraphics, $g_hClassLightSurround, $g_fClassLightSurroundX, $g_fClassLightSurroundY)
+    LightLayers_Draw($hGraphics, ClassLight_GetSurroundPiece(), $g_fClassLightSurroundX, $g_fClassLightSurroundY)
 
     ; Bords du rectangle : vue hors de l'interieur, jusqu'a la portee du flou
     ; au-dela du rectangle (plus loin, le calque est transparent).
@@ -484,6 +530,9 @@ Func ClassLight_Dispose()
     $g_hClassLightDarkness = 0
     $g_hClassLightSurround = 0
     $g_hClassLightSurroundFlat = 0
+    If $g_hClassLightSurroundLit <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightSurroundLit)
+    $g_hClassLightSurroundLit = 0
+    $g_sClassLightSurroundLitKey = ""
     $g_sClassLightNeonsKey = ""
     $g_sClassLightDarknessKey = ""
     $g_sClassLightSurroundKey = ""
