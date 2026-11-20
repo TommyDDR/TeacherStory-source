@@ -486,6 +486,15 @@ Func Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY)
     Return Teacher_StartGoToClassAction()
 EndFunc
 
+; Infobulle du bouton orange ou du chrono (issue #1321) : texte HTML note par
+; Render_DrawRoomChrono a chaque image ("" = aucune), cartouche en cache.
+Global $g_sRoomChronoTipText = ""
+Global $g_hRoomChronoTipBmp = 0
+Global $g_sRoomChronoTipCacheText = ""
+Global $g_iRoomChronoTipW = 0
+Global $g_iRoomChronoTipH = 0
+Global Const $ROOM_CHRONO_TIP_MAX_W = 122    ; largeur max, comme les popups d'objet
+
 ; Chrono + bouton "Aller en cours" (staff_room) / "Aller au lit" (home),
 ; affiches quand le compteur de tours arrive a 0. Code mutualise entre les
 ; deux scenes : le flag $SCENE_STAFF_ROOM_GO_TO_CLASS_USED sert pour les
@@ -497,7 +506,12 @@ EndFunc
 ;  - le sablier (tween de $g_fHudDisplayedTurnElapsed) doit avoir rattrape
 ;    le compteur reel : evite que le chrono apparaisse pendant que le
 ;    sablier est encore en train de drainer son animation visuelle
+;
+; Les infobulles du bouton et du chrono ne sont pas dessinees ici : la fonction
+; note le texte a afficher ($g_sRoomChronoTipText) et Render_DrawMouseTips le
+; pose au-dessus de toute l'interface, comme le man.tip de l'original (DP_TIP).
 Func Render_DrawRoomChrono()
+    $g_sRoomChronoTipText = ""
     If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
         Return
     EndIf
@@ -540,10 +554,14 @@ Func Render_DrawRoomChrono()
     Local $iButtonY = Render_ScaledOffset(2)
     Local $iY = $iButtonY + $iButtonHeight
     Local $sTime = Room_FormatRemainingTime()
+    ; « Se lever ! » seulement apres une crise de nerfs : l'arret volontaire
+    ; garde « Aller en cours » (sick && !sickInfos.auto de l'original, l. 661,
+    ; issue #1321).
+    Local $bHealButton = $bSickLeave And Not Mission_IsCurrentSceneVoluntarySickLeave()
     ; Hub post-mission (maison, mission validee) : le bouton relance la selection
     ; d'une nouvelle mission au lieu d'enchainer sur un cours.
     Local $sButtonText = L10n_Get("SkipChronoLabel")
-    If $bSickLeave Then
+    If $bHealButton Then
         $sButtonText = L10n_Get("HealChronoLabel")
     ElseIf Scene_IsHome() And Not Mission_HasActive() Then
         $sButtonText = L10n_Get("NewMissionChronoLabel")
@@ -597,32 +615,122 @@ Func Render_DrawRoomChrono()
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$ASSET_HUD_CHRONO], $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
     Render_EnsureRoomChronoTextCache($sTime, $iWidth, $iHeight, $iMainSize, $iSmallSize)
     Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hRoomChronoTextBitmap, $iX, $iY, $iWidth, $iHeight, $fHudAlpha)
-    ; Popup d'aide au survol du bouton orange : "Se lever !" (arret maladie) ou
-    ; "Aller en cours" affichent l'explication associee. Le cartouche suit la
-    ; souris (centre horizontalement, 10px sous le curseur) ; il est mis en cache
-    ; (Render_EnsureOffClassTipCache) pour ne pas remesurer/rerendre chaque frame.
-    If $bButtonHovered And $fHudAlpha > 0.01 Then
-        Local $sTipText = L10n_Get("SkipChrono")
-        If $bSickLeave Then
-            $sTipText = L10n_Get("HealChrono")
-        EndIf
-        Render_EnsureOffClassTipCache($sTipText)
-        If $g_hOffClassTipBitmap <> 0 Then
-            Local $iTipX = $iMouseX - Int($g_iOffClassTipW / 2)
-            Local $iTipY = $iMouseY + Render_HudScaled(10)
-            Local $iTipMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iOffClassTipW
-            If $iTipX < 0 Then
-                $iTipX = 0
-            ElseIf $iTipX > $iTipMaxX Then
-                $iTipX = $iTipMaxX
+    ; Infobulles (Manager.hx l. 682-700) : HealChrono / SkipChrono au survol du
+    ; bouton, ChronoTip (« Prochain cours : a partir de HH:MM ») au survol du
+    ; chrono. Aucune pendant la sortie du HUD : le clic de l'original verrouille
+    ; les actions et fait partir le chrono.
+    If $fHudAlpha >= 1 Then
+        If $bButtonHovered Then
+            $g_sRoomChronoTipText = L10n_Get(($bHealButton ? "HealChrono" : "SkipChrono"))
+        ElseIf Render_IsRoomChronoTimeHovered($iMouseX, $iMouseY, $iX, $iY, $iWidth) Then
+            Local $sDeadline = StaffRoom_FormatDeadlineHourMinute()
+            If $sDeadline <> "" Then
+                $g_sRoomChronoTipText = L10n_Get("ChronoTip", __L10n_P("time", $sDeadline))
             EndIf
-            Local $iTipMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iOffClassTipH
-            If $iTipY > $iTipMaxY Then
-                $iTipY = $iTipMaxY
-            EndIf
-            Render_DrawImageWithAlphaToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hOffClassTipBitmap, $iTipX, $iTipY, $g_iOffClassTipW, $g_iOffClassTipH, $fHudAlpha)
         EndIf
     EndIf
+EndFunc
+
+; Zone de survol du chrono : timerOver de l'original, rectangle (5, 70,
+; bg.width - 25, 50) dans le wrapper ou le fond est pose en (4, 55). Soit
+; (+1, +15, largeur - 25, 50) depuis le coin du fond, en pixels de chrono.png
+; (lib.Chrono deja a l'echelle 2 de l'original, 81 x 66).
+Global Const $ROOM_CHRONO_TIP_ZONE_X = 1
+Global Const $ROOM_CHRONO_TIP_ZONE_Y = 15
+Global Const $ROOM_CHRONO_TIP_ZONE_RIGHT_CUT = 25
+Global Const $ROOM_CHRONO_TIP_ZONE_H = 50
+
+Func Render_IsRoomChronoTimeHovered($iMouseX, $iMouseY, $iChronoX, $iChronoY, $iChronoW)
+    Local $iLeft = $iChronoX + Render_ScaledOffset($ROOM_CHRONO_TIP_ZONE_X)
+    Local $iTop = $iChronoY + Render_ScaledOffset($ROOM_CHRONO_TIP_ZONE_Y)
+    Local $iRight = $iChronoX + $iChronoW - Render_ScaledOffset($ROOM_CHRONO_TIP_ZONE_RIGHT_CUT - $ROOM_CHRONO_TIP_ZONE_X)
+    Local $iBottom = $iTop + Render_ScaledOffset($ROOM_CHRONO_TIP_ZONE_H)
+    Return HitTest_PointInRectWH($iMouseX, $iMouseY, $iLeft, $iTop, $iRight - $iLeft, $iBottom - $iTop)
+EndFunc
+
+; Infobulle du bouton orange ou du chrono, notee par Render_DrawRoomChrono et
+; posee par Render_DrawMouseTips (issue #1321) : meme cartouche et meme
+; placement que les autres infobulles au curseur (MouseTip_BlitAtCursor). Le
+; texte HTML de l'original est dessine ligne par ligne, chacune dans sa couleur
+; (titre de ChronoTip en 0x439ECB). Cache keye par le texte. Renvoie True si
+; une infobulle a ete posee.
+Func RoomChronoTip_Draw($hGfx)
+    ; Texte consomme : une image ou le chrono n'est pas dessine n'en herite pas.
+    Local $sText = $g_sRoomChronoTipText
+    $g_sRoomChronoTipText = ""
+    If $hGfx = 0 Or $sText = "" Then
+        Return False
+    EndIf
+    If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
+        Return False
+    EndIf
+    RoomChronoTip_EnsureCache($hGfx, $sText)
+    If $g_hRoomChronoTipBmp = 0 Then
+        Return False
+    EndIf
+    MouseTip_BlitAtCursor($hGfx, "room_chrono_tip", $g_hRoomChronoTipBmp, $g_iRoomChronoTipW, $g_iRoomChronoTipH)
+    Return True
+EndFunc
+
+Func RoomChronoTip_EnsureCache($hMeasureGfx, $sHtml)
+    If $g_hRoomChronoTipBmp <> 0 And $g_sRoomChronoTipCacheText = $sHtml Then Return
+
+    RoomChronoTip_DisposeCache()
+
+    Local $aLines = HtmlText_ToColoredLines($sHtml, $SKILLS_UI_POPUP_TEXT_COLOR)
+    Local $iCount = UBound($aLines)
+    If $iCount < 1 Then Return
+
+    ; Largeur au contenu (+2 px anti-retour a la ligne), plafonnee pour que les
+    ; longs textes s'enroulent.
+    Local $iContentW = 0
+    For $i = 0 To $iCount - 1
+        Local $iLineW = SkillsUi_MeasureSmallTextWidth($hMeasureGfx, $aLines[$i][1], $FONT_SMALL)
+        If $iLineW > $iContentW Then $iContentW = $iLineW
+    Next
+    $iContentW += 2
+    Local $iMaxContentW = Render_HudScaled($ROOM_CHRONO_TIP_MAX_W) - ($SMALL_TEXT_PADDING_X * 2)
+    If $iContentW > $iMaxContentW Then $iContentW = $iMaxContentW
+    If $iContentW < 1 Then Return
+
+    ; Lignes empilees avec le meme rapprochement que titre/corps des popups
+    ; d'objet (AssistVisual_EnsureTipCache).
+    Local $iGap = Render_HudScaled(2)
+    Local $aLineH[$iCount]
+    Local $iH = 0
+    For $i = 0 To $iCount - 1
+        $aLineH[$i] = SkillsUi_MeasureTokenizedSmallTextHeight($hMeasureGfx, $aLines[$i][1], $FONT_SMALL, $iContentW)
+        $iH += $aLineH[$i]
+        If $i > 0 Then $iH -= $iGap
+    Next
+    Local $iW = $iContentW + ($SMALL_TEXT_PADDING_X * 2)
+
+    Local $hBmp = 0, $hG = 0
+    If Not MouseTip_CreateBitmap($iW, $iH, $hBmp, $hG) Then Return
+
+    Local $iY = 0
+    For $i = 0 To $iCount - 1
+        SkillsUi_DrawTokenizedSmallText($hG, $aLines[$i][1], 0, $iY, $FONT_SMALL, $aLines[$i][0], $iContentW)
+        $iY += $aLineH[$i] - $iGap
+    Next
+
+    _GDIPlus_GraphicsDispose($hG)
+
+    Render_RegisterDisposer("RoomChronoTip_DisposeCache")
+    $g_hRoomChronoTipBmp = $hBmp
+    $g_sRoomChronoTipCacheText = $sHtml
+    $g_iRoomChronoTipW = $iW
+    $g_iRoomChronoTipH = $iH
+EndFunc
+
+Func RoomChronoTip_DisposeCache()
+    If $g_hRoomChronoTipBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hRoomChronoTipBmp)
+        $g_hRoomChronoTipBmp = 0
+    EndIf
+    $g_sRoomChronoTipCacheText = ""
+    $g_iRoomChronoTipW = 0
+    $g_iRoomChronoTipH = 0
 EndFunc
 
 Func Render_DrawStaffRoomToGraphics($hGraphics)

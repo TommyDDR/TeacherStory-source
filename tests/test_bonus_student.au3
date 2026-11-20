@@ -65,6 +65,17 @@ Func Test_BonusStudent()
     _eq(HtmlText_ToColorMarkup("A **B** C", "[0xAFBAC7]", "[0xFFFFFF]"), "[0xAFBAC7]A [0xFFFFFF]B[0xAFBAC7] C", "gras de l'original en blanc")
     _eq(HtmlText_ToColorMarkup("A<br/>B <font color='0x439ECB'>x</font>.", "[0xAFBAC7]", "[0xFFFFFF]"), _
             "[0xAFBAC7]A" & @LF & "B [0x439ECB]x[0xAFBAC7].", "saut de ligne et couleur de l'original")
+    ; Lignes d'une seule couleur (ChronoTip de l'original, issue #1321).
+    Local $aTipLines = HtmlText_ToColoredLines("<font color='0x439ECB'>Prochain cours :</font><br/>à partir de 14:35.", 0xFFFFFFFF)
+    _eq(UBound($aTipLines), 2, "ChronoTip : deux lignes")
+    _eq($aTipLines[0][0], 0xFF439ECB, "ChronoTip : titre dans la couleur de l'original")
+    _eq($aTipLines[0][1], "Prochain cours :", "ChronoTip : balises du titre retirees")
+    _eq($aTipLines[1][0], 0xFFFFFFFF, "ChronoTip : corps dans la couleur par defaut")
+    _eq($aTipLines[1][1], "à partir de 14:35.", "ChronoTip : corps intact")
+    $aTipLines = HtmlText_ToColoredLines("A <font color='0x439ECB'>x</font> B", 0xFFFFFFFF)
+    _eq(UBound($aTipLines), 1, "texte sans saut de ligne : une ligne")
+    _eq($aTipLines[0][0], 0xFFFFFFFF, "couleur partielle : ligne dans la couleur par defaut")
+    _eq($aTipLines[0][1], "A x B", "couleur partielle : balises retirees")
 
     ; --- 4 bis. Apparence d'un eleve envoye (isSpecial de l'original) ---------
     _eq(BonusStudentRules_PickSpecialHair(False, 0), 14, "garcon : premiere coiffure reservee 14")

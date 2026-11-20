@@ -190,6 +190,20 @@ Func Mission_IsCurrentSceneSickLeave()
     Return Mission_IsSickLeaveRestCell($iCell)
 EndFunc
 
+; Vrai quand l'arret maladie en cours a ete pris volontairement (« Se mettre en
+; arret-maladie ») : la pause alitee suit le cours saute, lui-meme precede de la
+; pause d'ou l'arret est parti (SickLeave_OnVoluntaryFadeOutEnd). Pendant du
+; sickInfos.auto de l'original (Manager.hx l. 646, 661, 698) : le bouton y reste
+; « Aller en cours » et son infobulle SkipChrono ; seul l'arret apres une crise
+; de nerfs affiche « Se lever ! » (issue #1321). Le serveur qui fixait _auto
+; etant absent, cette correspondance est une hypothese validee par l'utilisateur.
+Func Mission_IsCurrentSceneVoluntarySickLeave()
+    If Not Mission_IsCurrentSceneSickLeave() Then
+        Return False
+    EndIf
+    Return Mission_IsSickLeaveTriggerCell(RenderOutGameUi_GetActiveTimelineCell() - 2)
+EndFunc
+
 Func Mission_HasActive()
     Return (String($g_tMission[$MISSION_STATUS]) = $MISSION_STATUS_ACTIVE)
 EndFunc
