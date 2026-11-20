@@ -203,11 +203,15 @@ Func BonusStudent_Receive()
             ", note " & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ", objectif " & $iTarget & "/20" & _
             ($iGift >= 0 ? ", cadeau " & $iGift : ""))
 
+    ; Caches par eleve refaits pour le nouveau venu dans TOUTES les scenes, comme
+    ; au chargement (Game_FinalizeLoadedState) : la classe en cours survit a la
+    ; salle des profs (Scene_SetActiveScene ne regenere pas $g_aStudents), et un
+    ; eleve recu la-bas faisait planter son premier dessin au retour en classe
+    ; (issue #1334).
+    Student_BuildTintLayers()
+    State_EnsureRuntimeFlagsSized()
     If Scene_IsSchool() Then
-        ; Classe en cours : caches par eleve refaits pour le nouveau venu, et un
-        ; tour de plus au sablier tout de suite.
-        Student_BuildTintLayers()
-        State_EnsureRuntimeFlagsSized()
+        ; Classe en cours : un tour de plus au sablier tout de suite.
         $g_tScene[$SCENE_TURN_MAX] = Mission_GetTurnMax()
     Else
         Save_SaveGame()
