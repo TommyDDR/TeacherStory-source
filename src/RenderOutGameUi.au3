@@ -20,24 +20,41 @@ Global Const $OUT_UI_FRAME_W = $GAME_VIEW_WIDTH + ($OUT_UI_FRAME_GAME_OFFSET_X *
 Global Const $OUT_UI_FRAME_H = $GAME_VIEW_HEIGHT + ($OUT_UI_FRAME_GAME_OFFSET_Y * 2)
 Global Const $OUT_UI_PAPER_BOTTOM_PAD = 15
 Global Const $OUT_UI_CONTENT_W = $OUT_UI_LEFT_REGION_W + $OUT_UI_FRAME_W + $OUT_UI_PAPER_PAD_X
-Global Const $OUT_UI_ORIGIN_X = Int(($GAME_BASE_WIDTH - $OUT_UI_CONTENT_W) / 2)
-Global Const $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
-Global Const $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
-Global Const $OUT_UI_FRAME_Y = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 68
-Global Const $OUT_UI_PAPER_X = $OUT_UI_LEFT_X - $OUT_UI_PAPER_PAD_X
 Global Const $OUT_UI_PAPER_Y = $OUT_UI_PAPER_MARGIN_TOP
-Global Const $OUT_UI_PAPER_W = ($OUT_UI_FRAME_X + $OUT_UI_FRAME_W + $OUT_UI_PAPER_PAD_X) - $OUT_UI_PAPER_X
-Global Const $OUT_UI_PAPER_H = ($OUT_UI_FRAME_Y + $OUT_UI_FRAME_H + $OUT_UI_PAPER_BOTTOM_PAD) - $OUT_UI_PAPER_Y
-Global Const $OUT_UI_GAME_X = $OUT_UI_FRAME_X + $OUT_UI_FRAME_GAME_OFFSET_X
-Global Const $OUT_UI_GAME_Y = $OUT_UI_FRAME_Y + $OUT_UI_FRAME_GAME_OFFSET_Y
-Global Const $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
 Global Const $OUT_UI_TIMELINE_Y = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
 Global Const $OUT_UI_TIMELINE_NAV_W = 32
 Global Const $OUT_UI_TIMELINE_H = 60
+; Ecart du haut de la timeline au haut du cadre, en x1.
+Global Const $OUT_UI_TIMELINE_FRAME_GAP = 68
+; Zone de jeu agrandie par le zoom (issue #1338) : timeline et cadre, depuis le
+; haut de la timeline. Taille en x1.
+Global Const $OUT_UI_ZOOM_ZONE_W = $OUT_UI_FRAME_W
+Global Const $OUT_UI_ZOOM_ZONE_H = $OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H
+; Geometrie dependant de la largeur de la fenetre et du zoom de la zone de jeu :
+; variables, recalculees par RenderOutGameUi_ApplyLayout (issue #1338). Le zoom
+; grossit la timeline et le cadre depuis le coin haut-gauche de la timeline ; la
+; feuille s'etend pour les loger, le tout reste centre. Valeurs initiales = x1
+; a la largeur de base.
+Global $g_iOutUiZoom = 1
+Global $g_iOutUiLayoutWidth = $GAME_BASE_WIDTH
+Global $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W
+Global $OUT_UI_ORIGIN_X = Int(($GAME_BASE_WIDTH - $OUT_UI_CONTENT_W) / 2)
+Global $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
+Global $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
+Global $OUT_UI_FRAME_Y = $OUT_UI_TIMELINE_Y + $OUT_UI_TIMELINE_FRAME_GAP
+Global $OUT_UI_PAPER_X = $OUT_UI_ORIGIN_X
+Global $OUT_UI_PAPER_H = ($OUT_UI_FRAME_Y + $OUT_UI_FRAME_H + $OUT_UI_PAPER_BOTTOM_PAD) - $OUT_UI_PAPER_Y
+Global $OUT_UI_GAME_X = $OUT_UI_FRAME_X + $OUT_UI_FRAME_GAME_OFFSET_X
+Global $OUT_UI_GAME_Y = $OUT_UI_FRAME_Y + $OUT_UI_FRAME_GAME_OFFSET_Y
+Global $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
 ; Decalage vertical applique a la zone de jeu (cadre + game view) quand aucune
 ; mission n'est active (HOME post-mission) : la timeline etant cachee, on remonte
 ; le cadre la ou elle se trouvait pour combler le trou laisse en haut de la feuille.
-Global Const $OUT_UI_GAME_ZONE_NO_TIMELINE_OFFSET = $OUT_UI_FRAME_Y - $OUT_UI_TIMELINE_Y
+Global $OUT_UI_GAME_ZONE_NO_TIMELINE_OFFSET = $OUT_UI_TIMELINE_FRAME_GAP
+; Bitmap et DC de passage du grossissement de la vue de jeu (issue #1338).
+Global $g_hOutUiZoomDC = 0
+Global $g_hOutUiZoomBitmap = 0
+Global $g_hOutUiZoomOldBitmap = 0
 Global Const $OUT_UI_LEFT_SECTION_RIGHT_PAD = 14
 Global Const $OUT_UI_BONUS_ICON_W = 20
 Global Const $OUT_UI_BONUS_BOX_H = 28
@@ -292,7 +309,41 @@ Global $g_sOutUiVolumeButtonsKey = ""
 ; Bouton « Signaler un bug » (issue #1096), meme rangee, meme principe.
 Global $g_aOutUiReportBugHit[4] = [0, 0, 0, 0]
 
+; Geometrie de l'UI hors-jeu pour la largeur logique $iLogicalW et le zoom
+; $iZoom de la zone de jeu (issue #1338). La timeline et le cadre grossissent
+; depuis le haut-gauche de la timeline ; la feuille s'etend d'autant et le tout
+; reste centre.
+Func RenderOutGameUi_ApplyLayout($iLogicalW, $iZoom)
+    $g_iOutUiZoom = $iZoom
+    $g_iOutUiLayoutWidth = $iLogicalW
+    $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W + $OUT_UI_FRAME_W * ($iZoom - 1)
+    $OUT_UI_ORIGIN_X = WindowLayoutRules_OriginX($iLogicalW, $OUT_UI_PAPER_W)
+    $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
+    $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
+    $OUT_UI_PAPER_X = $OUT_UI_ORIGIN_X
+    $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
+    $OUT_UI_FRAME_Y = $OUT_UI_TIMELINE_Y + $OUT_UI_TIMELINE_FRAME_GAP * $iZoom
+    $OUT_UI_GAME_X = $OUT_UI_FRAME_X + $OUT_UI_FRAME_GAME_OFFSET_X * $iZoom
+    $OUT_UI_GAME_Y = $OUT_UI_FRAME_Y + $OUT_UI_FRAME_GAME_OFFSET_Y * $iZoom
+    $OUT_UI_PAPER_H = ($OUT_UI_FRAME_Y + $OUT_UI_FRAME_H * $iZoom + $OUT_UI_PAPER_BOTTOM_PAD) - $OUT_UI_PAPER_Y
+    $OUT_UI_GAME_ZONE_NO_TIMELINE_OFFSET = $OUT_UI_TIMELINE_FRAME_GAP * $iZoom
+EndFunc
+
+; Zoom de la zone de jeu sur l'ecran affiche : celui du joueur sur le hub et les
+; scenes (timeline + cadre), x1 sur les ecrans plein ecran, qui n'ont pas de
+; zone de jeu (issue #1338).
+Func RenderOutGameUi_GetEffectiveZoom()
+    If Mission_ShouldChooseOffer() Or ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Or _
+            GrandesVacances_IsActive() Or RankingScreen_IsActive() Or ForumScreen_IsActive() Then Return 1
+    Return WindowZoom_GetZoom()
+EndFunc
+
+; La largeur vient de Render_ResizeLogicalTarget ($g_iOutUiLayoutWidth), pas de
+; $ENGINE_LOGICAL_WIDTH : celle-ci prend la taille de la vue de jeu le temps de
+; son rendu.
 Func RenderOutGameUi_UpdateLayout()
+    Local $iZoom = RenderOutGameUi_GetEffectiveZoom()
+    If $iZoom <> $g_iOutUiZoom Then RenderOutGameUi_ApplyLayout($g_iOutUiLayoutWidth, $iZoom)
     $g_tEngine[$ENGINE_GAME_VIEW_X] = $OUT_UI_GAME_X
     $g_tEngine[$ENGINE_GAME_VIEW_Y] = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY()
     $g_tEngine[$ENGINE_GAME_VIEW_WIDTH] = $GAME_VIEW_WIDTH
@@ -313,7 +364,7 @@ EndFunc
 ; frame de la cle complete (alpha de flash de note) n'est volontairement PAS ici
 ; mais geree par $g_bOutUiAnyGradeFlashActive dans ShouldRedraw.
 Func RenderOutGameUi_BuildCheapKey()
-    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & _
+    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom & _
             "|m:" & Int($g_tMission[$MISSION_STATUS]) & "," & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
             "," & Int($g_tMission[$MISSION_CURRENT_ROUND]) & "," & Int($g_tMission[$MISSION_MAX_ROUNDS]) & _
             "," & Int($g_tMission[$MISSION_XP_REWARD]) & "," & Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]) & _
@@ -523,7 +574,7 @@ Func RenderOutGameUi_DisposeCacheLayer($iCacheIndex)
 EndFunc
 
 Func RenderOutGameUi_BuildLayoutCacheKey()
-    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom
 EndFunc
 
 Func RenderOutGameUi_BuildFixedCacheKey()
@@ -618,7 +669,7 @@ Func RenderOutGameUi_RebuildCache($iCacheIndex, $sKey)
         Case $OUT_UI_CACHE_TOP_STATUS
             RenderOutGameUi_DrawTopStatus($hCacheGraphics)
         Case $OUT_UI_CACHE_TIMELINE
-            RenderOutGameUi_DrawTimeline($hCacheGraphics)
+            RenderOutGameUi_DrawTimelineZoomed($hCacheGraphics)
         Case $OUT_UI_CACHE_OBJECTIVES
             RenderOutGameUi_DrawObjectivesPanel($hCacheGraphics)
         Case $OUT_UI_CACHE_CLASS_LIST
@@ -653,6 +704,90 @@ Func RenderOutGameUi_BuildCacheKey()
             "|mbox-objective-hover:" & Int($g_iOutUiHoveredMissionBoxObjective) & _
             "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
             "|mission-active:" & (Mission_HasActive() ? 1 : 0)
+EndFunc
+
+; Timeline dans son calque. Zoom de la zone de jeu (issue #1338) : dessinee en
+; x1 dans un bitmap de passage, puis grossie depuis son coin haut-gauche. Le
+; dessin lit la geometrie globale : elle est ramenee le temps du dessin a l'origine
+; du bitmap (la timeline remet elle-meme sa transformation a zero).
+Func RenderOutGameUi_DrawTimelineZoomed($hGraphics)
+    Local $iZoom = $g_iOutUiZoom
+    If $iZoom <= 1 Then
+        RenderOutGameUi_DrawTimeline($hGraphics)
+        Return
+    EndIf
+
+    ; Bande dessinee : la timeline et 8 px au-dessus et au-dessous (curseur, cases).
+    Local $iMargin = 8
+    Local $iW = $OUT_UI_FRAME_W
+    Local $iH = $OUT_UI_TIMELINE_H + 2 * $iMargin
+    Local $hBandGfx = 0
+    Local $hBand = Render_CreateOffscreenBitmap($iW, $iH, $hBandGfx)
+    If $hBand = 0 Then Return
+    Render_ConfigurePixelArtGraphics($hBandGfx)
+
+    Local $iSavedFrameX = $OUT_UI_FRAME_X
+    Local $iSavedTimelineX = $OUT_UI_TIMELINE_X
+    $OUT_UI_FRAME_X = 0
+    $OUT_UI_TIMELINE_X = 0
+    ; $OUT_UI_TIMELINE_Y est une constante : la bande est decalee a la pose.
+    _GDIPlus_GraphicsTranslateTransform($hBandGfx, 0, $iMargin - $OUT_UI_TIMELINE_Y)
+    RenderOutGameUi_DrawTimeline($hBandGfx)
+    $OUT_UI_FRAME_X = $iSavedFrameX
+    $OUT_UI_TIMELINE_X = $iSavedTimelineX
+
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBand, $OUT_UI_TIMELINE_X, $OUT_UI_TIMELINE_Y - $iMargin * $iZoom, $iW * $iZoom, $iH * $iZoom)
+    _GDIPlus_GraphicsDispose($hBandGfx)
+    _GDIPlus_BitmapDispose($hBand)
+EndFunc
+
+; Vue de jeu grossie du zoom de la zone de jeu (issue #1338). Elle a ete posee
+; en x1 a son coin, particules comprises : on la recopie dans un bitmap de
+; passage puis on l'etire en GDI, au facteur entier, sans lissage. Le
+; rectangle grossi recouvre celui d'origine.
+Func RenderOutGameUi_ZoomGameView()
+    Local $iZoom = $g_iOutUiZoom
+    If $iZoom <= 1 Or Mission_ShouldChooseOffer() Then Return
+    Local $hMemDC = $g_tEngine[$ENGINE_PRESENT_MEM_DC]
+    If $hMemDC = 0 Or $g_tEngine[$ENGINE_LOGICAL_GFX] = 0 Then Return
+    If Not RenderOutGameUi_EnsureZoomScratch() Then Return
+
+    Local $iX = $g_tEngine[$ENGINE_GAME_VIEW_X]
+    Local $iY = $g_tEngine[$ENGINE_GAME_VIEW_Y]
+    ; Le buffer vient d'etre peint en GDI+ : sa file doit partir avant la copie.
+    Layer_FlushGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
+    _WinAPI_BitBlt($g_hOutUiZoomDC, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $hMemDC, $iX, $iY, $SRCCOPY)
+    _WinAPI_SetStretchBltMode($hMemDC, $COLORONCOLOR)
+    _WinAPI_StretchBlt($hMemDC, $iX, $iY, $GAME_VIEW_WIDTH * $iZoom, $GAME_VIEW_HEIGHT * $iZoom, _
+            $g_hOutUiZoomDC, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $SRCCOPY)
+    ; Les dessins GDI+ qui suivent doivent trouver l'etirement fini.
+    Layer_FlushGraphicsGdi()
+EndFunc
+
+Func RenderOutGameUi_EnsureZoomScratch()
+    If $g_hOutUiZoomDC <> 0 Then Return True
+    If $g_tEngine[$ENGINE_PRESENT_MEM_DC] = 0 Then Return False
+    $g_hOutUiZoomDC = _WinAPI_CreateCompatibleDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
+    If $g_hOutUiZoomDC = 0 Then Return False
+    $g_hOutUiZoomBitmap = _WinAPI_CreateDIB($GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
+    If $g_hOutUiZoomBitmap = 0 Then
+        RenderOutGameUi_DisposeZoomScratch()
+        Return False
+    EndIf
+    $g_hOutUiZoomOldBitmap = _WinAPI_SelectObject($g_hOutUiZoomDC, $g_hOutUiZoomBitmap)
+    Render_RegisterDisposer("RenderOutGameUi_DisposeZoomScratch")
+    Return True
+EndFunc
+
+Func RenderOutGameUi_DisposeZoomScratch()
+    If $g_hOutUiZoomDC <> 0 And $g_hOutUiZoomOldBitmap <> 0 Then
+        _WinAPI_SelectObject($g_hOutUiZoomDC, $g_hOutUiZoomOldBitmap)
+    EndIf
+    If $g_hOutUiZoomBitmap <> 0 Then _WinAPI_DeleteObject($g_hOutUiZoomBitmap)
+    If $g_hOutUiZoomDC <> 0 Then _WinAPI_DeleteDC($g_hOutUiZoomDC)
+    $g_hOutUiZoomDC = 0
+    $g_hOutUiZoomBitmap = 0
+    $g_hOutUiZoomOldBitmap = 0
 EndFunc
 
 Func RenderOutGameUi_DrawGameView()
@@ -820,7 +955,7 @@ Func RenderOutGameUi_DrawGameView()
     Perf_End($PERF_SECTION_VIEW_BLIT)
 EndFunc
 
-; Fond bois et decorations du haut. $bDecorations = False : la page du choix de
+; Fond (bg.png en mosaique) et decorations du haut. $bDecorations = False : la page du choix de
 ; mission dessine elle-meme les decorations (elles defilent avec elle). Les
 ; ecrans pleins (Chez soi, Classement, Forums, Grandes vacances) les veulent
 ; toujours, meme ouverts par-dessus le choix de mission (issue #1319).
@@ -829,20 +964,48 @@ Func RenderOutGameUi_DrawBackground($hGraphics, $bDecorations = True)
     If $bDecorations Then RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
 EndFunc
 
+; Images des bords, collees en haut, dans les zones vides a gauche et a droite
+; de la feuille : agrandies du plus grand facteur entier qui tient dans la
+; largeur de leur zone, puis centrees dedans (fenetre elargie, issue #1338).
 Func RenderOutGameUi_DrawBackgroundDecorations($hGraphics, $iOffsetY)
-    Local $iLeftWidth = Render_GetAssetWidth($ASSET_WWW_BG_TOP_LEFT)
-    If $iLeftWidth > 0 And $OUT_UI_PAPER_X > 0 Then
-        Local $iLeftX = Int(($OUT_UI_PAPER_X - $iLeftWidth) / 2)
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_LEFT, $iLeftX, $iOffsetY, 1)
+    Local $iX, $iScale
+    If RenderOutGameUi_GetBorderImageLayout(False, $iX, $iScale) Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_LEFT, $iX, $iOffsetY, $iScale)
     EndIf
+    If RenderOutGameUi_GetBorderImageLayout(True, $iX, $iScale) Then
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_RIGHT, $iX, $iOffsetY, $iScale)
+    EndIf
+EndFunc
 
-    Local $iRightWidth = Render_GetAssetWidth($ASSET_WWW_BG_TOP_RIGHT)
-    Local $iRightFreeX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W
-    Local $iRightFreeW = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iRightFreeX
-    If $iRightWidth > 0 And $iRightFreeW > 0 Then
-        Local $iRightX = $iRightFreeX + Int(($iRightFreeW - $iRightWidth) / 2)
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_RIGHT, $iRightX, $iOffsetY, 1)
+; Position et facteur d'une image des bords (gauche ou droite). False si l'image
+; manque ou si sa zone vide est nulle.
+Func RenderOutGameUi_GetBorderImageLayout($bRight, ByRef $iX, ByRef $iScale)
+    Local $iAsset = ($bRight ? $ASSET_WWW_BG_TOP_RIGHT : $ASSET_WWW_BG_TOP_LEFT)
+    Local $iImageW = Render_GetAssetWidth($iAsset)
+    Local $iZoneX = 0
+    Local $iZoneW = $OUT_UI_PAPER_X
+    If $bRight Then
+        $iZoneX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W
+        $iZoneW = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iZoneX
     EndIf
+    If $iImageW <= 0 Or $iZoneW <= 0 Then Return False
+    $iScale = WindowLayoutRules_BorderImageScale($iZoneW, $iImageW)
+    $iX = WindowLayoutRules_BorderImageX($iZoneX, $iZoneW, $iImageW * $iScale)
+    Return True
+EndFunc
+
+; Bas des images des bords, agrandissement compris.
+Func RenderOutGameUi_GetBorderImagesBottom()
+    Local $iX, $iScale
+    Local $iBottom = 0
+    If RenderOutGameUi_GetBorderImageLayout(False, $iX, $iScale) Then
+        $iBottom = Render_GetAssetHeight($ASSET_WWW_BG_TOP_LEFT) * $iScale
+    EndIf
+    If RenderOutGameUi_GetBorderImageLayout(True, $iX, $iScale) Then
+        Local $iRightBottom = Render_GetAssetHeight($ASSET_WWW_BG_TOP_RIGHT) * $iScale
+        If $iRightBottom > $iBottom Then $iBottom = $iRightBottom
+    EndIf
+    Return $iBottom
 EndFunc
 
 Func RenderOutGameUi_DrawPaper($hGraphics)
@@ -1620,9 +1783,9 @@ EndFunc
 Func RenderOutGameUi_DrawFrame($hGraphics)
     Local $iFrameY = $OUT_UI_FRAME_Y + RenderOutGameUi_GetGameZoneOffsetY()
     If $g_aAssets[$ASSET_WWW_FRAME_2] <> 0 Then
-        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_FRAME_2, $OUT_UI_FRAME_X, $iFrameY, 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_FRAME_2, $OUT_UI_FRAME_X, $iFrameY, $g_iOutUiZoom)
     Else
-        RenderOutGameUi_FillRect($hGraphics, $OUT_UI_FRAME_X, $iFrameY, $OUT_UI_FRAME_W, $OUT_UI_FRAME_H, $COLOR_BRAND_YELLOW)
+        RenderOutGameUi_FillRect($hGraphics, $OUT_UI_FRAME_X, $iFrameY, $OUT_UI_FRAME_W * $g_iOutUiZoom, $OUT_UI_FRAME_H * $g_iOutUiZoom, $COLOR_BRAND_YELLOW)
     EndIf
 EndFunc
 
@@ -1652,7 +1815,7 @@ EndFunc
 ; Partage entre leur dessin et la feuille qui doit les englober (issue #611) pour
 ; que les deux restent d'accord sur leur position quel que soit l'etat mission.
 Func RenderOutGameUi_GetVolumeButtonsTopY()
-    Local $iGameBottom = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY() + $GAME_VIEW_HEIGHT
+    Local $iGameBottom = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY() + $GAME_VIEW_HEIGHT * $g_iOutUiZoom
     If $iGameBottom > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
         $iGameBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
     EndIf
@@ -1667,7 +1830,9 @@ Func RenderOutGameUi_BuildVolumeButtonsKey()
     Return (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiReportBugHit) ? "1" : "0") & _
             (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeMusicHit) ? "1" : "0") & _
             (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeSfxHit) ? "1" : "0") & _
+            (WindowZoom_IsButtonHovered($iMouseX, $iMouseY) ? "1" : "0") & _
             "|" & Sound_GetVolumeIconIndex(Sound_GetMusicVolume()) & "|" & Sound_GetVolumeIconIndex(Sound_GetSfxVolume()) & _
+            "|" & WindowZoom_BuildButtonKey() & _
             "|" & RenderOutGameUi_GetVolumeButtonsTopY()
 EndFunc
 
@@ -1687,7 +1852,8 @@ Func RenderOutGameUi_SyncVolumeButtons()
 EndFunc
 
 ; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu,
-; precedes a gauche du bouton « Signaler un bug » (issue #1096).
+; precedes a gauche du bouton « Signaler un bug » (issue #1096), lui-meme
+; precede du bouton « Zoom » (issue #1338).
 ; Dessines en overlay APRES le blit de la game view (issue #323), et seulement
 ; les frames ou l'UI hors-jeu est redessinee (issue #1193) : trois libelles et
 ; trois fonds arrondis coutaient 0,7 ms par frame pour une image qui ne change
@@ -1698,7 +1864,7 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
         Return
     EndIf
 
-    Local $iGameRight = $OUT_UI_GAME_X + $GAME_VIEW_WIDTH
+    Local $iGameRight = $OUT_UI_GAME_X + $GAME_VIEW_WIDTH * $g_iOutUiZoom
     ; Hauteur = texte (size 9, ~14px) + marge interieure « fin » haut et bas.
     Local $iBtnH = $OUT_UI_VOLUME_BTN_H
     Local $iBtnGap = 8
@@ -1713,11 +1879,14 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     $iRightX = RenderOutGameUi_DrawVolumeButton($hGraphics, L10n_Get("OutUi_VolumeMusic"), Sound_GetMusicVolume(), _
             $iRightX, $iBtnY, $iBtnH, $g_aOutUiVolumeMusicHit)
     $iRightX -= $iBtnGap
-    RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
+    $iRightX = RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
+    $iRightX -= $iBtnGap
+    WindowZoom_DrawButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
 EndFunc
 
 ; Bouton « Signaler un bug » (issue #1096) aligne sur son bord DROIT : meme fond
-; et meme survol que les boutons de volume, libelle seul. Remplit son hit-rect.
+; et meme survol que les boutons de volume, libelle seul. Remplit son hit-rect,
+; retourne son bord gauche (pour chainer a gauche).
 Func RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iY, $iH)
     Local $iPadX = $OUT_UI_BUTTON_THIN_PAD
     Local $iTextSize = 9
@@ -1734,6 +1903,7 @@ Func RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iY, $iH)
     $g_aOutUiReportBugHit[1] = $iY
     $g_aOutUiReportBugHit[2] = $iBtnW
     $g_aOutUiReportBugHit[3] = $iH
+    Return $iX
 EndFunc
 
 Func RenderOutGameUi_IsReportBugButtonHit($iMouseX, $iMouseY)
@@ -1803,10 +1973,12 @@ Func RenderOutGameUi_ScreenToGamePoint($iScreenX, $iScreenY, ByRef $iGameX, ByRe
         Return False
     EndIf
 
+    ; Vue de jeu affichee grossie du zoom de la zone de jeu (issue #1338).
+    Local $iZoom = $g_iOutUiZoom
     Local $iX = $g_tEngine[$ENGINE_GAME_VIEW_X]
     Local $iY = $g_tEngine[$ENGINE_GAME_VIEW_Y]
-    Local $iW = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH]
-    Local $iH = $g_tEngine[$ENGINE_GAME_VIEW_HEIGHT]
+    Local $iW = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH] * $iZoom
+    Local $iH = $g_tEngine[$ENGINE_GAME_VIEW_HEIGHT] * $iZoom
 
     If $iScreenX < $iX Or $iScreenX >= ($iX + $iW) Or $iScreenY < $iY Or $iScreenY >= ($iY + $iH) Then
         $iGameX = $iScreenX
@@ -1814,8 +1986,8 @@ Func RenderOutGameUi_ScreenToGamePoint($iScreenX, $iScreenY, ByRef $iGameX, ByRe
         Return False
     EndIf
 
-    $iGameX = $iScreenX - $iX
-    $iGameY = $iScreenY - $iY
+    $iGameX = Int(($iScreenX - $iX) / $iZoom)
+    $iGameY = Int(($iScreenY - $iY) / $iZoom)
     Return True
 EndFunc
 
@@ -1862,6 +2034,9 @@ Func RenderOutGameUi_HandleClassListGradeDebugClick($iMouseX, $iMouseY, $iDelta)
 EndFunc
 
 Func RenderOutGameUi_HandleTimelineNavClick($iMouseX, $iMouseY)
+    ; Timeline grossie du zoom (issue #1338) : le clic est ramene en x1.
+    $iMouseX = WindowLayoutRules_ZoneToBase($iMouseX, $OUT_UI_TIMELINE_X, $g_iOutUiZoom)
+    $iMouseY = WindowLayoutRules_ZoneToBase($iMouseY, $OUT_UI_TIMELINE_Y, $g_iOutUiZoom)
     Local $iY = $OUT_UI_TIMELINE_Y
     If $iMouseY < $iY Or $iMouseY >= ($iY + $OUT_UI_TIMELINE_H) Then
         Return False

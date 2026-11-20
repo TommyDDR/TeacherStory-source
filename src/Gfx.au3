@@ -502,6 +502,12 @@ EndFunc
 ; Adresse, pas de ligne et orientation de la DIB du buffer logique. GetObject sur
 ; une section DIB renseigne bmBits (l'adresse des pixels) et bmWidthBytes (le pas),
 ; et le biHeight de son en-tête donne l'orientation : négatif = top-down.
+; Buffer logique refait (fenetre redimensionnee, issue #1338) : l'adresse et les
+; dimensions retenues sont relues au prochain composite.
+Func Gfx_InvalidateTargetBits()
+    $g_pGfxTargetBits = 0
+EndFunc
+
 Func Gfx_EnsureTargetBits()
     If $g_pGfxTargetBits <> 0 Then
         Return True

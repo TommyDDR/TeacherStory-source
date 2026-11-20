@@ -145,6 +145,9 @@
 ; decor de Noel, Eddy ou Peggy en salle des profs. Sans dependance au jeu
 ; (tests/test_light_rules.au3).
 #include "LightRules.au3"
+; Fenetre redimensionnable et zoom entier (issue #1338) : taille logique, zoom
+; maximal, centrage et images des bords (tests/test_window_layout_rules.au3).
+#include "WindowLayoutRules.au3"
 ; Duree des bulles de parole et regles des alertes de jeu de l'original (issue
 ; #1291). Sans dependance au jeu (tests/test_bubble_rules.au3,
 ; tests/test_game_tip_rules.au3).
@@ -206,6 +209,9 @@ Global Const $AXIS_PX_PER_K = 2.236068
 ; fenetre est agrandie d'autant, afin que rien ne s'affiche sous le bandeau.
 ; Cale pour degager le plus grand element du bandeau (logo 162px de haut).
 Global Const $OUT_UI_TOPBAR_RESERVED_H = 124
+; Hauteur logique de base (bandeau compris) : taille minimale de la zone
+; logique, et de la fenetre au zoom x1 (issue #1338).
+Global Const $GAME_BASE_LOGICAL_HEIGHT = $GAME_BASE_HEIGHT + $OUT_UI_TOPBAR_RESERVED_H
 Global Const $BG_COLOR = 0xFFA4B5C0
 ; Palette de theme de l'UI hors-jeu (issue #490). Ces couleurs de marque etaient
 ; dupliquees inline ET sous plusieurs noms par module ($GV_TEXT_COLOR,
@@ -217,6 +223,10 @@ Global Const $COLOR_BRAND_TEAL_MUTED = 0xFF4E787A  ; teal grise (bordures de pan
 ; Boutons plats « fins » / « gras » (issue #599) : fond commun et variante survolee.
 Global Const $COLOR_BRAND_BUTTON = 0xFF055465       ; fond des boutons
 Global Const $COLOR_BRAND_BUTTON_HOVER = 0xFF004B5E ; fond des boutons au survol
+; Bouton grise (barre « Dossiers du psy » sans budget, zoom impossible) : fond
+; et libelle.
+Global Const $COLOR_BUTTON_DISABLED = 0xFF8A9499
+Global Const $COLOR_BUTTON_DISABLED_TEXT = 0xFFD8DDDE
 Global Const $COLOR_BRAND_ORANGE = 0xFFEF6F32      ; orange d'accent (titres, en-tetes)
 Global Const $COLOR_BRAND_YELLOW = 0xFFFFD35B      ; jaune de marque (cadre de jeu, bouton Aide)
 Global Const $COLOR_BRAND_YELLOW_PALE = 0xFFFFFAB7 ; jaune pale (encart « Objets rares » de Chez soi)
@@ -2524,6 +2534,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "AnimToggle.au3"
 ; Qualite reduite de l'original, touche Q (issue #1297).
 #include "Quality.au3"
+; Fenetre redimensionnable et bouton « Zoom » (issue #1338).
+#include "WindowZoom.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -2542,7 +2554,7 @@ Func Engine_CreateState()
     Local $tState[$ENGINE_MAX]
 
     $tState[$ENGINE_LOGICAL_WIDTH] = $GAME_BASE_WIDTH
-    $tState[$ENGINE_LOGICAL_HEIGHT] = $GAME_BASE_HEIGHT + $OUT_UI_TOPBAR_RESERVED_H
+    $tState[$ENGINE_LOGICAL_HEIGHT] = $GAME_BASE_LOGICAL_HEIGHT
     $tState[$ENGINE_DISPLAY_SCALE] = $GAME_DEFAULT_SCALE
     $tState[$ENGINE_WINDOW_WIDTH] = $tState[$ENGINE_LOGICAL_WIDTH] * $tState[$ENGINE_DISPLAY_SCALE]
     $tState[$ENGINE_WINDOW_HEIGHT] = $tState[$ENGINE_LOGICAL_HEIGHT] * $tState[$ENGINE_DISPLAY_SCALE]
@@ -2634,6 +2646,9 @@ Func Game_Init()
     Data_LoadReferenceData()
     Game_CreateWindow()
     Render_CreateTargets()
+    ; Fenetre agrandie a l'affichage : le buffer prend sa taille des l'ecran de
+    ; chargement (issue #1338).
+    WindowZoom_ApplyPendingLayout()
     Game_ShowLoadingScreen()
     ; Moteur de particules (US #787) : sa planche de sprites et ses polices
     ; privees sont chargees ici, derriere l'ecran de chargement, plutot qu'a la
@@ -2796,12 +2811,17 @@ Func Game_FinalizeLoadedState()
 EndFunc
 
 Func Game_CreateWindow()
-    $g_tEngine[$ENGINE_GUI] = GUICreate($GAME_TITLE, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], Default, ($g_tEngine[$ENGINE_WINDOW_HEIGHT] < @DesktopHeight ? Default : -26))
+    ; Fenetre redimensionnable et agrandissable (issue #1338).
+    Local $iStyle = BitOR($GUI_SS_DEFAULT_GUI, $WS_SIZEBOX, $WS_MAXIMIZEBOX)
+    $g_tEngine[$ENGINE_GUI] = GUICreate($GAME_TITLE, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], Default, ($g_tEngine[$ENGINE_WINDOW_HEIGHT] < @DesktopHeight ? Default : -26), $iStyle)
     GUISetOnEvent($GUI_EVENT_CLOSE, Game_Stop, $g_tEngine[$ENGINE_GUI])
     GUISetBkColor(0x111116, $g_tEngine[$ENGINE_GUI])
     GUIRegisterMsg($WM_ERASEBKGND, Game_WMEraseBkgnd)
     GUIRegisterMsg($WM_MOUSEWHEEL, Game_WMMouseWheel)
-    GUISetState(@SW_SHOW, $g_tEngine[$ENGINE_GUI])
+    WindowZoom_RegisterMessages()
+    ; Zoom, position et taille retenus, avant l'affichage.
+    WindowZoom_Init()
+    WindowZoom_Show()
 EndFunc
 
 Func Game_ShowLoadingScreen()
@@ -2844,37 +2864,28 @@ Func Render_CreateTargets()
     If $g_tEngine[$ENGINE_PRESENT_DC] <> 0 Then
         $g_tEngine[$ENGINE_PRESENT_MEM_DC] = _WinAPI_CreateCompatibleDC($g_tEngine[$ENGINE_PRESENT_DC])
         If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 Then
-            ; DIB section 32bpp au lieu d'un DDB : GDI+ dessine directement
-            ; en memoire sans conversion de format, et StretchBlt reste rapide.
-            $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _WinAPI_CreateDIB($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
-            If $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
-                $g_tEngine[$ENGINE_LOGICAL_HBITMAP] = _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $g_tEngine[$ENGINE_LOGICAL_BITMAP])
-                $g_tEngine[$ENGINE_LOGICAL_GFX] = _GDIPlus_GraphicsCreateFromHDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
-            EndIf
+            Render_CreateLogicalTarget()
             _WinAPI_SetStretchBltMode($g_tEngine[$ENGINE_PRESENT_DC], $COLORONCOLOR)
         EndIf
     EndIf
-    $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Les calques de scene ci-dessous naissent a la taille logique DE BASE, et non
+    ; a celle de la fenetre (issue #1338) : ils ne servent qu'a la vue de jeu, de
+    ; taille fixe, et ne sont pas refaits quand la fenetre change de taille.
+    $g_tEngine[$ENGINE_STATIC_BITMAP] = _GDIPlus_BitmapCreateFromGraphics($GAME_BASE_WIDTH, $GAME_BASE_LOGICAL_HEIGHT, $g_tEngine[$ENGINE_LOGICAL_GFX])
     $g_tEngine[$ENGINE_STATIC_GFX] = _GDIPlus_ImageGetGraphicsContext($g_tEngine[$ENGINE_STATIC_BITMAP])
     ; Dimensions retenues a l'allocation (issue #1037) : le bitmap statique nait
-    ; a la taille logique PLEINE (ecran hors-jeu), pas a celle de la vue de jeu
+    ; a la taille logique de base (ecran hors-jeu), pas a celle de la vue de jeu
     ; ou il est blitte. Render_StaticSceneBlitCoversGameView les compare a la vue
     ; pour savoir si le blit la recouvre entierement.
-    $g_iStaticSceneBitmapWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
-    $g_iStaticSceneBitmapHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    $g_iStaticSceneBitmapWidth = $GAME_BASE_WIDTH
+    $g_iStaticSceneBitmapHeight = $GAME_BASE_LOGICAL_HEIGHT
     ; Ces trois calques ne posent que 3 modes (ni hint de texte ni Clear) : seule
     ; l'allocation passe par le helper, les modes restent explicites plus bas.
-    $g_hSchoolForegroundBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolForegroundGraphics)
-    $g_hSchoolStaticMergedBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolStaticMergedGraphics)
+    $g_hSchoolForegroundBitmap = Render_CreateOffscreenBitmap($GAME_BASE_WIDTH, $GAME_BASE_LOGICAL_HEIGHT, $g_hSchoolForegroundGraphics)
+    $g_hSchoolStaticMergedBitmap = Render_CreateOffscreenBitmap($GAME_BASE_WIDTH, $GAME_BASE_LOGICAL_HEIGHT, $g_hSchoolStaticMergedGraphics)
     $g_bSchoolStaticMergedReady = False
-    $g_hSchoolActiveRoomBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $g_hSchoolActiveRoomGraphics)
+    $g_hSchoolActiveRoomBitmap = Render_CreateOffscreenBitmap($GAME_BASE_WIDTH, $GAME_BASE_LOGICAL_HEIGHT, $g_hSchoolActiveRoomGraphics)
 
-    If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
-        _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
-        _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_LOGICAL_GFX], 2)
-        _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
-        _GDIPlus_GraphicsSetTextRenderingHint($g_tEngine[$ENGINE_LOGICAL_GFX], $TEXT_RENDER_HINT)
-    EndIf
     If $g_tEngine[$ENGINE_STATIC_GFX] <> 0 Then
         _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_STATIC_GFX], 5)
         _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_STATIC_GFX], 2)
@@ -2920,6 +2931,54 @@ Func Render_CreateTargets()
     $g_hWhiteIconImageAttributes = _GDIPlus_ImageAttributesCreate()
 EndFunc
 
+; Buffer logique : DIB section 32bpp selectionnee dans le DC memoire de
+; presentation, a la taille logique courante. DIB plutot que DDB : GDI+ dessine
+; directement en memoire sans conversion de format, et StretchBlt reste rapide.
+Func Render_CreateLogicalTarget()
+    If $g_tEngine[$ENGINE_PRESENT_MEM_DC] = 0 Then Return
+    $g_tEngine[$ENGINE_LOGICAL_BITMAP] = _WinAPI_CreateDIB($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
+    If $g_tEngine[$ENGINE_LOGICAL_BITMAP] = 0 Then Return
+    $g_tEngine[$ENGINE_LOGICAL_HBITMAP] = _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $g_tEngine[$ENGINE_LOGICAL_BITMAP])
+    $g_tEngine[$ENGINE_LOGICAL_GFX] = _GDIPlus_GraphicsCreateFromHDC($g_tEngine[$ENGINE_PRESENT_MEM_DC])
+    If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
+        _GDIPlus_GraphicsSetInterpolationMode($g_tEngine[$ENGINE_LOGICAL_GFX], 5)
+        _GDIPlus_GraphicsSetPixelOffsetMode($g_tEngine[$ENGINE_LOGICAL_GFX], 2)
+        _GDIPlus_GraphicsSetSmoothingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
+        _GDIPlus_GraphicsSetTextRenderingHint($g_tEngine[$ENGINE_LOGICAL_GFX], $TEXT_RENDER_HINT)
+    EndIf
+EndFunc
+
+Func Render_DisposeLogicalTarget()
+    If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
+        _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_LOGICAL_GFX])
+    EndIf
+    If $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
+        If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 And $g_tEngine[$ENGINE_LOGICAL_HBITMAP] <> 0 Then
+            _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $g_tEngine[$ENGINE_LOGICAL_HBITMAP])
+        EndIf
+        _WinAPI_DeleteObject($g_tEngine[$ENGINE_LOGICAL_BITMAP])
+    EndIf
+    $g_tEngine[$ENGINE_LOGICAL_GFX] = 0
+    $g_tEngine[$ENGINE_LOGICAL_BITMAP] = 0
+    $g_tEngine[$ENGINE_LOGICAL_HBITMAP] = 0
+EndFunc
+
+; Nouvelle taille logique (fenetre redimensionnee ou zoom change, issue #1338) :
+; buffer logique refait a la taille, contenu recentre, et tout ce qui gardait
+; le buffer precedent oublie (pixels du moteur de particules, popups en fondu,
+; UI hors-jeu en cache). Les calques en cache se refont seuls : leur taille ou
+; leur cle suit la taille logique.
+Func Render_ResizeLogicalTarget($iWidth, $iHeight)
+    PopupAnim_Reset()
+    Render_DisposeLogicalTarget()
+    $g_tEngine[$ENGINE_LOGICAL_WIDTH] = $iWidth
+    $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iHeight
+    Render_CreateLogicalTarget()
+    Gfx_InvalidateTargetBits()
+    RenderOutGameUi_ApplyLayout($iWidth, RenderOutGameUi_GetEffectiveZoom())
+    RenderOutGameUi_RequestRedraw()
+EndFunc
+
 Func Render_CreateGameViewTarget()
     Render_DisposeGameViewTarget()
 
@@ -2948,12 +3007,14 @@ EndFunc
 Func Render_CreateHudCache()
     Render_DisposeHudCache()
 
-    Local $iHudHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_tEngine[$ENGINE_HUD_TOP]
+    ; Taille logique de base, pas celle de la fenetre (issue #1338) : le HUD vit
+    ; dans la vue de jeu, de taille fixe.
+    Local $iHudHeight = $GAME_BASE_LOGICAL_HEIGHT - $g_tEngine[$ENGINE_HUD_TOP]
     If $iHudHeight < 1 Then
         Return
     EndIf
 
-    $g_hHudBitmap = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $iHudHeight, $g_hHudGraphics)
+    $g_hHudBitmap = Render_CreateOffscreenBitmap($GAME_BASE_WIDTH, $iHudHeight, $g_hHudGraphics)
     If $g_hHudBitmap = 0 Then
         Return
     EndIf
@@ -4944,6 +5005,9 @@ Func Game_Run()
     While $g_tEngine[$ENGINE_RUNNING]
         $hFrameTimer = TimerInit()
         Perf_Begin($PERF_SECTION_INPUT)
+        ; Fenetre redimensionnee ou deplacee depuis la frame precedente (issue
+        ; #1338) : mise en page refaite avant la saisie, qui en lit les positions.
+        WindowZoom_ApplyPendingLayout()
         Engine_RefreshWindowActive()
         Input_Handle()
         Input_UpdateMouseCursor()
@@ -5781,6 +5845,11 @@ Func Input_HandleMouse()
             $bEnterDown = $bEnterNow
             Return
         EndIf
+        ; Bouton « Zoom » (issue #1338), meme rangee et meme visibilite.
+        If $bLeftPressed And Not Mission_ShouldChooseOffer() And WindowZoom_HandleClick($iUiMouseX, $iUiMouseY) Then
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
         ; Bouton « Signaler un bug » (issue #1096), sur la meme rangee et avec la
         ; meme visibilite. La fenetre est modale : le clic s'arrete la.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsReportBugButtonHit($iUiMouseX, $iUiMouseY) Then
@@ -6483,12 +6552,18 @@ Func Render_Frame()
     Perf_Begin($PERF_SECTION_GFX_COMPOSITE)
     Gfx_Composite()
     Perf_End($PERF_SECTION_GFX_COMPOSITE)
+    ; Zoom de la zone de jeu (issue #1338) : la vue, particules comprises, est
+    ; grossie depuis son coin. Rien a faire en x1.
+    RenderOutGameUi_ZoomGameView()
     ; Boutons de volume Musique / Sons, dessines APRES le blit de la game view
     ; pour rester visibles en bas a droite de la zone de jeu (issue #323).
     ; Seulement quand l'UI hors-jeu vient d'etre redessinee (issue #1193) : ils
     ; sont hors de la vue de jeu, le buffer les conserve entre deux redessins.
     If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_RE_VOLUME)
     If $bRedrawOutGameUi Then RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Infobulle du bouton « Zoom » grise (issue #1338) : chaque frame, elle
+    ; deborde sur la vue de jeu qui vient d'etre redessinee.
+    If Not Mission_ShouldChooseOffer() Then WindowZoom_DrawTip($g_tEngine[$ENGINE_LOGICAL_GFX])
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_VOLUME)
     Perf_Begin($PERF_SECTION_PRESENT)
     Render_Present()
@@ -7091,8 +7166,10 @@ Func Render_Present()
     PopupAnim_DrawExpiring($g_tEngine[$ENGINE_LOGICAL_GFX])
     PopupAnim_EndFrame()
 
-    _WinAPI_StretchBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], _
-            $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $SRCCOPY)
+    ; Pixel pour pixel (issue #1338) : le zoom ne grossit que la zone de jeu, au
+    ; rendu. Le buffer n'est jamais plus petit que la zone cliente.
+    _WinAPI_BitBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
+            $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $SRCCOPY)
 
     ; Brosses partagees evincees du cache pendant la frame : detruites seulement
     ; maintenant, tous les draws ayant ete emis (cf. Render_GetSolidBrush).
@@ -7244,6 +7321,8 @@ Func Game_Shutdown()
     MissionEnd_FlushPendingForShutdown()
     Sound_Shutdown()
     Save_SaveGame()
+    ; Zoom, position et taille de la fenetre (issue #1338).
+    WindowZoom_SaveSettings()
     Save_Shutdown()
     Log_FlushFpsAverage(Scene_GetLogName(Int($g_tScene[$SCENE_ACTIVE_TYPE])))
     Log_Close()
@@ -7321,18 +7400,10 @@ Func Game_Shutdown()
         EndIf
     Next
 
-    If $g_tEngine[$ENGINE_LOGICAL_GFX] <> 0 Then
-        _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_LOGICAL_GFX])
-    EndIf
     If $g_tEngine[$ENGINE_STATIC_GFX] <> 0 Then
         _GDIPlus_GraphicsDispose($g_tEngine[$ENGINE_STATIC_GFX])
     EndIf
-    If $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
-        If $g_tEngine[$ENGINE_PRESENT_MEM_DC] <> 0 And $g_tEngine[$ENGINE_LOGICAL_HBITMAP] <> 0 Then
-            _WinAPI_SelectObject($g_tEngine[$ENGINE_PRESENT_MEM_DC], $g_tEngine[$ENGINE_LOGICAL_HBITMAP])
-        EndIf
-        _WinAPI_DeleteObject($g_tEngine[$ENGINE_LOGICAL_BITMAP])
-    EndIf
+    Render_DisposeLogicalTarget()
     If $g_tEngine[$ENGINE_STATIC_BITMAP] <> 0 Then
         _GDIPlus_BitmapDispose($g_tEngine[$ENGINE_STATIC_BITMAP])
     EndIf

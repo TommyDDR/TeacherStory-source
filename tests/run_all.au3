@@ -36,6 +36,7 @@
 #include "test_street_rules.au3"
 #include "test_tap_scatter.au3"
 #include "test_bubble_rules.au3"
+#include "test_window_layout_rules.au3"
 #include "test_student_info_rules.au3"
 #include "test_bubble_style_rules.au3"
 #include "test_super_text_wrap_rules.au3"
@@ -143,6 +144,7 @@ Test_BubbleRules()
 Test_StudentInfoRules()
 Test_BubbleStyleRules()
 Test_SuperTextWrapRules()
+Test_WindowLayoutRules()
 Test_GameTipRules()
 Test_ZlibInflate()
 Test_JamesClips()

@@ -119,8 +119,9 @@ Func Render_GetTargetingTitleCursorPoint(ByRef $iX, ByRef $iY)
     $iX = $g_tEngine[$ENGINE_MOUSE_X]
     $iY = $g_tEngine[$ENGINE_MOUSE_Y]
     If Not $g_bMouseInGameView Then
-        $iX -= $g_tEngine[$ENGINE_GAME_VIEW_X]
-        $iY -= $g_tEngine[$ENGINE_GAME_VIEW_Y]
+        ; Vue affichee grossie du zoom de la zone de jeu (issue #1338).
+        $iX = Floor(($iX - $g_tEngine[$ENGINE_GAME_VIEW_X]) / $g_iOutUiZoom)
+        $iY = Floor(($iY - $g_tEngine[$ENGINE_GAME_VIEW_Y]) / $g_iOutUiZoom)
     EndIf
     If $iY > $GAME_VIEW_HEIGHT - Render_HudScaled($TARGETING_TITLE_HIDE_BOTTOM) Then
         Return False
