@@ -13,6 +13,12 @@
 ; en page (mesures mot a mot) est calculee une fois par texte, pas par frame.
 
 Global $g_sMessageOverlayText = ""      ; "" = ferme
+; Fonction appelee a la fermeture du message affiche ("" : aucune), issue #1319.
+Global $g_sMessageOverlayOnClose = ""
+; Messages en attente derriere celui affiche : [n][texte, fonction de fermeture].
+; Deux messages d'une meme frame (prime du mois, cadeau...) s'enchainent au lieu
+; de s'ecraser.
+Global $g_aMessageOverlayQueue[0][2]
 
 Global Const $MESSAGE_OVERLAY_PAD = 15        ; var p = 15
 Global Const $MESSAGE_OVERLAY_MAX_W = 300     ; stf.setSize(300, ...)
@@ -35,13 +41,38 @@ Func MessageOverlay_IsClosed()
     Return Not MessageOverlay_IsOpen()
 EndFunc
 
-; $sMarkup : texte deja en markup couleur.
-Func MessageOverlay_Show($sMarkup)
+; $sMarkup : texte deja en markup couleur. $sOnClose : fonction sans argument
+; appelee quand le joueur ferme ce message (issue #1319). Un message deja ouvert
+; reste affiche : celui-ci attend son tour.
+Func MessageOverlay_Show($sMarkup, $sOnClose = "")
+    If MessageOverlay_IsOpen() Then
+        Local $iCount = UBound($g_aMessageOverlayQueue)
+        ReDim $g_aMessageOverlayQueue[$iCount + 1][2]
+        $g_aMessageOverlayQueue[$iCount][0] = String($sMarkup)
+        $g_aMessageOverlayQueue[$iCount][1] = String($sOnClose)
+        Return
+    EndIf
     $g_sMessageOverlayText = String($sMarkup)
+    $g_sMessageOverlayOnClose = String($sOnClose)
 EndFunc
 
+; Ferme le message affiche, appelle sa fonction de fermeture, puis affiche le
+; suivant de la file.
 Func MessageOverlay_Close()
+    Local $sOnClose = $g_sMessageOverlayOnClose
     $g_sMessageOverlayText = ""
+    $g_sMessageOverlayOnClose = ""
+    If $sOnClose <> "" Then Call($sOnClose)
+    If MessageOverlay_IsOpen() Or UBound($g_aMessageOverlayQueue) = 0 Then Return
+    Local $sNext = $g_aMessageOverlayQueue[0][0]
+    Local $sNextOnClose = $g_aMessageOverlayQueue[0][1]
+    Local $iCount = UBound($g_aMessageOverlayQueue)
+    For $i = 1 To $iCount - 1
+        $g_aMessageOverlayQueue[$i - 1][0] = $g_aMessageOverlayQueue[$i][0]
+        $g_aMessageOverlayQueue[$i - 1][1] = $g_aMessageOverlayQueue[$i][1]
+    Next
+    ReDim $g_aMessageOverlayQueue[$iCount - 1][2]
+    MessageOverlay_Show($sNext, $sNextOnClose)
 EndFunc
 
 Func MessageOverlay_Render($hGfx)

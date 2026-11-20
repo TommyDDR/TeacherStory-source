@@ -141,10 +141,26 @@ Func Forum_LoadPending()
     _SQLite_QueryFinalize($hQuery)
 EndFunc
 
-; Oublie les evenements notes (fil cree a la validation de la mission).
-Func Forum_ClearPending()
-    ReDim $g_aForumPending[0][$FORUM_PENDING_MAX]
-    If $g_hSaveDb <> 0 Then _SQLite_Exec($g_hSaveDb, "DELETE FROM forum_pending")
+; Apres le fil d'une mission : oublie l'evenement tire ($iPick, -1 : aucun) et
+; les evenements perissables ; les durables non tires restent notes pour la
+; mission suivante (issue #1319).
+Func Forum_ConsumePending($iPick)
+    Local $iCount = UBound($g_aForumPending)
+    Local $aKept[0][$FORUM_PENDING_MAX], $n = 0
+    For $i = 0 To $iCount - 1
+        Local $sEvent = $g_aForumPending[$i][$FORUM_PENDING_EVENT]
+        Local $bKeep = ($i <> $iPick And ForumRules_IsEventKeptPending($sEvent))
+        If $bKeep Then
+            ReDim $aKept[$n + 1][$FORUM_PENDING_MAX]
+            For $c = 0 To $FORUM_PENDING_MAX - 1
+                $aKept[$n][$c] = $g_aForumPending[$i][$c]
+            Next
+            $n += 1
+        ElseIf $g_hSaveDb <> 0 Then
+            _SQLite_Exec($g_hSaveDb, "DELETE FROM forum_pending WHERE event = " & Save_Quote($sEvent))
+        EndIf
+    Next
+    $g_aForumPending = $aKept
 EndFunc
 
 Func Forum_LoadThreads()
@@ -337,7 +353,7 @@ Func Forum_OnMissionValidated()
     Next
     Local $iPick = ForumRules_PickWeighted($aWeights, Random())
     If $iPick < 0 Then
-        Forum_ClearPending()
+        Forum_ConsumePending(-1)
         Return
     EndIf
 
@@ -359,7 +375,7 @@ Func Forum_OnMissionValidated()
         Next
     EndIf
     Local $sEvent = $g_aForumPending[$iPick][$FORUM_PENDING_EVENT]
-    Forum_ClearPending()
+    Forum_ConsumePending($iPick)
 
     _SQLite_Exec($g_hSaveDb, "INSERT INTO forum_threads (template_id, mission_number, params, is_read) VALUES (" & _
             $iTemplate & ", " & (Save_GetCompletedMissionCount() + 1) & ", " & Save_Quote(ForumRules_SerializeParams($mParams)) & ", 0)")

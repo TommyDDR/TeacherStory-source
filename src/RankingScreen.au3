@@ -27,6 +27,10 @@ Global Const $RANKING_EXTRA_BOTTOM_SCROLL = 100
 Global Const $RANKING_ROW_H = 50
 Global Const $RANKING_ROW_GAP = 4
 Global Const $RANKING_PORTRAIT = 40
+; Tableau final du mois precedent (issue #1319).
+Global Const $RANKING_LAST_MONTH_GAP = 16
+Global Const $RANKING_LAST_MONTH_TITLE_H = 24
+Global Const $RANKING_LAST_MONTH_LINE_H = 20
 ; Lignes des records et du tableau d'honneur.
 Global Const $RANKING_LINE_H = 24
 Global Const $RANKING_SECTION_TITLE_H = 22
@@ -116,7 +120,7 @@ Func RankingScreen_LoadImages()
     ReDim $g_aRankingImages[$iCount]
     For $i = 0 To $iCount - 1
         $g_aRankingImages[$i] = 0
-        If String($g_aRankingTeachers[$i][$RANKING_T_SPRITE]) <> "" Then
+        If String($g_aRankingTeachers[$i][$RANKING_T_SPRITE]) <> "" And String($g_aRankingTeachers[$i][$RANKING_T_CHARACTER]) = "" Then
             $g_aRankingImages[$i] = Render_LoadImage($g_aRankingTeachers[$i][$RANKING_T_SPRITE])
         EndIf
     Next
@@ -383,7 +387,34 @@ Func RankingScreen_LayoutTeachers($hGfx, $iX, $iY, $iW, $bDraw)
         If $bDraw Then RankingScreen_DrawTeacherRow($hGfx, $aOrder[$iRank], $iRank, $iX, $iCurY, $iW)
         $iCurY += $RANKING_ROW_H + $RANKING_ROW_GAP
     Next
-    Return $iCurY - $RANKING_ROW_GAP - $iY
+    $iCurY -= $RANKING_ROW_GAP
+
+    ; Tableau final du mois precedent (issue #1319) : les scores du mois en cours
+    ; repartent de zero, celui-ci reste consultable jusqu'au mois suivant.
+    If Ranking_HasLastMonth() Then
+        $iCurY += $RANKING_LAST_MONTH_GAP
+        If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_LastMonthTitle"), $iX, $iCurY, 11, _
+                $SKILL_CHOICE_TEXT_COLOR, True, $iW, 18)
+        $iCurY += $RANKING_LAST_MONTH_TITLE_H
+        Local $aLast = Ranking_GetLastMonthOrder()
+        For $iRank = 0 To UBound($aLast) - 1
+            If $bDraw Then RankingScreen_DrawLastMonthLine($hGfx, $aLast[$iRank], $iRank, $iX, $iCurY, $iW)
+            $iCurY += $RANKING_LAST_MONTH_LINE_H
+        Next
+    EndIf
+    Return $iCurY - $iY
+EndFunc
+
+; Une ligne du tableau final du mois precedent : place, nom, score. Le premier en
+; orange (le professeur du mois), James en gras.
+Func RankingScreen_DrawLastMonthLine($hGfx, $iRow, $iRank, $iX, $iY, $iW)
+    Local $bJames = (Int($g_aRankingTeachers[$iRow][$RANKING_T_ID]) = $RANKING_JAMES_ID)
+    Local $iFg = (($iRank = 0) ? $COLOR_BRAND_ORANGE : $COLOR_BRAND_TEAL_DARK)
+    If Mod($iRank, 2) = 1 Then RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, $RANKING_LAST_MONTH_LINE_H, $COLOR_LIGHT_GREY)
+    RenderOutGameUi_DrawText($hGfx, String($iRank + 1) & ".", $iX + 10, $iY + 2, 10, $iFg, True, 30, 16)
+    RenderOutGameUi_DrawText($hGfx, Ranking_GetTeacherName($iRow), $iX + 40, $iY + 2, 10, $iFg, $bJames, 260, 16)
+    RenderOutGameUi_DrawTextRight($hGfx, L10n_Get("Ranking_Score", __L10n_P("n", Int($g_aRankingTeachers[$iRow][$RANKING_T_LAST_MONTH]))), _
+            $iX + $iW - 12, $iY + 2, 10, $iFg, $bJames, 120, 16)
 EndFunc
 
 Func RankingScreen_DrawTeacherRow($hGfx, $iRow, $iRank, $iX, $iY, $iW)
@@ -408,10 +439,14 @@ Func RankingScreen_DrawTeacherRow($hGfx, $iRow, $iRank, $iX, $iY, $iW)
     Local $iPortraitY = $iY + Int(($RANKING_ROW_H - $RANKING_PORTRAIT) / 2)
     If $bJames Then
         RankingScreen_DrawImageFit($hGfx, $g_aAssets[$ASSET_WWW_ICON_JAMES_HEAD], $iPortraitX, $iPortraitY)
+    ElseIf String($g_aRankingTeachers[$iRow][$RANKING_T_CHARACTER]) <> "" Then
+        ; Assistants : leur sprite du jeu, pas l'encart de convocation (issue #1319).
+        BestiaryScreen_DrawAssistantStill($hGfx, String($g_aRankingTeachers[$iRow][$RANKING_T_CHARACTER]), _
+                $iPortraitX + Int($RANKING_PORTRAIT / 2), $iPortraitY + $RANKING_PORTRAIT)
     ElseIf $iRow < UBound($g_aRankingImages) Then
         RankingScreen_DrawImageFit($hGfx, $g_aRankingImages[$iRow], $iPortraitX, $iPortraitY)
     EndIf
-    Local $sName = ($bJames ? L10n_Get("Ranking_JamesName") : String($g_aRankingTeachers[$iRow][$RANKING_T_NAME]))
+    Local $sName = Ranking_GetTeacherName($iRow)
     Local $sProfile = ($bJames ? L10n_Get("Ranking_JamesProfile") : String($g_aRankingTeachers[$iRow][$RANKING_T_PROFILE]))
     Local $iTextX = $iPortraitX + $RANKING_PORTRAIT + 12
     RenderOutGameUi_DrawText($hGfx, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TEXT_COLOR, True, 260, 18)

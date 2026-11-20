@@ -20,9 +20,9 @@
 ; ============================================================================
 
 Global Enum $RANKING_T_ID = 0, $RANKING_T_ORDER, $RANKING_T_NAME, $RANKING_T_PROFILE, $RANKING_T_SPRITE, _
-        $RANKING_T_MIN, $RANKING_T_MAX_FACTOR, $RANKING_T_TREND, $RANKING_T_FLOOR, $RANKING_T_CEIL, _
+        $RANKING_T_CHARACTER, $RANKING_T_MIN, $RANKING_T_MAX_FACTOR, $RANKING_T_TREND, $RANKING_T_FLOOR, $RANKING_T_CEIL, _
         $RANKING_T_JACKPOT_PCT, $RANKING_T_JACKPOT_MULT, $RANKING_T_SCORE, $RANKING_T_TITLES, $RANKING_T_LAST_GAIN, _
-        $RANKING_T_MAX
+        $RANKING_T_LAST_MONTH, $RANKING_T_MAX
 
 ; Id de James dans save.ranking_scores (les collegues partent de 1).
 Global Const $RANKING_JAMES_ID = 0
@@ -34,6 +34,15 @@ Global $g_iRankingMissionsInPeriod = 0
 Global $g_iRankingInTimeStreak = 0
 ; Id du dernier professeur du mois (-1 : aucune periode close).
 Global $g_iRankingLastWinner = -1
+; Prime du mois gagnee par James et pas encore versee : elle l'est a la fermeture
+; du message de fin de mois (issue #1319). Sauvegardee : une partie quittee avant
+; rouvre le message au chargement.
+Global $g_iRankingPendingReward = 0
+; Message de la prime deja affiche ou en file : un second chargement de la
+; sauvegarde ne le redouble pas.
+Global $g_bRankingRewardMessageShown = False
+; Son du versement de la prime.
+Global Const $RANKING_REWARD_SFX = "assets/sounds/sfx/85__SFX_grabItem.wav"
 ; Records relus a l'ouverture de l'ecran : cle -> valeur.
 Global $g_mRankingRecords[]
 
@@ -47,7 +56,7 @@ Func Ranking_LoadDefinitions()
     If $g_hSaveDb = 0 Then Return False
     Local $hQuery = 0, $aRow, $iCount = 1
     If _SQLite_Query($g_hSaveDb, "SELECT id, sort_order, name, profile, sprite, factor_min, factor_max, trend, " & _
-            "factor_floor, factor_ceil, jackpot_pct, jackpot_mult FROM ranking_teachers ORDER BY sort_order, id", $hQuery) <> $SQLITE_OK Then Return False
+            "factor_floor, factor_ceil, jackpot_pct, jackpot_mult, character_key FROM ranking_teachers ORDER BY sort_order, id", $hQuery) <> $SQLITE_OK Then Return False
     While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
         ReDim $g_aRankingTeachers[$iCount + 1][$RANKING_T_MAX]
         __Ranking_InitRow($iCount, Int(Number($aRow[0])), Int(Number($aRow[1])), String($aRow[2]), String($aRow[3]), String($aRow[4]))
@@ -58,6 +67,7 @@ Func Ranking_LoadDefinitions()
         $g_aRankingTeachers[$iCount][$RANKING_T_CEIL] = Int(Number($aRow[9]))
         $g_aRankingTeachers[$iCount][$RANKING_T_JACKPOT_PCT] = Int(Number($aRow[10]))
         $g_aRankingTeachers[$iCount][$RANKING_T_JACKPOT_MULT] = Int(Number($aRow[11]))
+        $g_aRankingTeachers[$iCount][$RANKING_T_CHARACTER] = String($aRow[12])
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
@@ -70,32 +80,39 @@ Func Ranking_Load()
         $g_aRankingTeachers[$i][$RANKING_T_SCORE] = 0
         $g_aRankingTeachers[$i][$RANKING_T_TITLES] = 0
         $g_aRankingTeachers[$i][$RANKING_T_LAST_GAIN] = 0
+        $g_aRankingTeachers[$i][$RANKING_T_LAST_MONTH] = 0
     Next
     $g_iRankingPeriod = 0
     $g_iRankingMissionsInPeriod = 0
     $g_iRankingInTimeStreak = 0
     $g_iRankingLastWinner = -1
+    $g_iRankingPendingReward = 0
     If $g_hSaveDb = 0 Then Return
 
     Local $hQuery = 0, $aRow
-    If _SQLite_Query($g_hSaveDb, "SELECT teacher_id, score, titles, last_gain FROM ranking_scores", $hQuery) = $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT teacher_id, score, titles, last_gain, last_month_score FROM ranking_scores", $hQuery) = $SQLITE_OK Then
         While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
             Local $iRow = Ranking_GetRowById(Int(Number($aRow[0])))
             If $iRow < 0 Then ContinueLoop
             $g_aRankingTeachers[$iRow][$RANKING_T_SCORE] = Int(Number($aRow[1]))
             $g_aRankingTeachers[$iRow][$RANKING_T_TITLES] = Int(Number($aRow[2]))
             $g_aRankingTeachers[$iRow][$RANKING_T_LAST_GAIN] = Int(Number($aRow[3]))
+            $g_aRankingTeachers[$iRow][$RANKING_T_LAST_MONTH] = Int(Number($aRow[4]))
         WEnd
         _SQLite_QueryFinalize($hQuery)
     EndIf
 
     Local $aState
-    If _SQLite_QuerySingleRow($g_hSaveDb, "SELECT period, missions_in_period, in_time_streak, last_winner FROM ranking_state WHERE slot = 1", $aState) = $SQLITE_OK Then
+    If _SQLite_QuerySingleRow($g_hSaveDb, "SELECT period, missions_in_period, in_time_streak, last_winner, pending_reward FROM ranking_state WHERE slot = 1", $aState) = $SQLITE_OK Then
         $g_iRankingPeriod = Int(Number($aState[0]))
         $g_iRankingMissionsInPeriod = Int(Number($aState[1]))
         $g_iRankingInTimeStreak = Int(Number($aState[2]))
         $g_iRankingLastWinner = Int(Number($aState[3]))
+        $g_iRankingPendingReward = Int(Number($aState[4]))
     EndIf
+    ; Partie quittee avant d'avoir ferme le message de la prime : il revient, et la
+    ; prime part a sa fermeture.
+    If $g_iRankingPendingReward > 0 Then __Ranking_ShowMonthMessage()
 EndFunc
 
 ; Ligne de $g_aRankingTeachers du professeur $iId, -1 si inconnu.
@@ -108,6 +125,31 @@ EndFunc
 
 Func Ranking_GetTeacherCount()
     Return UBound($g_aRankingTeachers)
+EndFunc
+
+; Le mois precedent a-t-il un tableau final (au moins une periode close) ?
+Func Ranking_HasLastMonth()
+    Return ($g_iRankingPeriod > 0)
+EndFunc
+
+; Index des lignes dans l'ordre du tableau final du mois precedent : score final
+; decroissant, ordre de reference a egalite (le meme departage que le vainqueur ;
+; les titres, eux, comptent deja le titre du mois).
+Func Ranking_GetLastMonthOrder()
+    Local $iCount = UBound($g_aRankingTeachers)
+    Local $aScores[$iCount], $aTitles[$iCount], $aOrder[$iCount]
+    For $i = 0 To $iCount - 1
+        $aScores[$i] = $g_aRankingTeachers[$i][$RANKING_T_LAST_MONTH]
+        $aTitles[$i] = 0
+        $aOrder[$i] = $g_aRankingTeachers[$i][$RANKING_T_ORDER]
+    Next
+    Return RankingRules_SortByScore($aScores, $aTitles, $aOrder)
+EndFunc
+
+; Nom affiche d'une ligne de $g_aRankingTeachers.
+Func Ranking_GetTeacherName($iRow)
+    If Int($g_aRankingTeachers[$iRow][$RANKING_T_ID]) = $RANKING_JAMES_ID Then Return L10n_Get("Ranking_JamesName")
+    Return String($g_aRankingTeachers[$iRow][$RANKING_T_NAME])
 EndFunc
 
 ; Index des lignes dans l'ordre d'affichage (score decroissant).
@@ -182,8 +224,8 @@ EndFunc
 ;--- Evenements --------------------------------------------------------------
 
 ; Mission validee (Mission_ValidateAndGoHome, avant la cloture) : scores du mois,
-; eventuelle fin de mois, records et tableau d'honneur. La sauvegarde complete
-; qui suit l'appel enregistre le budget gagne.
+; eventuelle fin de mois (message, prime versee a sa fermeture), records et
+; tableau d'honneur.
 Func Ranking_OnMissionValidated()
     If $g_hSaveDb = 0 Then Return
 
@@ -210,9 +252,10 @@ Func Ranking_OnMissionValidated()
     $g_iRankingMissionsInPeriod += 1
     Forum_OnRankingPlace($iPlaceBefore, Ranking_GetJamesPlace())
 
-    Local $sMonthMessage = ""
+    Local $bMonthClosed = False
     If RankingRules_IsPeriodComplete($g_iRankingMissionsInPeriod) Then
-        $sMonthMessage = __Ranking_ClosePeriod()
+        __Ranking_ClosePeriod()
+        $bMonthClosed = True
     EndIf
 
     ; --- Records ---
@@ -237,7 +280,23 @@ Func Ranking_OnMissionValidated()
     Log_Info("Classement : mission " & $g_iRankingMissionsInPeriod & "/" & $RANKING_PERIOD_MISSIONS & _
             " du mois " & ($g_iRankingPeriod + 1) & ", James +" & $g_aRankingTeachers[0][$RANKING_T_LAST_GAIN])
 
-    If $sMonthMessage <> "" Then MessageOverlay_Show($sMonthMessage)
+    If $bMonthClosed Then __Ranking_ShowMonthMessage()
+EndFunc
+
+; Fermeture du message de fin de mois (MessageOverlay_Close) : la prime de James
+; est versee maintenant, avec son son (issue #1319).
+Func Ranking_OnMonthMessageClosed()
+    If $g_iRankingPendingReward <= 0 Then Return
+    Local $iReward = $g_iRankingPendingReward
+    $g_iRankingPendingReward = 0
+    $g_bRankingRewardMessageShown = False
+    Budget_Earn($iReward)
+    Sound_PlaySfx($RANKING_REWARD_SFX)
+    If $g_hSaveDb <> 0 Then
+        __Ranking_SaveScores()
+        Save_SaveTeacherState()
+    EndIf
+    Log_Info("Classement : prime du mois versee, +" & $iReward & " budget")
 EndFunc
 
 ; Fin de cours (MissionEnd_Trigger) : record d'eleves battus en un cours.
@@ -267,9 +326,9 @@ Func Ranking_SubmitRecord($sKey, $fValue)
     Local $bHasOld = __Ranking_ReadRecord($sKey, $fOld)
     If Not RankingRules_IsRecordBeaten($sKey, $fValue, $fOld, $bHasOld) Then Return False
     __Ranking_WriteRecord($sKey, $fValue)
-    ; Le forum ne parle que d'un record deja etabli puis battu (issue #1265) : le
-    ; premier de chaque record tombe des la premiere mission.
-    If $bHasOld Then Forum_OnRecordBeaten($sKey, $fValue)
+    ; Le forum parle aussi d'un premier record (issue #1319), sauf d'une serie
+    ; d'une seule mission dans les temps : ce n'est pas encore une serie.
+    If $bHasOld Or $sKey <> $RANKING_RECORD_IN_TIME_STREAK Then Forum_OnRecordBeaten($sKey, $fValue)
     Return True
 EndFunc
 
@@ -317,6 +376,7 @@ Func __Ranking_InitRow($i, $iId, $iOrder, $sName, $sProfile, $sSprite)
     $g_aRankingTeachers[$i][$RANKING_T_NAME] = $sName
     $g_aRankingTeachers[$i][$RANKING_T_PROFILE] = $sProfile
     $g_aRankingTeachers[$i][$RANKING_T_SPRITE] = $sSprite
+    $g_aRankingTeachers[$i][$RANKING_T_CHARACTER] = ""
     $g_aRankingTeachers[$i][$RANKING_T_MIN] = 100
     $g_aRankingTeachers[$i][$RANKING_T_MAX_FACTOR] = 100
     $g_aRankingTeachers[$i][$RANKING_T_TREND] = 0
@@ -327,28 +387,28 @@ Func __Ranking_InitRow($i, $iId, $iOrder, $sName, $sProfile, $sSprite)
     $g_aRankingTeachers[$i][$RANKING_T_SCORE] = 0
     $g_aRankingTeachers[$i][$RANKING_T_TITLES] = 0
     $g_aRankingTeachers[$i][$RANKING_T_LAST_GAIN] = 0
+    $g_aRankingTeachers[$i][$RANKING_T_LAST_MONTH] = 0
 EndFunc
 
-; Fin de mois : titre au premier, recompense de James s'il l'est, scores remis a
-; zero. Renvoie le message a afficher ("" si James n'est pas premier).
+; Fin de mois : scores finaux gardes pour le tableau final, titre au premier,
+; prime de James mise en attente s'il l'est (versee a la fermeture du message),
+; scores remis a zero.
 Func __Ranking_ClosePeriod()
     Local $iCount = UBound($g_aRankingTeachers)
     Local $aScores[$iCount], $aOrder[$iCount]
     For $i = 0 To $iCount - 1
         $aScores[$i] = $g_aRankingTeachers[$i][$RANKING_T_SCORE]
         $aOrder[$i] = $g_aRankingTeachers[$i][$RANKING_T_ORDER]
+        $g_aRankingTeachers[$i][$RANKING_T_LAST_MONTH] = $g_aRankingTeachers[$i][$RANKING_T_SCORE]
     Next
     Local $iWinner = RankingRules_GetWinnerIndex($aScores, $aOrder)
-    Local $sMessage = ""
     If $iWinner >= 0 Then
         Forum_OnMonthClosed($iWinner, RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE]))
         $g_aRankingTeachers[$iWinner][$RANKING_T_TITLES] += 1
         $g_iRankingLastWinner = Int($g_aRankingTeachers[$iWinner][$RANKING_T_ID])
         If $iWinner = 0 Then
-            Local $iReward = RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
-            Budget_Earn($iReward)
-            $sMessage = HtmlText_ToColorMarkup(L10n_Get("Ranking_MonthWon", __L10n_P("budget", $iReward)), "[0xAFBAC7]", "[0xFFFFFF]")
-            Log_Info("Classement : James professeur du mois, +" & $iReward & " budget")
+            $g_iRankingPendingReward += RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
+            Log_Info("Classement : James professeur du mois, prime de " & $g_iRankingPendingReward & " a verser")
         Else
             Log_Info("Classement : " & $g_aRankingTeachers[$iWinner][$RANKING_T_NAME] & " professeur du mois")
         EndIf
@@ -358,18 +418,61 @@ Func __Ranking_ClosePeriod()
     Next
     $g_iRankingPeriod += 1
     $g_iRankingMissionsInPeriod = 0
-    Return $sMessage
+EndFunc
+
+; Message de fin de mois : vainqueur, place de James et tableau final. Si James a
+; gagne, la prime est versee a sa fermeture.
+Func __Ranking_ShowMonthMessage()
+    If $g_iRankingPendingReward > 0 Then
+        If $g_bRankingRewardMessageShown Then Return
+        $g_bRankingRewardMessageShown = True
+    EndIf
+    Local $aOrder = Ranking_GetLastMonthOrder()
+    Local $iCount = UBound($aOrder)
+    If $iCount = 0 Then Return
+    Local $iPlace = $iCount
+    For $i = 0 To $iCount - 1
+        If $aOrder[$i] = 0 Then $iPlace = $i + 1
+    Next
+
+    Local $sHtml
+    If $iPlace = 1 Then
+        Local $iReward = $g_iRankingPendingReward
+        If $iReward <= 0 Then $iReward = RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
+        $sHtml = L10n_Get("Ranking_MonthWon", __L10n_P("budget", $iReward))
+    Else
+        Local $mParams[]
+        $mParams["name"] = Ranking_GetTeacherName($aOrder[0])
+        $mParams["place"] = $iPlace
+        $mParams["total"] = $iCount
+        $sHtml = L10n_Get("Ranking_MonthLost", $mParams)
+    EndIf
+    $sHtml &= "<br><br>" & L10n_Get("Ranking_MonthTableTitle")
+    For $i = 0 To $iCount - 1
+        Local $iRow = $aOrder[$i]
+        Local $mLine[]
+        $mLine["place"] = $i + 1
+        $mLine["name"] = Ranking_GetTeacherName($iRow)
+        $mLine["score"] = Int($g_aRankingTeachers[$iRow][$RANKING_T_LAST_MONTH])
+        Local $sLine = L10n_Get("Ranking_MonthTableLine", $mLine)
+        ; La ligne de James ressort en blanc.
+        If $iRow = 0 Then $sLine = "**" & $sLine & "**"
+        $sHtml &= "<br>" & $sLine
+    Next
+    MessageOverlay_Show(HtmlText_ToColorMarkup($sHtml, "[0xAFBAC7]", "[0xFFFFFF]"), _
+            ($g_iRankingPendingReward > 0 ? "Ranking_OnMonthMessageClosed" : ""))
 EndFunc
 
 Func __Ranking_SaveScores()
     For $i = 0 To UBound($g_aRankingTeachers) - 1
-        _SQLite_Exec($g_hSaveDb, "REPLACE INTO ranking_scores (teacher_id, score, titles, last_gain) VALUES (" & _
+        _SQLite_Exec($g_hSaveDb, "REPLACE INTO ranking_scores (teacher_id, score, titles, last_gain, last_month_score) VALUES (" & _
                 Int($g_aRankingTeachers[$i][$RANKING_T_ID]) & ", " & Int($g_aRankingTeachers[$i][$RANKING_T_SCORE]) & ", " & _
-                Int($g_aRankingTeachers[$i][$RANKING_T_TITLES]) & ", " & Int($g_aRankingTeachers[$i][$RANKING_T_LAST_GAIN]) & ")")
+                Int($g_aRankingTeachers[$i][$RANKING_T_TITLES]) & ", " & Int($g_aRankingTeachers[$i][$RANKING_T_LAST_GAIN]) & ", " & _
+                Int($g_aRankingTeachers[$i][$RANKING_T_LAST_MONTH]) & ")")
     Next
-    _SQLite_Exec($g_hSaveDb, "REPLACE INTO ranking_state (slot, period, missions_in_period, in_time_streak, last_winner) VALUES (1, " & _
+    _SQLite_Exec($g_hSaveDb, "REPLACE INTO ranking_state (slot, period, missions_in_period, in_time_streak, last_winner, pending_reward) VALUES (1, " & _
             Int($g_iRankingPeriod) & ", " & Int($g_iRankingMissionsInPeriod) & ", " & Int($g_iRankingInTimeStreak) & ", " & _
-            Int($g_iRankingLastWinner) & ")")
+            Int($g_iRankingLastWinner) & ", " & Int($g_iRankingPendingReward) & ")")
 EndFunc
 
 Func __Ranking_ReadRecord($sKey, ByRef $fValue)

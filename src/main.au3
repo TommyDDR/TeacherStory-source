@@ -1940,6 +1940,12 @@ Global $g_iStaticSceneBitmapHeight = 0
 ; lieu de ~27 GetAsyncKeyState (~11 µs piece) dans Input_HandleDevKeyboard.
 ; Struct byte[256] creee au premier frame (Input_RefreshKeyboardState).
 Global $g_tInputKeyboardState = 0
+; Crans de molette recus par Game_WMMouseWheel et pas encore appliques (issue
+; #1319). Le gestionnaire de message interrompt le script n'importe ou, rendu
+; compris : il ne fait que compter, Input_ApplyPendingWheel applique une fois par
+; frame, avant le rendu, pour que toute l'image voie le meme defilement.
+Global $g_iInputWheelUpCount = 0
+Global $g_iInputWheelDownCount = 0
 ; Cache des glows pre-fondus (issue #565) : l'alpha du pulse variait chaque
 ; frame et forcait un DrawImage a matrice couleur (chemin lent). On quantifie
 ; l'alpha sur $GLOW_FADE_LEVELS niveaux et on pre-rend chaque niveau une fois ;
@@ -2407,6 +2413,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "RankingScreen.au3"
 ; Forum de l'ecole alimente par la partie (issue #1265).
 #include "ForumScreen.au3"
+; Touche Retour arriere : historique des ecrans hors jeu (issue #1319).
+#include "ScreenNav.au3"
 #include "TeacherCutscene.au3"
 #include "CourseArrivalBanner.au3"
 #include "GoodMorningSplash.au3"
@@ -5062,6 +5070,9 @@ Func Debug_HandleDetailOverlayClick($iMouseX, $iMouseY)
 EndFunc
 
 Func Input_Handle()
+    ; Molette (issue #1319) : avant tout, comme quand elle s'appliquait des la
+    ; reception du message, y compris fenetre inactive.
+    Input_ApplyPendingWheel()
     If (Not(Engine_IsGameWindowActive())) Then
         Return
     EndIf
@@ -5089,6 +5100,10 @@ Func Input_Handle()
         EndIf
         Input_HandleDevKeyboard()
     EndIf
+    ; Retour arriere (issue #1319) : changements d'ecran de la frame precedente
+    ; empiles, puis la touche (fermeture, niveau superieur, ecran precedent).
+    ScreenNav_Track()
+    ScreenNav_HandleKeyboard()
     Input_HandleMouse()
 EndFunc
 
@@ -7077,28 +7092,47 @@ Func Game_WMEraseBkgnd($hWnd, $iMsg, $wParam, $lParam)
     Return 1
 EndFunc
 
+; Gestionnaire de message : il peut tomber au milieu du rendu, il ne fait donc
+; que compter le cran (issue #1319, cf. Input_ApplyPendingWheel).
 Func Game_WMMouseWheel($hWnd, $iMsg, $wParam, $lParam)
     Local $iWheelDelta = BitShift(BitAND($wParam, 0xFFFF0000), 16)
     If $iWheelDelta > 32767 Then $iWheelDelta -= 65536
-    If DebugAttackPicker_HandleScroll($iWheelDelta) Then
-        Return 0
+    If $iWheelDelta > 0 Then
+        $g_iInputWheelUpCount += 1
+    ElseIf $iWheelDelta < 0 Then
+        $g_iInputWheelDownCount += 1
     EndIf
-    If ChezSoi_HandleScroll($iWheelDelta) Then
-        Return 0
-    EndIf
-    If RankingScreen_HandleScroll($iWheelDelta) Then
-        Return 0
-    EndIf
-    If ForumScreen_HandleScroll($iWheelDelta) Then
-        Return 0
-    EndIf
-    If SkillChoice_HandleScroll($iWheelDelta) Then
-        Return 0
-    EndIf
-    If RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta) Then
-        Return 0
-    EndIf
-    Return $GUI_RUNDEFMSG
+    Return 0
+EndFunc
+
+; Applique les crans de molette recus depuis la frame precedente, un par un, dans
+; l'ordre des ecrans (Input_Handle, avant le rendu).
+Func Input_ApplyPendingWheel()
+    Local $iUp = $g_iInputWheelUpCount
+    Local $iDown = $g_iInputWheelDownCount
+    If $iUp = 0 And $iDown = 0 Then Return
+    ; Retrait de ce qui a ete lu (pas une remise a zero) : un cran arrive entre
+    ; les deux lectures reste pour la frame suivante.
+    $g_iInputWheelUpCount -= $iUp
+    $g_iInputWheelDownCount -= $iDown
+    For $i = 1 To $iUp
+        Input_DispatchWheel(120)
+    Next
+    For $i = 1 To $iDown
+        Input_DispatchWheel(-120)
+    Next
+EndFunc
+
+; Un cran de molette ($iWheelDelta > 0 : vers le haut) au premier ecran qui le
+; consomme. Renvoie True si consomme.
+Func Input_DispatchWheel($iWheelDelta)
+    If DebugAttackPicker_HandleScroll($iWheelDelta) Then Return True
+    If ChezSoi_HandleScroll($iWheelDelta) Then Return True
+    If RankingScreen_HandleScroll($iWheelDelta) Then Return True
+    If ForumScreen_HandleScroll($iWheelDelta) Then Return True
+    If SkillChoice_HandleScroll($iWheelDelta) Then Return True
+    If RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta) Then Return True
+    Return False
 EndFunc
 
 Func Game_SyncFrame($hFrameTimer)
