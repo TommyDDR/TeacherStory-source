@@ -210,6 +210,12 @@ EndFunc
 ; Dessine la chrome partagée des popups (fond + pointer + bordure avec notch).
 ; Renvoie la position résolue (above ou below) et l'X du pointer pour le placement du contenu.
 Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPopupHeight, $iBgColor, ByRef $iOutPopupX, ByRef $iOutPopupY, ByRef $bOutDrawBelow, ByRef $iOutPointerX, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iBelowExtraOffsetY = 0, $iPointerSide = $POPUP_POINTER_VERTICAL, $iLateralPointerFromBottom = -1)
+    ; Infobulle agrandie d'un ecran plein ecran (issue #1340) : l'ancre, donnee
+    ; en coordonnees ecran, passe dans l'ecran de base ou la popup est dessinee.
+    If $g_iPopupSpaceZoom > 1 Then
+        $iAnchorX = Floor($iAnchorX / $g_iPopupSpaceZoom)
+        $iAnchorY = Floor($iAnchorY / $g_iPopupSpaceZoom)
+    EndIf
     ; Pointeur lateral (gauche / droite) : la popup se place a cote de l'ancre au
     ; lieu de dessus / dessous. Chemin dedie, geometrie partagee avec le hit-test
     ; via Render_ComputePopupLateralPlacement.

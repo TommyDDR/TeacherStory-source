@@ -2368,6 +2368,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Bulles de dialogue des personnages (issue #1309).
 #include "SpeechBubble.au3"
 #include "HitTest.au3"
+#include "ZoomedPage.au3"
 #include "RenderOutGameUi.au3"
 #include "RenderOutGameUiTimeline.au3"
 #include "RenderOutGameUiPopups.au3"
@@ -2975,7 +2976,7 @@ Func Render_ResizeLogicalTarget($iWidth, $iHeight)
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $iHeight
     Render_CreateLogicalTarget()
     Gfx_InvalidateTargetBits()
-    RenderOutGameUi_ApplyLayout($iWidth, RenderOutGameUi_GetEffectiveZoom())
+    RenderOutGameUi_ApplyLayout($iWidth, WindowZoom_GetZoom(), RenderOutGameUi_GetPageKind())
     RenderOutGameUi_RequestRedraw()
 EndFunc
 
@@ -6472,10 +6473,13 @@ Func Render_Frame()
         ; (le cache plein ecran est re-blitte chaque frame) (issue #383).
         ChezSoi_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Popup nom + description au survol d'une competence debloquee (issue #387),
-        ; egalement hors cache plein ecran.
+        ; egalement hors cache plein ecran. Agrandies avec la partie de la page
+        ; qu'elles commentent (issue #1340).
+        ZoomedPage_BeginPopup()
         ChezSoi_DrawSkillPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Popup d'objet de collection au survol, meme principe (US #783).
         ChezSoi_DrawCollectionPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ZoomedPage_EndPopup()
         Render_Present()
         Show_Fps()
         Return
@@ -6522,7 +6526,11 @@ Func Render_Frame()
         RenderOutGameUi_DrawTopBar($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Popup d'experience au survol, dessinee hors cache par-dessus le bilan
         ; (le calque est blit a chaque frame, le survol se rafraichit donc seul) (issue #349).
+        ; Toutes ses infobulles commentent la partie agrandie par le zoom de la
+        ; fenetre : agrandies elles aussi (issue #1340).
+        ZoomedPage_BeginPopup()
         MissionEnd_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ZoomedPage_EndPopup()
         Render_Present()
         Show_Fps()
         Return

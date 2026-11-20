@@ -353,8 +353,11 @@ EndFunc
 ;--- Personnages animes (hors cache) ---------------------------------------------
 
 ; Dessine les personnages de l'onglet par-dessus la page en cache, a chaque
-; image. $iScrollY : defilement de la page.
-Func BestiaryScreen_DrawAnimated($hGfx, $bNpcs, $iScrollY)
+; image. $iScrollY : defilement de la page. $iCullH : hauteur au-dela de laquelle
+; une case n'est pas dessinee (-1 : hauteur logique) ; le calque agrandi du zoom
+; de la fenetre (issue #1340), en coordonnees page de base, coupe lui-meme.
+Func BestiaryScreen_DrawAnimated($hGfx, $bNpcs, $iScrollY, $iCullH = -1)
+    If $iCullH < 0 Then $iCullH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
     Local $fNow = BestiaryScreen_NowMs()
     ; Les cases sont toutes a l'ecran ou presque : le tri de visibilite du monde,
     ; cale sur la camera de la derniere scene, n'a pas a les ecarter.
@@ -364,7 +367,7 @@ Func BestiaryScreen_DrawAnimated($hGfx, $bNpcs, $iScrollY)
         For $i = 0 To UBound($g_aBestiaryNpcRects) - 1
             Local $iFeetX = $g_aBestiaryNpcRects[$i][0] + Int($BEST_CELL_W / 2)
             Local $iFeetY = $g_aBestiaryNpcRects[$i][1] + $BEST_CELL_FEET_Y - $iScrollY
-            If $iFeetY < 0 Or $iFeetY - $BEST_CELL_FEET_Y > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then ContinueLoop
+            If $iFeetY < 0 Or $iFeetY - $BEST_CELL_FEET_Y > $iCullH Then ContinueLoop
             BestiaryScreen_DrawNpc($hGfx, $i, $fNow - $g_aBestiaryNpcStart[$i], __BestiaryScreen_Even($iFeetX), __BestiaryScreen_Even($iFeetY))
         Next
     ElseIf $g_aBestiaryStageRect[2] > 0 Then

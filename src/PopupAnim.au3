@@ -46,9 +46,12 @@
 ; fois par frame. PopupAnim_Reset() vide tout au changement de scene.
 
 ; $PA_KEY : cle de contenu du calque ("" = aucune, calque non reutilisable).
+; $PA_SCALE : agrandissement a la composition (infobulles agrandies des ecrans
+; plein ecran, issue #1340) : le calque est dessine dans un ecran de base (ecran
+; / zoom), SX..DY y sont exprimes, et la pose les multiplie.
 Global Enum $PA_ID, $PA_STATE, $PA_ELAPSED, $PA_FADEOUT_FROM, $PA_IS_HUD, _
         $PA_LAST_FRAME, $PA_TARGET, $PA_OWNS, $PA_BMP, $PA_GFX, _
-        $PA_SX, $PA_SY, $PA_W, $PA_H, $PA_DX, $PA_DY, $PA_KEY, $PA_FIELDS
+        $PA_SX, $PA_SY, $PA_W, $PA_H, $PA_DX, $PA_DY, $PA_KEY, $PA_SCALE, $PA_FIELDS
 
 Global Const $PA_STATE_APPEARING = 0
 Global Const $PA_STATE_VISIBLE = 1
@@ -61,6 +64,9 @@ Global Const $PA_TARGET_STEADY = 2
 
 Global $g_aPopupAnim[0][$PA_FIELDS]
 Global $g_iPopupAnimFrame = 1
+; Zoom de l'ecran de base des popups en cours de dessin (ZoomedPage_BeginPopup,
+; issue #1340) : la chrome y divise ses ancres, les entrees posees le retiennent.
+Global $g_iPopupSpaceZoom = 1
 
 ; --- Entrees ----------------------------------------------------------------
 
@@ -87,6 +93,7 @@ Func PopupAnim__Create($sId)
     $g_aPopupAnim[$iN][$PA_BMP] = 0
     $g_aPopupAnim[$iN][$PA_GFX] = 0
     $g_aPopupAnim[$iN][$PA_KEY] = ""
+    $g_aPopupAnim[$iN][$PA_SCALE] = 1
     Return $iN
 EndFunc
 
@@ -181,18 +188,22 @@ Func PopupAnim__Composite($hGfx, $i, $fAlpha, $iYOff)
     EndIf
     Local $iSX = Int($g_aPopupAnim[$i][$PA_SX])
     Local $iSY = Int($g_aPopupAnim[$i][$PA_SY])
-    Local $iDX = Int($g_aPopupAnim[$i][$PA_DX])
-    Local $iDY = Int($g_aPopupAnim[$i][$PA_DY]) + $iYOff
+    Local $iScale = Int($g_aPopupAnim[$i][$PA_SCALE])
+    If $iScale < 1 Then $iScale = 1
+    Local $iDX = Int($g_aPopupAnim[$i][$PA_DX]) * $iScale
+    Local $iDY = Int($g_aPopupAnim[$i][$PA_DY]) * $iScale + $iYOff
+    Local $iDW = $iW * $iScale
+    Local $iDH = $iH * $iScale
 
     If $fAlpha >= 0.997 Then
-        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hBmp, $iSX, $iSY, $iW, $iH, $iDX, $iDY, $iW, $iH)
+        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hBmp, $iSX, $iSY, $iW, $iH, $iDX, $iDY, $iDW, $iDH)
         Return
     EndIf
     Local $hAttr = Render_ApplyFadeImageAttributes($fAlpha)
     If $hAttr = 0 Then
-        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hBmp, $iSX, $iSY, $iW, $iH, $iDX, $iDY, $iW, $iH)
+        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hBmp, $iSX, $iSY, $iW, $iH, $iDX, $iDY, $iDW, $iDH)
     Else
-        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hBmp, $iSX, $iSY, $iW, $iH, $iDX, $iDY, $iW, $iH, $hAttr)
+        _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hBmp, $iSX, $iSY, $iW, $iH, $iDX, $iDY, $iDW, $iDH, $hAttr)
     EndIf
 EndFunc
 
@@ -226,9 +237,16 @@ Func PopupAnim_BeginLayer($hRealGfx, $sId)
     If $i < 0 Then
         $i = PopupAnim__Create($sId)
     EndIf
+    Local $iW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
+    Local $iH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
+    ; Calque cree dans l'ecran de base d'une infobulle agrandie (issue #1340),
+    ; plus petit que la cible : refait a la bonne taille.
+    If $g_aPopupAnim[$i][$PA_GFX] <> 0 And $g_aPopupAnim[$i][$PA_OWNS] Then
+        If _GDIPlus_ImageGetWidth($g_aPopupAnim[$i][$PA_BMP]) < $iW Or _GDIPlus_ImageGetHeight($g_aPopupAnim[$i][$PA_BMP]) < $iH Then
+            PopupAnim__DisposeEntry($i)
+        EndIf
+    EndIf
     If $g_aPopupAnim[$i][$PA_GFX] = 0 Then
-        Local $iW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
-        Local $iH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
         Local $hGfx = 0
         Local $hBmp = Render_CreateOffscreenBitmap($iW, $iH, $hGfx)
         If $hBmp = 0 Then
@@ -265,6 +283,9 @@ Func PopupAnim_ReuseLayer($hRealGfx, $sId, $sContentKey, $bIsHud)
         Return False
     EndIf
     If $g_aPopupAnim[$i][$PA_TARGET] <> $hRealGfx Or Not ($g_aPopupAnim[$i][$PA_KEY] == $sContentKey) Then
+        Return False
+    EndIf
+    If Int($g_aPopupAnim[$i][$PA_SCALE]) <> $g_iPopupSpaceZoom Then
         Return False
     EndIf
     PopupAnim__Present($hRealGfx, $i, $bIsHud)
@@ -309,6 +330,7 @@ Func PopupAnim_EndLayer($hRealGfx, $sId, $bIsHud, $sContentKey = "")
     $g_aPopupAnim[$i][$PA_DX] = $iBX
     $g_aPopupAnim[$i][$PA_DY] = $iBY
     $g_aPopupAnim[$i][$PA_KEY] = $sContentKey
+    $g_aPopupAnim[$i][$PA_SCALE] = $g_iPopupSpaceZoom
 
     PopupAnim__Present($hRealGfx, $i, $bIsHud)
 EndFunc
@@ -338,6 +360,7 @@ Func PopupAnim_BlitBitmap($hRealGfx, $sId, $hBmp, $iX, $iY, $bIsHud)
     $g_aPopupAnim[$i][$PA_H] = $iH
     $g_aPopupAnim[$i][$PA_DX] = $iX
     $g_aPopupAnim[$i][$PA_DY] = $iY
+    $g_aPopupAnim[$i][$PA_SCALE] = $g_iPopupSpaceZoom
     PopupAnim__Present($hRealGfx, $i, $bIsHud)
 EndFunc
 

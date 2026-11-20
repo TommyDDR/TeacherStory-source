@@ -60,4 +60,24 @@ Func Test_WindowLayoutRules()
     _eq(WindowLayoutRules_BorderImageX(0, 170, 424), -127, "zone etroite : centree, deborde des deux cotes")
     _eq(WindowLayoutRules_BorderImageX(1179, 171, 386), 1072, "droite, zone etroite : centree")
     _eq(WindowLayoutRules_BorderImageX(0, 2055, 1696), 179, "zone large : image agrandie centree")
+
+    ; --- Tranche x1 visible d'une page defilee (issue #1340) --------------------
+    _eq(WindowLayoutRules_VisibleBaseTop(500, 100, 1), 500, "x1 : identite (haut)")
+    _eq(WindowLayoutRules_VisibleBaseBottom(500, 100, 1), 500, "x1 : identite (bas)")
+    _eq(WindowLayoutRules_VisibleBaseTop(301, 100, 2), 200, "x2 : ligne entamee au haut")
+    _eq(WindowLayoutRules_VisibleBaseTop(0, 100, 3), 66, "x3 : haut de page au-dessus du coin")
+    _eq(WindowLayoutRules_VisibleBaseBottom(301, 100, 2), 201, "x2 : ligne entamee au bas comprise")
+    _eq(WindowLayoutRules_VisibleBaseBottom(300, 100, 2), 200, "x2 : bord exact")
+    _eq(WindowLayoutRules_VisibleBaseBottom(400, 100, 3), 200, "x3 : bord exact")
+
+    ; --- Fenetre remise dans la zone de travail ---------------------------------
+    _eq(WindowLayoutRules_ClampWindowPos(100, 800, 0, 1920), 100, "tient : position gardee")
+    _eq(WindowLayoutRules_ClampWindowPos(1500, 800, 0, 1920), 1120, "deborde a droite : ramenee")
+    _eq(WindowLayoutRules_ClampWindowPos(-50, 800, 0, 1920), 0, "deborde a gauche : ramenee")
+    _eq(WindowLayoutRules_ClampWindowPos(300, 2500, 0, 1920), 0, "plus grande que l'ecran : collee a gauche")
+    _eq(WindowLayoutRules_ClampWindowPos(2000, 800, 1920, 4480), 2000, "second ecran : position gardee")
+
+    ; --- Taille minimale des ecrans plein ecran : feuille entiere (979 px) -------
+    _eq(WindowLayoutRules_MinSize(1350, 979, 2), 2329, "x2 : la feuille gagne 979 px")
+    _eq(WindowLayoutRules_MinSize(1350, 979, 3), 3308, "x3 : la feuille gagne 2 x 979 px")
 EndFunc

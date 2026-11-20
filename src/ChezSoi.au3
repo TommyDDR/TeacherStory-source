@@ -489,8 +489,9 @@ Func ChezSoi_GetTabContentHeight($hGfx, $iX, $iContentY, $iW)
     Return ChezSoi_GetCollectionTabHeight($hGfx, $iX, $iContentY, $iW)
 EndFunc
 
-; Bas absolu (en coordonnées page) du contenu de l'onglet actif.
-Func ChezSoi_GetContentBottom()
+; Bas (coordonnees de base, x1) de la colonne home + onglets, partie agrandie
+; par le zoom de la fenetre (issue #1340).
+Func ChezSoi_GetZoneBottom()
     Local $iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY
     ChezSoi_GetLayout($iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY)
     Local $iHomeH = 24 + $GAME_VIEW_HEIGHT
@@ -498,7 +499,12 @@ Func ChezSoi_GetContentBottom()
     Local $iContentY = ChezSoi_GetTabContentY($iTabsY)
     ; La colonne onglets/contenu fait la largeur de la zone de jeu.
     Local $iContentH = ChezSoi_GetTabContentHeight($g_tEngine[$ENGINE_LOGICAL_GFX], $iHomeX, $iContentY, $GAME_VIEW_WIDTH)
-    Local $iBottom = $iContentY + $iContentH + $CHEZ_SOI_TAB_BOX_PAD + 16
+    Return $iContentY + $iContentH + $CHEZ_SOI_TAB_BOX_PAD + 16
+EndFunc
+
+; Bas absolu (en coordonnées page) du contenu de l'onglet actif.
+Func ChezSoi_GetContentBottom()
+    Local $iBottom = ZoomedPage_ToPageY(ChezSoi_GetZoneBottom())
     ; La colonne de gauche (encarts Chapeaux et Assistants, #1267) peut descendre
     ; plus bas que l'onglet actif : le bas de page suit la plus longue des deux.
     Local $iSidebarBottom = ChezSoi_GetSidebarBottom() + 16
@@ -547,41 +553,49 @@ Func ChezSoi_Render()
     ; Fond + décorations : fixes derrière la page défilante.
     RenderOutGameUi_DrawBackground($hDst)
 
-    Local $hPageGfx = 0
-    Local $hPage = Render_CreateOffscreenBitmap($iLogicalW, $iPageH, $hPageGfx)
-    If $hPage = 0 Then
+    ; Page defilante : bitmap en x1, dessin direct decale du defilement en zoom
+    ; (issue #1340).
+    Local $hPageGfx = ZoomedPage_BeginPage($hDst, $iPageH, $g_iChezSoiScrollY)
+    If $hPageGfx = 0 Then
         Return
     EndIf
-    Render_ConfigurePixelArtGraphics($hPageGfx)
 
     ; Papier étendu à la hauteur du contenu.
-    RenderOutGameUi_TileAsset($hPageGfx, $ASSET_WWW_PAPER, $OUT_UI_PAPER_X, $OUT_UI_PAPER_Y, $OUT_UI_PAPER_W, $iContentBottom - $OUT_UI_PAPER_Y)
+    RenderOutGameUi_DrawSheet($hPageGfx, $OUT_UI_PAPER_Y, $iContentBottom - $OUT_UI_PAPER_Y)
 
     ; Le bandeau supérieur n'est plus dessiné dans le bitmap de page mis en cache :
     ; il est composé en overlay (offset -scrollY) après le blit pour que son survol
     ; ne reconstruise plus toute la page (issue #421).
     ChezSoi_DrawSidebar($hPageGfx, $iInnerX, $iBaseY, $iSidebarW)
-    Local $iHomeH = ChezSoi_DrawHomePanel($hPageGfx, $iHomeX, $iBaseY)
+
+    ; Home, onglets et contenu : partie agrandie par le zoom de la fenetre (issue
+    ; #1340), dessinee en x1 dans son calque.
+    Local $hZoneGfx = ZoomedPage_BeginZone($hPageGfx, $iBaseY, ChezSoi_GetZoneBottom(), $g_iChezSoiScrollY, True)
+    Local $iHomeH = ChezSoi_DrawHomePanel($hZoneGfx, $iHomeX, $iBaseY)
 
     ; Onglets + contenu : alignés sous le home, à la largeur de la zone de jeu. Le
     ; bloc bordé est peint par ChezSoi_DrawTabs, donc avant le contenu.
     Local $iTabsY = $iBaseY + $iHomeH + 16
     Local $iContentY = ChezSoi_GetTabContentY($iTabsY)
-    Local $iContentH = ChezSoi_GetTabContentHeight($hPageGfx, $iHomeX, $iContentY, $GAME_VIEW_WIDTH)
-    ChezSoi_DrawTabs($hPageGfx, $iHomeX, $iTabsY, $GAME_VIEW_WIDTH, $iContentH)
+    Local $iContentH = ChezSoi_GetTabContentHeight($hZoneGfx, $iHomeX, $iContentY, $GAME_VIEW_WIDTH)
+    ChezSoi_DrawTabs($hZoneGfx, $iHomeX, $iTabsY, $GAME_VIEW_WIDTH, $iContentH)
 
     If $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
         ; La grille respecte la marge interieure du bloc ; les objets de collection
         ; ont leurs propres marges, comptees depuis la bordure (US #783).
-        ChezSoi_DrawCompetenceGrid($hPageGfx, $iHomeX + $CHEZ_SOI_TAB_BOX_PAD, $iContentY, $GAME_VIEW_WIDTH - (2 * $CHEZ_SOI_TAB_BOX_PAD))
+        ChezSoi_DrawCompetenceGrid($hZoneGfx, $iHomeX + $CHEZ_SOI_TAB_BOX_PAD, $iContentY, $GAME_VIEW_WIDTH - (2 * $CHEZ_SOI_TAB_BOX_PAD))
     Else
-        ChezSoi_LayoutCollectionTab($hPageGfx, $iHomeX, $iContentY, $GAME_VIEW_WIDTH, True)
+        ChezSoi_LayoutCollectionTab($hZoneGfx, $iHomeX, $iContentY, $GAME_VIEW_WIDTH, True)
     EndIf
+    ZoomedPage_EndZone($hPageGfx)
 
     ; Blit de la tranche visible (comme RenderOutGameUi_DrawMissionChoicePage).
-    _GDIPlus_GraphicsDrawImageRectRect($hDst, $hPage, 0, $g_iChezSoiScrollY, $iLogicalW, $iLogicalH, 0, 0, $iLogicalW, $iLogicalH)
-    _GDIPlus_GraphicsDispose($hPageGfx)
-    _GDIPlus_BitmapDispose($hPage)
+    ZoomedPage_EndPage($hDst)
+
+    ; Hit-rects de la partie agrandie : coordonnees de base -> page (issue #1340).
+    ZoomedPage_ScaleRectCols($g_aChezSoiTabRects, 0, 1, 2, 3)
+    ZoomedPage_ScaleRectCols($g_aChezSoiSkillRects, 0, 1, 2, 3)
+    ZoomedPage_ScaleRectCols($g_aChezSoiCollectionRects, 0, 1, 2, 3)
 
     ; Les hit-rects (onglets + bandeau) passent en coordonnées écran.
     For $i = 0 To 1
@@ -884,7 +898,7 @@ EndFunc
 ; grille on se contente du compteur de competences possedees, qui change a chaque
 ; toggle debug.
 Func ChezSoi_BuildCacheKey()
-    Local $sKey = "chezsoi|t" & $g_iChezSoiTab & "|d" & ($g_bChezSoiDebugMode ? 1 : 0)
+    Local $sKey = "chezsoi|t" & $g_iChezSoiTab & "|d" & ($g_bChezSoiDebugMode ? 1 : 0) & "|z" & ZoomedPage_GetZoom()
     $sKey &= "|s" & $g_iChezSoiScrollY & "|m" & $g_iChezSoiMaxScrollY
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
     ; Le grade debloque les chapeaux de l'encart « Chapeaux » (issue #1267).
