@@ -6747,10 +6747,9 @@ Func Render_DrawScene()
         ; ses effets (DP_FOCUS de l'original).
         FocusVeil_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Lumiere de la classe (issue #1200), par-dessus le focus (DP_MASK de
-        ; l'original) : voile clair autour de la salle active, puis obscurite de
-        ; la salle.
+        ; l'original) : voile clair autour de la salle active et obscurite de
+        ; la salle, reunis en un calque (issue #1296).
         ClassLight_DrawSurround($g_tEngine[$ENGINE_LOGICAL_GFX])
-        ClassLight_DrawDarkness($g_tEngine[$ENGINE_LOGICAL_GFX])
         HeadTraits_Draw()
         Render_DrawTeacherHpChanges()
         ; Les textes "tap" de la classe sont dessines plus tard, dans
