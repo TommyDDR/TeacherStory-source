@@ -371,9 +371,9 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         ; Budget insuffisant : barre grisée, non cliquable. Sinon bouton « fin »
         ; (issue #599), allumé quand la barre elle-même est survolée.
         Local $bPsyHovered = ($bPsyAffordable And $g_iOutUiHoveredMissionPsy = $iOfferIndex)
-        Local $iPsyBarColor = ($bPsyAffordable ? 0 : 0xFF8A9499)
-        Local $iPsyLabelColor = ($bPsyAffordable ? $COLOR_WHITE : 0xFFD8DDDE)
-        Local $iPsyCountColor = ($bPsyAffordable ? $COLOR_BRAND_ORANGE : 0xFFD8DDDE)
+        Local $iPsyBarColor = ($bPsyAffordable ? 0 : $COLOR_BUTTON_DISABLED)
+        Local $iPsyLabelColor = ($bPsyAffordable ? $COLOR_WHITE : $COLOR_BUTTON_DISABLED_TEXT)
+        Local $iPsyCountColor = ($bPsyAffordable ? $COLOR_BRAND_ORANGE : $COLOR_BUTTON_DISABLED_TEXT)
         RenderOutGameUi_DrawButtonBg($hGraphics, $iStudentsX, $iStudentCountBarY, $iStudentsW, $OUT_UI_MISSION_OFFER_COUNT_BAR_H, $bPsyHovered, $iPsyBarColor)
         Local $sPsyLabel = L10n_Get("OutUi_PsyFiles")
         Local $sPsyCount = String($iPsyCost)

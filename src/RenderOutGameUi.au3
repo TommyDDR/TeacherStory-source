@@ -20,17 +20,21 @@ Global Const $OUT_UI_FRAME_W = $GAME_VIEW_WIDTH + ($OUT_UI_FRAME_GAME_OFFSET_X *
 Global Const $OUT_UI_FRAME_H = $GAME_VIEW_HEIGHT + ($OUT_UI_FRAME_GAME_OFFSET_Y * 2)
 Global Const $OUT_UI_PAPER_BOTTOM_PAD = 15
 Global Const $OUT_UI_CONTENT_W = $OUT_UI_LEFT_REGION_W + $OUT_UI_FRAME_W + $OUT_UI_PAPER_PAD_X
-Global Const $OUT_UI_ORIGIN_X = Int(($GAME_BASE_WIDTH - $OUT_UI_CONTENT_W) / 2)
-Global Const $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
-Global Const $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
+; Positions horizontales : variables, recalculees par RenderOutGameUi_SetLogicalWidth
+; quand la fenetre change de largeur (issue #1338) pour garder le contenu centre.
+; Valeurs initiales = largeur de base.
+Global $OUT_UI_ORIGIN_X = Int(($GAME_BASE_WIDTH - $OUT_UI_CONTENT_W) / 2)
+Global $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
+Global $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
 Global Const $OUT_UI_FRAME_Y = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 68
-Global Const $OUT_UI_PAPER_X = $OUT_UI_LEFT_X - $OUT_UI_PAPER_PAD_X
+Global $OUT_UI_PAPER_X = $OUT_UI_ORIGIN_X
 Global Const $OUT_UI_PAPER_Y = $OUT_UI_PAPER_MARGIN_TOP
-Global Const $OUT_UI_PAPER_W = ($OUT_UI_FRAME_X + $OUT_UI_FRAME_W + $OUT_UI_PAPER_PAD_X) - $OUT_UI_PAPER_X
+; La feuille couvre tout le contenu : region gauche, cadre et marge droite.
+Global Const $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W
 Global Const $OUT_UI_PAPER_H = ($OUT_UI_FRAME_Y + $OUT_UI_FRAME_H + $OUT_UI_PAPER_BOTTOM_PAD) - $OUT_UI_PAPER_Y
-Global Const $OUT_UI_GAME_X = $OUT_UI_FRAME_X + $OUT_UI_FRAME_GAME_OFFSET_X
+Global $OUT_UI_GAME_X = $OUT_UI_FRAME_X + $OUT_UI_FRAME_GAME_OFFSET_X
 Global Const $OUT_UI_GAME_Y = $OUT_UI_FRAME_Y + $OUT_UI_FRAME_GAME_OFFSET_Y
-Global Const $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
+Global $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
 Global Const $OUT_UI_TIMELINE_Y = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
 Global Const $OUT_UI_TIMELINE_NAV_W = 32
 Global Const $OUT_UI_TIMELINE_H = 60
@@ -291,6 +295,17 @@ Global $g_aOutUiVolumeSfxHit[4] = [0, 0, 0, 0]
 Global $g_sOutUiVolumeButtonsKey = ""
 ; Bouton « Signaler un bug » (issue #1096), meme rangee, meme principe.
 Global $g_aOutUiReportBugHit[4] = [0, 0, 0, 0]
+
+; Recentre le contenu dans la largeur logique $iLogicalW (issue #1338) : seules
+; les positions horizontales derivent de la largeur, le reste est constant.
+Func RenderOutGameUi_SetLogicalWidth($iLogicalW)
+    $OUT_UI_ORIGIN_X = WindowLayoutRules_OriginX($iLogicalW, $OUT_UI_CONTENT_W)
+    $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
+    $OUT_UI_FRAME_X = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W
+    $OUT_UI_PAPER_X = $OUT_UI_ORIGIN_X
+    $OUT_UI_GAME_X = $OUT_UI_FRAME_X + $OUT_UI_FRAME_GAME_OFFSET_X
+    $OUT_UI_TIMELINE_X = $OUT_UI_FRAME_X
+EndFunc
 
 Func RenderOutGameUi_UpdateLayout()
     $g_tEngine[$ENGINE_GAME_VIEW_X] = $OUT_UI_GAME_X
@@ -820,7 +835,7 @@ Func RenderOutGameUi_DrawGameView()
     Perf_End($PERF_SECTION_VIEW_BLIT)
 EndFunc
 
-; Fond bois et decorations du haut. $bDecorations = False : la page du choix de
+; Fond (bg.png en mosaique) et decorations du haut. $bDecorations = False : la page du choix de
 ; mission dessine elle-meme les decorations (elles defilent avec elle). Les
 ; ecrans pleins (Chez soi, Classement, Forums, Grandes vacances) les veulent
 ; toujours, meme ouverts par-dessus le choix de mission (issue #1319).
@@ -829,10 +844,13 @@ Func RenderOutGameUi_DrawBackground($hGraphics, $bDecorations = True)
     If $bDecorations Then RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
 EndFunc
 
+; Images des bords, collees en haut, dans les zones vides a gauche et a droite
+; de la feuille : centrees dans leur zone, ou collees a son bord exterieur si la
+; zone est plus large que l'image (fenetre elargie, issue #1338).
 Func RenderOutGameUi_DrawBackgroundDecorations($hGraphics, $iOffsetY)
     Local $iLeftWidth = Render_GetAssetWidth($ASSET_WWW_BG_TOP_LEFT)
     If $iLeftWidth > 0 And $OUT_UI_PAPER_X > 0 Then
-        Local $iLeftX = Int(($OUT_UI_PAPER_X - $iLeftWidth) / 2)
+        Local $iLeftX = WindowLayoutRules_LeftBorderImageX(0, $OUT_UI_PAPER_X, $iLeftWidth)
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_LEFT, $iLeftX, $iOffsetY, 1)
     EndIf
 
@@ -840,7 +858,7 @@ Func RenderOutGameUi_DrawBackgroundDecorations($hGraphics, $iOffsetY)
     Local $iRightFreeX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W
     Local $iRightFreeW = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iRightFreeX
     If $iRightWidth > 0 And $iRightFreeW > 0 Then
-        Local $iRightX = $iRightFreeX + Int(($iRightFreeW - $iRightWidth) / 2)
+        Local $iRightX = WindowLayoutRules_RightBorderImageX($iRightFreeX, $iRightFreeW, $iRightWidth)
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_BG_TOP_RIGHT, $iRightX, $iOffsetY, 1)
     EndIf
 EndFunc
@@ -1667,7 +1685,9 @@ Func RenderOutGameUi_BuildVolumeButtonsKey()
     Return (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiReportBugHit) ? "1" : "0") & _
             (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeMusicHit) ? "1" : "0") & _
             (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeSfxHit) ? "1" : "0") & _
+            (WindowZoom_IsButtonHovered($iMouseX, $iMouseY) ? "1" : "0") & _
             "|" & Sound_GetVolumeIconIndex(Sound_GetMusicVolume()) & "|" & Sound_GetVolumeIconIndex(Sound_GetSfxVolume()) & _
+            "|" & WindowZoom_BuildButtonKey() & _
             "|" & RenderOutGameUi_GetVolumeButtonsTopY()
 EndFunc
 
@@ -1687,7 +1707,8 @@ Func RenderOutGameUi_SyncVolumeButtons()
 EndFunc
 
 ; Boutons de volume Musique / Sons, ancres en bas a droite de la zone de jeu,
-; precedes a gauche du bouton « Signaler un bug » (issue #1096).
+; precedes a gauche du bouton « Signaler un bug » (issue #1096), lui-meme
+; precede du bouton « Zoom » (issue #1338).
 ; Dessines en overlay APRES le blit de la game view (issue #323), et seulement
 ; les frames ou l'UI hors-jeu est redessinee (issue #1193) : trois libelles et
 ; trois fonds arrondis coutaient 0,7 ms par frame pour une image qui ne change
@@ -1713,11 +1734,14 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     $iRightX = RenderOutGameUi_DrawVolumeButton($hGraphics, L10n_Get("OutUi_VolumeMusic"), Sound_GetMusicVolume(), _
             $iRightX, $iBtnY, $iBtnH, $g_aOutUiVolumeMusicHit)
     $iRightX -= $iBtnGap
-    RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
+    $iRightX = RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
+    $iRightX -= $iBtnGap
+    WindowZoom_DrawButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
 EndFunc
 
 ; Bouton « Signaler un bug » (issue #1096) aligne sur son bord DROIT : meme fond
-; et meme survol que les boutons de volume, libelle seul. Remplit son hit-rect.
+; et meme survol que les boutons de volume, libelle seul. Remplit son hit-rect,
+; retourne son bord gauche (pour chainer a gauche).
 Func RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iY, $iH)
     Local $iPadX = $OUT_UI_BUTTON_THIN_PAD
     Local $iTextSize = 9
@@ -1734,6 +1758,7 @@ Func RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iY, $iH)
     $g_aOutUiReportBugHit[1] = $iY
     $g_aOutUiReportBugHit[2] = $iBtnW
     $g_aOutUiReportBugHit[3] = $iH
+    Return $iX
 EndFunc
 
 Func RenderOutGameUi_IsReportBugButtonHit($iMouseX, $iMouseY)

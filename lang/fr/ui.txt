@@ -490,6 +490,9 @@ OutUi_Pending=en attente
 OutUi_VolumeSfx=Sons
 OutUi_VolumeMusic=Musique
 OutUi_ReportBug=Signaler un bug
+# Bouton de zoom de la fenetre (issue #1338) : zoom courant, et infobulle du bouton grise.
+OutUi_Zoom=Zoom x::zoom::
+OutUi_ZoomScreenTooSmall=Votre écran est trop petit pour pouvoir zoomer
 OutUi_RemainingCourses=(reste ::count:: cours)
 # Popup de récompense au survol de la ligne XP + cours d'une offre (US #1079).
 OutUi_MissionRewardPopup=[0xFFC400]::xp::[0xFFFFFF] {xp} si vous finissez l'objectif avant [0xFFC400]::tours_max::[0xFFFFFF] cours ! [0xFFC400]::xp_sup::[0xFFFFFF] {xp} au delà.

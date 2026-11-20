@@ -544,7 +544,7 @@ Func ChezSoi_Render()
     Local $hDst = ($g_hChezSoiPageCacheGfx <> 0) ? $g_hChezSoiPageCacheGfx : $hGfx
 
     _GDIPlus_GraphicsClear($hDst, $BG_COLOR)
-    ; Fond bois + décorations : fixes derrière la page défilante.
+    ; Fond + décorations : fixes derrière la page défilante.
     RenderOutGameUi_DrawBackground($hDst)
 
     Local $hPageGfx = 0
