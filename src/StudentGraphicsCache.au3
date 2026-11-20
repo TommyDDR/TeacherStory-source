@@ -828,8 +828,9 @@ Func Student_GetCurrentArmsIndex($iIndex)
 
     ; Main levee (US #860) : tant que la demande attend la reponse du prof. Passe
     ; apres la surcharge d'expression, comme les poses deduites de l'ennui : une
-    ; animation qui impose une pose a l'eleve reste maitresse de ses bras.
-    If RaiseHand_IsStudentRaising($iIndex) Then
+    ; animation qui impose une pose a l'eleve reste maitresse de ses bras. Assis
+    ; seulement (Student.hx l. 762, atSeat()) : debout, le bras retombe.
+    If RaiseHand_IsStudentRaising($iIndex) And $g_aStudents[$iIndex][$STUDENT_SEATED] Then
         Return $STUDENT_ARMS_RAISE_HAND
     EndIf
 

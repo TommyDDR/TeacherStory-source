@@ -311,6 +311,17 @@ Func RaiseHand_IsStudentRaising($iStudent)
     Return ($g_aRaiseHands[$iRow][$RH_HAND_FADE_MS] <= 0)
 EndFunc
 
+; Affichage de la main levee (bras et bulle souris) : seulement eleve assis.
+; Student.hx l. 762 : « if( atSeat() && data.handUp!=null ) » -- la demande
+; survit (a la sonnerie, l'eleve garde handUp en sortant), mais un eleve debout
+; ne montre ni bras leve ni bulle. Regle de rendu seule : la logique de jeu
+; (RaiseHand_IsStudentRaising / RaiseHand_HasHandUp) n'en depend pas.
+Func RaiseHand_IsHandShown($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    If Not $g_aStudents[$iStudent][$STUDENT_SEATED] Then Return False
+    Return RaiseHand_FindHand($iStudent) >= 0
+EndFunc
+
 ; La main de l'eleve retombe : la bulle part en fondu (elle est retiree a la fin
 ; dans RaiseHand_UpdatePendingBubbles), ce qui libere la place pour une autre.
 ; $bAnswered (argument de l'original, St methode 4819) : faux pour une main
@@ -529,7 +540,9 @@ EndFunc
 ; Rectangle ecran de la bulle de cet eleve (False si rien a dessiner). Geometrie
 ; partagee par le rendu, le survol et le clic.
 Func RaiseHand_GetBubbleRect($iStudent, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    ; Eleve debout (sortie de la sonnerie...) : pas de bulle, donc ni dessin ni
+    ; survol ni clic (RaiseHand_IsHandShown).
+    If Not RaiseHand_IsHandShown($iStudent) Then Return False
     If $g_aAssets[$ASSET_MOUSE] = 0 Then Return False
 
     Local $iFrameW = Int(Render_GetAssetWidth($ASSET_MOUSE) / 5)
