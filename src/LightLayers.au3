@@ -339,6 +339,58 @@ Func LightLayers_BakeOverlayOnStatic($hLight, $iSrcX, $iSrcY, $iW, $iH, $fWorldX
     Return $hOut
 EndFunc
 
+;--- Pixels bruts -------------------------------------------------------------------
+; Un aplat repris d'un calque cuit doit valoir ses pixels a l'octet pres : une
+; couleur passee par GDI+ (Clear, pinceau) serait reconvertie en premultiplie et
+; pourrait s'ecarter d'une unite. Les pixels PARGB sont donc lus et ecrits bruts.
+
+; Pixel PARGB brut ($iX, $iY) d'un bitmap PARGB, -1 en cas d'echec.
+Func LightLayers_ReadRawPixel($hBitmap, $iX, $iY)
+    If $hBitmap = 0 Then Return -1
+    Local $tData = _GDIPlus_BitmapLockBits($hBitmap, $iX, $iY, 1, 1, $GDIP_ILMREAD, $GDIP_PXF32PARGB)
+    If @error Then Return -1
+    Local $tPixel = DllStructCreate("uint", $tData.Scan0)
+    Local $iRaw = DllStructGetData($tPixel, 1)
+    _GDIPlus_BitmapUnlockBits($hBitmap, $tData)
+    Return $iRaw
+EndFunc
+
+; Remplit tout un bitmap PARGB du pixel brut $iRaw. Recopie par doublement
+; (RtlMoveMemory) : une vingtaine d'appels au lieu d'une boucle par pixel.
+Func LightLayers_FillRaw($hBitmap, $iRaw)
+    If $hBitmap = 0 Or $iRaw < 0 Then Return False
+    Local $iW = _GDIPlus_ImageGetWidth($hBitmap)
+    Local $iH = _GDIPlus_ImageGetHeight($hBitmap)
+    If $iW < 1 Or $iH < 1 Then Return False
+    Local $tData = _GDIPlus_BitmapLockBits($hBitmap, 0, 0, $iW, $iH, $GDIP_ILMWRITE, $GDIP_PXF32PARGB)
+    If @error Then Return False
+    Local $iStride = DllStructGetData($tData, "Stride")
+    Local $pScan0 = $tData.Scan0
+    If $iStride <> $iW * 4 Then
+        ; Lignes non contigues : chaque ligne a part.
+        For $iRow = 0 To $iH - 1
+            LightLayers_FillRawSpan($pScan0 + $iRow * $iStride, $iW * 4, $iRaw)
+        Next
+    Else
+        LightLayers_FillRawSpan($pScan0, $iW * $iH * 4, $iRaw)
+    EndIf
+    _GDIPlus_BitmapUnlockBits($hBitmap, $tData)
+    Return True
+EndFunc
+
+; Remplit $iBytes octets a partir de $pDest du mot de 32 bits $iRaw.
+Func LightLayers_FillRawSpan($pDest, $iBytes, $iRaw)
+    If $iBytes < 4 Then Return
+    DllStructSetData(DllStructCreate("uint", $pDest), 1, $iRaw)
+    Local $iDone = 4
+    While $iDone < $iBytes
+        Local $iCopy = $iDone
+        If $iDone + $iCopy > $iBytes Then $iCopy = $iBytes - $iDone
+        DllCall("kernel32.dll", "none", "RtlMoveMemory", "ptr", $pDest + $iDone, "ptr", $pDest, "ulong_ptr", $iCopy)
+        $iDone += $iCopy
+    WEnd
+EndFunc
+
 ; Libere l'etage en cours (cuisson abandonnee ou terminee).
 Func LightLayers_Abort()
     If $g_hLightStageGraphics <> 0 Then _GDIPlus_GraphicsDispose($g_hLightStageGraphics)

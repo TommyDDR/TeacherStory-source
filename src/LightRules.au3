@@ -221,6 +221,69 @@ Func LightRules_Lerp($fFrom, $fTo, $fT)
     Return $fFrom + ($fTo - $fFrom) * $fT
 EndFunc
 
+;--- Rectangles des calques (issue #1296) --------------------------------------------
+; Rectangles [x0, y0, x1, y1], bords x1 et y1 exclus.
+
+; Vrai si le rectangle (x0, y0, x1, y1) tient dans $aRect.
+Func LightRules_RectInside($fX0, $fY0, $fX1, $fY1, ByRef $aRect)
+    Return ($fX0 >= $aRect[0] And $fY0 >= $aRect[1] And $fX1 <= $aRect[2] And $fY1 <= $aRect[3])
+EndFunc
+
+; Vrai si les deux rectangles ont une aire commune.
+Func LightRules_RectsOverlap(ByRef $aA, ByRef $aB)
+    Return ($aA[0] < $aB[2] And $aB[0] < $aA[2] And $aA[1] < $aB[3] And $aB[1] < $aA[3])
+EndFunc
+
+; Tuiles de cote $iTile, calees sur l'origine du monde, qui touchent
+; l'intersection de $aA et $aB (supposee non vide) : indices de $iX0 a $iX1 et
+; de $iY0 a $iY1, bornes comprises.
+Func LightRules_SurroundTileRange(ByRef $aA, ByRef $aB, $iTile, ByRef $iX0, ByRef $iY0, ByRef $iX1, ByRef $iY1)
+    Local $fX0 = ($aA[0] > $aB[0] ? $aA[0] : $aB[0])
+    Local $fY0 = ($aA[1] > $aB[1] ? $aA[1] : $aB[1])
+    Local $fX1 = ($aA[2] < $aB[2] ? $aA[2] : $aB[2])
+    Local $fY1 = ($aA[3] < $aB[3] ? $aA[3] : $aB[3])
+    $iX0 = Floor($fX0 / $iTile)
+    $iY0 = Floor($fY0 / $iTile)
+    ; Bord exclu : une intersection qui s'arrete pile sur une tuile ne la prend pas.
+    $iX1 = Ceiling($fX1 / $iTile) - 1
+    $iY1 = Ceiling($fY1 / $iTile) - 1
+EndFunc
+
+; Boite entiere (x0, y0, x1, y1) qui contient le rectangle ($fX, $fY, $fW,
+; $fH), elargie de $iPad et bornee a [0, $iMaxW] x [0, $iMaxH]. Rend False si
+; elle est vide.
+Func LightRules_PixelBox($fX, $fY, $fW, $fH, $iPad, $iMaxW, $iMaxH, ByRef $aBox)
+    Local $iX0 = Floor($fX) - $iPad
+    Local $iY0 = Floor($fY) - $iPad
+    Local $iX1 = Ceiling($fX + $fW) + $iPad
+    Local $iY1 = Ceiling($fY + $fH) + $iPad
+    If $iX0 < 0 Then $iX0 = 0
+    If $iY0 < 0 Then $iY0 = 0
+    If $iX1 > $iMaxW Then $iX1 = $iMaxW
+    If $iY1 > $iMaxH Then $iY1 = $iMaxH
+    If $iX1 <= $iX0 Or $iY1 <= $iY0 Then Return False
+    Local $aOut[4] = [$iX0, $iY0, $iX1, $iY1]
+    $aBox = $aOut
+    Return True
+EndFunc
+
+; Reunion de deux boites entieres ; $bHasA / $bHasB : la boite existe.
+Func LightRules_UnionBox($bHasA, ByRef $aA, $bHasB, ByRef $aB, ByRef $aOut)
+    If Not $bHasA And Not $bHasB Then Return False
+    If Not $bHasA Then
+        $aOut = $aB
+        Return True
+    EndIf
+    If Not $bHasB Then
+        $aOut = $aA
+        Return True
+    EndIf
+    Local $aU[4] = [($aA[0] < $aB[0] ? $aA[0] : $aB[0]), ($aA[1] < $aB[1] ? $aA[1] : $aB[1]), _
+            ($aA[2] > $aB[2] ? $aA[2] : $aB[2]), ($aA[3] > $aB[3] ? $aA[3] : $aB[3])]
+    $aOut = $aU
+    Return True
+EndFunc
+
 ;--- Decor de Noel (hasWorldMod("xmas"), l. 3439) ------------------------------------
 
 ; Le mod de monde « xmas » etait active par le serveur ; ici, du 1er au 31
