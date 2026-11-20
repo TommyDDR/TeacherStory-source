@@ -160,6 +160,7 @@ Func MissionEnd_Trigger($iCause)
     EndIf
     ; Record d'eleves battus en un cours (issue #1264).
     Ranking_OnCourseEnded()
+    CareerStats_Add($CAREER_STAT_COURSES_PLAYED)
 
     ; Palier atteint PENDANT le cours (issue #379) : on intercale le choix de
     ; skill AVANT le bilan. La capture se fait avant MissionEnd_ApplyRewards pour
@@ -308,12 +309,12 @@ Func MissionEnd_ApplyRewards($iCause)
     Local $iRemaining = Mission_GetRemainingRounds()
 
     $g_iMissionEndBudgetGain = $iDefeated * 3
-    $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $g_iMissionEndBudgetGain
+    Budget_Earn($g_iMissionEndBudgetGain)
 
     If $iCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
         $g_iMissionEndPerfectXpBonus = $iRemaining
         $g_iMissionEndPerfectCoinBonus = $iRemaining * 5
-        $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $g_iMissionEndPerfectCoinBonus
+        Budget_Earn($g_iMissionEndPerfectCoinBonus)
         Teacher_AddExperience($iRemaining, False)
     Else
         $g_iMissionEndPerfectXpBonus = 0

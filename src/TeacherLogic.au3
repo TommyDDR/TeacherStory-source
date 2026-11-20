@@ -330,6 +330,7 @@ Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True, $bSuppressAnimation
     EndIf
 
     $g_tScene[$SCENE_PROF_XP] += Int($iXpDelta)
+    CareerStats_Add($CAREER_STAT_XP_EARNED, Int($iXpDelta))
     If $bTrackInClass And Scene_IsSchool() And Mission_HasActive() Then
         $g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS] += Int($iXpDelta)
     EndIf
@@ -727,6 +728,7 @@ Func Teacher_StartPillAnimation()
     EndIf
 
     $g_tScene[$SCENE_PROF_PILL_COUNT] -= 1
+    CareerStats_Add($CAREER_STAT_ITEMS_USED)
     If $g_tScene[$SCENE_PROF_PILL_COUNT] < 0 Then
         $g_tScene[$SCENE_PROF_PILL_COUNT] = 0
     EndIf
@@ -763,6 +765,7 @@ Func Teacher_StartDrinkAnimation()
     EndIf
 
     $g_tScene[$SCENE_PROF_DRINK_COUNT] -= 1
+    CareerStats_Add($CAREER_STAT_ITEMS_USED)
     If $g_tScene[$SCENE_PROF_DRINK_COUNT] < 0 Then
         $g_tScene[$SCENE_PROF_DRINK_COUNT] = 0
     EndIf
@@ -990,6 +993,7 @@ Func Teacher_StartSpongeAnimation($iStudent)
     EndIf
 
     $g_tScene[$SCENE_PROF_SPONGE_COUNT] -= 1
+    CareerStats_Add($CAREER_STAT_ITEMS_USED)
     If $g_tScene[$SCENE_PROF_SPONGE_COUNT] < 0 Then
         $g_tScene[$SCENE_PROF_SPONGE_COUNT] = 0
     EndIf

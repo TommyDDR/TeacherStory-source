@@ -815,6 +815,7 @@ Func SickLeave_OnVoluntaryFadeOutEnd()
     ; normale, cf. RenderOutGameUi_DrawTimelineCellSprite) : a calculer avant
     ; tout changement de scene/COURSES_ELAPSED ci-dessous.
     Mission_RecordSickLeaveTriggerCell(RenderOutGameUi_GetActiveTimelineCell())
+    CareerStats_Add($CAREER_STAT_SICK_LEAVES)
     ; Saute le prochain cours (marque "defaite", meme tuile qu'un cours perdu
     ; par craquage nerveux) pour atterrir directement a l'intercours suivant,
     ; alite.

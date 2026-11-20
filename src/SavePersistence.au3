@@ -440,6 +440,8 @@ Func Save_SaveGame()
     Save_SaveMissionOffers()
     SkillChoice_SaveToDb()
     Skills_SaveCooldownsToDb()
+    ; Statistiques de carriere et temps de jeu (issue #1317).
+    CareerStats_Flush()
     Save_CommitTx()
 EndFunc
 

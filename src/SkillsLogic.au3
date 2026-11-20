@@ -3058,7 +3058,7 @@ Func Skills_ApplyEffectRowByIndex($iEffectIndex, $iTargetStudent)
         Case "remove_recent_negative_then_boredom"
             If $sTarget = "selected" Then
                 If State_RemoveRecentNegativeStates($iTargetStudent, $iValue) Then
-                    Student_ApplyBoredomDelta($iTargetStudent, Int(Number($sExtra)))
+                    Skills_ApplyBoredomDelta($iTargetStudent, Int(Number($sExtra)))
                 EndIf
                 Return True
             EndIf
@@ -3220,7 +3220,7 @@ Func Skills_ApplyCustomEffect($sEffectType, $sTarget, $iValue, $iTargetStudent, 
                 Return False
             EndIf
             Local $iBoredomBefore = Int($g_aStudents[$iTargetStudent][$STUDENT_BOREDOM])
-            Student_ApplyBoredomDelta($iTargetStudent, -$iValue)
+            Skills_ApplyBoredomDelta($iTargetStudent, -$iValue)
             If $iBoredomBefore > 0 Then
                 Local $iStateId = Int(Number($sExtra))
                 ; Un eleve qui a deja l'etat le garde tel quel (St, methode 4869).
@@ -3369,13 +3369,13 @@ Func Skills_ApplyStatEffectToStudent($iStudent, $sStat, $sOperator, $iValue)
 
         Case "boredom"
             If $sOperator = "sub" Then
-                Student_ApplyBoredomDelta($iStudent, -$iValue)
+                Skills_ApplyBoredomDelta($iStudent, -$iValue)
                 Return True
             ElseIf $sOperator = "add" Then
-                Student_ApplyBoredomDelta($iStudent, $iValue)
+                Skills_ApplyBoredomDelta($iStudent, $iValue)
                 Return True
             ElseIf $sOperator = "set" Then
-                Student_ApplyBoredomDelta($iStudent, $iValue - Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]))
+                Skills_ApplyBoredomDelta($iStudent, $iValue - Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]))
                 Return True
             EndIf
     EndSwitch
@@ -3745,6 +3745,12 @@ Func Skills_FinalizeAppliedSkillByIndex($iSkillIndex)
     ; c'est l'avance de tour qui la fait retomber (RaiseHand_OnTurnAdvance,
     ; issue #1195).
 
+    ; Statistiques de carriere (issue #1317) : competence lancee en classe, hors
+    ; « Plus de choix » (un achat, pas une competence).
+    If Scene_IsSchool() And StringLower(String($g_aSkillCache[$iSkillIndex][$SKILL_DEF_LOGIC_KEY])) <> "more_choices" Then
+        CareerStats_Add($CAREER_STAT_SKILLS_CAST)
+    EndIf
+
     If Skills_DebugCanUseRandomHandSkill($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ID]) Then
         Hud_ClearSelection()
         Return True
@@ -3989,10 +3995,30 @@ Func Budget_Spend($iCost)
 
     Local $bSlotUnlocked = (Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) > 0)
     $g_tScene[$SCENE_PROF_BUDGET] = BudgetRules_Spend($iBudget, $iCost)
+    CareerStats_Add($CAREER_STAT_BUDGET_SPENT, Int($iCost))
     If BudgetRules_SpendUnlocksSlot($bSlotUnlocked, $iCost) Then
         Skills_UnlockPurchaseSlot()
     EndIf
     Return True
+EndFunc
+
+; Seul point d'entree des gains de budget (issue #1317) : recompenses de fin de
+; cours, objectifs bonus, prime de professeur du mois. Un montant nul ou negatif
+; ne change rien. Compte le budget gagne de la carriere.
+Func Budget_Earn($iAmount)
+    $iAmount = Int($iAmount)
+    If $iAmount <= 0 Then Return
+    $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $iAmount
+    CareerStats_Add($CAREER_STAT_BUDGET_EARNED, $iAmount)
+EndFunc
+
+; Ennui retire ou ajoute par une competence de James : Student_ApplyBoredomDelta,
+; plus le compte de l'ennui retire de la carriere (issue #1317). Les etats, les
+; objets et les attaques d'eleves passent directement par Student_ApplyBoredomDelta.
+Func Skills_ApplyBoredomDelta($iStudent, $iDelta)
+    Local $iApplied = Student_ApplyBoredomDelta($iStudent, $iDelta)
+    If $iApplied < 0 Then CareerStats_Add($CAREER_STAT_BOREDOM_REMOVED, -$iApplied)
+    Return $iApplied
 EndFunc
 
 ; Deblocage a vie de l'emplacement au cadenas. En classe, la case recoit tout de
@@ -4635,7 +4661,7 @@ Func Skills_HandleTransferBoredom($iTargetStudent)
     If $iPot <= 0 Then
         Return True
     EndIf
-    Student_ApplyBoredomDelta($iTargetStudent, -$iPot)
+    Skills_ApplyBoredomDelta($iTargetStudent, -$iPot)
 
     Local $aNeighbors[0]
     Skills_BuildContiguousTableStudents($iTargetStudent, False, $aNeighbors, $SKILL_RULE_TARGETABLE)

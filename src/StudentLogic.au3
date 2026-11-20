@@ -294,6 +294,7 @@ Func Student_HandleDefeat($iStudent, $iEventValue, $sFlags = "", $iStateMask = -
     Local $fGradeBefore = Number($g_aStudents[$iStudent][$STUDENT_GRADE])
     Local $fSkillGradeBonus = $g_fPendingDefeatGradeBonus
     $g_fPendingDefeatGradeBonus = 0
+    CareerStats_Add($CAREER_STAT_STUDENTS_BEATEN)
 
     Local $tDefeatContext = State_CreateContext(-1, $iEventValue, $sFlags)
     State_ProcessStudentTiming($iStudent, "on_defeat", $tDefeatContext)
@@ -836,9 +837,10 @@ EndFunc
 ; Ennui ajoute ou retire. Aucun etat ne le modifie, comme dans l'original
 ; (issue #1213) : Coup de coude retire 1 a un eleve Débile, et un retrait
 ; d'ennui ne devient pas un gain sur un eleve Largué.
+; Rend le changement reellement pose (negatif pour un retrait).
 Func Student_ApplyBoredomDelta($iStudent, $iDelta, $iFollowupHpLoss = 0)
     If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Or $iDelta = 0 Then
-        Return
+        Return 0
     EndIf
 
     Local $iOldBoredom = $g_aStudents[$iStudent][$STUDENT_BOREDOM]
@@ -858,6 +860,7 @@ Func Student_ApplyBoredomDelta($iStudent, $iDelta, $iFollowupHpLoss = 0)
         Local $iDamageTaken = $iOldBoredom - $g_aStudents[$iStudent][$STUDENT_BOREDOM]
         Student_AnimateBoredomLoss($iStudent, $iDamageTaken, $iOldTotal, $iOldHp, $iOldBoredom, $iOldStateMask, $iFollowupHpLoss)
     EndIf
+    Return Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) - Int($iOldBoredom)
 EndFunc
 
 ; Soin : des points de vie rendus a l'eleve, plafonnes a son maximum. Rend le
@@ -913,8 +916,10 @@ Func Student_TakeHit($iStudent, $iBase, $iCritPct, $iResistPct, $bNoResist = Fal
         ; Le mot « Critique » est joue par le retour du coup (issue #1137, L_StudentHit
         ; de type Critic : fx.wordEvent(s, Tx.Critic, 0x0AD2F5)).
         GameFeedback_SetNextHitType($iStudent, $GFB_HIT_CRITIC)
+        CareerStats_Add($CAREER_STAT_CRITS)
     ElseIf $iType = $GFB_HIT_RESIST Then
         GameFeedback_PlayStudentResist($iStudent)
+        CareerStats_Add($CAREER_STAT_RESISTED)
     EndIf
 
     Local $iResult = 0
@@ -984,6 +989,9 @@ Func Student_ApplyKnowledgeLoss($iStudent, $iDamage, $bThroughBoredom = False, $
     EndIf
 
     Local $iAppliedDamage = $iBoredomDamage + $iHpDamage
+    ; Statistiques de carriere (issue #1317) : ennui et betise retires par un coup.
+    CareerStats_Add($CAREER_STAT_BOREDOM_REMOVED, $iBoredomDamage)
+    CareerStats_Add($CAREER_STAT_STUPIDITY_REMOVED, $iHpDamage)
     If $iAppliedDamage > 0 Then
         If $iOldHp > 0 And Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
             Student_HandleDefeat($iStudent, $iAppliedDamage, $sDefeatFlags, $iOldStateMask)

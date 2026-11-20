@@ -2319,6 +2319,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "OffClassAction.au3"
 ; Regle de partage du skill « Transfert » (#960), isolee pour rester testable.
 #include "BoredomShare.au3"
+; Statistiques de carriere, sous les records du classement (issue #1317) : avant
+; tous les modules qui les comptent.
+#include "CareerStats.au3"
 #include "SkillsLogic.au3"
 #include "SkillsUi.au3"
 #include "StudentAttacksDb.au3"
@@ -2698,6 +2701,9 @@ Func Game_OpenSave($sSavePath)
     Switch $iStatus
         Case $SAVE_OPEN_OK
             Log_Info("Sauvegarde ouverte, schema v" & $SAVE_SCHEMA_VERSION)
+            ; Statistiques de carriere relues, horloge du temps de jeu demarree
+            ; (issue #1317).
+            CareerStats_Load()
             Return
         Case $SAVE_OPEN_TOO_NEW
             Game_FatalStartupError(L10n_Get("SaveErrorTooNew"))
