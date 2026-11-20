@@ -38,6 +38,7 @@
 #include "test_bubble_rules.au3"
 #include "test_student_info_rules.au3"
 #include "test_bubble_style_rules.au3"
+#include "test_super_text_wrap_rules.au3"
 #include "test_game_tip_rules.au3"
 #include "test_zlib_inflate.au3"
 #include "test_james_clips.au3"
@@ -140,6 +141,7 @@ Test_TapScatter()
 Test_BubbleRules()
 Test_StudentInfoRules()
 Test_BubbleStyleRules()
+Test_SuperTextWrapRules()
 Test_GameTipRules()
 Test_ZlibInflate()
 Test_JamesClips()

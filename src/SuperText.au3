@@ -1,5 +1,6 @@
 #include-once
 #include <GDIPlus.au3>
+#include "SuperTextWrapRules.au3"
 
 ; ============================================================================
 ; Texte « big » 16 de l'original (issue #1309)
@@ -11,15 +12,13 @@
 ;
 ; Mise en page : les mots sont poses bout a bout, a leur largeur exacte (format
 ; typographique, sans la marge que GDI+ ajoute autour d'une chaine), et passent
-; a la ligne au-dela de la largeur de setSize. textWidth est la ligne la plus
-; longue, textHeight le nombre de lignes fois la hauteur d'une ligne.
+; a la ligne selon les regles de SuperText (SuperTextWrapRules.au3 : coupure sur
+; les espaces et les tirets, espace insecable devant ! ? :). textWidth est la
+; ligne la plus longue, textHeight le nombre de lignes fois la hauteur d'une ligne.
 ; ============================================================================
 
 ; Police « big » 16 px : 12 points a 96 ppp (Render_GetBigFontRaw prend des points).
 Global Const $SUPER_TEXT_FONT_SIZE_PT = 12
-
-; Colonnes d'un element mis en page : [ligne, x, couleur ARGB, texte, est une icone].
-Global Enum $STXT_LINE = 0, $STXT_X, $STXT_COLOR, $STXT_TEXT, $STXT_ICON, $STXT_COLS
 
 Global $g_hSuperTextStringFormat = 0
 
@@ -73,51 +72,50 @@ Func SuperText_Layout($hGfx, $sMarkup, $iDefaultColor, $iMaxW, ByRef $aItems, By
     If $iLineH < 1 Then $iLineH = 16
 
     Local $aSegs = Render_SplitSegmentsOnInlineTokens(Render_ParseColorMarkup($sMarkup, $iDefaultColor))
-    Local $iLine = 0, $fCurX = 0, $iSrcLine = -1, $iCount = 0, $fMaxX = 0
+    ; Morceaux a placer, mesures ici ; leur placement suit les regles de SuperText.
+    Local $aTokens[0][$STW_COLS], $iTok = 0
     For $s = 0 To UBound($aSegs) - 1
-        If Int($aSegs[$s][0]) <> $iSrcLine Then
-            If $iSrcLine >= 0 Then
-                $iLine += 1
-                $fCurX = 0
-            EndIf
-            $iSrcLine = Int($aSegs[$s][0])
-        EndIf
         Local $sSeg = String($aSegs[$s][2])
-        If $sSeg = "" Then ContinueLoop
-
         Local $aWords
         Local $iTokW = Render_GetInlineTokenIconWidth($sSeg)
-        If $iTokW > 0 Then
+        If $sSeg = "" Then
+            ; Morceau vide : garde le changement de ligne source (ligne vide).
+            Local $aNone[1] = [""]
+            $aWords = $aNone
+        ElseIf $iTokW > 0 Then
             Local $aOne[1] = [$sSeg]
             $aWords = $aOne
         Else
-            $aWords = StringRegExp($sSeg, "\S+|\s+", 3)
-            If Not IsArray($aWords) Then ContinueLoop
+            $aWords = SuperTextWrap_SplitWords($sSeg)
         EndIf
 
         For $w = 0 To UBound($aWords) - 1
             Local $sWord = $aWords[$w]
             Local $bToken = ($iTokW > 0)
-            Local $bSpace = (Not $bToken And StringStripWS($sWord, 8) = "")
-            Local $fWordW = ($bToken ? $iTokW : SuperText_MeasureWidth($hGfx, $hFont, $hFmt, $sWord))
-            If $iMaxW > 0 And Not $bSpace And $fCurX > 0 And $fCurX + $fWordW > $iMaxW Then
-                $iLine += 1
-                $fCurX = 0
+            ReDim $aTokens[$iTok + 1][$STW_COLS]
+            $aTokens[$iTok][$STW_TEXT] = $sWord
+            $aTokens[$iTok][$STW_SPACE] = (Not $bToken And StringStripWS($sWord, 8) = "")
+            $aTokens[$iTok][$STW_ICON] = $bToken
+            $aTokens[$iTok][$STW_SRC_LINE] = Int($aSegs[$s][0])
+            $aTokens[$iTok][$STW_COLOR] = $aSegs[$s][1]
+            If $bToken Then
+                $aTokens[$iTok][$STW_W] = $iTokW
+                $aTokens[$iTok][$STW_W_CUT] = $iTokW
+            Else
+                $aTokens[$iTok][$STW_W] = SuperText_MeasureWidth($hGfx, $hFont, $hFmt, $sWord)
+                $aTokens[$iTok][$STW_W_CUT] = $aTokens[$iTok][$STW_W]
+                If SuperTextWrap_EndsWithHyphen($sWord) And Not $aTokens[$iTok][$STW_SPACE] Then
+                    $aTokens[$iTok][$STW_W_CUT] = SuperText_MeasureWidth($hGfx, $hFont, $hFmt, StringTrimRight($sWord, 1))
+                EndIf
             EndIf
-            If $bSpace And $fCurX = 0 Then ContinueLoop
-            ReDim $aItems[$iCount + 1][$STXT_COLS]
-            $aItems[$iCount][$STXT_LINE] = $iLine
-            $aItems[$iCount][$STXT_X] = $fCurX
-            $aItems[$iCount][$STXT_COLOR] = $aSegs[$s][1]
-            $aItems[$iCount][$STXT_TEXT] = $sWord
-            $aItems[$iCount][$STXT_ICON] = $bToken
-            $iCount += 1
-            $fCurX += $fWordW
-            If Not $bSpace And $fCurX > $fMaxX Then $fMaxX = $fCurX
+            $iTok += 1
         Next
     Next
-    $iTextW = Int($fMaxX + 0.999)
-    $iTextH = ($iCount > 0) ? ($iLine + 1) * $iLineH : 0
+
+    Local $fTextW = 0, $iLines = 0
+    SuperTextWrap_Place($aTokens, $iMaxW, $aItems, $fTextW, $iLines)
+    $iTextW = Int($fTextW + 0.999)
+    $iTextH = $iLines * $iLineH
 EndFunc
 
 ; Dessine les elements mis en page depuis ($iOriginX, $iOriginY). $iColor <> 0 :
