@@ -50,64 +50,6 @@ Func Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
     Return $hPath
 EndFunc
 
-Func Render_DrawBlurredBackdrop($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius)
-    Local $hSourceBitmap = 0
-
-    If $g_tEngine[$ENGINE_LOGICAL_GFX] = $g_tEngine[$ENGINE_GAME_VIEW_GFX] And $g_tEngine[$ENGINE_GAME_VIEW_BITMAP] <> 0 Then
-        $hSourceBitmap = _GDIPlus_BitmapCloneArea($g_tEngine[$ENGINE_GAME_VIEW_BITMAP], 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, $GDIP_PXF32ARGB)
-    ElseIf $g_tEngine[$ENGINE_LOGICAL_BITMAP] <> 0 Then
-        $hSourceBitmap = _GDIPlus_BitmapCreateFromHBITMAP($g_tEngine[$ENGINE_LOGICAL_BITMAP])
-    EndIf
-
-    If $hSourceBitmap = 0 Then
-        Return
-    EndIf
-
-    Local $hBlurBitmap = _GDIPlus_BitmapCloneArea($hSourceBitmap, $iX, $iY, $iWidth, $iHeight, $GDIP_PXF32ARGB)
-    _GDIPlus_BitmapDispose($hSourceBitmap)
-    If $hBlurBitmap = 0 Then
-        Return
-    EndIf
-
-    Local $hEffect = _GDIPlus_EffectCreateBlur(15.0, False)
-    If $hEffect <> 0 Then
-        _GDIPlus_BitmapApplyEffectEx($hBlurBitmap, $hEffect)
-        _GDIPlus_EffectDispose($hEffect)
-    EndIf
-
-    Local $hPath = Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
-    If $hPath <> 0 Then
-        _GDIPlus_GraphicsSetClipPath($hGraphics, $hPath)
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBlurBitmap, $iX, $iY, $iWidth, $iHeight)
-        _GDIPlus_GraphicsResetClip($hGraphics)
-        _GDIPlus_PathDispose($hPath)
-    Else
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hBlurBitmap, $iX, $iY, $iWidth, $iHeight)
-    EndIf
-
-    _GDIPlus_BitmapDispose($hBlurBitmap)
-EndFunc
-
-Func Render_FillRoundedRectBottomBand($hGraphics, $iX, $iY, $iWidth, $iHeight, $iRadius, $iBandHeight, $hBrush)
-    If $iBandHeight <= 0 Then
-        Return
-    EndIf
-    If $iBandHeight > $iHeight Then
-        $iBandHeight = $iHeight
-    EndIf
-
-    Local $hPath = Render_CreateRoundedRectPath($iX, $iY, $iWidth, $iHeight, $iRadius)
-    If $hPath = 0 Then
-        _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY + $iHeight - $iBandHeight, $iWidth, $iBandHeight, $hBrush)
-        Return
-    EndIf
-
-    _GDIPlus_GraphicsSetClipPath($hGraphics, $hPath)
-    _GDIPlus_GraphicsFillRect($hGraphics, $iX, $iY + $iHeight - $iBandHeight, $iWidth, $iBandHeight, $hBrush)
-    _GDIPlus_GraphicsResetClip($hGraphics)
-    _GDIPlus_PathDispose($hPath)
-EndFunc
-
 Func Render_MeasureTextWidth($hGraphics, $sText, $iSize)
     If $g_hFontFamily = 0 Or $g_hStringFormat = 0 Then
         Return 0
@@ -176,7 +118,8 @@ Func Render_DrawBigTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor,
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
-Func Render_DrawMouseHintToGraphics($hGraphics, $iX, $iY, $bRightClick)
+; $fAlpha : fondu d'apparition de l'icone (carte de survol d'un eleve, issue #1315).
+Func Render_DrawMouseHintToGraphics($hGraphics, $iX, $iY, $bRightClick, $fAlpha = 1.0)
     If $g_aAssets[$ASSET_MOUSE] = 0 Then
         Return
     EndIf
@@ -203,6 +146,15 @@ Func Render_DrawMouseHintToGraphics($hGraphics, $iX, $iY, $bRightClick)
     Local $iFrameHeight = Render_GetAssetHeight($ASSET_MOUSE)
     Local $iFrameIndex = $aFrames[Mod(Int(TimerDiff($hMouseAnimTimer) / 120), 4)]
 
+    If $fAlpha <= 0.004 Then Return
+    Local $hAttr = 0
+    If $fAlpha < 0.999 Then $hAttr = Render_ApplyFadeImageAttributes($fAlpha)
+    If $hAttr <> 0 Then
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_MOUSE], _
+                $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, _
+                $iX, $iY, $iFrameWidth, $iFrameHeight, $hAttr)
+        Return
+    EndIf
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_MOUSE], _
             $iFrameIndex * $iFrameWidth, 0, $iFrameWidth, $iFrameHeight, _
             $iX, $iY, $iFrameWidth, $iFrameHeight)

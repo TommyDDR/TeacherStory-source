@@ -56,14 +56,15 @@ EndFunc
 ; Met en page le markup ($sMarkup, couleurs [0xRRGGBB] et icones {life}...) :
 ; mots colores et icones sur des lignes de $iMaxW px au plus (0 : jamais de
 ; retour a la ligne automatique, comme un createField). $iDefaultColor : ARGB du
-; texte hors balise.
-Func SuperText_Layout($hGfx, $sMarkup, $iDefaultColor, $iMaxW, ByRef $aItems, ByRef $iTextW, ByRef $iTextH, ByRef $iLineH)
+; texte hors balise. $hFont : autre police que la big 16 (titre en 32, texte
+; small de la carte de survol d'un eleve, issue #1315).
+Func SuperText_Layout($hGfx, $sMarkup, $iDefaultColor, $iMaxW, ByRef $aItems, ByRef $iTextW, ByRef $iTextH, ByRef $iLineH, $hFont = 0)
     Local $aEmpty[0][$STXT_COLS]
     $aItems = $aEmpty
     $iTextW = 0
     $iTextH = 0
     $iLineH = 16
-    Local $hFont = SuperText_GetFont()
+    If $hFont = 0 Then $hFont = SuperText_GetFont()
     Local $hFmt = SuperText_GetStringFormat()
     If $hFont = 0 Then Return
     Local $fW = 0, $fH = 0
@@ -120,9 +121,10 @@ Func SuperText_Layout($hGfx, $sMarkup, $iDefaultColor, $iMaxW, ByRef $aItems, By
 EndFunc
 
 ; Dessine les elements mis en page depuis ($iOriginX, $iOriginY). $iColor <> 0 :
-; tout le texte dans cette couleur (une ombre), icones omises.
-Func SuperText_DrawItems($hG, ByRef $aItems, $iOriginX, $iOriginY, $iLineH, $iColor = 0)
-    Local $hFont = SuperText_GetFont()
+; tout le texte dans cette couleur (une ombre), icones omises. $hFont : celle
+; passee a SuperText_Layout.
+Func SuperText_DrawItems($hG, ByRef $aItems, $iOriginX, $iOriginY, $iLineH, $iColor = 0, $hFont = 0)
+    If $hFont = 0 Then $hFont = SuperText_GetFont()
     Local $hFmt = SuperText_GetStringFormat()
     If $hFont = 0 Then Return
     For $i = 0 To UBound($aItems) - 1

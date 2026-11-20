@@ -1417,6 +1417,8 @@ Func Render_DrawOutUiHoveredStudentArrowToGraphics($hGraphics)
     If $hGraphics = 0 Or $g_iOutUiHoveredStudent < 0 Then
         Return
     EndIf
+    ; setStudentHighlight() : pas de fleche tant que le detail est ouvert (issue #1315).
+    If $g_tEngine[$ENGINE_DETAIL_STUDENT] >= 0 Then Return
     If $g_iOutUiHoveredStudent >= UBound($g_aStudents) Then
         Return
     EndIf
@@ -1697,107 +1699,6 @@ Func Render_DrawStudentBars($iIndex, $iX, $iY)
     _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentBarsBitmap[$iIndex], $iX - $g_aStudentBarsOffsetX[$iIndex], $iY, $g_aStudentBarsWidth[$iIndex], $g_aStudentBarsHeight[$iIndex])
 EndFunc
 
-Func Render_DrawHoverCard($iStudent)
-    Render_EnsureHoverCardCache($iStudent)
-    If $g_hHoverCardBitmap <> 0 Then
-        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hHoverCardBitmap, 0, 0)
-        Render_DrawMouseHintToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], 20, 55, True)
-        Return
-    EndIf
-
-    Render_DrawHoverCardToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent, True)
-EndFunc
-
-Func Render_DrawHoverCardToGraphics($hGraphics, $iStudent, $bDrawMouseHint = True)
-    ; showStudentTip de l'original (issue #1187) : fond teinte par la couleur des
-    ; cheveux de l'eleve, capInt(couleur, 0.9, 0.4) a 60 %, bande du bas noire a 20 %.
-    Local $hBrushPanel = Render_CreateSolidBrush(StudentLook_TipBgArgb($g_aStudents[$iStudent][$STUDENT_HAIR_TINT]))
-    Local $hBrushBottomBand = Render_CreateSolidBrush($COLOR_STUDENT_TIP_BAND)
-    Local $sFirstName = Render_GetStudentFirstName($iStudent)
-    Local $sAverage = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "/20"
-    ; Caractere pas encore debloque (#761) : meme style d'affichage, texte
-    ; remplace par DetailsUnknownPetTitle.
-    Local $sSpecialAction = Data_GetStudentPetName($iStudent)
-    Local $iCardX = 14
-    Local $iCardY = 6
-    Local $iCardWidth = 258
-    Local $iCardHeight = 66
-    Local $iAverageX = $iCardX + $iCardWidth - 2 - Render_MeasureTextWidth($hGraphics, $sAverage, 9)
-    Local $iSpecialActionX = $iCardX + $iCardWidth - 2 - SkillsUi_MeasureSmallTextWidth($hGraphics, $sSpecialAction, 1)
-    Local $iMouseY = $iCardY + $iCardHeight - 17
-    Local $iHintY = $iCardY + $iCardHeight - 12
-
-    Render_DrawBlurredBackdrop($hGraphics, $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2)
-    Render_FillRoundedRect($hGraphics, $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, $hBrushPanel)
-    Render_FillRoundedRectBottomBand($hGraphics, $iCardX, $iCardY, $iCardWidth, $iCardHeight, 2, 12, $hBrushBottomBand)
-    Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iCardX + 3, $iCardY + 6)
-    Render_DrawTextOnGraphics($hGraphics, $sFirstName, $iCardX + 38, $iCardY + 5, 10, 0xFFF4F2DD)
-    Local $iGaugeNextX = Render_DrawHoverGaugeToGraphics($hGraphics, $iCardX + 38, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_HP], $g_aStudents[$iStudent][$STUDENT_HP_MAX], 0, 0xFFE53C61)
-    Render_DrawHoverGaugeToGraphics($hGraphics, $iGaugeNextX, $iCardY + 24, $g_aStudents[$iStudent][$STUDENT_BOREDOM], $g_aStudents[$iStudent][$STUDENT_BOREDOM_MAX], 1, 0xFFF7F7F7)
-    Render_DrawTextOnGraphics($hGraphics, $sAverage, $iAverageX, $iCardY + 5, 9, 0xFFF3F3F3)
-    Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iCardX + 38, $iCardY + 37, $iCardWidth - 44, 1)
-
-    If $bDrawMouseHint Then
-        Render_DrawMouseHintToGraphics($hGraphics, $iCardX + 6, $iMouseY, True)
-    EndIf
-    Render_DrawSmallTextOnGraphics($hGraphics, L10n_Get("MoreInformation"), $iCardX + 22 - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, $COLOR_STUDENT_TIP_HINT)
-    Render_DrawSmallTextOnGraphics($hGraphics, $sSpecialAction, $iSpecialActionX - $SMALL_TEXT_PADDING_X, $iHintY - $SMALL_TEXT_PADDING_Y - 1, 1, $COLOR_STUDENT_TIP_PET)
-
-    _GDIPlus_BrushDispose($hBrushBottomBand)
-    _GDIPlus_BrushDispose($hBrushPanel)
-EndFunc
-
-Func Render_DrawHoverStateListToGraphics($hGraphics, $iStudent, $iX, $iY, $iMaxWidth, $iSize, $bDraw = True)
-    Local $iCursorX = $iX
-    Local $iCursorY = $iY
-    Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGraphics, $iSize)
-    Local $iRight = $iX + $iMaxWidth
-    Local $bHasState = False
-    Local $sSeparator = ","
-    Local $paddingRectification = 4
-    Local $iSeparatorColor = 0xFFD2C7AC
-    Local $iSeparatorWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sSeparator, $iSize)
-
-    For $iCategory = 0 To 2
-        Local $aStateIds = Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
-        For $i = 0 To UBound($aStateIds) - 1
-            Local $iStateId = Int($aStateIds[$i])
-            Local $sStateName = State_GetDefinitionName($iStateId)
-            Local $iStateColor = Render_GetDetailStateNameColor(State_GetDefinitionType($iStateId))
-            Local $iStateWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sStateName, $iSize)
-            Local $iTokenWidth = $iStateWidth
-            Local $bDrawSeparator = $bHasState
-            If $bHasState Then
-                $iTokenWidth += $iSeparatorWidth
-            EndIf
-
-            If $iMaxWidth > 0 And $iCursorX > $iX And $iCursorX + $iTokenWidth > $iRight Then
-                $iCursorX = $iX
-                $iCursorY += $iLineHeight
-                $bDrawSeparator = False
-            EndIf
-
-            If $bDrawSeparator Then
-                If $bDraw Then
-                    Render_DrawSmallTextOnGraphics($hGraphics, $sSeparator, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iSeparatorColor, $iSeparatorWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
-                EndIf
-                $iCursorX += $iSeparatorWidth
-            EndIf
-
-            If $bDraw Then
-                Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sStateName, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iStateColor, $COLOR_BLACK)
-            EndIf
-            $iCursorX += $iStateWidth - $paddingRectification
-            $bHasState = True
-        Next
-    Next
-
-    If Not $bHasState Then
-        Return 0
-    EndIf
-    Return ($iCursorY - $iY) + $iLineHeight
-EndFunc
-
 Func Render_GetStudentFirstName($iStudent)
     Local $aParts = StringSplit(StringStripWS($g_aStudents[$iStudent][$STUDENT_NAME], 3), " ", 2)
     If UBound($aParts) > 0 Then
@@ -1826,180 +1727,18 @@ Func Render_DrawStudentOverlaySpriteToGraphics($hGraphics, $iStudent, $iX, $iY)
     _GDIPlus_GraphicsTranslateTransform($hGraphics, -$iMirrorTranslateX, 0)
 EndFunc
 
-Func Render_DrawHoverGaugeToGraphics($hGraphics, $iX, $iY, $iValue, $iMax, $iIconFrame, $iFillColor)
-    Local $aIconWidths[3] = [14, 12, 14]
-    Local $iSrcX = 0
-    Local $iIconWidth = 0
-    Local $iIconHeight = 0
-
-    If $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
-        $iIconHeight = Render_GetAssetHeight($ASSET_LIFE_ENNUI_BIG)
-        If $iIconFrame < 0 Or $iIconFrame >= UBound($aIconWidths) Then
-            $iIconFrame = 0
-        EndIf
-        For $i = 0 To $iIconFrame - 1
-            $iSrcX += $aIconWidths[$i]
-        Next
-        $iIconWidth = $aIconWidths[$iIconFrame]
-    Else
-        Return $iX
-    EndIf
-    If $iValue < 0 Then
-        $iValue = 0
-    EndIf
-
-    For $i = 0 To $iValue - 1
-        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], $iSrcX, 0, $iIconWidth, $iIconHeight, $iX + ($i * $iIconWidth), $iY, $iIconWidth, $iIconHeight)
-    Next
-
-    Return $iX + ($iValue * $iIconWidth)
-EndFunc
-
-Func Render_BuildDetailOverlayCacheKey($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return ""
-    EndIf
-
-    Local $sKey = ""
-    $sKey &= Int($iStudent) & "|"
-    $sKey &= $g_aStudents[$iStudent][$STUDENT_NAME] & "|"
-    $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
-    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_CHARACTER_ID]) & "|"
-    ; Deblocage du caractere (#761) : un autre eleve peut porter le meme caractere
-    ; que le chouchou qui vient d'etre designe, sans que son etat change. Le skill
-    ; lui-meme entre dans la cle (US #822) : il est tire au sort, donc deux grades
-    ; peuvent donner deux skills differents pour le meme caractere debloque.
-    $sKey &= Int(Data_GetStudentSpecialActionId($iStudent)) & "|"
-    $sKey &= (Data_IsStudentPetKnown($iStudent) ? "1" : "0") & "|"
-    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
-    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
-    $sKey &= State_BuildStudentStateKey($iStudent) & "|"
-    ; Ligne « Hostile » (issue #1195).
-    $sKey &= (StudentTurn_IsHostile($iStudent) ? "h" : "") & "|"
-    $sKey &= Int(Render_GetSnappedCameraX()) & "|"
-    $sKey &= Int(Render_GetSnappedCameraY())
-    Return $sKey
-EndFunc
-
-Func Render_BuildHoverCardCacheKey($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return ""
-    EndIf
-
-    Local $sKey = ""
-    $sKey &= Int($iStudent) & "|"
-    $sKey &= Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE]) & "|"
-    $sKey &= Int(Data_GetStudentSpecialActionId($iStudent)) & "|"
-    ; Cf. Render_BuildDetailOverlayCacheKey : le deblocage du caractere (#761) ne
-    ; passe pas forcement par un changement d'etat de cet eleve.
-    $sKey &= (Data_IsStudentPetKnown($iStudent) ? "1" : "0") & "|"
-    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_HP]) & "|"
-    $sKey &= Int($g_aStudents[$iStudent][$STUDENT_BOREDOM]) & "|"
-    $sKey &= State_BuildStudentStateKey($iStudent) & "|"
-    $sKey &= Int(Render_GetSnappedCameraX()) & "|"
-    $sKey &= Int(Render_GetSnappedCameraY())
-    Return $sKey
-EndFunc
-
-Func Render_EnsureHoverCardCache($iStudent)
-    If $g_hHoverCardGraphics = 0 Or $g_hHoverCardBitmap = 0 Then
-        Render_CreateHoverCardCache()
-    EndIf
-    If $g_hHoverCardGraphics = 0 Or $g_hHoverCardBitmap = 0 Then
-        Return
-    EndIf
-
-    Local $sHoverKey = Render_BuildHoverCardCacheKey($iStudent)
-    If $sHoverKey = $g_sHoverCardCacheKey Then
-        Return
-    EndIf
-
-    Render_RebuildHoverCardCache($iStudent, $sHoverKey)
-EndFunc
-
-Func Render_RebuildHoverCardCache($iStudent, $sHoverKey)
-    _GDIPlus_GraphicsClear($g_hHoverCardGraphics, 0x00000000)
-    Render_DrawHoverCardToGraphics($g_hHoverCardGraphics, $iStudent, False)
-    $g_sHoverCardCacheKey = $sHoverKey
-EndFunc
-
-Func Render_EnsureDetailOverlayCache($iStudent)
-    If $g_hDetailOverlayGraphics = 0 Or $g_hDetailOverlayBitmap = 0 Then
-        Render_CreateDetailOverlayCache()
-    EndIf
-    If $g_hDetailOverlayGraphics = 0 Or $g_hDetailOverlayBitmap = 0 Then
-        Return
-    EndIf
-
-    Local $sDetailKey = Render_BuildDetailOverlayCacheKey($iStudent)
-    If $sDetailKey = $g_sDetailOverlayCacheKey Then
-        Return
-    EndIf
-
-    Render_RebuildDetailOverlayCache($iStudent, $sDetailKey)
-EndFunc
-
-Func Render_RebuildDetailOverlayCache($iStudent, $sDetailKey)
-    _GDIPlus_GraphicsClear($g_hDetailOverlayGraphics, 0x00000000)
-    Render_DrawDetailOverlayToGraphics($g_hDetailOverlayGraphics, $iStudent)
-    $g_sDetailOverlayCacheKey = $sDetailKey
-EndFunc
-
-Func Render_DrawDetailOverlay($iStudent)
-    Render_EnsureDetailOverlayCache($iStudent)
-    If $g_hDetailOverlayBitmap <> 0 Then
-        _GDIPlus_GraphicsDrawImage($g_tEngine[$ENGINE_LOGICAL_GFX], $g_hDetailOverlayBitmap, 0, 0)
-        Return
-    EndIf
-
-    Render_DrawDetailOverlayToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iStudent)
-EndFunc
-
-Func Render_DrawStateArrowToGraphics($hGraphics, $iX, $iY, $bPositive)
-    If $hGraphics = 0 Or $g_aAssets[$ASSET_ETATS] = 0 Then
-        Return
-    EndIf
-
-    Local $iSheetWidth = Render_GetAssetWidth($ASSET_ETATS)
-    Local $iSheetHeight = Render_GetAssetHeight($ASSET_ETATS)
-    Local $iSpriteWidth = Int($iSheetWidth / 2)
-    Local $iSrcX = $iSpriteWidth
-    If $bPositive Then
-        $iSrcX = 0
-    EndIf
-
-    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], $iSrcX, 0, $iSpriteWidth, $iSheetHeight, $iX, $iY, $iSpriteWidth, $iSheetHeight)
-EndFunc
-
-Func Render_GetDetailStateCategory($iEtatType)
-    If $iEtatType > 0 Then
-        Return 0
-    ElseIf $iEtatType < 0 Then
-        Return 2
-    EndIf
-    Return 1
-EndFunc
-
-Func Render_GetDetailStateNameColor($iEtatType)
-    Switch Render_GetDetailStateCategory($iEtatType)
-        Case 0
-            Return $COLOR_STATE_NAME_POSITIVE
-        Case 2
-            Return $COLOR_STATE_NAME_CRITICAL
-        Case Else
-            Return $COLOR_STATE_NAME_NEUTRAL
-    EndSwitch
-EndFunc
-
 ; Tokens icone inline. {life}/{life2}/{boredom} sont trois zones d'une meme
 ; planche haute de 11 px ; {budget} (le cochon) et {xp} (#1079) sont des assets
-; a part, d'ou la taille variable et le helper dedie.
+; a part, d'ou la taille variable et le helper dedie. {buff}/{debuff} (issue
+; #1315) : les deux moities de la planche des fleches d'etat (buffIcons).
 Func Render_GetInlineTokenIconWidth($sToken)
     Switch $sToken
         Case "{life}", "{life2}"
             Return 14
         Case "{boredom}"
             Return 12
+        Case "{buff}", "{debuff}"
+            Return Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
         Case "{budget}", "{xp}"
             Local $iAssetW = Render_GetAssetWidth(Render_GetInlineTokenStandaloneAsset($sToken))
             Return ($iAssetW > 0) ? $iAssetW : 0
@@ -2030,6 +1769,8 @@ Func Render_GetInlineTokenIconHeight($sToken)
     Switch $sToken
         Case "{life}", "{life2}", "{boredom}"
             Return 11
+        Case "{buff}", "{debuff}"
+            Return Render_GetAssetHeight($ASSET_ETATS)
         Case "{budget}", "{xp}"
             Local $iAssetH = Render_GetAssetHeight(Render_GetInlineTokenStandaloneAsset($sToken))
             Return ($iAssetH > 0) ? $iAssetH : 0
@@ -2049,6 +1790,15 @@ Func Render_DrawInlineTokenIcon($hGraphics, $sToken, $iX, $iY)
         EndIf
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iStandaloneAsset], $iX, $iY, _
                 Render_GetAssetWidth($iStandaloneAsset), Render_GetAssetHeight($iStandaloneAsset))
+        Return
+    EndIf
+
+    If $sToken = "{buff}" Or $sToken = "{debuff}" Then
+        If $g_aAssets[$ASSET_ETATS] = 0 Then Return
+        Local $iArrowW = Int(Render_GetAssetWidth($ASSET_ETATS) / 2)
+        Local $iArrowH = Render_GetAssetHeight($ASSET_ETATS)
+        _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_ETATS], (($sToken = "{buff}") ? 0 : $iArrowW), 0, _
+                $iArrowW, $iArrowH, $iX, $iY, $iArrowW, $iArrowH)
         Return
     EndIf
 
@@ -2131,190 +1881,3 @@ Func Render_DrawInlineTokenizedText($hGraphics, $sText, $iX, $iY, $iSize, $iColo
     Return ($iCursorY - $iY) + $iLineHeight
 EndFunc
 
-Func Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
-    Local $aStateIds[0]
-    For $i = 0 To UBound($g_aStudentActiveStates) - 1
-        If $g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID] <> $iStudent Then
-            ContinueLoop
-        EndIf
-
-        Local $iEtatId = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_ETAT_ID])
-        If Render_GetDetailStateCategory(State_GetDefinitionType($iEtatId)) <> $iCategory Then
-            ContinueLoop
-        EndIf
-
-        ReDim $aStateIds[UBound($aStateIds) + 1]
-        $aStateIds[UBound($aStateIds) - 1] = $iEtatId
-    Next
-    Return $aStateIds
-EndFunc
-
-Func Render_DrawDetailStateEntry($hGraphics, $iStateId, $iX, $iY, $iMaxWidth)
-    Local $iStateType = State_GetDefinitionType($iStateId)
-    Local $iDescHeight = Render_DrawDetailEntry($hGraphics, State_GetDefinitionName($iStateId), State_GetDefinitionDesc($iStateId), _
-            ($iStateType > 0), Render_GetDetailStateNameColor($iStateType), $iX, $iY, $iMaxWidth)
-    Render_AddDetailDebugStateHitRect($iStateId, $iX, $iY, $iMaxWidth, $iDescHeight)
-    Return $iDescHeight
-EndFunc
-
-; Ligne « Hostile » du detail d'un eleve (issue #1195) : presentee comme un etat
-; negatif, mais ce n'en est pas un -- rien ne la retire.
-Func Render_DrawDetailHostileEntry($hGraphics, $iX, ByRef $iY, $iMaxWidth)
-    $iY += Render_DrawDetailEntry($hGraphics, L10n_Get("DetailsHostileLabel"), L10n_Get("DetailsHostileDesc"), _
-            False, $STUDENT_HOSTILE_COLOR, $iX, $iY, $iMaxWidth)
-    $iY += 4
-EndFunc
-
-; Une ligne « fleche, nom : description » du detail d'un eleve. Renvoie sa hauteur.
-Func Render_DrawDetailEntry($hGraphics, $sStateName, $sStateDesc, $bPositive, $iNameColor, $iX, $iY, $iMaxWidth)
-    Local $iTextColor = 0xFFF0E6D2
-    Local $iIconY = $iY + 2
-    Local $iNameX = $iX + 10
-    Local $iDescX = $iNameX + Render_MeasureBigTextWidth($hGraphics, $sStateName & ":", $FONT_MEDIUM)
-    Local $iDescWidth = ($iX + $iMaxWidth) - $iDescX
-    Local $iDescHeight = 12
-
-    Render_DrawStateArrowToGraphics($hGraphics, $iX, $iIconY + 2, $bPositive)
-    Render_DrawBigTextOnGraphics($hGraphics, $sStateName, $iNameX, $iY, $FONT_MEDIUM, $iNameColor, $iMaxWidth - 14, 16)
-    Render_DrawBigTextOnGraphics($hGraphics, ":", $iNameX + Render_MeasureBigTextWidth($hGraphics, $sStateName, $FONT_MEDIUM) - 4, $iY, $FONT_MEDIUM, $iTextColor, 16, 16)
-    If $iDescWidth > 0 Then
-        $iDescHeight = Render_DrawInlineTokenizedText($hGraphics, $sStateDesc, $iDescX, $iY, $FONT_MEDIUM, $iTextColor, $iDescWidth)
-    EndIf
-
-    If $iDescHeight < 12 Then
-        $iDescHeight = 12
-    EndIf
-    Return $iDescHeight
-EndFunc
-
-Func Render_DrawDetailStateSection($hGraphics, $iStudent, $iCategory, $iX, ByRef $iY, $iMaxWidth)
-    Local $aStateIds = Render_CollectStudentStateIdsByCategory($iStudent, $iCategory)
-    If UBound($aStateIds) = 0 Then
-        Return 0
-    EndIf
-
-    Local $iSectionStartY = $iY
-    For $i = 0 To UBound($aStateIds) - 1
-        $iY += Render_DrawDetailStateEntry($hGraphics, $aStateIds[$i], $iX, $iY, $iMaxWidth)
-        $iY += 4
-    Next
-
-    Return ($iY - $iSectionStartY)
-EndFunc
-
-Func Render_DrawDetailOverlayToGraphics($hGraphics, $iStudent)
-    Local $hBrushShade = Render_CreateSolidBrush(0xB0000000)
-    Local $hBrushPanel = Render_CreateSolidBrush(0xE0101014)
-    Local $hBrushLine = Render_CreateSolidBrush(0x884B4E57)
-    Local $iPanelX = 0
-    Local $iPanelY = 8
-    Local $iPanelWidth = 324
-    Local $iPanelHeight = 292
-    Local $iTextLeft = 16
-    Local $iNameColor = $COLOR_DETAIL_NAME
-    Local $iValueColor = $COLOR_DETAIL_LIFE
-    Local $iGaugeIconX = 0
-    Local $iGaugeValueX = 0
-    Local $iGaugeY = 0
-    Local $iContentY = 120
-    Local $sCharacterLabel = L10n_Get("DetailOverlay_CharacterLabel")
-    Local $sCharacterValue = Data_GetStudentCharacterName($iStudent)
-    Local $sLifeLabel = L10n_Get("DetailOverlay_LifeLabel")
-    Local $sBoredomLabel = L10n_Get("DetailOverlay_BoredomLabel")
-    Local $sBoredomValue = "--"
-    Local $sLifeValue = "--"
-    ; Resolve the student special skill through the skills DB so the detail overlay
-    ; uses the dedicated chouchou icon declared in asset_path. Caractere pas encore
-    ; debloque (#761) : What.png a la place de l'icone du skill.
-    Local $iSkillAsset = Data_GetStudentPetAsset($iStudent)
-    $g_iDetailDebugHitStudent = $iStudent
-    Render_ResetDetailDebugStateHitRects()
-
-    _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hBrushShade)
-    _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrushPanel)
-
-    If $g_aStudents[$iStudent][$STUDENT_HP] > 0 Then
-        $sLifeValue = String($g_aStudents[$iStudent][$STUDENT_HP])
-    EndIf
-    If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 Then
-        $sBoredomValue = String($g_aStudents[$iStudent][$STUDENT_BOREDOM])
-    EndIf
-
-    Local $iY = 16
-    Render_DrawBigTextOnGraphics($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $iTextLeft, $iY, $FONT_LARGE, $iNameColor)
-    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_NAME, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $g_aStudents[$iStudent][$STUDENT_NAME], $FONT_LARGE) + 8, 24)
-    $iY += 30
-    Local $mNote[]
-    $mNote["n"] = Student_FormatGrade($g_aStudents[$iStudent][$STUDENT_GRADE])
-    Local $sNoteLine = L10n_Get("DetailOverlay_NoteLine", $mNote)
-    Render_DrawBigTextOnGraphics($hGraphics, $sNoteLine, $iTextLeft, $iY, $FONT_MEDIUM, $COLOR_DETAIL_NOTE)
-    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_GRADE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sNoteLine, $FONT_MEDIUM) + 8, 18)
-    $iY += 20
-    Render_DrawBigTextOnGraphics($hGraphics, $sCharacterLabel, $iTextLeft, $iY, $FONT_MEDIUM, $COLOR_DETAIL_TEXT)
-    Render_DrawBigTextOnGraphics($hGraphics, $sCharacterValue, $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel, $FONT_MEDIUM), $iY, $FONT_MEDIUM, $COLOR_DETAIL_CHARACTER)
-    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_CHARACTER, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sCharacterLabel & $sCharacterValue, $FONT_MEDIUM) + 8, 18)
-    $iY += 16
-    ; Eleve battu (issue #1286, Manager.hx l. 3213) : plus de betise ni d'ennui a
-    ; lire, ni d'etats ; l'original ecrit a la place que l'eleve a progresse.
-    Local $bDone = (Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0)
-    If $bDone Then
-        Local $sDoneKey = (Int($g_aStudents[$iStudent][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE) ? "DetailsDoneFemale" : "DetailsDoneMale"
-        $iY += 12
-        Local $iDoneHeight = Render_DrawInlineTokenizedText($hGraphics, L10n_Get($sDoneKey), $iTextLeft, $iY, $FONT_MEDIUM, _
-                $COLOR_DETAIL_DONE_TEXT, $iPanelWidth - 15 - $iTextLeft)
-        ; Le clic de debug sur la ligne de betise reste possible sur ce texte.
-        Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_LIFE, $iTextLeft, $iY, $iPanelWidth - 15 - $iTextLeft, $iDoneHeight)
-        Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_BOREDOM, 0, 0, 0, 0)
-        $iY += $iDoneHeight + 8
-    EndIf
-    If Not $bDone Then
-        Render_DrawBigTextOnGraphics($hGraphics, $sLifeLabel, $iTextLeft, $iY, $FONT_MEDIUM, $COLOR_DETAIL_TEXT)
-        $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sLifeLabel, $FONT_MEDIUM)
-        Render_DrawBigTextOnGraphics($hGraphics, $sLifeValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $iValueColor)
-        Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_LIFE, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sLifeLabel & $sLifeValue, $FONT_MEDIUM) + 28, 16)
-        If $sLifeValue > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
-            $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sLifeValue, $FONT_MEDIUM) + 4
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 0, 0, 14, 11, _
-                    $iGaugeIconX, $iY + 2, 14, 11)
-        EndIf
-        $iY += 16
-        Render_DrawBigTextOnGraphics($hGraphics, $sBoredomLabel, $iTextLeft, $iY, $FONT_MEDIUM, $COLOR_DETAIL_TEXT)
-        $iGaugeValueX = $iTextLeft + Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel, $FONT_MEDIUM)
-        Render_DrawBigTextOnGraphics($hGraphics, $sBoredomValue, $iGaugeValueX, $iY, $FONT_MEDIUM, $COLOR_DETAIL_BOREDOM)
-        Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_BOREDOM, $iTextLeft, $iY, Render_MeasureBigTextWidth($hGraphics, $sBoredomLabel & $sBoredomValue, $FONT_MEDIUM) + 28, 16)
-        If $g_aStudents[$iStudent][$STUDENT_BOREDOM] > 0 And $g_aAssets[$ASSET_LIFE_ENNUI_BIG] <> 0 Then
-            $iGaugeIconX = $iGaugeValueX + Render_MeasureBigTextWidth($hGraphics, $sBoredomValue, $FONT_MEDIUM) + 4
-            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], 14, 0, 12, 11, _
-                    $iGaugeIconX, $iY + 2, 12, 11)
-        EndIf
-        $iY += 20
-
-        If StudentTurn_IsHostile($iStudent) Then Render_DrawDetailHostileEntry($hGraphics, $iTextLeft, $iY, $iPanelWidth - 15)
-        Render_DrawDetailStateSection($hGraphics, $iStudent, 0, $iTextLeft, $iY, $iPanelWidth - 15)
-        Render_DrawDetailStateSection($hGraphics, $iStudent, 1, $iTextLeft, $iY, $iPanelWidth - 15)
-        Render_DrawDetailStateSection($hGraphics, $iStudent, 2, $iTextLeft, $iY, $iPanelWidth - 15)
-    EndIf
-
-    $iY += 10
-
-    _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX + 20, $iY, $iPanelWidth - 40, 1, $hBrushLine)
-
-    $iY += 10
-
-    If $iSkillAsset >= 0 And $g_aAssets[$iSkillAsset] <> 0 Then
-        _GDIPlus_GraphicsDrawImage($hGraphics, $g_aAssets[$iSkillAsset], $iTextLeft, $iY)
-    EndIf
-    Render_SetDetailDebugHitRect($DETAIL_DEBUG_HIT_SPECIAL, $iTextLeft, $iY, 48, 42)
-    ; Action de chouchou connue ou non : chacune ses deux couleurs (Manager.hx
-    ; l. 3249 et 3258).
-    Local $bPetKnown = Data_IsStudentPetKnown($iStudent)
-    Render_DrawBigTextOnGraphics($hGraphics, Data_GetStudentPetName($iStudent), $iTextLeft + 50, $iY+5, $FONT_LARGE, _
-            ($bPetKnown ? $COLOR_DETAIL_PET_NAME : $COLOR_DETAIL_PET_UNKNOWN_NAME))
-    $iY += 45
-    Render_DrawInlineTokenizedText($hGraphics, Data_GetStudentPetDesc($iStudent), $iTextLeft, $iY, $FONT_MEDIUM, _
-            ($bPetKnown ? $COLOR_DETAIL_PET_DESC : $COLOR_DETAIL_PET_UNKNOWN_DESC), $iPanelWidth - 15)
-
-    _GDIPlus_BrushDispose($hBrushLine)
-    _GDIPlus_BrushDispose($hBrushPanel)
-    _GDIPlus_BrushDispose($hBrushShade)
-EndFunc

@@ -1838,10 +1838,19 @@ Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
-; Mode debug F1 : un clic sur la ligne d'un eleve dans le panneau de gauche
-; (liste de classe) ajuste sa note de +/- $iDelta (issue #343).
+; Mode debug F1 : un clic sur la note d'un eleve dans le panneau de gauche
+; (liste de classe) ajuste sa note de +/- $iDelta (issue #343). Seule la colonne
+; de la note reagit : le clic droit sur le reste de la ligne ouvre le detail de
+; l'eleve (issue #1315).
 Func RenderOutGameUi_HandleClassListGradeDebugClick($iMouseX, $iMouseY, $iDelta)
     If Not Skills_IsDebugRandomHandEnabled() Then
+        Return False
+    EndIf
+
+    ; Colonne de la note : texte cale a droite sur $iClassRightX, sur 65 px
+    ; (RenderOutGameUi_DrawClassInfo).
+    Local $iGradeRightX = $OUT_UI_LEFT_X + $OUT_UI_LEFT_W - 20 - $OUT_UI_LEFT_SECTION_RIGHT_PAD
+    If $iMouseX < $iGradeRightX - 65 Then
         Return False
     EndIf
 

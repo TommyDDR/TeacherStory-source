@@ -315,6 +315,8 @@ Func Scene_SetActiveScene($iSceneType)
     $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+    ; Carte et detail d'eleve : pas de fondu d'une scene a l'autre (issue #1315).
+    StudentInfo_Reset()
     $g_iHudHoverType = $HUD_SLOT_NONE
     $g_iHudHoverIndex = -1
     $g_iRestRoomHoveredActionSkillId = -1

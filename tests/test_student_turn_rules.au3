@@ -182,5 +182,7 @@ Func Test_StudentTurnRules()
     _ok(StringInStr(_Test_StrReadSrc("SkillsLogic.au3"), "RaiseHand_CancelPendingRequest()") = 0, _
             "jouer un skill ne fait plus retomber la main : seul son delai le fait")
     _ok(StringInStr(_Test_StrReadSrc("RaiseHand.au3"), "StudentTurn_SetHostile($iStudent, True)") > 0, "une main ignoree peut rendre l'eleve hostile")
-    _ok(StringInStr(_Test_StrReadSrc("RenderStudents.au3"), 'L10n_Get("DetailsHostileLabel")') > 0, "la ligne « Hostile » du detail est affichee")
+    ; Le detail suit showStudentDetails, qui n'a pas de ligne « Hostile » (issue #1315).
+    _ok(StringInStr(_Test_StrReadSrc("StudentInfoRules.au3") & _Test_StrReadSrc("StudentInfo.au3") & _Test_StrReadSrc("RenderStudents.au3"), _
+            "DetailsHostileLabel") = 0, "pas de ligne « Hostile » dans le detail d'un eleve")
 EndFunc
