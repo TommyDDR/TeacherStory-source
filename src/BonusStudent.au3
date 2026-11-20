@@ -313,7 +313,7 @@ Func BonusStudent_ResolveRewards()
         If Int($g_aBonusStudents[$r][$BONUS_ENTRY_PENDING]) = 0 And _
                 BonusStudentRules_IsReached($fGrade, Int($g_aBonusStudents[$r][$BONUS_TARGET])) Then
             Local $iBudget = BonusStudentRules_BudgetReward(Mission_GetDifficulty())
-            $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $iBudget
+            Budget_Earn($iBudget)
             ; Objet peu commun au poids de la regle commune (#1272) : un objet de
             ; l'evenement en cours pese trois fois plus. Un objet pas encore
             ; debloque d'abord, a defaut n'importe lequel.

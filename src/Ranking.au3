@@ -346,7 +346,7 @@ Func __Ranking_ClosePeriod()
         $g_iRankingLastWinner = Int($g_aRankingTeachers[$iWinner][$RANKING_T_ID])
         If $iWinner = 0 Then
             Local $iReward = RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
-            $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $iReward
+            Budget_Earn($iReward)
             $sMessage = HtmlText_ToColorMarkup(L10n_Get("Ranking_MonthWon", __L10n_P("budget", $iReward)), "[0xAFBAC7]", "[0xFFFFFF]")
             Log_Info("Classement : James professeur du mois, +" & $iReward & " budget")
         Else

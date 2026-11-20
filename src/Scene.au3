@@ -1979,6 +1979,9 @@ Func Scene_AdjustProfHp($iDelta, $bSilentHeal = False, $bStudentSource = False, 
     EndIf
 
     Local $iAppliedDelta = $g_tScene[$SCENE_PROF_HP] - $iOldHp
+    ; Statistiques de carriere (issue #1317) : self-control reellement perdu,
+    ; toutes sources confondues (coups d'eleves, couts, renvois).
+    If $iAppliedDelta < 0 Then CareerStats_Add($CAREER_STAT_SELF_CONTROL_LOST, -$iAppliedDelta)
     ; Etat fatigue (issue #1153) : L_SelfControl de l'original, qui accompagne
     ; tout changement de self-control (coup, soin, cout) et recalcule la fatigue.
     If $iAppliedDelta <> 0 Then TeacherTired_OnSelfControlChanged()

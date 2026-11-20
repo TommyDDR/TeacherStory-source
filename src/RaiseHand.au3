@@ -1175,6 +1175,8 @@ Func RaiseHand_CbApplyOutcome($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iKind = Int($g_aRaiseHandChoices[$g_iRaiseHandChosenRow][$RH_ROW_KIND])
     Local $iValue = Int($g_aRaiseHandChoices[$g_iRaiseHandChosenRow][$RH_ROW_VALUE])
     Local $iCost = Int($g_aRaiseHandChoices[$g_iRaiseHandChosenRow][$RH_ROW_COST])
+    ; Statistiques de carriere (issue #1317) : une reponse de James, quelle qu'elle soit.
+    CareerStats_Add($CAREER_STAT_QUESTIONS_ANSWERED)
 
     ; Les reponses de James (TAction.Answer de l'original, issue #1137).
     Switch $iKind

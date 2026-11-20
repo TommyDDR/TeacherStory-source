@@ -1,5 +1,6 @@
 #include-once
 #include "Ranking.au3"
+#include "CareerStats.au3"
 
 ; ============================================================================
 ; Ecran « Classement » (issue #1264)
@@ -286,6 +287,9 @@ Func RankingScreen_BuildCacheKey()
     Local $sKey = "ranking|t" & $g_iRankingTab & "|s" & $g_iRankingScrollY & "|m" & $g_iRankingMaxScrollY
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
     $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE]) & "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
+    ; Temps de jeu affiche a la seconde : la page se redessine une fois par
+    ; seconde sur l'onglet des records (issue #1317).
+    If $g_iRankingTab = $RANKING_TAB_RECORDS Then $sKey &= "|play" & Int(CareerStats_Get($CAREER_STAT_PLAY_SECONDS))
     Return $sKey
 EndFunc
 
@@ -449,15 +453,32 @@ Func RankingScreen_LayoutRecords($hGfx, $iX, $iY, $iW, $bDraw)
     Local $iCurY = $iY + RankingScreen_DrawIntro($hGfx, L10n_Get("Ranking_RecordsIntro"), $iX, $iY, $iW, $bDraw)
     Local $aKeys[7] = [$RANKING_RECORD_MISSIONS_DONE, $RANKING_RECORD_BEST_CLASS_AVERAGE, $RANKING_RECORD_SHORTEST_MISSION, _
             $RANKING_RECORD_IN_TIME_STREAK, $RANKING_RECORD_MAX_ASLEEP, $RANKING_RECORD_MAX_BEATEN, "titles"]
+    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_RecordsSection"), $iX, $iCurY, 11, $COLOR_BRAND_ORANGE, True, $iW, 18)
+    $iCurY += $RANKING_SECTION_TITLE_H
     For $i = 0 To UBound($aKeys) - 1
-        If $bDraw Then
-            If Mod($i, 2) = 0 Then RenderOutGameUi_FillRect($hGfx, $iX, $iCurY, $iW, $RANKING_LINE_H, $COLOR_LIGHT_GREY)
-            RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_Record_" & $aKeys[$i]), $iX + 8, $iCurY + 4, 10, $SKILL_CHOICE_TEXT_COLOR, False, $iW - 160, 18)
-            RenderOutGameUi_DrawTextRight($hGfx, RankingScreen_GetRecordText($aKeys[$i]), $iX + $iW - 8, $iCurY + 4, 10, $COLOR_BRAND_ORANGE, True, 150, 18)
-        EndIf
+        If $bDraw Then RankingScreen_DrawValueLine($hGfx, $i, L10n_Get("Ranking_Record_" & $aKeys[$i]), _
+                RankingScreen_GetRecordText($aKeys[$i]), $iX, $iCurY, $iW)
+        $iCurY += $RANKING_LINE_H
+    Next
+
+    ; Statistiques de carriere (issue #1317).
+    $iCurY += $RANKING_SECTION_GAP
+    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_StatsSection"), $iX, $iCurY, 11, $COLOR_BRAND_ORANGE, True, $iW, 18)
+    $iCurY += $RANKING_SECTION_TITLE_H
+    Local $aStats = CareerStatsRules_GetDisplayKeys()
+    For $i = 0 To UBound($aStats) - 1
+        If $bDraw Then RankingScreen_DrawValueLine($hGfx, $i, L10n_Get("Ranking_Stat_" & $aStats[$i]), _
+                CareerStatsRules_FormatValue($aStats[$i], CareerStats_Get($aStats[$i])), $iX, $iCurY, $iW)
         $iCurY += $RANKING_LINE_H
     Next
     Return $iCurY - $iY
+EndFunc
+
+; Ligne libelle / valeur, fond gris une ligne sur deux ($iIndex pair).
+Func RankingScreen_DrawValueLine($hGfx, $iIndex, $sLabel, $sValue, $iX, $iY, $iW)
+    If Mod($iIndex, 2) = 0 Then RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, $RANKING_LINE_H, $COLOR_LIGHT_GREY)
+    RenderOutGameUi_DrawText($hGfx, $sLabel, $iX + 8, $iY + 4, 10, $SKILL_CHOICE_TEXT_COLOR, False, $iW - 160, 18)
+    RenderOutGameUi_DrawTextRight($hGfx, $sValue, $iX + $iW - 8, $iY + 4, 10, $COLOR_BRAND_ORANGE, True, 150, 18)
 EndFunc
 
 ; Valeur affichee d'un record (« - » s'il n'est pas encore etabli).
