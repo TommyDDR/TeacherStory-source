@@ -82,6 +82,17 @@ Func StaffRoom_GetRemainingSeconds()
     Return $iRemaining
 EndFunc
 
+; Heure de fin du chrono au format « HH:MM » (DateTools.format(d, "%H:%M") de
+; l'original, Manager.hx l. 686), pour l'infobulle ChronoTip (issue #1321).
+; "" sans echeance lisible.
+Func StaffRoom_FormatDeadlineHourMinute()
+    Local $aMatch = StringRegExp($g_sStaffRoomDeadline, "^\d{4}/\d{2}/\d{2} (\d{2}:\d{2})", 1)
+    If Not IsArray($aMatch) Then
+        Return ""
+    EndIf
+    Return $aMatch[0]
+EndFunc
+
 Func StaffRoom_HasActiveChrono()
     Return ($g_sStaffRoomDeadline <> "" And StaffRoom_GetRemainingSeconds() > 0)
 EndFunc

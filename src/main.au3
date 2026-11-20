@@ -3650,10 +3650,10 @@ Func Render_DisposeOffClassTipCache()
     $g_iOffClassTipH = 0
 EndFunc
 
-; Cartouche du popup d'aide au survol du bouton orange (offclass). Le texte ne
-; prend que 2 valeurs (SkipChrono / HealChrono) : on rend le cartouche une seule
-; fois dans un bitmap cache (fond + texte), reblitee telle quelle chaque frame a
-; la position de la souris. Meme cartouche que Render_DrawHudTipPopupToGraphics.
+; Cartouche des infobulles de decor de la classe (fenetre, interrupteur) : rendu
+; une seule fois dans un bitmap cache (fond + texte), reblitte tel quel chaque
+; frame a la position de la souris. Meme cartouche que
+; Render_DrawHudTipPopupToGraphics.
 ; $iTextColor : blanc pour les bulles d'aide du HUD, $COLOR_DECOR_TIP_TEXT pour
 ; celles du decor (fenetre, interrupteur).
 Func Render_EnsureOffClassTipCache($sText, $iTextColor = $SKILLS_UI_POPUP_TEXT_COLOR)
@@ -6604,6 +6604,9 @@ EndFunc
 ; scene (issue #1258).
 Func Render_DrawMouseTips($hGraphics)
     If $hGraphics = 0 Then Return
+    ; Bouton orange et chrono (maison, salle des profs, issue #1321) : poses
+    ; devant le decor, leur infobulle passe seule.
+    If RoomChronoTip_Draw($hGraphics) Then Return
     If Scene_IsHome() Then
         OffClassAmbience_DrawHomeDecorNameTip($hGraphics, $g_sHomeDecorHoverName)
     ElseIf Scene_IsSchool() Then
