@@ -1304,7 +1304,7 @@ Func ChezSoi_LayoutCollectionTab($hGfx, $iX, $iY, $iW, $bDraw)
         Local $iFrameH = ($iRareY - $iCurY) + $iRareH + $CHEZ_SOI_COLLECTION_FRAME_PAD_V
         If $bDraw Then
             RenderOutGameUi_FillRect($hGfx, $iX + $CHEZ_SOI_COLLECTION_FRAME_MARGIN, $iCurY, _
-                    $iW - (2 * $CHEZ_SOI_COLLECTION_FRAME_MARGIN), $iFrameH, $COLOR_BRAND_YELLOW)
+                    $iW - (2 * $CHEZ_SOI_COLLECTION_FRAME_MARGIN), $iFrameH, $COLOR_BRAND_YELLOW_PALE)
             Local $mRare[]
             $mRare["owned"] = UBound($aRare)
             $mRare["total"] = CollectionItems_GetCountFromRarity($CHEZ_SOI_COLLECTION_RARE_MIN)
