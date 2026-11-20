@@ -62,6 +62,20 @@ Func Test_BonusStudent()
     _eq(BonusStudentRules_AnnounceKey(False), "NewStudentAnnounceMale", "annonce d'un garcon")
     _eq(BonusStudentRules_MessageKey(-1), "NewStudent", "message sans cadeau")
     _eq(BonusStudentRules_MessageKey(2), "NewStudentWithGift", "message avec cadeau")
+
+    ; Cadeau credite une seule fois, apres le message (issue #1336).
+    Local $iPending = 2
+    _eq(BonusStudentRules_TakePendingGift($iPending), 2, "cadeau en attente : rendu au premier credit")
+    _eq(BonusStudentRules_TakePendingGift($iPending), -1, "cadeau deja credite : le filet ne recredite pas")
+    $iPending = -1
+    _eq(BonusStudentRules_TakePendingGift($iPending), -1, "sans cadeau : rien a crediter")
+    Local $sBonusSrc = FileRead(@ScriptDir & "\..\src\BonusStudent.au3")
+    Local $iUpd = StringInStr($sBonusSrc, "Func BonusStudent_Update(", 1)
+    Local $sUpd = StringMid($sBonusSrc, $iUpd, StringInStr($sBonusSrc, @LF & "EndFunc", 1, 1, $iUpd) - $iUpd)
+    _ok($iUpd > 0 And StringInStr($sUpd, "Scene_SetProfItemCount", 1) = 0, "le cadeau n'est plus credite au declenchement de l'entree")
+    Local $iShown = StringInStr($sBonusSrc, "Func BonusStudent_CbGiftShown(", 1)
+    _ok($iShown > 0 And StringInStr(StringMid($sBonusSrc, $iShown, 300), "BonusStudent_CreditPendingGift()", 1) > 0, "_onGift credite le cadeau")
+    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\LateStudent.au3"), "BonusStudent_CreditPendingGift()", 1) > 0, "filet : fin d'entree credite un cadeau pas encore remis")
     _eq(HtmlText_ToColorMarkup("A **B** C", "[0xAFBAC7]", "[0xFFFFFF]"), "[0xAFBAC7]A [0xFFFFFF]B[0xAFBAC7] C", "gras de l'original en blanc")
     _eq(HtmlText_ToColorMarkup("A<br/>B <font color='0x439ECB'>x</font>.", "[0xAFBAC7]", "[0xFFFFFF]"), _
             "[0xAFBAC7]A" & @LF & "B [0x439ECB]x[0xAFBAC7].", "saut de ligne et couleur de l'original")

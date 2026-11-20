@@ -88,6 +88,16 @@ Func BonusStudentRules_RollGift($fChanceRand, $fKindRand)
     Return $iKind
 EndFunc
 
+; Cadeau en attente de credit (issue #1336) : rend l'index HUD du consommable a
+; crediter et vide l'attente (-1 : rien a crediter). Un seul credit par cadeau,
+; qu'il passe par _onGift ou par le filet de fin d'entree.
+Func BonusStudentRules_TakePendingGift(ByRef $iPending)
+    Local $iGift = Int($iPending)
+    $iPending = -1
+    If $iGift < 0 Then Return -1
+    Return $iGift
+EndFunc
+
 ; Cle i18n du nom de l'expediteur de l'eleve d'un emplacement (0 ou 1).
 Func BonusStudentRules_SenderKey($iSlot)
     Return "BonusStudent_Sender" & (Int($iSlot) + 1)

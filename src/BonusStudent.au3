@@ -23,11 +23,15 @@ Global Enum $BONUS_STUDENT = 0, $BONUS_TARGET, $BONUS_GIFT, $BONUS_ENTRY_PENDING
         $BONUS_REWARD_BUDGET, $BONUS_REWARD_ITEM, $BONUS_COLS
 ; Une ligne par eleve recu, dans l'ordre des emplacements.
 Global $g_aBonusStudents[0][$BONUS_COLS]
+; Cadeau de l'eleve qui entre, pas encore credite (index HUD, -1 : aucun). Credite
+; a _onGift, apres le message d'arrivee (issue #1336).
+Global $g_iBonusGiftPending = -1
 
 ;--- Etat ---------------------------------------------------------------------
 
 Func BonusStudent_Reset()
     ReDim $g_aBonusStudents[0][$BONUS_COLS]
+    $g_iBonusGiftPending = -1
 EndFunc
 
 Func BonusStudent_AddRecord($iStudent, $iTarget, $iGift, $bEntryPending, $iStatus, $iRewardBudget, $iRewardItem)
@@ -265,9 +269,13 @@ Func BonusStudent_Update()
         Local $iStudent = Int($g_aBonusStudents[$r][$BONUS_STUDENT])
         $g_aBonusStudents[$r][$BONUS_ENTRY_PENDING] = 0
         If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then ContinueLoop
-        ; L'objet est au stock de James des la lecture du log (stock += 1).
+        ; L'original credite le stock a la lecture du log, mais la barre
+        ; d'objets ne change qu'a _onGift, une fois le message valide : le cadeau
+        ; attend jusque-la (issue #1336). Un reste d'une entree precedente est
+        ; solde d'abord.
+        BonusStudent_CreditPendingGift()
         Local $iGift = Int($g_aBonusStudents[$r][$BONUS_GIFT])
-        If $iGift >= 0 Then Scene_SetProfItemCount($iGift, Scene_GetProfItemCount($iGift) + 1)
+        $g_iBonusGiftPending = $iGift
         LateStudent_TriggerNewbieArrival($iStudent, $r, $iGift)
         Return
     Next
@@ -296,8 +304,22 @@ Func BonusStudent_CbStudentSayClear($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 =
     StudentSay_Reset()
 EndFunc
 
-; _onGift() : la barre d'objets se met a jour (le stock a deja ete credite).
+; _onGift() : le cadeau rejoint la barre d'objets, apres le message d'arrivee.
 Func BonusStudent_CbGiftShown($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    BonusStudent_CreditPendingGift()
+EndFunc
+
+; Credite le cadeau en attente, une seule fois : a _onGift, ou en filet a la fin
+; de l'entree (cinematique coupee). Comme _onGift : la case de l'objet tourne
+; (mainBar.shuffleAnim) puis reste surlignee (setHighlight), comme une livraison
+; (Livreur_CreditItems).
+Func BonusStudent_CreditPendingGift()
+    Local $iGift = BonusStudentRules_TakePendingGift($g_iBonusGiftPending)
+    If $iGift < 0 Then Return
+    Scene_SetProfItemCount($iGift, Scene_GetProfItemCount($iGift) + 1)
+    HudItemHighlight_Set($iGift)
+    Local $aReels[1] = [$iGift]
+    SkillRoulette_StartSlots($HUD_SLOT_ITEM, $aReels)
     Render_InvalidateHudCache()
 EndFunc
 

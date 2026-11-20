@@ -774,7 +774,7 @@ EndFunc
 ;     teacher.setDir(1); teacher.setAnim(TA_Pocket);
 ;     800 >> teacher.setAnim(); 900 >> teacher.setDir(0);
 ;     1000;
-; L'objet est deja au stock de James (stock += 1 a la lecture du log).
+; L'objet rejoint la barre a _onGift (BonusStudent_CbGiftShown, issue #1336).
 Func SceneScoreBook_NewbieGift($iGift = 0, $iArg2 = 0)
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Wait($aSteps, 400)

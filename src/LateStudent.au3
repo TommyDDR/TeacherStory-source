@@ -562,6 +562,9 @@ Func LateStudent_EndEntrance()
     LateStudent_ClearEntranceActor()
     ; Message d'arrivee d'un eleve recu laisse ouvert par une coupure.
     If $g_bLateEntranceNewbie Then MessageOverlay_Close()
+    ; Cadeau pas encore remis (cinematique coupee avant _onGift) : credite
+    ; quand meme, jamais perdu (issue #1336).
+    BonusStudent_CreditPendingGift()
     LateStudent_ClearNewbie()
 EndFunc
 
