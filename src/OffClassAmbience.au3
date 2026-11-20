@@ -70,10 +70,10 @@ Global $g_aAmbFloats[0][5]
 Global $g_fAmbFloatLeftMs = 0
 Global $g_ahAmbFloatSprites[8]
 Global $g_bAmbFloatSpritesLoaded = False
-; Feuilles (et neige de Noel, issue #1200) : [x, y, dx, dy, gx, gy, alpha de
-; remplissage, alpha, da, delai, vie, cote du carre].
-Global Const $AMB_LEAF_COLS = 12
-Global $g_aAmbLeaves[0][$AMB_LEAF_COLS]
+; Feuilles (et neige de Noel, issue #1200) : tableaux a capacite fixe de
+; OffClassAmbienceRules.au3 (AmbLeaves_*, issue #1298). Une brosse blanche par
+; palier d'alpha, creee a la premiere utilisation.
+Global $g_ahAmbLeafBrushes[$AMB_LEAF_ALPHA_STEPS + 1]
 ; Eclairs : [x, y, diametre, alpha central, alpha, da, dy, delai, vie].
 Global $g_aAmbHalos[0][9]
 Global $g_hAmbHaloSprite = 0
@@ -157,7 +157,7 @@ EndFunc
 Func OffClassAmbience_EnterScene($iScene)
     $g_iAmbScene = $iScene
     ReDim $g_aAmbFloats[0][5]
-    ReDim $g_aAmbLeaves[0][$AMB_LEAF_COLS]
+    AmbLeaves_Reset()
     ReDim $g_aAmbHalos[0][9]
     ; bgEventTimer part de 0 : le premier objet flotte des l'arrivee.
     $g_fAmbFloatLeftMs = 0
@@ -419,95 +419,75 @@ EndFunc
 ; fx.leaves(0xA2DEF0, 0.9) : 20 points d'un coup quand il en reste moins de 10,
 ; sinon 1 a 3 qui apparaissent en fondu.
 Func OffClassAmbience_SpawnLeaves()
-    Local $bStart = (UBound($g_aAmbLeaves) < $CFG_LEAVES_START_LIMIT)
+    Local $bStart = (AmbLeaves_Count() < $CFG_LEAVES_START_LIMIT)
     Local $iCount = ($bStart ? $CFG_LEAVES_START_COUNT : Random($CFG_LEAVES_COUNT_MIN, $CFG_LEAVES_COUNT_MAX, 1))
     Local $fW = OffClassAmbience_ViewWorldW()
     Local $fH = OffClassAmbience_ViewWorldH()
     For $n = 1 To $iCount
-        Local $iRow = UBound($g_aAmbLeaves)
-        ReDim $g_aAmbLeaves[$iRow + 1][$AMB_LEAF_COLS]
-        $g_aAmbLeaves[$iRow][0] = Random(-$CFG_LEAVES_MARGIN, $fW)
-        $g_aAmbLeaves[$iRow][1] = Random(-$CFG_LEAVES_MARGIN, $fH)
-        $g_aAmbLeaves[$iRow][2] = 0
-        $g_aAmbLeaves[$iRow][3] = 0
-        $g_aAmbLeaves[$iRow][6] = Random($CFG_LEAVES_ALPHA_MIN, $CFG_LEAVES_ALPHA_MAX)
-        $g_aAmbLeaves[$iRow][4] = Random($CFG_LEAVES_GX_MIN, $CFG_LEAVES_GX_MAX) * $CFG_LEAVES_SPEED
-        $g_aAmbLeaves[$iRow][5] = Random($CFG_LEAVES_GY_MIN, $CFG_LEAVES_GY_MAX) * $CFG_LEAVES_SPEED
-        $g_aAmbLeaves[$iRow][7] = ($bStart ? 1 : 0)
-        $g_aAmbLeaves[$iRow][8] = ($bStart ? 0 : $CFG_LEAVES_DA)
-        $g_aAmbLeaves[$iRow][9] = ($bStart ? 0 : Random(0, $CFG_LEAVES_DELAY_RND))
-        $g_aAmbLeaves[$iRow][10] = Random($CFG_LEAVES_LIFE_MIN, $CFG_LEAVES_LIFE_MAX)
-        $g_aAmbLeaves[$iRow][11] = $CFG_LEAVES_BOX
+        ; Tirages dans l'ordre de l'ancienne ecriture des colonnes.
+        Local $fX = Random(-$CFG_LEAVES_MARGIN, $fW)
+        Local $fY = Random(-$CFG_LEAVES_MARGIN, $fH)
+        Local $fFill = Random($CFG_LEAVES_ALPHA_MIN, $CFG_LEAVES_ALPHA_MAX)
+        Local $fGx = Random($CFG_LEAVES_GX_MIN, $CFG_LEAVES_GX_MAX) * $CFG_LEAVES_SPEED
+        Local $fGy = Random($CFG_LEAVES_GY_MIN, $CFG_LEAVES_GY_MAX) * $CFG_LEAVES_SPEED
+        Local $fDelay = ($bStart ? 0 : Random(0, $CFG_LEAVES_DELAY_RND))
+        Local $fLife = Random($CFG_LEAVES_LIFE_MIN, $CFG_LEAVES_LIFE_MAX)
+        AmbLeaves_Push($fX, $fY, $fGx, $fGy, $fFill, ($bStart ? 1 : 0), ($bStart ? 0 : $CFG_LEAVES_DA), $fDelay, $fLife, $CFG_LEAVES_BOX)
     Next
 EndFunc
 
 ; fx.backSnow() : flocons blancs de 1 ou 2 px qui tombent en derivant vers la
 ; gauche ; 20 d'un coup quand il en reste moins de 10, sinon 1 a 3 en fondu.
 Func OffClassAmbience_SpawnSnow()
-    Local $bStart = (UBound($g_aAmbLeaves) < $CFG_BACKSNOW_START_LIMIT)
+    Local $bStart = (AmbLeaves_Count() < $CFG_BACKSNOW_START_LIMIT)
     Local $iCount = ($bStart ? $CFG_BACKSNOW_START_COUNT : Random($CFG_BACKSNOW_COUNT_MIN, $CFG_BACKSNOW_COUNT_MAX, 1))
     Local $fW = OffClassAmbience_ViewWorldW()
     Local $fH = OffClassAmbience_ViewWorldH()
     For $n = 1 To $iCount
-        Local $iRow = UBound($g_aAmbLeaves)
-        ReDim $g_aAmbLeaves[$iRow + 1][$AMB_LEAF_COLS]
-        $g_aAmbLeaves[$iRow][11] = Random($CFG_BACKSNOW_SIZE_MIN, $CFG_BACKSNOW_SIZE_MAX, 1)
-        $g_aAmbLeaves[$iRow][0] = Random(0, $fW)
-        $g_aAmbLeaves[$iRow][1] = Random(-$CFG_BACKSNOW_MARGIN_Y, $fH)
-        $g_aAmbLeaves[$iRow][2] = 0
-        $g_aAmbLeaves[$iRow][3] = 0
-        $g_aAmbLeaves[$iRow][6] = Random($CFG_BACKSNOW_ALPHA_MIN, $CFG_BACKSNOW_ALPHA_MAX)
-        $g_aAmbLeaves[$iRow][4] = -Random(0, $CFG_BACKSNOW_GX_MAX)
-        $g_aAmbLeaves[$iRow][5] = Random($CFG_BACKSNOW_GY_MIN, $CFG_BACKSNOW_GY_MAX)
-        $g_aAmbLeaves[$iRow][7] = ($bStart ? 1 : 0)
-        $g_aAmbLeaves[$iRow][8] = ($bStart ? 0 : $CFG_BACKSNOW_DA)
-        $g_aAmbLeaves[$iRow][9] = ($bStart ? 0 : Random(0, $CFG_BACKSNOW_DELAY_RND))
-        $g_aAmbLeaves[$iRow][10] = Random($CFG_BACKSNOW_LIFE_MIN, $CFG_BACKSNOW_LIFE_MAX)
+        ; Tirages dans l'ordre de l'ancienne ecriture des colonnes.
+        Local $iSize = Random($CFG_BACKSNOW_SIZE_MIN, $CFG_BACKSNOW_SIZE_MAX, 1)
+        Local $fX = Random(0, $fW)
+        Local $fY = Random(-$CFG_BACKSNOW_MARGIN_Y, $fH)
+        Local $fFill = Random($CFG_BACKSNOW_ALPHA_MIN, $CFG_BACKSNOW_ALPHA_MAX)
+        Local $fGx = -Random(0, $CFG_BACKSNOW_GX_MAX)
+        Local $fGy = Random($CFG_BACKSNOW_GY_MIN, $CFG_BACKSNOW_GY_MAX)
+        Local $fDelay = ($bStart ? 0 : Random(0, $CFG_BACKSNOW_DELAY_RND))
+        Local $fLife = Random($CFG_BACKSNOW_LIFE_MIN, $CFG_BACKSNOW_LIFE_MAX)
+        AmbLeaves_Push($fX, $fY, $fGx, $fGy, $fFill, ($bStart ? 1 : 0), ($bStart ? 0 : $CFG_BACKSNOW_DA), $fDelay, $fLife, $iSize)
     Next
 EndFunc
 
 Func OffClassAmbience_StepLeaves()
-    Local $i = 0
-    While $i < UBound($g_aAmbLeaves)
-        If $g_aAmbLeaves[$i][9] > 0 Then
-            $g_aAmbLeaves[$i][9] -= 1
-            $i += 1
-            ContinueLoop
-        EndIf
-        $g_aAmbLeaves[$i][2] = ($g_aAmbLeaves[$i][2] + $g_aAmbLeaves[$i][4]) * $CFG_LEAVES_FRICTION
-        $g_aAmbLeaves[$i][3] = ($g_aAmbLeaves[$i][3] + $g_aAmbLeaves[$i][5]) * $CFG_LEAVES_FRICTION
-        $g_aAmbLeaves[$i][0] += $g_aAmbLeaves[$i][2]
-        $g_aAmbLeaves[$i][1] += $g_aAmbLeaves[$i][3]
-        $g_aAmbLeaves[$i][10] -= 1
-        If $g_aAmbLeaves[$i][10] > 0 Then
-            $g_aAmbLeaves[$i][7] += $g_aAmbLeaves[$i][8]
-            If $g_aAmbLeaves[$i][7] > 1 Then $g_aAmbLeaves[$i][7] = 1
-        Else
-            ; Fin de vie : fondu de sortie des particules.
-            $g_aAmbLeaves[$i][7] -= 0.1
-        EndIf
-        If $g_aAmbLeaves[$i][7] <= 0 And $g_aAmbLeaves[$i][10] <= 0 Then
-            OffClassAmbience_RemoveRow($g_aAmbLeaves, $i, $AMB_LEAF_COLS)
-        Else
-            $i += 1
-        EndIf
-    WEnd
+    AmbLeaves_Step($CFG_LEAVES_FRICTION)
 EndFunc
 
 ; Points blancs (drawBox 1x1) en melange additif : sur ce fond sombre, un blanc a
-; leur alpha. Leur halo de 8 px autour d'un seul pixel est imperceptible.
+; leur alpha. Leur halo de 8 px autour d'un seul pixel est imperceptible. Alpha
+; arrondi au 1/16 : une brosse par palier, tenue en table (issue #1298). Appel
+; direct de GdipFillRectangle, celui de _GDIPlus_GraphicsFillRect, sans ses
+; enveloppes : ~165 points par recomposition, 30 fois par seconde.
 Func OffClassAmbience_DrawLeaves($hGraphics, $iOffset)
-    For $i = 0 To UBound($g_aAmbLeaves) - 1
-        Local $iSize = $g_aAmbLeaves[$i][11] * $WORLD_RENDER_SCALE
-        If $g_aAmbLeaves[$i][9] > 0 Then ContinueLoop
-        Local $fA = $g_aAmbLeaves[$i][7] * $g_aAmbLeaves[$i][6]
-        If $fA <= 0.02 Then ContinueLoop
-        ; Alpha arrondi au 1/16 : des brosses partagees, sans en creer par point.
-        Local $iA = Int(Round($fA * 16) * 255 / 16)
-        If $iA > 255 Then $iA = 255
-        _GDIPlus_GraphicsFillRect($hGraphics, Int($g_aAmbLeaves[$i][0] * $WORLD_RENDER_SCALE) + $iOffset, Int($g_aAmbLeaves[$i][1] * $WORLD_RENDER_SCALE) + $iOffset, _
-                $iSize, $iSize, Render_GetSolidBrush(BitOR(BitShift($iA, -24), 0xFFFFFF)))
+    If $g_iAmbLeafCount = 0 Then Return
+    If $g_ahAmbLeafBrushes[$AMB_LEAF_ALPHA_STEPS] = 0 Then OffClassAmbience_EnsureLeafBrushes()
+    Local $iScale = $WORLD_RENDER_SCALE
+    For $i = 0 To $g_iAmbLeafCount - 1
+        Local $iLevel = AmbLeaves_AlphaLevel($i)
+        If $iLevel = 0 Then ContinueLoop
+        Local $iSize = $g_afAmbLeafSize[$i] * $iScale
+        DllCall($__g_hGDIPDll, "int", "GdipFillRectangle", "handle", $hGraphics, "handle", $g_ahAmbLeafBrushes[$iLevel], _
+                "float", Int($g_afAmbLeafX[$i] * $iScale) + $iOffset, "float", Int($g_afAmbLeafY[$i] * $iScale) + $iOffset, _
+                "float", $iSize, "float", $iSize)
     Next
+EndFunc
+
+; Brosses blanches des paliers 1..16 (le palier 0 ne dessine rien).
+Func OffClassAmbience_EnsureLeafBrushes()
+    For $iLevel = 1 To $AMB_LEAF_ALPHA_STEPS
+        If $g_ahAmbLeafBrushes[$iLevel] = 0 Then
+            $g_ahAmbLeafBrushes[$iLevel] = _GDIPlus_BrushCreateSolid(BitOR(BitShift(AmbLeaves_LevelAlpha($iLevel), -24), 0xFFFFFF))
+        EndIf
+    Next
+    Render_RegisterDisposer("OffClassAmbience_Dispose")
 EndFunc
 
 ; fx.plasmaLightning() : 2 a 4 halos blancs autour d'un point tire au hasard.
@@ -769,6 +749,10 @@ Func OffClassAmbience_Dispose()
     $g_hAmbHaloSprite = 0
     If $g_hAmbHaloAttributes <> 0 Then _GDIPlus_ImageAttributesDispose($g_hAmbHaloAttributes)
     $g_hAmbHaloAttributes = 0
+    For $i = 0 To UBound($g_ahAmbLeafBrushes) - 1
+        If $g_ahAmbLeafBrushes[$i] <> 0 Then _GDIPlus_BrushDispose($g_ahAmbLeafBrushes[$i])
+        $g_ahAmbLeafBrushes[$i] = 0
+    Next
     If $g_hAmbWaveCopyGfx <> 0 Then _GDIPlus_GraphicsDispose($g_hAmbWaveCopyGfx)
     If $g_hAmbWaveCopy <> 0 Then _GDIPlus_BitmapDispose($g_hAmbWaveCopy)
     For $i = 0 To UBound($g_ahAmbWaveRegions) - 1

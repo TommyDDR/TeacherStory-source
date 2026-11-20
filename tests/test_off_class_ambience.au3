@@ -110,6 +110,161 @@ Func Test_OffClassAmbience()
             "le plasma agrandi recouvre tout le fond avant les particules")
     _ok(StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_RenderPlasma"), "BitOR(0xFF000000, $iTop), BitOR(0xFF000000, $iBottom)", 1) > 0, _
             "le degrade du plasma est opaque")
+
+    _Test_AmbienceLeaves($sAmbience)
+EndFunc
+
+; Feuilles en tableaux a capacite fixe (issue #1298) : le nouveau pas, compare a
+; l'ancien (tableau a deux dimensions, recopie ci-dessous) sur la meme graine.
+Func _Test_AmbienceLeaves($sAmbience)
+    _Test_Section("Feuilles de la salle des profs (#1298)")
+    Local Const $fFriction = 0.94
+
+    ; Meme suite de naissances des deux cotes, a la cadence du jeu (1 a 3 toutes
+    ; les deux images, 20 d'un coup sous 10), sur 600 pas.
+    AmbLeaves_Reset()
+    Local $aOld[0][12]
+    SRandom(1298)
+    Local $bSame = True, $iMaxCount = 0, $iFirstDiff = -1
+    For $iFrame = 1 To 600
+        If Mod($iFrame, 2) = 0 Then
+            Local $bStart = (AmbLeaves_Count() < 10)
+            Local $iN = ($bStart ? 20 : Random(1, 3, 1))
+            For $n = 1 To $iN
+                Local $fX = Random(-20, 340), $fY = Random(-20, 195), $fFill = Random(0.4, 1)
+                Local $fGx = Random(0.03, 0.12) * 0.9, $fGy = Random(0.01, 0.06) * 0.9
+                Local $fDelay = ($bStart ? 0 : Random(0, 16)), $fLife = Random(96, 200)
+                AmbLeaves_Push($fX, $fY, $fGx, $fGy, $fFill, ($bStart ? 1 : 0), ($bStart ? 0 : 0.01), $fDelay, $fLife, 1)
+                Local $iRow = UBound($aOld)
+                ReDim $aOld[$iRow + 1][12]
+                $aOld[$iRow][0] = $fX
+                $aOld[$iRow][1] = $fY
+                $aOld[$iRow][2] = 0
+                $aOld[$iRow][3] = 0
+                $aOld[$iRow][4] = $fGx
+                $aOld[$iRow][5] = $fGy
+                $aOld[$iRow][6] = $fFill
+                $aOld[$iRow][7] = ($bStart ? 1 : 0)
+                $aOld[$iRow][8] = ($bStart ? 0 : 0.01)
+                $aOld[$iRow][9] = $fDelay
+                $aOld[$iRow][10] = $fLife
+                $aOld[$iRow][11] = 1
+            Next
+        EndIf
+        _Test_AmbienceOldStepLeaves($aOld, $fFriction)
+        AmbLeaves_Step($fFriction)
+        If AmbLeaves_Count() > $iMaxCount Then $iMaxCount = AmbLeaves_Count()
+        If $bSame And Not _Test_AmbienceLeavesEqual($aOld) Then
+            $bSame = False
+            $iFirstDiff = $iFrame
+        EndIf
+    Next
+    _ok($bSame, "600 pas : memes feuilles, dans le meme ordre, au bit pres, que l'ancien tableau" & ($bSame ? "" : " (ecart au pas " & $iFirstDiff & ")"))
+    _ok($iMaxCount > 150 And AmbLeaves_Capacity() = $AMB_LEAVES_INITIAL_CAP,"regime etabli atteint (" & $iMaxCount & " feuilles) sans agrandir la capacite")
+
+    ; Tassement : les mortes sortent, l'ordre des survivantes est garde.
+    AmbLeaves_Reset()
+    For $i = 1 To 5
+        ; Vie 1 et alpha 0.05 : la feuille 2 et la feuille 4 meurent au 1er pas.
+        Local $fLife2 = ((Mod($i, 2) = 0) ? 1 : 50)
+        AmbLeaves_Push($i, 0, 0, 0, 1, ((Mod($i, 2) = 0) ? 0.05 : 1), 0, 0, $fLife2, 1)
+    Next
+    AmbLeaves_Step($fFriction)
+    _eq(AmbLeaves_Count(), 3, "deux feuilles en fin de fondu meurent au meme pas")
+    _eq($g_afAmbLeafX[0] & "," & $g_afAmbLeafX[1] & "," & $g_afAmbLeafX[2], "1,3,5", "les survivantes gardent leur ordre de dessin")
+
+    ; Une feuille en attente ne bouge pas et ne meurt pas.
+    AmbLeaves_Reset()
+    AmbLeaves_Push(10, 10, 1, 1, 1, 0, 0.01, 2, 0, 1)
+    AmbLeaves_Step($fFriction)
+    _ok(AmbLeaves_Count() = 1 And $g_afAmbLeafX[0] = 10 And $g_afAmbLeafDelay[0] = 1, "feuille en attente : decompte son delai, sans bouger")
+    _eq(AmbLeaves_AlphaLevel(0), 0, "feuille en attente : pas dessinee")
+
+    ; Capacite atteinte : elle double, rien n'est perdu.
+    AmbLeaves_Reset()
+    Local $iCap = AmbLeaves_Capacity()
+    For $i = 0 To $iCap
+        AmbLeaves_Push($i, 0, 0, 0, 1, 1, 0, 0, 50, 1)
+    Next
+    _ok(AmbLeaves_Count() = $iCap + 1 And AmbLeaves_Capacity() = 2 * $iCap And $g_afAmbLeafX[$iCap] = $iCap, "capacite depassee : elle double, la derniere feuille est gardee")
+    AmbLeaves_Reset()
+    _eq(AmbLeaves_Count(), 0, "changement de scene : plus aucune feuille")
+
+    ; Paliers d'alpha : le meme arrondi que l'ancien dessin.
+    Local $bLevels = True
+    For $k = 0 To 1000
+        Local $fA = $k / 1000
+        AmbLeaves_Reset()
+        AmbLeaves_Push(0, 0, 0, 0, 1, $fA, 0, 0, 50, 1)
+        Local $iOld = -1
+        If $fA > 0.02 Then
+            $iOld = Int(Round($fA * 16) * 255 / 16)
+            If $iOld > 255 Then $iOld = 255
+        EndIf
+        Local $iLevel = AmbLeaves_AlphaLevel(0)
+        Local $iNew = ($iLevel = 0 ? -1 : AmbLeaves_LevelAlpha($iLevel))
+        ; Palier nul : l'ancien dessin posait un remplissage d'alpha 0, sans effet.
+        If $iOld = 0 Then $iOld = -1
+        If $iNew <> $iOld Then $bLevels = False
+    Next
+    _ok($bLevels, "paliers d'alpha : memes valeurs que l'ancien arrondi au 1/16")
+    _eq(AmbLeaves_LevelAlpha($AMB_LEAF_ALPHA_STEPS), 255, "palier max : blanc opaque")
+    AmbLeaves_Reset()
+
+    ; Lecture statique : plus de ReDim par naissance ni par mort.
+    _ok(StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_SpawnLeaves"), "ReDim", 1) = 0 And _
+            StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_SpawnSnow"), "ReDim", 1) = 0 And _
+            StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_StepLeaves"), "RemoveRow", 1) = 0, _
+            "feuilles : ni ReDim a la naissance, ni decalage a la mort")
+    _ok(StringInStr(_Test_AmbienceFuncBody($sAmbience, "OffClassAmbience_DrawLeaves"), "Render_GetSolidBrush", 1) = 0, _
+            "feuilles : brosses des paliers en table, sans recherche par point")
+EndFunc
+
+; L'ancien pas des feuilles (avant #1298), reference du test.
+Func _Test_AmbienceOldStepLeaves(ByRef $a, $fFriction)
+    Local $i = 0
+    While $i < UBound($a)
+        If $a[$i][9] > 0 Then
+            $a[$i][9] -= 1
+            $i += 1
+            ContinueLoop
+        EndIf
+        $a[$i][2] = ($a[$i][2] + $a[$i][4]) * $fFriction
+        $a[$i][3] = ($a[$i][3] + $a[$i][5]) * $fFriction
+        $a[$i][0] += $a[$i][2]
+        $a[$i][1] += $a[$i][3]
+        $a[$i][10] -= 1
+        If $a[$i][10] > 0 Then
+            $a[$i][7] += $a[$i][8]
+            If $a[$i][7] > 1 Then $a[$i][7] = 1
+        Else
+            $a[$i][7] -= 0.1
+        EndIf
+        If $a[$i][7] <= 0 And $a[$i][10] <= 0 Then
+            Local $iCount = UBound($a)
+            For $r = $i + 1 To $iCount - 1
+                For $c = 0 To 11
+                    $a[$r - 1][$c] = $a[$r][$c]
+                Next
+            Next
+            ReDim $a[$iCount - 1][12]
+        Else
+            $i += 1
+        EndIf
+    WEnd
+EndFunc
+
+Func _Test_AmbienceLeavesEqual(ByRef $aOld)
+    If UBound($aOld) <> AmbLeaves_Count() Then Return False
+    For $i = 0 To UBound($aOld) - 1
+        If $aOld[$i][0] <> $g_afAmbLeafX[$i] Or $aOld[$i][1] <> $g_afAmbLeafY[$i] Then Return False
+        If $aOld[$i][2] <> $g_afAmbLeafDx[$i] Or $aOld[$i][3] <> $g_afAmbLeafDy[$i] Then Return False
+        If $aOld[$i][4] <> $g_afAmbLeafGx[$i] Or $aOld[$i][5] <> $g_afAmbLeafGy[$i] Then Return False
+        If $aOld[$i][6] <> $g_afAmbLeafFill[$i] Or $aOld[$i][7] <> $g_afAmbLeafAlpha[$i] Then Return False
+        If $aOld[$i][8] <> $g_afAmbLeafDa[$i] Or $aOld[$i][9] <> $g_afAmbLeafDelay[$i] Then Return False
+        If $aOld[$i][10] <> $g_afAmbLeafLife[$i] Or $aOld[$i][11] <> $g_afAmbLeafSize[$i] Then Return False
+    Next
+    Return True
 EndFunc
 
 ; Corps d'une fonction, de sa signature a son EndFunc.

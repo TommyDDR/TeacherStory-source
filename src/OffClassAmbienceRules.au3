@@ -54,6 +54,143 @@ Global Const $AMB_AGONY_AFTER_CLICK_MS = 8000
 Global Const $AMB_BUBBLES_MIN_MS = 1000
 Global Const $AMB_BUBBLES_MAX_MS = 3000
 
+; Feuilles de la salle des profs et neige de Noel (issue #1298) : une colonne par
+; tableau a une dimension, a capacite fixe, et le nombre de feuilles vivantes.
+; Les ~165 feuilles du regime etabli naissent et meurent par dizaines chaque
+; seconde : un tableau a deux dimensions redimensionne a chaque naissance et a
+; chaque mort recopiait toute la population. Ici, une naissance ecrit a la fin,
+; les mortes sont retirees par un seul tassement par pas, qui garde l'ordre des
+; survivantes (donc l'ordre de dessin). La capacite double si elle est atteinte
+; (jamais en jeu : le regime plafonne vers 340 feuilles).
+Global Const $AMB_LEAVES_INITIAL_CAP = 512
+; Nombre de paliers d'alpha du dessin : alpha arrondi au 1/16 (17 paliers, 0
+; compris, qui ne dessine rien).
+Global Const $AMB_LEAF_ALPHA_STEPS = 16
+; Sous cet alpha, une feuille n'est pas dessinee.
+Global Const $AMB_LEAF_ALPHA_MIN = 0.02
+Global $g_iAmbLeafCount = 0
+Global $g_afAmbLeafX[$AMB_LEAVES_INITIAL_CAP]       ; position
+Global $g_afAmbLeafY[$AMB_LEAVES_INITIAL_CAP]
+Global $g_afAmbLeafDx[$AMB_LEAVES_INITIAL_CAP]      ; vitesse
+Global $g_afAmbLeafDy[$AMB_LEAVES_INITIAL_CAP]
+Global $g_afAmbLeafGx[$AMB_LEAVES_INITIAL_CAP]      ; poussee par image
+Global $g_afAmbLeafGy[$AMB_LEAVES_INITIAL_CAP]
+Global $g_afAmbLeafFill[$AMB_LEAVES_INITIAL_CAP]    ; alpha du remplissage
+Global $g_afAmbLeafAlpha[$AMB_LEAVES_INITIAL_CAP]   ; alpha (fondus d'entree et de sortie)
+Global $g_afAmbLeafDa[$AMB_LEAVES_INITIAL_CAP]      ; pas du fondu d'entree
+Global $g_afAmbLeafDelay[$AMB_LEAVES_INITIAL_CAP]   ; images avant de bouger
+Global $g_afAmbLeafLife[$AMB_LEAVES_INITIAL_CAP]    ; images de vie restantes
+Global $g_afAmbLeafSize[$AMB_LEAVES_INITIAL_CAP]    ; cote du carre (unites monde)
+
+; Plus aucune feuille (changement de scene).
+Func AmbLeaves_Reset()
+    $g_iAmbLeafCount = 0
+EndFunc
+
+Func AmbLeaves_Count()
+    Return $g_iAmbLeafCount
+EndFunc
+
+Func AmbLeaves_Capacity()
+    Return UBound($g_afAmbLeafX)
+EndFunc
+
+; Une feuille de plus, a la fin (dessinee par-dessus les autres). Vitesse nulle.
+Func AmbLeaves_Push($fX, $fY, $fGx, $fGy, $fFill, $fAlpha, $fDa, $fDelay, $fLife, $fSize)
+    If $g_iAmbLeafCount >= UBound($g_afAmbLeafX) Then AmbLeaves_Grow(2 * UBound($g_afAmbLeafX))
+    Local $i = $g_iAmbLeafCount
+    $g_afAmbLeafX[$i] = $fX
+    $g_afAmbLeafY[$i] = $fY
+    $g_afAmbLeafDx[$i] = 0
+    $g_afAmbLeafDy[$i] = 0
+    $g_afAmbLeafGx[$i] = $fGx
+    $g_afAmbLeafGy[$i] = $fGy
+    $g_afAmbLeafFill[$i] = $fFill
+    $g_afAmbLeafAlpha[$i] = $fAlpha
+    $g_afAmbLeafDa[$i] = $fDa
+    $g_afAmbLeafDelay[$i] = $fDelay
+    $g_afAmbLeafLife[$i] = $fLife
+    $g_afAmbLeafSize[$i] = $fSize
+    $g_iAmbLeafCount = $i + 1
+EndFunc
+
+Func AmbLeaves_Grow($iCapacity)
+    If $iCapacity <= UBound($g_afAmbLeafX) Then Return
+    ReDim $g_afAmbLeafX[$iCapacity], $g_afAmbLeafY[$iCapacity], $g_afAmbLeafDx[$iCapacity], $g_afAmbLeafDy[$iCapacity]
+    ReDim $g_afAmbLeafGx[$iCapacity], $g_afAmbLeafGy[$iCapacity], $g_afAmbLeafFill[$iCapacity], $g_afAmbLeafAlpha[$iCapacity]
+    ReDim $g_afAmbLeafDa[$iCapacity], $g_afAmbLeafDelay[$iCapacity], $g_afAmbLeafLife[$iCapacity], $g_afAmbLeafSize[$iCapacity]
+EndFunc
+
+; Un pas de 1/30 s (Particle.update de l'original). Une feuille en attente ne
+; fait que decompter son delai. Les autres : vitesse = (vitesse + poussee) x
+; friction, position += vitesse ; tant qu'il reste de la vie, fondu d'entree
+; plafonne a 1, puis fondu de sortie de 0.1 par image. Morte quand l'alpha est
+; tombe a 0 apres la fin de vie. Les memes operations, dans le meme ordre, que
+; l'ancien tableau a deux dimensions : resultat identique au bit pres.
+Func AmbLeaves_Step($fFriction)
+    Local $iW = 0
+    For $i = 0 To $g_iAmbLeafCount - 1
+        If $g_afAmbLeafDelay[$i] > 0 Then
+            $g_afAmbLeafDelay[$i] -= 1
+        Else
+            Local $fDx = ($g_afAmbLeafDx[$i] + $g_afAmbLeafGx[$i]) * $fFriction
+            Local $fDy = ($g_afAmbLeafDy[$i] + $g_afAmbLeafGy[$i]) * $fFriction
+            $g_afAmbLeafDx[$i] = $fDx
+            $g_afAmbLeafDy[$i] = $fDy
+            $g_afAmbLeafX[$i] += $fDx
+            $g_afAmbLeafY[$i] += $fDy
+            Local $fLife = $g_afAmbLeafLife[$i] - 1
+            $g_afAmbLeafLife[$i] = $fLife
+            Local $fAlpha = $g_afAmbLeafAlpha[$i]
+            If $fLife > 0 Then
+                $fAlpha += $g_afAmbLeafDa[$i]
+                If $fAlpha > 1 Then $fAlpha = 1
+            Else
+                $fAlpha -= 0.1
+            EndIf
+            $g_afAmbLeafAlpha[$i] = $fAlpha
+            ; Morte : non recopiee, sa place revient a la suivante.
+            If $fAlpha <= 0 And $fLife <= 0 Then ContinueLoop
+        EndIf
+        If $iW <> $i Then
+            $g_afAmbLeafX[$iW] = $g_afAmbLeafX[$i]
+            $g_afAmbLeafY[$iW] = $g_afAmbLeafY[$i]
+            $g_afAmbLeafDx[$iW] = $g_afAmbLeafDx[$i]
+            $g_afAmbLeafDy[$iW] = $g_afAmbLeafDy[$i]
+            $g_afAmbLeafGx[$iW] = $g_afAmbLeafGx[$i]
+            $g_afAmbLeafGy[$iW] = $g_afAmbLeafGy[$i]
+            $g_afAmbLeafFill[$iW] = $g_afAmbLeafFill[$i]
+            $g_afAmbLeafAlpha[$iW] = $g_afAmbLeafAlpha[$i]
+            $g_afAmbLeafDa[$iW] = $g_afAmbLeafDa[$i]
+            $g_afAmbLeafDelay[$iW] = $g_afAmbLeafDelay[$i]
+            $g_afAmbLeafLife[$iW] = $g_afAmbLeafLife[$i]
+            $g_afAmbLeafSize[$iW] = $g_afAmbLeafSize[$i]
+        EndIf
+        $iW += 1
+    Next
+    $g_iAmbLeafCount = $iW
+EndFunc
+
+; Palier d'alpha du dessin d'une feuille, 0..$AMB_LEAF_ALPHA_STEPS : alpha x
+; alpha du remplissage, arrondi au 1/16. 0 = rien a dessiner (en attente, alpha
+; sous le seuil, ou arrondi a 0 : un remplissage d'alpha nul ne change aucun
+; pixel).
+Func AmbLeaves_AlphaLevel($i)
+    If $g_afAmbLeafDelay[$i] > 0 Then Return 0
+    Local $fA = $g_afAmbLeafAlpha[$i] * $g_afAmbLeafFill[$i]
+    If $fA <= $AMB_LEAF_ALPHA_MIN Then Return 0
+    Local $iLevel = Round($fA * $AMB_LEAF_ALPHA_STEPS)
+    If $iLevel > $AMB_LEAF_ALPHA_STEPS Then Return $AMB_LEAF_ALPHA_STEPS
+    Return $iLevel
+EndFunc
+
+; Alpha (0..255) d'un palier : le meme arrondi que l'ancien dessin.
+Func AmbLeaves_LevelAlpha($iLevel)
+    Local $iA = Int($iLevel * 255 / $AMB_LEAF_ALPHA_STEPS)
+    If $iA > 255 Then Return 255
+    Return $iA
+EndFunc
+
 ; Scene d'ambiance : $bHome / $bSick / $bStaffRoom -> $AMB_SCENE_*.
 Func AmbienceRules_Scene($bHome, $bSick, $bStaffRoom)
     If $bStaffRoom Then Return $AMB_SCENE_STAFF_ROOM
