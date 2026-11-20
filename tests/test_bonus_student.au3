@@ -109,4 +109,15 @@ Func Test_BonusStudent()
     _ok(FileExists(@ScriptDir & "\..\" & StringReplace($SCS_SFX_POWER_UP_02, "/", "\")), "son powerUp02 present")
     Local $sHud = FileRead(@ScriptDir & "\..\src\MissionModel.au3")
     _ok(StringInStr($sHud, "Return BonusStudent_GetCount()") > 0, "un tour par cours et par objectif bonus")
+
+    ; Issue #1334 : la classe en cours survit a la salle des profs, les calques
+    ; du nouveau venu doivent etre faits dans toutes les scenes.
+    Local $sBonus = FileRead(@ScriptDir & "\..\src\BonusStudent.au3")
+    Local $iFunc = StringInStr($sBonus, "Func BonusStudent_Receive(", 1)
+    Local $sReceive = StringMid($sBonus, $iFunc, StringInStr($sBonus, @LF & "EndFunc", 1, 1, $iFunc) - $iFunc)
+    Local $iBuild = StringInStr($sReceive, "Student_BuildTintLayers()", 1)
+    Local $iFlags = StringInStr($sReceive, "State_EnsureRuntimeFlagsSized()", 1)
+    Local $iSchool = StringInStr($sReceive, "If Scene_IsSchool() Then", 1)
+    _ok($iFunc > 0 And $iBuild > 0 And $iFlags > 0 And $iSchool > $iBuild And $iSchool > $iFlags, _
+            "eleve recu hors classe : calques et drapeaux refaits avant le test de scene")
 EndFunc
