@@ -5886,10 +5886,12 @@ Func Input_HandleMouse()
                 ; Mode F1 : clic droit sur la note d'un eleve (panneau gauche) = -1 (issue #343).
                 If RenderOutGameUi_HandleClassListGradeDebugClick($iUiMouseX, $iUiMouseY, -1) Then
                     ; Ajustement de note en debug : on n'ouvre pas le detail.
-                ElseIf $g_iOutUiHoveredStudent >= 0 Then
+                Else
                     ; jsCall("studentinfo") : detail de l'eleve de la liste, le
-                    ; meme eleve le referme (issue #1315).
-                    StudentInfo_ToggleDetailFromList($g_iOutUiHoveredStudent)
+                    ; meme eleve le referme (issue #1315). Ligne relue sous la
+                    ; souris : hors classe, le survol de la liste reste a -1.
+                    Local $iListStudent = RenderOutGameUi_GetHoveredClassListStudent($iUiMouseX, $iUiMouseY)
+                    If $iListStudent >= 0 And Not Mission_ShouldChooseOffer() Then StudentInfo_ToggleDetailFromList($iListStudent)
                 EndIf
             EndIf
         ElseIf Scene_IsSchool() Then
