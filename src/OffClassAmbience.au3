@@ -74,6 +74,10 @@ Global $g_bAmbFloatSpritesLoaded = False
 ; OffClassAmbienceRules.au3 (AmbLeaves_*, issue #1298). Une brosse blanche par
 ; palier d'alpha, creee a la premiere utilisation.
 Global $g_ahAmbLeafBrushes[$AMB_LEAF_ALPHA_STEPS + 1]
+; Rectangles des feuilles ranges par palier (GpRect, 4 entiers chacun), a la
+; capacite des tableaux de feuilles.
+Global $g_tAmbLeafRects = 0
+Global $g_iAmbLeafRectsCap = 0
 ; Eclairs : [x, y, diametre, alpha central, alpha, da, dy, delai, vie].
 Global $g_aAmbHalos[0][9]
 Global $g_hAmbHaloSprite = 0
@@ -463,20 +467,48 @@ EndFunc
 
 ; Points blancs (drawBox 1x1) en melange additif : sur ce fond sombre, un blanc a
 ; leur alpha. Leur halo de 8 px autour d'un seul pixel est imperceptible. Alpha
-; arrondi au 1/16 : une brosse par palier, tenue en table (issue #1298). Appel
-; direct de GdipFillRectangle, celui de _GDIPlus_GraphicsFillRect, sans ses
-; enveloppes : ~165 points par recomposition, 30 fois par seconde.
+; arrondi au 1/16 : une brosse par palier, tenue en table (issue #1298).
+; Rectangles envoyes par lots : un GdipFillRectanglesI par palier au lieu d'un
+; remplissage par feuille (~165 points par recomposition, 30 fois par seconde,
+; ~5 us de DllCall chacun contre ~2 us pour deux DllStructSetData). Les
+; paliers se dessinent dans l'ordre croissant :
+; la ou deux points se recouvrent, le melange peut differer de +-1/255 de
+; l'ordre des feuilles (AmbLeaves_BucketLevels).
 Func OffClassAmbience_DrawLeaves($hGraphics, $iOffset)
-    If $g_iAmbLeafCount = 0 Then Return
+    Local $iCount = $g_iAmbLeafCount
+    If $iCount = 0 Then Return
     If $g_ahAmbLeafBrushes[$AMB_LEAF_ALPHA_STEPS] = 0 Then OffClassAmbience_EnsureLeafBrushes()
+    If $iCount > $g_iAmbLeafRectsCap Then
+        ; Un GpRect (x, y, largeur, hauteur : 4 entiers de 32 bits) par feuille
+        ; possible, ecrit en deux entiers de 64 bits (x | y, largeur | hauteur) :
+        ; deux DllStructSetData par feuille au lieu de quatre.
+        $g_iAmbLeafRectsCap = AmbLeaves_Capacity()
+        $g_tAmbLeafRects = DllStructCreate("int64[" & 2 * $g_iAmbLeafRectsCap & "]")
+    EndIf
+    Local $aiLevel[0], $aiStart[0]
+    AmbLeaves_BucketLevels($aiLevel, $aiStart)
+    If $aiStart[$AMB_LEAF_ALPHA_STEPS + 1] = 0 Then Return
+    Local $aiNext = $aiStart
     Local $iScale = $WORLD_RENDER_SCALE
-    For $i = 0 To $g_iAmbLeafCount - 1
-        Local $iLevel = AmbLeaves_AlphaLevel($i)
+    Local $tRects = $g_tAmbLeafRects
+    For $i = 0 To $iCount - 1
+        Local $iLevel = $aiLevel[$i]
         If $iLevel = 0 Then ContinueLoop
-        Local $iSize = $g_afAmbLeafSize[$i] * $iScale
-        DllCall($__g_hGDIPDll, "int", "GdipFillRectangle", "handle", $hGraphics, "handle", $g_ahAmbLeafBrushes[$iLevel], _
-                "float", Int($g_afAmbLeafX[$i] * $iScale) + $iOffset, "float", Int($g_afAmbLeafY[$i] * $iScale) + $iOffset, _
-                "float", $iSize, "float", $iSize)
+        Local $iCell = 2 * $aiNext[$iLevel] + 1
+        $aiNext[$iLevel] += 1
+        ; AmbLeaves_PackPair en ligne (un appel de fonction par feuille
+        ; mangeait le gain des lots).
+        Local $iX = Int($g_afAmbLeafX[$i] * $iScale) + $iOffset
+        If $iX < 0 Then $iX += $AMB_LEAF_PACK_HIGH
+        DllStructSetData($tRects, 1, (Int($g_afAmbLeafY[$i] * $iScale) + $iOffset) * $AMB_LEAF_PACK_HIGH + $iX, $iCell)
+        DllStructSetData($tRects, 1, $g_afAmbLeafSize[$i] * $iScale * $AMB_LEAF_PACK_SQUARE, $iCell + 1)
+    Next
+    Local $pRects = DllStructGetPtr($tRects)
+    For $iLevel = 1 To $AMB_LEAF_ALPHA_STEPS
+        Local $iN = $aiStart[$iLevel + 1] - $aiStart[$iLevel]
+        If $iN = 0 Then ContinueLoop
+        DllCall($__g_hGDIPDll, "int", "GdipFillRectanglesI", "handle", $hGraphics, "handle", $g_ahAmbLeafBrushes[$iLevel], _
+                "ptr", $pRects + 16 * $aiStart[$iLevel], "int", $iN)
     Next
 EndFunc
 
