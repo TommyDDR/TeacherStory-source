@@ -18,16 +18,15 @@
 ;
 ; Les trois calques sont cuits une fois (LightLayers.au3) et reposes a chaque
 ; frame : les neons par salle et par jour, l'obscurite a chaque changement de
-; luminosite (six valeurs possibles), les alentours tant que la camera reste
-; dans leur marge. GDI+ n'a ni overlay ni hardlight : les neons prennent la
+; luminosite (six valeurs possibles), les alentours par salle, ancres au monde
+; (issue #1296). GDI+ n'a ni overlay ni hardlight : les neons prennent la
 ; couleur que l'overlay blanc donnerait au sol de la salle (sa teinte, saturee :
 ; un blanc en melange normal delavait le sol), l'obscurite une opacite calee
 ; sur la luminance du sol de la salle, comme la lumiere des fenetres
 ; (DecorAnimRules.au3, LightRules_HardlightDarkEquivalent).
 ; ============================================================================
 
-; Marge des alentours autour de la vue, en unites monde : la camera peut bouger
-; d'autant (et l'ecran trembler) sans recuisson.
+; Marge des alentours autour de la vue, en unites monde (tremblement d'ecran).
 Global Const $CLASS_LIGHT_SURROUND_PAD = 32
 ; Marge de cuisson rognee autour des alentours (le flou y prend son elan).
 Global Const $CLASS_LIGHT_SURROUND_STAGE_PAD = 40
@@ -54,10 +53,8 @@ Global $g_sClassLightDarknessKey = ""
 Global $g_fClassLightDarknessX = 0
 Global $g_fClassLightDarknessY = 0
 
+; Piece du losange des alentours (voir la section Alentours).
 Global $g_hClassLightSurround = 0
-Global $g_iClassLightSurroundRoom = -1
-Global $g_iClassLightSurroundCamX = 0
-Global $g_iClassLightSurroundCamY = 0
 Global $g_fClassLightSurroundX = 0
 Global $g_fClassLightSurroundY = 0
 
@@ -269,52 +266,205 @@ Func ClassLight_DrawDarkness($hGraphics)
 EndFunc
 
 ;--- Alentours ----------------------------------------------------------------------
+; Le calque des alentours est le grand rectangle de l'original troue du losange
+; de la salle, flou. Il ne depend que de la salle : il est ancre au monde et
+; cuit une fois par salle, jamais quand la camera bouge (issue #1296). Le flou
+; ne porte qu'a $CLASS_LIGHT_SURROUND_REACH unites : au-dela des bords du
+; losange et du rectangle, le calque est uniforme. Il se pose donc en trois
+; morceaux, chacun limite a sa zone par une decoupe (clip) :
+;   - l'aplat : interieur du rectangle (rogne de la portee du flou), hors de la
+;     piece du losange. Un bitmap de la taille de la vue, rempli du pixel brut
+;     de l'interieur, relu dans la piece du losange ;
+;   - la piece du losange : la boite du losange elargie de la portee du flou,
+;     cuite une fois a sa place dans le monde ;
+;   - les bords du rectangle, quand la vue s'en approche (travelings depuis la
+;     rue) : des tuiles de $CLASS_LIGHT_SURROUND_TILE unites calees sur le monde,
+;     cuites a la premiere vue et gardees.
+; Chaque morceau est cuit comme l'ancien calque taille sur la vue (meme forme,
+; meme marge d'elan $CLASS_LIGHT_SURROUND_STAGE_PAD) : le resultat est le meme
+; au pixel pres.
 
-Func ClassLight_EnsureSurround()
-    Local $iRoom = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
-    Local $iCamX = Render_GetSnappedCameraX()
-    Local $iCamY = Render_GetSnappedCameraY()
-    If $g_hClassLightSurround <> 0 And $iRoom = $g_iClassLightSurroundRoom And _
-            Abs($iCamX - $g_iClassLightSurroundCamX) <= $CLASS_LIGHT_SURROUND_PAD And _
-            Abs($iCamY - $g_iClassLightSurroundCamY) <= $CLASS_LIGHT_SURROUND_PAD Then
-        Return
-    EndIf
-    If $g_hClassLightSurround <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightSurround)
-    $g_hClassLightSurround = 0
-    $g_iClassLightSurroundRoom = $iRoom
-    $g_iClassLightSurroundCamX = $iCamX
-    $g_iClassLightSurroundCamY = $iCamY
+; Portee du flou des alentours, unites monde : un point plus loin de tout bord
+; vaut l'aplat. La marge d'elan de la cuisson, plus le pixel du lissage et
+; celui de l'agrandissement bilineaire.
+Global Const $CLASS_LIGHT_SURROUND_REACH = $CLASS_LIGHT_SURROUND_STAGE_PAD + 2
+; Cote des tuiles des bords du rectangle, unites monde.
+Global Const $CLASS_LIGHT_SURROUND_TILE = 128
 
-    $g_fClassLightSurroundX = $iCamX - $CLASS_LIGHT_SURROUND_PAD
-    $g_fClassLightSurroundY = $iCamY - $CLASS_LIGHT_SURROUND_PAD
-    Local $fWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE + 2 * $CLASS_LIGHT_SURROUND_PAD
-    Local $fHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] / $WORLD_RENDER_SCALE + 2 * $CLASS_LIGHT_SURROUND_PAD
-    Local $hStage = LightLayers_Begin($g_fClassLightSurroundX, $g_fClassLightSurroundY, $fWidth, $fHeight, _
+Global $g_sClassLightSurroundKey = ""
+; Rectangle de l'original, et son interieur rogne de la portee du flou
+; (x0, y0, x1, y1, monde).
+Global $g_aClassLightSurroundRect[4] = [0, 0, 0, 0]
+Global $g_aClassLightSurroundInner[4] = [0, 0, 0, 0]
+; Pixel brut de l'aplat, -1 tant qu'il n'est pas relu.
+Global $g_iClassLightSurroundFlat = -1
+Global $g_hClassLightSurroundFlat = 0
+Global $g_sClassLightSurroundFlatKey = ""
+; Tuiles des bords : cle "i|j" -> bitmap (0 si la cuisson a echoue).
+Global $g_mClassLightSurroundTiles[]
+
+; Le rectangle de l'original troue du losange de la salle (remplissage alterne :
+; le second contour evide le premier), cuit sur le rectangle monde demande.
+Func ClassLight_BakeSurroundRegion($fWorldX, $fWorldY, $fWidth, $fHeight)
+    Local $hStage = LightLayers_Begin($fWorldX, $fWorldY, $fWidth, $fHeight, _
             $LIGHT_ROOM_BLUR_X, $LIGHT_ROOM_BLUR_Y, $CLASS_LIGHT_SURROUND_STAGE_PAD)
-    If $hStage = 0 Then Return
-
-    ; Le grand rectangle de l'original, troue du losange de la salle (remplissage
-    ; alterne : le second contour evide le premier).
-    Local $fOriginX = 0, $fOriginY = 0
-    LightLayers_ClassFloorIsoToWorld(0, 0, $fOriginX, $fOriginY)
+    If $hStage = 0 Then Return 0
     Local $aPoly = LightLayers_ClassRoomPolygon()
     Local $aGdi = LightLayers_GdiPolygon($aPoly)
     Local $hPath = _GDIPlus_PathCreate(0)
-    _GDIPlus_PathAddRectangle($hPath, $fOriginX - $SKS_UNITS_ORIG_CENTER_X + $LIGHT_SURROUND_RECT_X, _
-            $fOriginY - $SKS_UNITS_ORIG_CENTER_Y + $LIGHT_SURROUND_RECT_Y, $LIGHT_SURROUND_RECT_W, $LIGHT_SURROUND_RECT_H)
+    _GDIPlus_PathAddRectangle($hPath, $g_aClassLightSurroundRect[0], $g_aClassLightSurroundRect[1], _
+            $LIGHT_SURROUND_RECT_W, $LIGHT_SURROUND_RECT_H)
     _GDIPlus_PathAddPolygon($hPath, $aGdi)
     _GDIPlus_GraphicsFillPath($hStage, $hPath, Render_GetSolidBrush(0xFFFFFFFF))
     _GDIPlus_PathDispose($hPath)
     Local $iW = 0, $iH = 0
-    $g_hClassLightSurround = LightLayers_End($LIGHT_WHITE_MASK_RGB, $LIGHT_SURROUND_FILL_ALPHA, $iW, $iH)
-    Render_RegisterDisposer("ClassLight_Dispose")
+    Return LightLayers_End($LIGHT_WHITE_MASK_RGB, $LIGHT_SURROUND_FILL_ALPHA, $iW, $iH)
 EndFunc
 
-; Par-dessus toute la scene, autour de la salle active (DP_MASK).
+; Vide les tuiles des bords.
+Func ClassLight_DisposeSurroundTiles()
+    For $sKey In MapKeys($g_mClassLightSurroundTiles)
+        If $g_mClassLightSurroundTiles[$sKey] <> 0 Then _GDIPlus_BitmapDispose($g_mClassLightSurroundTiles[$sKey])
+    Next
+    Local $mEmpty[]
+    $g_mClassLightSurroundTiles = $mEmpty
+EndFunc
+
+; Geometrie et piece du losange de la salle active, refaites au changement de
+; salle seulement.
+Func ClassLight_EnsureSurround()
+    Local $iRoom = Int($g_tScene[$SCENE_ACTIVE_CLASSROOM])
+    Local $sKey = $iRoom & "|" & $g_tScene[$SCENE_ACTIVE_ROOM_X] & "|" & $g_tScene[$SCENE_ACTIVE_ROOM_Y]
+    If $sKey == $g_sClassLightSurroundKey Then Return ($g_hClassLightSurround <> 0)
+    $g_sClassLightSurroundKey = $sKey
+    If $g_hClassLightSurround <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightSurround)
+    $g_hClassLightSurround = 0
+    $g_iClassLightSurroundFlat = -1
+    $g_sClassLightSurroundFlatKey = ""
+    ClassLight_DisposeSurroundTiles()
+    Render_RegisterDisposer("ClassLight_Dispose")
+
+    ; drawRect(-200, -100, ...) depuis le coin de l'original.
+    Local $fOriginX = 0, $fOriginY = 0
+    LightLayers_ClassFloorIsoToWorld(0, 0, $fOriginX, $fOriginY)
+    $g_aClassLightSurroundRect[0] = $fOriginX - $SKS_UNITS_ORIG_CENTER_X + $LIGHT_SURROUND_RECT_X
+    $g_aClassLightSurroundRect[1] = $fOriginY - $SKS_UNITS_ORIG_CENTER_Y + $LIGHT_SURROUND_RECT_Y
+    $g_aClassLightSurroundRect[2] = $g_aClassLightSurroundRect[0] + $LIGHT_SURROUND_RECT_W
+    $g_aClassLightSurroundRect[3] = $g_aClassLightSurroundRect[1] + $LIGHT_SURROUND_RECT_H
+    For $i = 0 To 3
+        $g_aClassLightSurroundInner[$i] = $g_aClassLightSurroundRect[$i] + ($i < 2 ? 1 : -1) * $CLASS_LIGHT_SURROUND_REACH
+    Next
+
+    ; Piece du losange, sur des unites entieres (calage des pixels de la cuisson
+    ; identique a celui de l'ancien calque, pose sur la camera entiere).
+    Local $aPoly = LightLayers_ClassRoomPolygon()
+    Local $fMinX = 0, $fMinY = 0, $fMaxX = 0, $fMaxY = 0
+    LightLayers_PolygonBounds($aPoly, $fMinX, $fMinY, $fMaxX, $fMaxY)
+    $g_fClassLightSurroundX = Floor($fMinX) - $CLASS_LIGHT_SURROUND_REACH
+    ; Origine x paire, comme les tuiles : le flou de GDI+ ecarte d'une unite
+    ; certains pixels selon la parite de l'origine x de l'etage (l'ancien calque
+    ; changeait ainsi a chaque recuisson sur une camera impaire).
+    If BitAND($g_fClassLightSurroundX, 1) Then $g_fClassLightSurroundX -= 1
+    $g_fClassLightSurroundY = Floor($fMinY) - $CLASS_LIGHT_SURROUND_REACH
+    Local $fRight = Ceiling($fMaxX) + $CLASS_LIGHT_SURROUND_REACH
+    Local $fBottom = Ceiling($fMaxY) + $CLASS_LIGHT_SURROUND_REACH
+    ; La piece doit tenir dans l'interieur : son pourtour y vaut l'aplat.
+    If Not LightRules_RectInside($g_fClassLightSurroundX, $g_fClassLightSurroundY, $fRight, $fBottom, $g_aClassLightSurroundInner) Then Return False
+    $g_hClassLightSurround = ClassLight_BakeSurroundRegion($g_fClassLightSurroundX, $g_fClassLightSurroundY, _
+            $fRight - $g_fClassLightSurroundX, $fBottom - $g_fClassLightSurroundY)
+    If $g_hClassLightSurround = 0 Then Return False
+    ; Coin de la piece : a la portee du flou de tout bord, il vaut l'aplat.
+    $g_iClassLightSurroundFlat = LightLayers_ReadRawPixel($g_hClassLightSurround, 0, 0)
+    Return True
+EndFunc
+
+; Aplat de la taille de la vue et de sa marge, rempli du pixel brut de
+; l'interieur. Refait si la taille de la vue change.
+Func ClassLight_EnsureSurroundFlat($iW, $iH)
+    Local $sKey = $g_sClassLightSurroundKey & "|" & $iW & "|" & $iH
+    If $sKey == $g_sClassLightSurroundFlatKey Then Return ($g_hClassLightSurroundFlat <> 0)
+    $g_sClassLightSurroundFlatKey = $sKey
+    If $g_hClassLightSurroundFlat <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightSurroundFlat)
+    $g_hClassLightSurroundFlat = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
+    If $g_hClassLightSurroundFlat = 0 Then Return False
+    If Not LightLayers_FillRaw($g_hClassLightSurroundFlat, $g_iClassLightSurroundFlat) Then
+        _GDIPlus_BitmapDispose($g_hClassLightSurroundFlat)
+        $g_hClassLightSurroundFlat = 0
+        Return False
+    EndIf
+    Return True
+EndFunc
+
+; Tuile ($iTileX, $iTileY) des bords du rectangle, cuite a la premiere demande.
+Func ClassLight_GetSurroundTile($iTileX, $iTileY)
+    Local $sKey = $iTileX & "|" & $iTileY
+    If MapExists($g_mClassLightSurroundTiles, $sKey) Then Return $g_mClassLightSurroundTiles[$sKey]
+    Local $hTile = ClassLight_BakeSurroundRegion($iTileX * $CLASS_LIGHT_SURROUND_TILE, $iTileY * $CLASS_LIGHT_SURROUND_TILE, _
+            $CLASS_LIGHT_SURROUND_TILE, $CLASS_LIGHT_SURROUND_TILE)
+    $g_mClassLightSurroundTiles[$sKey] = $hTile
+    Return $hTile
+EndFunc
+
+; Decoupe ecran d'un rectangle monde (x0, y0, x1, y1). $iMode : 0 remplace,
+; 1 intersection, 4 exclusion.
+Func ClassLight_ClipWorldRect($hGraphics, $fX0, $fY0, $fX1, $fY1, $iMode)
+    Local $iX = Render_WorldToScreenX($fX0)
+    Local $iY = Render_WorldToScreenY($fY0)
+    _GDIPlus_GraphicsSetClipRect($hGraphics, $iX, $iY, Render_WorldToScreenX($fX1) - $iX, Render_WorldToScreenY($fY1) - $iY, $iMode)
+EndFunc
+
+; Par-dessus toute la scene, autour de la salle active (DP_MASK). Couvre la vue
+; et sa marge de tremblement, comme l'ancien calque taille sur la vue.
 Func ClassLight_DrawSurround($hGraphics)
     If $hGraphics = 0 Then Return
-    ClassLight_EnsureSurround()
+    If Not ClassLight_EnsureSurround() Then Return
+    Local $iViewW = $g_tEngine[$ENGINE_LOGICAL_WIDTH] / $WORLD_RENDER_SCALE + 2 * $CLASS_LIGHT_SURROUND_PAD
+    Local $iViewH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] / $WORLD_RENDER_SCALE + 2 * $CLASS_LIGHT_SURROUND_PAD
+    Local $aView[4]
+    $aView[0] = Render_GetSnappedCameraX() - $CLASS_LIGHT_SURROUND_PAD
+    $aView[1] = Render_GetSnappedCameraY() - $CLASS_LIGHT_SURROUND_PAD
+    $aView[2] = $aView[0] + $iViewW
+    $aView[3] = $aView[1] + $iViewH
+    Local $iRight = $g_fClassLightSurroundX + _GDIPlus_ImageGetWidth($g_hClassLightSurround) / $WORLD_RENDER_SCALE
+    Local $iBottom = $g_fClassLightSurroundY + _GDIPlus_ImageGetHeight($g_hClassLightSurround) / $WORLD_RENDER_SCALE
+
+    ; Aplat : vue x interieur, hors de la piece du losange.
+    Local $aInner = $g_aClassLightSurroundInner
+    If LightRules_RectsOverlap($aView, $aInner) And _
+            ClassLight_EnsureSurroundFlat(Ceiling($iViewW * $WORLD_RENDER_SCALE), Ceiling($iViewH * $WORLD_RENDER_SCALE)) Then
+        ClassLight_ClipWorldRect($hGraphics, $aView[0], $aView[1], $aView[2], $aView[3], 0)
+        ClassLight_ClipWorldRect($hGraphics, $aInner[0], $aInner[1], $aInner[2], $aInner[3], 1)
+        ClassLight_ClipWorldRect($hGraphics, $g_fClassLightSurroundX, $g_fClassLightSurroundY, $iRight, $iBottom, 4)
+        LightLayers_Draw($hGraphics, $g_hClassLightSurroundFlat, $aView[0], $aView[1])
+    EndIf
+
+    ; Piece du losange, dans l'interieur.
+    ClassLight_ClipWorldRect($hGraphics, $aView[0], $aView[1], $aView[2], $aView[3], 0)
     LightLayers_Draw($hGraphics, $g_hClassLightSurround, $g_fClassLightSurroundX, $g_fClassLightSurroundY)
+
+    ; Bords du rectangle : vue hors de l'interieur, jusqu'a la portee du flou
+    ; au-dela du rectangle (plus loin, le calque est transparent).
+    If Not LightRules_RectInside($aView[0], $aView[1], $aView[2], $aView[3], $aInner) Then
+        Local $aOuter[4]
+        For $i = 0 To 3
+            $aOuter[$i] = $g_aClassLightSurroundRect[$i] + ($i < 2 ? -1 : 1) * $CLASS_LIGHT_SURROUND_REACH
+        Next
+        If LightRules_RectsOverlap($aView, $aOuter) Then
+            ClassLight_ClipWorldRect($hGraphics, $aInner[0], $aInner[1], $aInner[2], $aInner[3], 4)
+            Local $iTileX0 = 0, $iTileY0 = 0, $iTileX1 = 0, $iTileY1 = 0
+            LightRules_SurroundTileRange($aView, $aOuter, $CLASS_LIGHT_SURROUND_TILE, $iTileX0, $iTileY0, $iTileX1, $iTileY1)
+            For $iTileY = $iTileY0 To $iTileY1
+                For $iTileX = $iTileX0 To $iTileX1
+                    ; Tuile toute dans l'interieur : couverte par l'aplat.
+                    If LightRules_RectInside($iTileX * $CLASS_LIGHT_SURROUND_TILE, $iTileY * $CLASS_LIGHT_SURROUND_TILE, _
+                            ($iTileX + 1) * $CLASS_LIGHT_SURROUND_TILE, ($iTileY + 1) * $CLASS_LIGHT_SURROUND_TILE, $aInner) Then ContinueLoop
+                    LightLayers_Draw($hGraphics, ClassLight_GetSurroundTile($iTileX, $iTileY), _
+                            $iTileX * $CLASS_LIGHT_SURROUND_TILE, $iTileY * $CLASS_LIGHT_SURROUND_TILE)
+                Next
+            Next
+        EndIf
+    EndIf
+    _GDIPlus_GraphicsResetClip($hGraphics)
 EndFunc
 
 ;--- Liberation -----------------------------------------------------------------------
@@ -327,11 +477,16 @@ Func ClassLight_Dispose()
     $g_sClassLightNeonsLitKey = ""
     If $g_hClassLightDarkness <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightDarkness)
     If $g_hClassLightSurround <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightSurround)
+    If $g_hClassLightSurroundFlat <> 0 Then _GDIPlus_BitmapDispose($g_hClassLightSurroundFlat)
+    ClassLight_DisposeSurroundTiles()
     $g_hClassLightTile = 0
     $g_hClassLightNeons = 0
     $g_hClassLightDarkness = 0
     $g_hClassLightSurround = 0
+    $g_hClassLightSurroundFlat = 0
     $g_sClassLightNeonsKey = ""
     $g_sClassLightDarknessKey = ""
-    $g_iClassLightSurroundRoom = -1
+    $g_sClassLightSurroundKey = ""
+    $g_sClassLightSurroundFlatKey = ""
+    $g_iClassLightSurroundFlat = -1
 EndFunc

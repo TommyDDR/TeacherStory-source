@@ -25,6 +25,11 @@
 ; travaillent a la resolution du monde (les trous sont flous, rien ne s'y perd) :
 ; quatre fois moins de pixels a passer par la matrice, le chemin lent de GDI+.
 ; Le resultat est agrandi une fois dans le voile, blitte ensuite en 1:1.
+;
+; Hors des trous le masque est blanc : le voile y vaut partout le meme pixel
+; (issue #1296). Matrice et agrandissement ne portent donc que sur la boite des
+; trous presents ; le reste du voile est rempli du pixel brut que la matrice
+; donne a un blanc, tire d'une colonne du masque reservee, toujours blanche.
 ; ============================================================================
 
 ; Marge du voile autour de la vue, pixels logiques (tremblement d'ecran).
@@ -282,9 +287,10 @@ Func FocusVeil_EnsureSurfaces()
     $g_iFocusSmallH = Ceiling($iH / $WORLD_RENDER_SCALE)
     ; Masque en ARGB (source d'une matrice de couleur), voiles en PARGB (cibles
     ; d'un contexte graphique, blittes) : regle du format de pixel,
-    ; GraphicsCore.au3.
-    $g_hFocusMask = _GDIPlus_BitmapCreateFromScan0($g_iFocusSmallW, $g_iFocusSmallH, $GDIP_PXF32ARGB)
-    $g_hFocusSmall = _GDIPlus_BitmapCreateFromScan0($g_iFocusSmallW, $g_iFocusSmallH, $GDIP_PXF32PARGB)
+    ; GraphicsCore.au3. Masque et petit voile ont une colonne de plus, a droite :
+    ; le blanc de reference (voir l'en-tete).
+    $g_hFocusMask = _GDIPlus_BitmapCreateFromScan0($g_iFocusSmallW + 1, $g_iFocusSmallH, $GDIP_PXF32ARGB)
+    $g_hFocusSmall = _GDIPlus_BitmapCreateFromScan0($g_iFocusSmallW + 1, $g_iFocusSmallH, $GDIP_PXF32PARGB)
     $g_hFocusVeil = _GDIPlus_BitmapCreateFromScan0($iW, $iH, $GDIP_PXF32PARGB)
     If $g_hFocusMask = 0 Or $g_hFocusSmall = 0 Or $g_hFocusVeil = 0 Then
         FocusVeil_DisposeSurfaces()
@@ -293,6 +299,10 @@ Func FocusVeil_EnsureSurfaces()
     $g_hFocusMaskGfx = _GDIPlus_ImageGetGraphicsContext($g_hFocusMask)
     $g_hFocusSmallGfx = _GDIPlus_ImageGetGraphicsContext($g_hFocusSmall)
     $g_hFocusVeilGfx = _GDIPlus_ImageGetGraphicsContext($g_hFocusVeil)
+    ; Blanc partout, puis le masque est borne a la vue : la colonne de reference
+    ; reste blanche, aucun trou ni effacement ne l'atteint.
+    _GDIPlus_GraphicsClear($g_hFocusMaskGfx, 0xFFFFFFFF)
+    _GDIPlus_GraphicsSetClipRect($g_hFocusMaskGfx, 0, 0, $g_iFocusSmallW, $g_iFocusSmallH)
     _GDIPlus_GraphicsSetInterpolationMode($g_hFocusMaskGfx, 3)
     ; Agrandissement au plus proche voisin : sur un voile flou la difference ne
     ; se voit pas, et l'agrandissement bilineaire coute vingt fois plus.
@@ -304,6 +314,15 @@ Func FocusVeil_EnsureSurfaces()
     Return True
 EndFunc
 
+; Attributs d'un trou d'opacite $fAlpha. A pleine opacite (tout le glissement
+; d'un acteur au suivant) aucun attribut : la matrice de couleur est le chemin
+; lent de GDI+, et sans elle le masque est le meme a l'octet pres (issue #1296).
+Func FocusVeil_HoleAttributes($fAlpha)
+    If $fAlpha >= 1 Then Return 0
+    ; Handle partage (issue #737), ne pas disposer.
+    Return Render_ApplyFadeImageAttributes($fAlpha)
+EndFunc
+
 ; Refait le voile : masque blanc, trous en noir a leur opacite, puis matrice de
 ; couleur (couleur du voile, alpha = opacite du voile x gris du masque).
 Func FocusVeil_Compose()
@@ -311,30 +330,39 @@ Func FocusVeil_Compose()
     Local $fHole = FocusVeil_GetValue($FOCUS_TW_HOLE)
     Local $fIso = FocusVeil_GetValue($FOCUS_TW_ISO)
 
+    ; Boite des trous presents, en pixels du masque (une marge de 2 pour le
+    ; lissage du dessin reduit).
+    Local $aIsoBox[4], $aHoleBox[4], $aBox[4]
+    Local $bIsoBox = False, $bHoleBox = False
     _GDIPlus_GraphicsClear($g_hFocusMaskGfx, 0xFFFFFFFF)
     If $fIso > 0.003 Then
         Local $hIsoHole = FocusVeil_GetIsoHole()
         If $hIsoHole <> 0 Then
             ; Handle partage (issue #737), ne pas disposer.
-            Local $hIsoAttr = Render_ApplyFadeImageAttributes($fIso)
+            Local $hIsoAttr = FocusVeil_HoleAttributes($fIso)
             Local $iIsoW = _GDIPlus_ImageGetWidth($hIsoHole)
             Local $iIsoH = _GDIPlus_ImageGetHeight($hIsoHole)
-            _GDIPlus_GraphicsDrawImageRectRect($g_hFocusMaskGfx, $hIsoHole, 0, 0, $iIsoW, $iIsoH, _
-                    (Render_WorldToScreenX($g_fFocusIsoHoleX) + $FOCUS_VEIL_MARGIN) / $WORLD_RENDER_SCALE, _
-                    (Render_WorldToScreenY($g_fFocusIsoHoleY) + $FOCUS_VEIL_MARGIN) / $WORLD_RENDER_SCALE, _
+            Local $fIsoX = (Render_WorldToScreenX($g_fFocusIsoHoleX) + $FOCUS_VEIL_MARGIN) / $WORLD_RENDER_SCALE
+            Local $fIsoY = (Render_WorldToScreenY($g_fFocusIsoHoleY) + $FOCUS_VEIL_MARGIN) / $WORLD_RENDER_SCALE
+            _GDIPlus_GraphicsDrawImageRectRect($g_hFocusMaskGfx, $hIsoHole, 0, 0, $iIsoW, $iIsoH, $fIsoX, $fIsoY, _
                     $iIsoW / $WORLD_RENDER_SCALE, $iIsoH / $WORLD_RENDER_SCALE, $hIsoAttr)
+            $bIsoBox = LightRules_PixelBox($fIsoX, $fIsoY, $iIsoW / $WORLD_RENDER_SCALE, $iIsoH / $WORLD_RENDER_SCALE, 2, _
+                    $g_iFocusSmallW, $g_iFocusSmallH, $aIsoBox)
         EndIf
     EndIf
     If $fHole > 0.003 Then
         Local $hHole = FocusVeil_GetHole()
         If $hHole <> 0 Then
-            Local $hHoleAttr = Render_ApplyFadeImageAttributes($fHole)
-            _GDIPlus_GraphicsDrawImageRectRect($g_hFocusMaskGfx, $hHole, 0, 0, $g_iFocusHoleW, $g_iFocusHoleH, _
-                    (Render_WorldToScreenX(FocusVeil_GetValue($FOCUS_TW_X)) + $FOCUS_VEIL_MARGIN - $g_iFocusHoleW / 2) / $WORLD_RENDER_SCALE, _
-                    (Render_WorldToScreenY(FocusVeil_GetValue($FOCUS_TW_Y)) + $FOCUS_VEIL_MARGIN - $g_iFocusHoleH / 2) / $WORLD_RENDER_SCALE, _
+            Local $hHoleAttr = FocusVeil_HoleAttributes($fHole)
+            Local $fHoleX = (Render_WorldToScreenX(FocusVeil_GetValue($FOCUS_TW_X)) + $FOCUS_VEIL_MARGIN - $g_iFocusHoleW / 2) / $WORLD_RENDER_SCALE
+            Local $fHoleY = (Render_WorldToScreenY(FocusVeil_GetValue($FOCUS_TW_Y)) + $FOCUS_VEIL_MARGIN - $g_iFocusHoleH / 2) / $WORLD_RENDER_SCALE
+            _GDIPlus_GraphicsDrawImageRectRect($g_hFocusMaskGfx, $hHole, 0, 0, $g_iFocusHoleW, $g_iFocusHoleH, $fHoleX, $fHoleY, _
                     $g_iFocusHoleW / $WORLD_RENDER_SCALE, $g_iFocusHoleH / $WORLD_RENDER_SCALE, $hHoleAttr)
+            $bHoleBox = LightRules_PixelBox($fHoleX, $fHoleY, $g_iFocusHoleW / $WORLD_RENDER_SCALE, $g_iFocusHoleH / $WORLD_RENDER_SCALE, 2, _
+                    $g_iFocusSmallW, $g_iFocusSmallH, $aHoleBox)
         EndIf
     EndIf
+    Local $bBox = LightRules_UnionBox($bIsoBox, $aIsoBox, $bHoleBox, $aHoleBox, $aBox)
 
     ; Matrice 5 x 5 en lignes : couleurs a zero, la couleur du voile en
     ; translation, l'alpha tire du rouge du masque (colonne alpha de la ligne
@@ -350,12 +378,21 @@ Func FocusVeil_Compose()
     DllStructSetData($tMatrix, "m", BitAND($LIGHT_SHADOW_RGB, 0xFF) / 255, 23)
     _GDIPlus_ImageAttributesSetColorMatrix($g_hFocusVeilAttr, 0, True, $tMatrix)
     _GDIPlus_GraphicsSetCompositingMode($g_hFocusSmallGfx, 1)
-    _GDIPlus_GraphicsDrawImageRectRect($g_hFocusSmallGfx, $g_hFocusMask, 0, 0, $g_iFocusSmallW, $g_iFocusSmallH, _
-            0, 0, $g_iFocusSmallW, $g_iFocusSmallH, $g_hFocusVeilAttr)
-    ; Agrandissement dans le voile, en copie.
-    _GDIPlus_GraphicsSetCompositingMode($g_hFocusVeilGfx, 1)
-    _GDIPlus_GraphicsDrawImageRect($g_hFocusVeilGfx, $g_hFocusSmall, 0, 0, _
-            $g_iFocusSmallW * $WORLD_RENDER_SCALE, $g_iFocusSmallH * $WORLD_RENDER_SCALE)
+    ; Blanc de reference, puis tout le voile rempli de son pixel brut.
+    _GDIPlus_GraphicsDrawImageRectRect($g_hFocusSmallGfx, $g_hFocusMask, $g_iFocusSmallW, 0, 1, 1, _
+            $g_iFocusSmallW, 0, 1, 1, $g_hFocusVeilAttr)
+    LightLayers_FillRaw($g_hFocusVeil, LightLayers_ReadRawPixel($g_hFocusSmall, $g_iFocusSmallW, 0))
+    If $bBox Then
+        Local $iBoxW = $aBox[2] - $aBox[0]
+        Local $iBoxH = $aBox[3] - $aBox[1]
+        _GDIPlus_GraphicsDrawImageRectRect($g_hFocusSmallGfx, $g_hFocusMask, $aBox[0], $aBox[1], $iBoxW, $iBoxH, _
+                $aBox[0], $aBox[1], $iBoxW, $iBoxH, $g_hFocusVeilAttr)
+        ; Agrandissement de la boite dans le voile, en copie.
+        _GDIPlus_GraphicsSetCompositingMode($g_hFocusVeilGfx, 1)
+        _GDIPlus_GraphicsDrawImageRectRect($g_hFocusVeilGfx, $g_hFocusSmall, $aBox[0], $aBox[1], $iBoxW, $iBoxH, _
+                $aBox[0] * $WORLD_RENDER_SCALE, $aBox[1] * $WORLD_RENDER_SCALE, _
+                $iBoxW * $WORLD_RENDER_SCALE, $iBoxH * $WORLD_RENDER_SCALE)
+    EndIf
 
     $g_iFocusComposedCamX = Render_GetSnappedCameraX()
     $g_iFocusComposedCamY = Render_GetSnappedCameraY()

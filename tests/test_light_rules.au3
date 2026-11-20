@@ -105,6 +105,33 @@ Func Test_LightRules()
     _eq(LightRules_Progress(10, 0), 1, "progression : duree nulle = arrivee")
     _eq(LightRules_Lerp(2, 6, 0.25), 3, "lerp")
 
+    ; --- Rectangles des calques (issue #1296) ---------------------------------
+    Local $aInner[4] = [10, 20, 110, 220]
+    _ok(LightRules_RectInside(10, 20, 110, 220, $aInner), "rect : bords confondus = dedans")
+    _ok(Not LightRules_RectInside(9, 20, 50, 50, $aInner), "rect : deborde a gauche")
+    _ok(Not LightRules_RectInside(20, 30, 111, 50, $aInner), "rect : deborde a droite")
+    Local $aTouch[4] = [110, 20, 150, 60]
+    _ok(Not LightRules_RectsOverlap($aInner, $aTouch), "rect : bords qui se touchent sans aire commune")
+    Local $aCross[4] = [100, 210, 150, 260]
+    _ok(LightRules_RectsOverlap($aInner, $aCross), "rect : coin commun")
+    Local $iX0 = 0, $iY0 = 0, $iX1 = 0, $iY1 = 0
+    Local $aView[4] = [-30, 100, 256, 300]
+    Local $aOuter[4] = [-200.5, -50.5, 900, 260]
+    LightRules_SurroundTileRange($aView, $aOuter, 128, $iX0, $iY0, $iX1, $iY1)
+    _eq($iX0 & "," & $iY0 & "," & $iX1 & "," & $iY1, "-1,0,1,2", "tuiles : negatives par Floor, bord droit exclu sur 256")
+    Local $aBox[4]
+    _ok(LightRules_PixelBox(10.5, 20.25, 30, 10, 2, 372, 227, $aBox), "boite : non vide")
+    _eq($aBox[0] & "," & $aBox[1] & "," & $aBox[2] & "," & $aBox[3], "8,18,43,33", "boite : arrondie vers l'exterieur et elargie")
+    LightRules_PixelBox(-5, 220, 20, 30, 2, 372, 227, $aBox)
+    _eq($aBox[0] & "," & $aBox[1] & "," & $aBox[2] & "," & $aBox[3], "0,218,17,227", "boite : bornee a la surface")
+    _ok(Not LightRules_PixelBox(400, 10, 20, 20, 2, 372, 227, $aBox), "boite : hors surface = vide")
+    Local $aA[4] = [0, 5, 10, 20], $aB[4] = [8, 0, 30, 12], $aU[4]
+    _ok(LightRules_UnionBox(True, $aA, True, $aB, $aU), "reunion : deux boites")
+    _eq($aU[0] & "," & $aU[1] & "," & $aU[2] & "," & $aU[3], "0,0,30,20", "reunion : englobe les deux")
+    LightRules_UnionBox(False, $aA, True, $aB, $aU)
+    _eq($aU[0] & "," & $aU[2], "8,30", "reunion : une seule boite")
+    _ok(Not LightRules_UnionBox(False, $aA, False, $aB, $aU), "reunion : aucune boite")
+
     ; --- Noel ----------------------------------------------------------------
     _eq(LightRules_IsXmas(12), True, "noel : decembre")
     _eq(LightRules_IsXmas(11), False, "noel : novembre")
