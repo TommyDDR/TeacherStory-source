@@ -2522,6 +2522,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Coupure des animations, touche A (US #1075) : en dernier, il pilote les mises
 ; en scene de tous les modules ci-dessus.
 #include "AnimToggle.au3"
+; Qualite reduite de l'original, touche Q (issue #1297).
+#include "Quality.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -2713,6 +2715,9 @@ Func Game_OpenSave($sSavePath)
             ; Statistiques de carriere relues, horloge du temps de jeu demarree
             ; (issue #1317).
             CareerStats_Load()
+            ; Qualite reduite (issue #1297) : reglage applicatif, relu meme sans
+            ; partie en cours.
+            Quality_LoadFromDb()
             Return
         Case $SAVE_OPEN_TOO_NEW
             Game_FatalStartupError(L10n_Get("SaveErrorTooNew"))
@@ -5101,6 +5106,9 @@ Func Input_Handle()
         EndIf
         Input_HandleDevKeyboard()
     EndIf
+    ; Touche Q : qualite reduite de l'original (issue #1297), apres le selecteur
+    ; d'attaque qui capte les lettres.
+    Quality_HandleKeyboard()
     ; Retour arriere (issue #1319) : changements d'ecran de la frame precedente
     ; empiles, puis la touche (fermeture, niveau superieur, ecran precedent).
     ScreenNav_Track()

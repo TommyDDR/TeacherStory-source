@@ -175,7 +175,8 @@ Global Const $CFG_GRADIENT_RING_START = 160 / 255  ; le 2e arret de nova : derni
 ;   - alpha part de 0 et MONTE de da par frame : beaucoup de particules meurent
 ;     avant d'avoir atteint leur pleine opacite -> melange de traits vifs et ternes.
 ; -------------------------------------------------------------------------------------
-Global Const $CFG_EXPLOSION_COUNT       = 40       ; for(i in 0...40)
+Global Const $CFG_EXPLOSION_COUNT       = 40       ; for(i in 0...(Const.LOWQ ? 20 : 40))
+Global Const $CFG_EXPLOSION_COUNT_LOWQ  = 20       ; qualite reduite (issue #1297)
 Global Const $CFG_EXPLOSION_RADIUS_MIN  = 30       ; rnd(30,80) - distance de naissance
 Global Const $CFG_EXPLOSION_RADIUS_MAX  = 80
 Global Const $CFG_EXPLOSION_SPEED_MIN   = 0.8      ; rnd(0.8, 1)
@@ -195,6 +196,12 @@ Global Const $CFG_FRICTION              = 0.92     ; frictX = frictY = 0.92
 ; Vitesse de disparition une fois life epuisee (mt.deepnight.Particle : quand
 ; life <= 0 l'alpha decroit jusqu'a 0 puis la particule est detruite).
 Global Const $CFG_FADE_OUT_SPEED        = 0.10     ; alpha -= 0.10 par frame Flash
+
+; Plafond de particules de Fx.update : Particle.LIMIT = Const.LOWQ ? 40 : 130. Au-dela,
+; les plus VIEILLES particules s'effacent de 0.10 par frame meme vivantes (cf. le pave
+; "PLAFOND" de Particle.au3). Le portage n'applique que celui de la qualite reduite
+; (issue #1297) : en qualite normale le pool reste sans plafond, comme avant.
+Global Const $CFG_PARTICLE_LIMIT_LOWQ    = 40
 
 ; -------------------------------------------------------------------------------------
 ;  DIRECTIONS ISOMETRIQUES - Fx.getDirs(dir)
@@ -3914,6 +3921,7 @@ Global Const $CFG_MOVEFB_LIFE       = 0        ; p.life = 0 : que le fondu
 ;  couleur courante comme partout ailleurs.
 ; -------------------------------------------------------------------------------------
 Global Const $CFG_SMOKENOVA_COUNT     = 50   ; Const.LOWQ ? 20 : 50
+Global Const $CFG_SMOKENOVA_COUNT_LOWQ = 20  ; qualite reduite (issue #1297)
 Global Const $CFG_SMOKENOVA_SPEED     = 7    ; s = 7*sizeRatio*spd
 Global Const $CFG_SMOKENOVA_SHRINK_R  = 100  ; d = shrink ? 100*sizeRatio : 0
 Global Const $CFG_SMOKENOVA_ISO_Y     = 0.5  ; l'aplatissement, sur le rayon ET la vitesse
@@ -3982,6 +3990,7 @@ Global Const $CFG_SMOKENOVA_DEMO_SHRINK = False ; le defaut du source
 ;  Couleur : boite = col, les deux GlowFilter = col. Variante $PAL_VAR_SURPRISE.
 ; -------------------------------------------------------------------------------------
 Global Const $CFG_DOTSEXPL_COUNT      = 40   ; Const.LOWQ ? 20 : 40
+Global Const $CFG_DOTSEXPL_COUNT_LOWQ = 20   ; qualite reduite (issue #1297)
 Global Const $CFG_DOTSEXPL_UNUSED_D_MIN = 30 ; d = rnd(30,80)*power - TIRE ET JAMAIS RELU
 Global Const $CFG_DOTSEXPL_UNUSED_D_MAX = 80
 Global Const $CFG_DOTSEXPL_JITTER     = 5    ; rnd(0,5,true) sur x ET sur y - SIGNE
@@ -4085,6 +4094,7 @@ Global Const $CFG_SMALLEXPL_FLASH_LIFE      = 10
 Global Const $CFG_SMALLEXPL_FLASH_GLOW_GAIN = 2    ; GlowFilter(col, 1, 8,8, 2)
 ; Groupe 2 - les eclats.
 Global Const $CFG_SMALLEXPL_DOT_COUNT     = 30   ; Const.LOWQ ? 15 : 30
+Global Const $CFG_SMALLEXPL_DOT_COUNT_LOWQ = 15  ; qualite reduite (issue #1297)
 Global Const $CFG_SMALLEXPL_DOT_DIST      = 5    ; d = rnd(0,5) - NON aplati
 Global Const $CFG_SMALLEXPL_DOT_ALPHA_MIN = 0.3  ; s.alpha = rnd(0.3,1) : l'alpha de l'ENFANT
 Global Const $CFG_SMALLEXPL_DOT_ALPHA_MAX = 1

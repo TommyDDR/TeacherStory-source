@@ -592,6 +592,8 @@ EndFunc
 ; Manager.shake() = tween TShakeBoth, cf. SkillScoreUnits_ShakeBothOffset.
 ; $iDelayMs : le tremblement ne commence qu'apres ce retard.
 Func TeacherCutscene_StartScreenShake($iDeltaX, $iDeltaY, $iDurationMs, $iDelayMs = 0)
+    ; Manager.shake : `if( !Const.LOWQ || fps<25 )` (issue #1297).
+    If Not QualityRules_ScreenShakeAllowed(Quality_IsLow(), Quality_GetFps()) Then Return
     $g_iTeacherCutsceneScreenShakeDeltaX = $iDeltaX
     $g_iTeacherCutsceneScreenShakeDeltaY = $iDeltaY
     $g_iTeacherCutsceneScreenShakeDurationMs = $iDurationMs

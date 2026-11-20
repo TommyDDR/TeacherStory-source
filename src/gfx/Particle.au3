@@ -529,6 +529,24 @@ Global $g_fParticleTime = 0
 
 Global $g_iParticleCount = 0
 
+; =====================================================================================
+;  PLAFOND (Particle.LIMIT de mt.deepnight.Particle, issue #1297)
+;
+;  Fx.update pose Particle.LIMIT = Const.LOWQ ? 40 : 130 avant chaque Particle.update().
+;  La boucle de la librairie ne tue rien au-dela du plafond : elle EFFACE les plus vieilles.
+;  Toute particule d'index i < ALL.length - LIMIT (et sans ignoreLimit) perd 0.10 d'alpha
+;  par frame, EN PLUS de son da, meme quand sa vie n'est pas finie ; elle n'est detruite
+;  qu'a la fin de sa vie, alpha alors deja nul. Les particules vivantes occupent ici
+;  [0 .. count-1] dans leur ordre de naissance, comme ALL : le meme test d'index suffit.
+;  Le compactage n'y change rien (index d'origine j = i - morts deja retirees, longueur
+;  courante = j + count - i, d'ou i < count - LIMIT).
+;
+;  0 = aucun plafond : c'est la qualite normale du portage (cf. $CFG_PARTICLE_LIMIT_LOWQ).
+;  ignoreLimit n'est pas porte : seul floatingObject le pose, et le jeu ne le joue pas
+;  (les objets perdus de l'ambiance hors classe ne passent pas par ce moteur).
+; =====================================================================================
+Global $g_iParticleLimit = 0
+
 ; Bornes de culling : une particule entierement hors champ n'est pas emise.
 Global Const $PART_CULL_MARGIN = 8
 
@@ -856,6 +874,11 @@ Func Particle_GetCount()
 	Return $g_iParticleCount
 EndFunc   ;==>Particle_GetCount
 
+; Plafond de particules (cf. le pave "PLAFOND") ; 0 le retire.
+Func Particle_SetLimit($iLimit)
+	$g_iParticleLimit = ($iLimit > 0) ? Int($iLimit) : 0
+EndFunc   ;==>Particle_SetLimit
+
 ; Decale les particules vivantes (position et plans de sol) de ($fDx, $fDy) unites de
 ; couche. L'hote s'en sert quand la camera bouge : les coordonnees de couche sont
 ; relatives a la camera, les particules restent ainsi fixes dans le monde
@@ -976,6 +999,10 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 	Local $fMemoDamp = -1
 	Local $fMemoDampPow = 1
 	Local $fFadeStep = $CFG_FADE_OUT_SPEED * $fStep
+	; Plafond (cf. le pave "PLAFOND") : les particules d'index inferieur s'effacent. -1 quand
+	; il n'y en a pas, aucun index ne passe alors le test.
+	Local $iLimitBelow = -1
+	If $g_iParticleLimit > 0 Then $iLimitBelow = $iCount - $g_iParticleLimit
 
 	; Polylignes : tant qu'il n'y en a aucune, la passe n'en lit meme pas le compte. Ce
 	; drapeau est fige pour TOUTE la passe, meme si la derniere polyligne meurt en cours
@@ -1059,6 +1086,8 @@ Func Particle_UpdateAndEmit($fStep, $bEmit)
 			$fLife -= $fStep
 			$fAlpha += $g_aPDA[$i] * $fStep
 			If $fAlpha > 1 Then $fAlpha = 1
+			; Au-dela du plafond : effacee, mais detruite seulement en fin de vie.
+			If $i < $iLimitBelow Then $fAlpha -= $fFadeStep
 		Else
 			; life epuisee : disparition progressive, puis destruction.
 			$fAlpha -= $fFadeStep

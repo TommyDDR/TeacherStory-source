@@ -990,6 +990,13 @@ Func Render_DrawMaskedWallCompositeToGraphics($hGraphics, $iAsset, $iWorldX, $iW
     If $g_bRenderSkipActiveMaskedWall Then
         Return
     EndIf
+    ; Iso.enableHole : `if( Const.LOWQ ) return` (issue #1297). Le mur est pose
+    ; plein, blitte en 1:1 depuis sa copie pre-agrandie, sans recomposition quand
+    ; James bouge.
+    If Quality_IsLow() Then
+        Render_DrawAssetWorldPrescaledToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY)
+        Return
+    EndIf
 
     Local $hMaskedBitmap = Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     If $hMaskedBitmap = 0 Then

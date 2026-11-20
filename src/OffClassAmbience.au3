@@ -132,7 +132,9 @@ Func OffClassAmbience_Update()
         ; time % 2 : feuilles (ou neige) et eclairs toutes les deux images. A Noel
         ; (issue #1200), la neige remplace les feuilles en salle des profs et
         ; tombe aussi a la maison, avec ses eclairs (Manager.hx l. 8823 et 8833).
-        If Mod($g_iAmbFrame, 2) = 0 Then
+        ; Aucun des trois en qualite reduite (`!Const.LOWQ`, issue #1297) : ceux
+        ; deja nes finissent leur vie.
+        If Mod($g_iAmbFrame, 2) = 0 And Not Quality_IsLow() Then
             Local $bXmas = Xmas_IsActive()
             If $iScene = $AMB_SCENE_STAFF_ROOM Or $bXmas Then
                 If $bXmas Then
@@ -193,7 +195,9 @@ Func OffClassAmbience_DrawPlasma($hGraphics, $iScene)
         _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT, Render_GetSolidBrush(BitOR(0xFF000000, $iBottom)))
         Return
     EndIf
-    If $g_fAmbPlasmaAgeMs >= $AMB_PLASMA_REFRESH_MS Or $g_iAmbPlasmaScene <> $iScene Then
+    ; `freq = Const.LOWQ ? 4 : 2` : une image sur quatre en qualite reduite
+    ; (issue #1297).
+    If $g_fAmbPlasmaAgeMs >= QualityRules_PlasmaRefreshMs(Quality_IsLow(), $AMB_PLASMA_REFRESH_MS) Or $g_iAmbPlasmaScene <> $iScene Then
         OffClassAmbience_RenderPlasma($iScene)
         $g_fAmbPlasmaAgeMs = 0
         $g_iAmbPlasmaScene = $iScene

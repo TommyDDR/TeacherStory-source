@@ -47,9 +47,9 @@ Func CineBands_Set($bOn)
     $g_fCineFadeMs = -1
     $g_fCineSlideMs = -1
 
-    ; Animations coupees (US #1075) : la variante sans interpolation de
-    ; l'original (Const.LOWQ).
-    If Anim_IsDisabled() Then
+    ; `if( Const.LOWQ || fps<=25 )` : la variante sans interpolation (qualite
+    ; reduite, issue #1297), reprise aussi par les animations coupees (US #1075).
+    If Anim_IsDisabled() Or QualityRules_CineInstant(Quality_IsLow(), Quality_GetFps()) Then
         $g_bCineVisible = ($bOn ? True : False)
         $g_fCineAlpha = $LIGHT_CINE_ALPHA
         $g_fCineSlide = 0

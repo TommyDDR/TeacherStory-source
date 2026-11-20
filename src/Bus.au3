@@ -192,6 +192,8 @@ Func Bus_DrawToGraphics($hGraphics)
 
     ; Carrosserie : trajectoire lineaire + a-coups verticaux. Les cahots
     ; continuent a l'arret (vibration moteur) ; seules ombre/roues restent fixes.
-    Local $fBumpY = $BUS_BUMP_AMPLITUDE * Sin($g_fBusBumpPhase)
+    ; iso.Bus : `if( Const.LOWQ ) mc.stop()` -- carrosserie figee (issue #1297).
+    Local $fBumpY = 0
+    If Not Quality_IsLow() Then $fBumpY = $BUS_BUMP_AMPLITUDE * Sin($g_fBusBumpPhase)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BUS, $fBusX, $fBusY + $fBumpY)
 EndFunc
