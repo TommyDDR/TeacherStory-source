@@ -97,10 +97,37 @@ Func Test_SkillScoreUnits()
     ; --- Direction de l'original <-> vue et miroir du jeu --------------------
     _ok(SkillScoreUnits_DirIsBack(0) And SkillScoreUnits_DirIsBack(3), "dir 0 et 3 : de dos")
     _ok(Not SkillScoreUnits_DirIsBack(1) And Not SkillScoreUnits_DirIsBack(2), "dir 1 et 2 : de face")
-    _ok(Not SkillScoreUnits_DirIsFlipped(0) And Not SkillScoreUnits_DirIsFlipped(2), "dir 0 et 2 : sans miroir")
-    _ok(SkillScoreUnits_DirIsFlipped(1) And SkillScoreUnits_DirIsFlipped(3), "dir 1 et 3 : miroir")
+    ; La feuille est le miroir du clip de l'original (issue #1350) : sans miroir
+    ; elle montre les directions que l'original retourne (scaleX = -1), 0 et 1.
+    _ok(Not SkillScoreUnits_DirIsFlipped(0) And Not SkillScoreUnits_DirIsFlipped(1), "dir 0 et 1 : sans miroir")
+    _ok(SkillScoreUnits_DirIsFlipped(2) And SkillScoreUnits_DirIsFlipped(3), "dir 2 et 3 : miroir")
     For $iDir = 0 To 3
         _eq(SkillScoreUnits_DirFromView(SkillScoreUnits_DirIsBack($iDir), SkillScoreUnits_DirIsFlipped($iDir)), $iDir, _
                 "aller-retour de la direction " & $iDir)
     Next
+    _eq(SkillScoreUnits_DirFromView(False, False), 1, "face sans miroir : dir 1")
+    _eq(SkillScoreUnits_DirFromView(False, True), 2, "face retournee : dir 2")
+
+    ; Recoupement avec la marche (NavClass_TeacherUpdate, Iso.updateDir) : James
+    ; qui marche dans une direction montre la vue et le miroir de cette direction.
+    ; Pas de l'original par direction (Teacher.updateDir) : 0 = -y, 1 = +x, 2 = +y,
+    ; 3 = -x.
+    Local $sNavClass = FileRead(@ScriptDir & "\..\src\NavClass.au3")
+    _ok(StringRegExp($sNavClass, '(?s)Func NavClass_StepGoesRight\(\$iDx, \$iDy\)\s+Return \(\(\$iDx - \$iDy\) > 0\)') = 1, _
+            "la marche : un pas va a droite quand dx - dy > 0")
+    _ok(StringRegExp($sNavClass, '(?s)Func NavClass_StepGoesUp\(\$iDx, \$iDy\)\s+Return \(\(\$iDx \+ \$iDy\) < 0\)') = 1, _
+            "la marche : un pas monte quand dx + dy < 0")
+    _ok(StringInStr($sNavClass, "$g_tScene[$SCENE_PROF_FLIP_X] = Not NavClass_StepGoesRight($iDx, $iDy)") > 0, _
+            "la marche : miroir quand le pas va a gauche")
+    Local $aStepDx[4] = [0, 1, 0, -1]
+    Local $aStepDy[4] = [-1, 0, 1, 0]
+    For $iDir = 0 To 3
+        _eq(SkillScoreUnits_DirIsFlipped($iDir), Not (($aStepDx[$iDir] - $aStepDy[$iDir]) > 0), _
+                "dir " & $iDir & " : meme miroir que la marche")
+        _eq(SkillScoreUnits_DirIsBack($iDir), (($aStepDx[$iDir] + $aStepDy[$iDir]) < 0), _
+                "dir " & $iDir & " : meme vue que la marche")
+    Next
+    ; Et avec les effets diriges (Fx.getDirs) : miroir quand la direction part a gauche.
+    Local $sFxUtils = FileRead(@ScriptDir & "\..\src\gfx\Utils.au3")
+    _ok(StringInStr($sFxUtils, "$g_aFxDirX[4] = [1, 1, -1, -1]") > 0, "Fx.getDirs : dir 0 et 1 a droite, 2 et 3 a gauche")
 EndFunc

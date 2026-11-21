@@ -138,11 +138,12 @@ Func Test_OffClassScenes()
     _ok($iDownUp > 0 And $iBack > 0, "la pose up, puis pull(0, 0, 100) le ramene sur son point d'arret")
     _ok(_Test_OffClassAfter($sRest, "$TCS_MOVE_NODE", $iHealAt) = 0, "plus de marche pour descendre du canape")
     ; Directions des poses de face : la feuille est le miroir du clip de l'original.
-    _ok(_Test_OffClassConst($sRoom, "ROOM_FRONT_DIR1_FLIP", "0"), "dir 1 : feuille sans miroir")
-    _ok(_Test_OffClassConst($sRoom, "ROOM_FRONT_DIR2_FLIP", "1"), "dir 2 : feuille retournee")
-    _ok(StringInStr($sRest, "$iUpFlip = ($bHome ? $ROOM_FRONT_DIR2_FLIP : $ROOM_FRONT_DIR1_FLIP)") > 0, _
+    ; Le miroir vient de la table des directions (issue #1350).
+    _ok(Not SkillScoreUnits_DirIsFlipped(1), "dir 1 : feuille sans miroir")
+    _ok(SkillScoreUnits_DirIsFlipped(2), "dir 2 : feuille retournee")
+    _ok(StringInStr($sRest, "$iUpFlip = (SkillScoreUnits_DirIsFlipped($bHome ? 2 : 1) ? 1 : 0)") > 0, _
             "il monte en dir 2 chez soi, en dir 1 en salle des profs")
-    _ok(StringInStr($sRest, "$iSitFlip = $ROOM_FRONT_DIR1_FLIP") > 0, "assis en dir 1 dans les deux pieces")
+    _ok(StringInStr($sRest, "$iSitFlip = (SkillScoreUnits_DirIsFlipped(1) ? 1 : 0)") > 0, "assis en dir 1 dans les deux pieces")
     ; Les canapes n'ont plus de point de glisse : seule la cinematique y mene.
     _ok(StringRegExp($sNav, '\[1, 7, -999, -999, 0\], _\s*; REST_COUCH') = 1, "canape de la salle des profs : la case seule")
     _ok(StringRegExp($sNav, '\[6, 1, -999, -999, 0\], _\s*; REST_COUCH') = 1, "canape de la maison : la case seule")
