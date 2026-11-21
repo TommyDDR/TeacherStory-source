@@ -22,6 +22,11 @@ Global Const $HOME_CAND_COLS = $HT_COL_USER0 + 4
 ; Son pied (bas-centre) se pose au milieu du plateau.
 Global Const $HOME_TROPHY_OFFSET_X = 6
 Global Const $HOME_TROPHY_OFFSET_Y = -4
+; Glow bleu de survol du trophee : le meme bleu que l'objet lance en classe,
+; 1 px monde autour du sprite, construit a la demande.
+Global Const $HOME_TROPHY_HOVER_GLOW_RGB = $CLASS_OBJECT_HOVER_GLOW_COLOR_RGB
+Global Const $HOME_TROPHY_HOVER_GLOW_RADIUS = 1
+Global $g_hHomeTrophyHoverGlow = 0
 
 ; Cache de survol : mis a jour une fois par frame (Scene_UpdateHomeHover),
 ; dans le hover block. -1 = rien sous le curseur.
@@ -54,7 +59,7 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
         HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     EndIf
     If Not Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() Then
-        Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics, True)
     EndIf
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) And Not $bSharingExperience Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, 80, _
@@ -84,13 +89,35 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
 EndFunc
 
-Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+; $bHover : scene maison, le survol du trophee y pose son glow bleu. Chez soi
+; (vue figee) le dessine sans.
+Func Render_DrawHomeCoffeeTableToGraphics($hGraphics, $bHover = False)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_TABLE_BASSE), $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
     ; Trophee pose sur la table une fois la fete vue (issue #1367).
     If Celebration_IsUnlocked() Then
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TROPHY, $HOME_TABLE_BASSE_RENDER_X + $HOME_TROPHY_OFFSET_X, _
-                $HOME_TABLE_BASSE_RENDER_Y + $HOME_TROPHY_OFFSET_Y)
+        Local $iTrophyX = $HOME_TABLE_BASSE_RENDER_X + $HOME_TROPHY_OFFSET_X
+        Local $iTrophyY = $HOME_TABLE_BASSE_RENDER_Y + $HOME_TROPHY_OFFSET_Y
+        If $bHover And $g_iHomeHoverKind = $HOME_HIT_TROPHY Then
+            Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetHomeTrophyHoverGlow(), $ASSET_HOME_TROPHY, $iTrophyX, $iTrophyY)
+        EndIf
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TROPHY, $iTrophyX, $iTrophyY)
     EndIf
+EndFunc
+
+Func Render_GetHomeTrophyHoverGlow()
+    If $g_hHomeTrophyHoverGlow = 0 Then
+        Local $aKernel = Render_BuildGlowKernelOffsets($HOME_TROPHY_HOVER_GLOW_RADIUS, $HOME_TROPHY_HOVER_GLOW_RGB, True)
+        $g_hHomeTrophyHoverGlow = Render_CreateWorldGlowBitmapForAsset($ASSET_HOME_TROPHY, $aKernel)
+        If $g_hHomeTrophyHoverGlow <> 0 Then Render_RegisterDisposer("Render_DisposeHomeTrophyHoverGlow")
+    EndIf
+    Return $g_hHomeTrophyHoverGlow
+EndFunc
+
+Func Render_DisposeHomeTrophyHoverGlow()
+    If $g_hHomeTrophyHoverGlow = 0 Then Return
+    ; Glow passe par le cache des copies fondues (issue #1077).
+    Render_DisposeGlowBitmap($g_hHomeTrophyHoverGlow)
+    $g_hHomeTrophyHoverGlow = 0
 EndFunc
 
 ; Cadre decoratif "valeur_empty" accroche sur le mur du fond, a gauche de la porte
@@ -289,7 +316,7 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     Local $iChairWorldY = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y
     Render_GetHomeShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
     If $bDrawCoffeeTableInFrontOfTeacher Then
-        Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics, True)
     EndIf
     Render_DrawHomeSdbWallLayerToGraphics($hGraphics, True)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
