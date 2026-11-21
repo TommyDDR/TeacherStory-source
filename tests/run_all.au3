@@ -44,6 +44,7 @@
 #include "test_zlib_inflate.au3"
 #include "test_james_clips.au3"
 #include "test_sfx_variants.au3"
+#include "test_offclass_scenes.au3"
 #include "test_sfx_schedule.au3"
 #include "test_game_mouse.au3"
 #include "test_skill_anim_registry.au3"
@@ -149,6 +150,7 @@ Test_GameTipRules()
 Test_ZlibInflate()
 Test_JamesClips()
 Test_SfxVariants()
+Test_OffClassScenes()
 Test_SfxSchedule()
 Test_GameMouse()
 Test_SkillAnimRegistry()

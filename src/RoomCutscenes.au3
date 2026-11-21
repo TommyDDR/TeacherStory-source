@@ -2,6 +2,9 @@
 
 Global Const $FADE_MS = 800
 Global Const $FADE_COLOR = 0x2B1E41
+; Jingle du depart en cours et du lever (skipChrono, Manager.hx l. 1462 et 1546,
+; issue #1343) : SBANK.jingle().playOnChannel(Const.MUSIC_CHANNEL, 0.5).
+Global Const $ROOM_JINGLE_VOLUME = 0.5
 
 Global $g_bRoomCutsceneCameraActive = False
 Global $g_iRoomCutsceneCameraTargetX = 0
@@ -212,32 +215,89 @@ EndFunc
 
 ;--- REST (generique staff_room + home) -------------------------------------
 
-; Demarre la cutscene REST sur la scene donnee, vers le node de canape donne.
-; Comportement identique entre staff_room et home : marche jusqu'au canape,
-; effet (heal HP, eventuellement arret maladie), face avant, anim RELAX
-; pendant le repos, puis descente du canape vers le node REST_EXIT.
-; Deroule : James s'installe (RELAX) et se repose toute la duree du repos
-; ($TEACHER_REST_DURATION_MS) via un TCS_WAIT, prof_resting arme pendant ce
-; laps (pose RELAX + pas de drain de vie au HUD). A la fin du repos il DESCEND
-; du canape : on desarme prof_resting AVANT de repartir, sinon
-; Teacher_StopSpecialAnimation (appele par Room_OnRestEnd) reforcerait RELAX
-; puisque prof_resting serait encore arme, et James commenterait assis. Il
-; marche jusqu'a REST_EXIT ($iArg3 = exit_node), donc c'est seulement une fois
-; descendu et debout que Room_OnRestEnd enchaine la transition pyjama et son
-; TCS_SAY de fin de journee (prononce debout, hors du canape).
+; Demarre la cutscene REST sur la scene donnee, vers le node de canape donne :
+; marche jusqu'au canape, installation, soin, puis descente vers REST_EXIT.
+; Le deroule suit les deux partitions de l'original (issue #1343).
+;
+; Chez soi (TAction.Rest, Manager.hx l. 6388) :
+;     t.goto(sofa.getStandPoint()) > end;
+;     t.setDir(2); t.pull(0, -0.3, 100); 100;
+;     t.setAnim(TA_UpSofa); 300;
+;     t.setDir(1); t.setAnim(TA_SitSofa);
+;     200>>t.setShadow(false); t.pull(0.2, -1.2, 300); 1000;
+; puis, le soin joue (L_TeacherHeal : 500 + 500 ms) :
+;     600; t.setDir(2); t.pull(-0.5, -0.7); t.pull(-0.1, -0.5, 200);
+;     t.setAnim(TA_UpSofa); 200>>t.setShadow(true); 200;
+;     t.pull(0,0,100); t.setAnim(); 200;
+;
+; En salle des profs (TAction.Coffee, l. 6419) :
+;     t.goto(sofa.getStandPoint()); end;
+;     t.setDir(1); 200; t.setAnim(TA_SitSofa);
+;     200>>t.setShadow(false); 300>>SBANK.teacherHit01().play(0.3); 1000;
+; puis, le soin joue :
+;     600; t.setDir(1); t.pull(-0.5, 0.2); t.pull(-0.1, 0.2, 200);
+;     t.setAnim(TA_UpSofa); 200>>t.setShadow(true); 200;
+;     t.pull(0,0,100); t.setAnim(); 200;
+;
+; Les pull de l'original sont la glisse du repere du canape (NavRoom.au3) : James
+; y arrive en marchant et en repart de meme. Clips, attentes, ombre et sons sont
+; ceux de l'original.
+;
+; prof_resting est arme tant que James est assis (pose RELAX, HUD bloque) et
+; desarme AVANT qu'il se releve : sinon Teacher_StopSpecialAnimation (appele par
+; Room_OnRestEnd) reforcerait RELAX. C'est seulement une fois descendu et debout
+; que Room_OnRestEnd enchaine la transition pyjama.
+Global Const $ROOM_REST_SFX_SIT = "assets/sounds/sfx/64__SFX_teacherHit01.wav"
+Global Const $ROOM_REST_SIT_VOLUME = 0.3
+; Duree du retour de soin de l'original (L_TeacherHeal l. 5026 : 500 puis 500).
+Global Const $ROOM_REST_HEAL_MS = 1000
+
 Func Room_BuildRestCutscene($iSceneType = 0, $iCouchNode = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[9][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $iSceneType, $iCouchNode, 0, 0, 0], _
-            [$TCS_CALL, "Room_RestEffect", 0, 0, 0, 0], _
-            [$TCS_FACE, 0, 1, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_RELAX, 0, 0, 0, 0], _
-            [$TCS_SET_FLAG, "prof_resting", 1, 0, 0, 0], _
-            [$TCS_WAIT, $TEACHER_REST_DURATION_MS, 0, 0, 0, 0], _
-            [$TCS_SET_FLAG, "prof_resting", 0, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $iSceneType, $iArg3, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    Local $bHome = (Int($iSceneType) = $SCENE_TYPE_HOME)
+    ; setDir(2) chez soi, setDir(1) en salle des profs : de face, miroir ou non.
+    Local $iUpFlip = ($bHome ? 0 : 1)
+    Local $aSteps[28][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $iSceneType, $iCouchNode)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iUpFlip)
+    If $bHome Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 100)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_UP)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 300)
+    Else
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    EndIf
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_RELAX)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SET_FLAG, "prof_resting", 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetTeacherShadow", 0)
+    If $bHome Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $TEACHER_REST_DURATION_MS - 200)
+    Else
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 100)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, $ROOM_REST_SFX_SIT, $ROOM_REST_SIT_VOLUME)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $TEACHER_REST_DURATION_MS - 300)
+    EndIf
+    ; Le soin (L_TeacherHeal), entre le debut et la fin de l'action.
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_RestEffect")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $ROOM_REST_HEAL_MS)
+    ; Fin de l'action.
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 600)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SET_FLAG, "prof_resting", 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iUpFlip)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_UP)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetTeacherShadow", 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $iSceneType, $iArg3)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
+EndFunc
+
+; t.setShadow(b) d'une cinematique : $iVisible = 0 coupe l'ombre de James.
+Func Room_SetTeacherShadow($iVisible = 1, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Teacher_SetShadowHidden(Int($iVisible) = 0)
 EndFunc
 
 Func Room_StartRestCutscene($iSceneType, $iCouchNode, $iExitNode)
@@ -265,6 +325,12 @@ EndFunc
 
 ;--- CORRECT COPIES (generique staff_room + home) --------------------------
 
+; Durees du clip « colis » (TA_Pocket) a l'aller et au retour, et volume du
+; premier bruit d'ecriture (SBANK.write().play(0.3)).
+Global Const $ROOM_CORRECT_POCKET_IN_MS = 400
+Global Const $ROOM_CORRECT_POCKET_OUT_MS = 800
+Global Const $ROOM_CORRECT_WRITE_VOLUME = 0.3
+
 Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0, $iArg4 = 0)
     ; James reste assis pendant l'apparition sequentielle des prenoms "+0.5"
     ; (un par eleve recompense), avant de repartir vers la sortie. La duree
@@ -275,21 +341,36 @@ Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0,
         $iNamesHoldMs = ($iNamesCount - 1) * $TEACHER_CORRECT_NAME_STAGGER_MS + $TCS_TAP_TEXT_LIFE_MS
     EndIf
 
-    ; Correction des copies : clip « correct » de l'original (#1141), qui pose la
-    ; copie (1re image) puis boucle sur le geste du stylo, avec ses durees. La
-    ; pose est prise, les notes apparaissent, la boucle tourne le temps des noms,
-    ; puis James repose la copie (1re image) avant de repartir.
-    Local $aSteps[13][$TCS_COLS] = [ _
+    ; Correction des copies (TAction.HBonusReward / SRBonusReward, Manager.hx
+    ; l. 6446, issue #1343). Debut :
+    ;     t.gotoXY(...) > end; t.setDir(2); 100; 200 >> t.setDir(1); t.pull(...);
+    ;     t.setAnim(TA_Pocket); 400;
+    ;     t.setAnim(TA_WriteDesk); SBANK.write().play(0.3); t.setShadow(false); 200;
+    ; puis les notes (L_ExtraReward, Room_CorrectEffect), puis la fin :
+    ;     500; t.setShadow(true); t.setAnim(TA_Pocket); 800;
+    ;     t.setAnim(); t.pull(0,0, 600); 200 >> t.setDir(0); 600;
+    ; Les pull sont la glisse du repere de la chaise (NavRoom.au3). TA_Pocket est
+    ; le clip « colis » : James sort ses copies, puis les range. Le clip
+    ; « correct » (#1141) pose la copie (1re image) puis boucle sur le geste du
+    ; stylo ; son ombre est coupee par le rendu tant qu'il le joue.
+    Local $aSteps[20][$TCS_COLS] = [ _
             [$TCS_MOVE_NODE, $iSceneType, $iChairNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_COLIS, 0, 0, 0, 0], _
+            [$TCS_WAIT, $ROOM_CORRECT_POCKET_IN_MS, 0, 0, 0, 0], _
             [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $TEACHER_CORRECT_WRITE_SFX, $ROOM_CORRECT_WRITE_VOLUME, 0, 0], _
+            [$TCS_WAIT, 200, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_CorrectEffect", 0, 0, 0, 0], _
             [$TCS_CALL, "Room_SetCorrectOverTable", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
             [$TCS_WAIT, $iNamesHoldMs, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetCorrectOverTable", 0, 0, 0, 0], _
             [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
+            [$TCS_WAIT, 500, 0, 0, 0, 0], _
+            [$TCS_ANIM, $JAMES_ANIM_FRONT_COLIS, 0, 0, 0, 0], _
+            [$TCS_WAIT, $ROOM_CORRECT_POCKET_OUT_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
@@ -304,9 +385,9 @@ EndFunc
 
 Func Room_CorrectEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; Les notes montent une par une, synchronisees avec l'apparition des prenoms
-    ; (meme stagger), chacune accompagnee du SFX levelUp ; le SFX d'ecriture tourne
-    ; en boucle pendant la correction. Prenoms "Prenom +0.5" flottants au-dessus de
-    ; James (un par eleve recompense), en remplacement de l'ancien popup global "+0.5".
+    ; (meme stagger), chacune accompagnee de levelUp puis d'un bruit d'ecriture,
+    ; comme L_ExtraReward (Teacher_UpdateCorrectCopiesGrades). Prenoms
+    ; "Prenom +0.5" flottants au-dessus de James, un par eleve recompense.
     Teacher_StartCorrectCopiesGrades()
     Teacher_SpawnCorrectCopiesNames()
 EndFunc
@@ -315,9 +396,6 @@ Func Room_OnCorrectEnd()
     ; Fin commune des actions d'intercours (issue #812) : termine le mode
     ; "special anim", libere la phase d'action et consomme le tour.
     OffClass_FinishAction()
-    ; Fin de la correction : on coupe le SFX d'ecriture en boucle (no-op si non
-    ; demarre). Les dernieres notes sont deja appliquees avant la fin de l'attente.
-    Sound_StopSfxLoop()
 
     ; Objectif de mission valide grace a la correction des copies (issue #271) :
     ; on bascule directement sur le recapitulatif de fin de mission, sans attendre
@@ -333,27 +411,58 @@ EndFunc
 
 ;--- SHARE EXPERIENCE (generique staff_room + home) ------------------------
 
+; Partager son experience (TAction.SRMoreXp / HMoreXp, Manager.hx l. 6492, issue
+; #1343). Debut :
+;     t.goto( chair.getStandPoint() ) > end;
+;     SBANK.windShort().play(0.2); chair.pull(0, 0.65, 500);
+;     t.goto(chair.getPoint()) > end; t.setDir(0);
+;     SBANK.windShort().play(0.1); chair.pull(0, 0.4, 100); 100;
+;     chair.fl_visible = false; t.setAnim(TA_Type); 100;
+;     SBANK.keyboard().play(0.5); 1200 >> SBANK.keyboard().play(0.5);
+;     fx.symbols(t, Tx.KeyboardTypeSound, 8, true, 34); 1800;
+; puis le gain d'XP, puis la fin :
+;     600; chair.pull(0,0.5); SBANK.windShort().play(0.2); chair.fl_visible = true;
+;     500 >> SBANK.windShort().play(0.1); 500 >> chair.pull(0,0, 300);
+;     t.goto( chair.getStandPoint(), 1.2 ) > end;
+; La chaise garde l'animation du jeu ; sons, volumes, frappe et attentes sont
+; ceux de l'original.
+Global Const $ROOM_SHARE_SFX_CHAIR = "assets/sounds/sfx/45__SFX_windShort.wav"
+Global Const $ROOM_SHARE_CHAIR_OUT_VOLUME = 0.2
+Global Const $ROOM_SHARE_CHAIR_IN_VOLUME = 0.1
+Global Const $ROOM_SHARE_SFX_KEYBOARD = "assets/sounds/sfx/41__SFX_keyboard.wav"
+Global Const $ROOM_SHARE_KEYBOARD_VOLUME = 0.5
+Global Const $ROOM_SHARE_KEYBOARD_SECOND_MS = 1200
+; fx.symbols(..., 8, ...) : huit symboles de frappe.
+Global Const $ROOM_SHARE_TAP_COUNT = 8
+
 Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, $iComputerNode = 0, $iArg4 = 0)
-    Local $aSteps[25][$TCS_COLS] = [ _
+    Local $aSteps[32][$TCS_COLS] = [ _
             [$TCS_CALL, "Room_ResetShareChairAnimation", 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetTeacherBehindShareChair", $iSceneType, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_OUT_VOLUME, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairPush", $iSceneType, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerNode, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
             [$TCS_FACE, 0, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_IN_VOLUME, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairReturn", $iSceneType, 0, 0, 0], _
             [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_ORDI, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/41__SFX_keyboard.wav", 0, 0, 0], _
-            [$TCS_TAP_TEXT, L10n_Get("KeyboardTypeSound"), 0, $iComputerNode, 20, -15, 10, 5], _
+            [$TCS_WAIT, 100, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_KEYBOARD, $ROOM_SHARE_KEYBOARD_VOLUME, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_KEYBOARD, $ROOM_SHARE_KEYBOARD_VOLUME, $ROOM_SHARE_KEYBOARD_SECOND_MS, 0], _
+            [$TCS_TAP_TEXT, L10n_Get("KeyboardTypeSound"), 0, $iComputerNode, 20, -15, $ROOM_SHARE_TAP_COUNT, 5], _
             [$TCS_WAIT, $TEACHER_SHARE_EXPERIENCE_HOLD_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ShareExperienceEffect", 0, 0, 0, 0], _
+            [$TCS_WAIT, 600, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_OUT_VOLUME, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairExitPush", $iSceneType, 0, 0, 0], _
             [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_IN_VOLUME, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairReturnToBase", $iSceneType, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
             [$TCS_MOVE_RESOLVED, "Room_ResolveShareExitPath", $iSceneType, $iComputerExitNode, 0, 0], _
@@ -533,7 +642,7 @@ Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4
             [$TCS_SAY, $sLine, $iSayMs, 1, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_FINGER, $iLastFrameIndex, $iThrowDoorOpenMs, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", $ROOM_JINGLE_VOLUME, 0, 0], _
             [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
             [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
@@ -731,7 +840,7 @@ Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0
     Local $aSteps[17][$TCS_COLS] = [ _
             [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
             [$TCS_CALL, "HomeMedic_CbStopSickLoop", 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", $ROOM_JINGLE_VOLUME, 0, 0], _
             [$TCS_CALL, "TeacherTired_CbSet", 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_FRONT_SUPER_PIJ, 0, 0, 0, 1], _
             [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
