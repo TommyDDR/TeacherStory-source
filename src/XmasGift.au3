@@ -15,7 +15,8 @@
 ;   - ouverture (issue #1390) : une categorie tiree parmi trois, puis un lot
 ;     de cette categorie (XmasGiftRules) : de l'XP, un objet de la barre, ou un
 ;     objet de collection de Noel debloque avec ses points d'assistant comme un
-;     objet ramasse. Le message modal annonce la categorie, le nom et l'icone.
+;     objet ramasse. Le message modal annonce la categorie, le nom et l'icone
+;     (taille native).
 ; Le stock est persiste dans save.teacher (colonne xmas_gifts).
 ; ============================================================================
 

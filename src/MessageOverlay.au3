@@ -28,7 +28,6 @@ Global Const $MESSAGE_OVERLAY_PAD = 15        ; var p = 15
 Global Const $MESSAGE_OVERLAY_MAX_W = 300     ; stf.setSize(300, ...)
 Global Const $MESSAGE_OVERLAY_TEXT_SIZE = 14  ; police big 16 de l'original, a notre echelle
 Global Const $MESSAGE_OVERLAY_Y_RATIO = 0.4   ; HEI * 0.4 - hauteur / 2
-Global Const $MESSAGE_OVERLAY_ICON_MAX_H = 40 ; hauteur maxi de l'icone
 Global Const $MESSAGE_OVERLAY_ICON_GAP = 5    ; ecart entre le dernier mot et l'icone
 
 ; Mise en page en cache : [n][ligne, x, couleur, texte], largeur et hauteur.
@@ -204,20 +203,13 @@ Func MessageOverlay_Layout($hGfx, $iMaxW)
 EndFunc
 
 ; Place l'icone apres le dernier mot (ligne $iLine, abscisse $iCurX), ou au debut
-; d'une nouvelle ligne si elle ne tient pas. Taille native a l'echelle, plafonnee
-; a $MESSAGE_OVERLAY_ICON_MAX_H, proportions gardees.
+; d'une nouvelle ligne si elle ne tient pas. Taille native de l'image, sans
+; mise a l'echelle.
 Func MessageOverlay_LayoutIcon(ByRef $iLine, $iCurX, $iMaxW)
     If $g_hMessageOverlayIcon = 0 Then Return
-    Local $iNativeW = _GDIPlus_ImageGetWidth($g_hMessageOverlayIcon)
-    Local $iNativeH = _GDIPlus_ImageGetHeight($g_hMessageOverlayIcon)
-    If $iNativeW <= 0 Or $iNativeH <= 0 Then Return
-
-    Local $iH = Render_ScaledSize($iNativeH)
-    Local $iMaxH = Render_ScaledSize($MESSAGE_OVERLAY_ICON_MAX_H)
-    If $iH > $iMaxH Then $iH = $iMaxH
-    If $iH < 1 Then $iH = 1
-    Local $iW = Int($iNativeW * $iH / $iNativeH)
-    If $iW < 1 Then $iW = 1
+    Local $iW = _GDIPlus_ImageGetWidth($g_hMessageOverlayIcon)
+    Local $iH = _GDIPlus_ImageGetHeight($g_hMessageOverlayIcon)
+    If $iW <= 0 Or $iH <= 0 Then Return
 
     Local $iX = $iCurX + Render_ScaledSize($MESSAGE_OVERLAY_ICON_GAP)
     If $iCurX > 0 And $iX + $iW > $iMaxW Then
