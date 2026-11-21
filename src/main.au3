@@ -1613,6 +1613,10 @@ Global $g_iTeacherSortCacheWorldY = -100000
 Global $g_iTeacherSortCacheSegment[4] = [0, 0, 0, 0]
 Global $g_iTeacherSortCacheIso[4] = [0, 0, 0, 0]
 Global $g_bStaffRoomDoorOpen = False
+; Decalage de la corbeille de la salle des profs, en unites monde : le trash.pull
+; de l'original quand le gobelet y tombe (StaffRoom_CbTrashPull, issue #1356).
+Global $g_iStaffRoomTrashDx = 0
+Global $g_iStaffRoomTrashDy = 0
 Global $g_bSchoolIntroDoorOpen = False
 ; Depuis l'US #822 un caractere n'a plus de skill de chouchou fige : le pool des
 ; skills possibles vit dans $g_aCharacterPetSkillPool et le skill effectif est

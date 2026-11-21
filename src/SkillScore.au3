@@ -467,6 +467,9 @@ Global $g_aSkillScoreSeats[2][3]
 ; vue a chaque $SKS_FACE.
 Global $g_iSkillScorePose = $SKS_POSE_STAND
 Global $g_bSkillScoreBack = True
+; Clip pose par le dernier SkillScore_SetPose ($SKS_NO_CLIP : aucun depuis le
+; debut de la partition) : un $SKS_FACE qui garde ce clip ne le relance pas.
+Global $g_iSkillScoreAppliedClip = $SKS_NO_CLIP
 
 ; Horloge de la partition (ms depuis son demarrage) : les $SKS_AFTER s'y datent.
 Global $g_fSkillScoreClockMs = 0
@@ -637,6 +640,7 @@ Func SkillScore_Start($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iSkillScoreTarget = Int($g_iSkillCastArg1)
     $g_bSkillScoreBack = True
     $g_iSkillScorePose = $SKS_POSE_STAND
+    $g_iSkillScoreAppliedClip = $SKS_NO_CLIP
     ; Fermeture du jeu : la cinematique est soldee d'un coup, rien a montrer. Le
     ; skill est applique par le CALL SkillScore_EnsureResolved qui suit.
     If TeacherCutscene_IsSkippingToEnd() Then Return
@@ -713,6 +717,7 @@ Func SkillScore_StartStudentAttack(ByRef $aSteps, $iAttacker, $iVictim, ByRef $a
     $g_bSkillScoreBack = ($g_tScene[$SCENE_PROF_FACING_BACK] ? True : False)
     If Teacher_IsAtSchoolBackboard() Then $g_bSkillScoreBack = False
     $g_iSkillScorePose = $SKS_POSE_STAND
+    $g_iSkillScoreAppliedClip = $SKS_NO_CLIP
     $g_aSkillScoreSteps = $aSteps
     SatTimeline_Start($g_aSkillScoreTimeline)
 EndFunc
@@ -759,6 +764,7 @@ Func SkillScore_StartScene(ByRef $aSteps, $iStudent)
         $g_iSkillScoreContext = $SKS_CTX_SCENE
         $g_bSkillScoreBack = ($g_tScene[$SCENE_PROF_FACING_BACK] ? True : False)
         $g_iSkillScorePose = $SKS_POSE_STAND
+        $g_iSkillScoreAppliedClip = $SKS_NO_CLIP
     Else
         ; Les « N >> x » du morceau precedent encore en attente partent maintenant :
         ; ils visent ses pas, que le nouveau morceau remplace.
@@ -1591,10 +1597,15 @@ Func SkillScore_SetPose($iPose)
     Teacher_SetAnimation($iClip)
     $g_tScene[$SCENE_PROF_FRAME] = 0
     $g_tScene[$SCENE_PROF_ANIM_TIMER] = TimerInit()
+    $g_iSkillScoreAppliedClip = $iClip
 EndFunc
 
 ; t.setDir(d) : vue et miroir, puis la pose courante reprise dans la nouvelle vue
-; (updateMC de l'original).
+; (updateMC de l'original : mc._sub.gotoAndStop(libelle)). Tant que la vue garde
+; le meme clip -- de face en dir 1 comme en dir 2, de dos en dir 0 comme en
+; dir 3 --, le clip reste la ou il en est et seul le miroir change : James qui se
+; tourne au telephone ne recompose pas son numero. Il ne repart du debut que si
+; la vue, donc le clip, change.
 Func SkillScore_Face($iDir)
     Local $bFlip = False
     If $iDir = $SKS_DIR_TARGET Then
@@ -1606,7 +1617,16 @@ Func SkillScore_Face($iDir)
     EndIf
     $g_tScene[$SCENE_PROF_FLIP_X] = $bFlip
     $g_tScene[$SCENE_PROF_FACING_BACK] = $g_bSkillScoreBack
+    If SkillScore_IsPoseClipPlaying(SkillScore_ResolvePoseClip($g_iSkillScorePose, $g_bSkillScoreBack)) Then Return
     SkillScore_SetPose($g_iSkillScorePose)
+EndFunc
+
+; Le clip $iClip est-il celui que la partition a pose, toujours a l'ecran et pas
+; fige par un step de cinematique ?
+Func SkillScore_IsPoseClipPlaying($iClip)
+    If $iClip = $SKS_NO_CLIP Or $iClip <> $g_iSkillScoreAppliedClip Then Return False
+    If Int($g_tScene[$SCENE_PROF_ANIM]) <> $iClip Then Return False
+    Return Not $g_bTeacherCutsceneAnimFrozen
 EndFunc
 
 ; Direction de l'original que montre James (airWave(t, t.getDir())).

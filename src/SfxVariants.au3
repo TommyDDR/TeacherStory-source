@@ -2,13 +2,13 @@
 
 ; Variantes de SFX tirees au hasard (issue #1130).
 ;
-; Certains sons reviennent souvent -- une chute d'objet, une main levee -- et
+; Certains sons reviennent souvent -- une main levee, un coup recu -- et
 ; lasseraient a force d'etre identiques. Chaque famille liste ici ses variantes,
 ; et le point de jeu qui la joue en tire une au hasard A CHAQUE FOIS, au lieu de
 ; coder un seul fichier en dur.
 ;
-; Familles :
-;   - chute d'objet (objet de classe qui retombe, gobelet dans la corbeille) ;
+; Familles, toutes tirees comme l'original (les chutes d'objet jouent toujours
+; drop01, issue #1356) :
 ;   - main levee (Explications, texte d'invocation d'un assistant) ; les sauts
 ;     de Skully et de Bonaparte jouent le handUp01 de l'original (issue #1342) ;
 ;   - James touche, eleve touche (issue #1132) : le « Sfx.playOne([teacherHit01,
@@ -25,11 +25,6 @@
 ;
 ; POURQUOI UN MODULE A PART : meme raison que TapScatter.au3 (US #1121) -- il ne
 ; lit aucun global de jeu, et c'est la seule facon de le couvrir depuis tests\.
-
-Global Const $SFX_DROP_VARIANTS[2] = [ _
-        "assets/sounds/sfx/33__SFX_drop01.wav", _
-        "assets/sounds/sfx/72__SFX_drop02.wav" _
-        ]
 
 Global Const $SFX_HAND_UP_VARIANTS[3] = [ _
         "assets/sounds/sfx/47__SFX_handUp01.wav", _
@@ -50,7 +45,6 @@ Global Const $SFX_STUDENT_HIT_VARIANTS[3] = [ _
 
 ; Noms de famille acceptes a la place d'un chemin (cf. SfxVariants_Resolve).
 Global Const $SFX_FAMILY_PREFIX = "@"
-Global Const $SFX_FAMILY_DROP = "@drop"
 Global Const $SFX_FAMILY_HAND_UP = "@handUp"
 Global Const $SFX_FAMILY_TEACHER_HIT = "@teacherHit"
 Global Const $SFX_FAMILY_STUDENT_HIT = "@studentHit"
@@ -70,11 +64,6 @@ Func SfxVariants_Pick($aVariants)
     Return $aVariants[Random(0, UBound($aVariants) - 1, 1)]
 EndFunc
 
-; Chemin d'une chute d'objet.
-Func SfxVariants_PickDrop()
-    Return SfxVariants_Pick($SFX_DROP_VARIANTS)
-EndFunc
-
 ; Chemin d'une main levee.
 Func SfxVariants_PickHandUp()
     Return SfxVariants_Pick($SFX_HAND_UP_VARIANTS)
@@ -91,14 +80,12 @@ Func SfxVariants_PickStudentHit()
 EndFunc
 
 ; Chemin a jouer pour $sPath : une variante tiree au hasard si $sPath nomme une
-; famille ("@drop", "@handUp", "@teacherHit", "@studentHit"), $sPath lui-meme
+; famille ("@handUp", "@teacherHit", "@studentHit"), $sPath lui-meme
 ; sinon. Une famille inconnue rend "" (rien a jouer) plutot qu'un chemin faux.
 Func SfxVariants_Resolve($sPath)
     Local $s = String($sPath)
     If StringLeft($s, 1) <> $SFX_FAMILY_PREFIX Then Return $s
     Switch $s
-        Case $SFX_FAMILY_DROP
-            Return SfxVariants_PickDrop()
         Case $SFX_FAMILY_HAND_UP
             Return SfxVariants_PickHandUp()
         Case $SFX_FAMILY_TEACHER_HIT

@@ -496,6 +496,7 @@ Func GameFeedback_PrepareTeacherView()
     $g_bSkillScoreBack = ($g_tScene[$SCENE_PROF_FACING_BACK] ? True : False)
     If Teacher_IsAtSchoolBackboard() Then $g_bSkillScoreBack = False
     $g_iSkillScorePose = $SKS_POSE_STAND
+    $g_iSkillScoreAppliedClip = $SKS_NO_CLIP
 EndFunc
 
 ; Vrai tant que la mini-cinematique de ce module tient James.

@@ -262,7 +262,8 @@ Func ClassroomObject_Land()
     $g_fClassObjectFrameMs = 0
     $g_iClassObjectState = $CLASS_OBJECT_STATE_GROUND
     $g_hClassObjectParticleTimer = 0
-    Sound_PlaySfx(SfxVariants_PickDrop())
+    ; p.onEnd de L_LaunchItem (l. 5638) : SBANK.drop01().play().
+    Sound_PlaySfx($SCS_SFX_DROP_01)
 
     ; La cible sursaute (mine surprise, fx.surprise) et 600 ms plus tard tous deux
     ; reprennent leur pose (L_LaunchItem, issue #1138).

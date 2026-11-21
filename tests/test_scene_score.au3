@@ -123,8 +123,14 @@ Func Test_SceneScore()
     _eq(SceneScoreRules_PhoneBipDelayMs(0, 0.7), 0, "le premier bip part tout de suite")
     _eq(SceneScoreRules_PhoneBipDelayMs(5, 0), 400, "sixieme bip : 5 x 80 ms au plus tot")
     _eq(SceneScoreRules_PhoneBipDelayMs(5, 1), 500, "sixieme bip : 5 x 100 ms au plus tard")
-    _eq(SceneScoreRules_PhoneBipVolume(0), 0.2, "bip : 0.2 (issue #1177)")
-    _eq(SceneScoreRules_PhoneBipVolume(0.99), 0.2, "bip : volume fixe")
+    ; Bips a Lib.rnd(0.05, 0.12), musique a son volume (issue #1356).
+    _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_CbPhoneBips"), _
+            "SfxVariants_PickVolumeIn($SFX_VOLUME_RANGE_BIP02)") > 0, "bip : volume tire dans la plage de l'original")
+    Local $sHelperCall = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_HelperCall")
+    _ok(StringInStr($sHelperCall, "$SKS_MUSIC_DUCK") = 0 And StringInStr($sHelperCall, "$SKS_MUSIC_RESTORE") = 0, _
+            "l'appel d'un assistant ne baisse plus la musique")
+    _ok(StringInStr($sHelperCall, "For $i = 1 To UBound($aCall) - 1") > 0, _
+            "... et lit toutes ses repliques (bug de l'original corrige)")
     Local $aCall = SceneScoreRules_SplitCall("Peggy ? | Je vais avoir besoin de vous.")
     _eq(UBound($aCall), 2, "un appel en deux repliques")
     _eq($aCall[0], "Peggy ?", "premiere replique sans blanc")
@@ -232,6 +238,61 @@ Func Test_SceneScore()
     _ok(StringInStr(_Test_ScsReadSrc("ClassroomObject.au3"), "$TCS_SOUND") = 0, "le ramassage n'a plus son step de son maison")
     _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_OnPickupCutsceneEnd"), "SceneScore_End()") > 0, _
             "le ramassage range sa scene")
+
+    ; --- Ecarts volontaires retires (issue #1356) -------------------------------
+    ; Corbeille du cafe : trash.pull(-0.02, 0.02) la decale d'un pixel a gauche.
+    Local $iTrashX = 99, $iTrashY = 99
+    SceneScoreRules_TrashPullPx($SCS_TRASH_PULL_X, $SCS_TRASH_PULL_Y, $iTrashX, $iTrashY)
+    _eq($iTrashX, -1, "corbeille : pull(-0.02, 0.02) = un pixel vers la gauche")
+    _eq($iTrashY, 0, "... sans bouger en hauteur")
+    SceneScoreRules_TrashPullPx(0, 0, $iTrashX, $iTrashY)
+    _ok($iTrashX = 0 And $iTrashY = 0, "corbeille : pull(0, 0) la remet en place")
+    Local $sCoffee = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_StaffCoffee")
+    Local $iCoffeeDrop = StringInStr($sCoffee, "SceneScoreBook_Sfx($aSteps, $SCS_SFX_DROP_01)")
+    Local $iCoffeePull = StringInStr($sCoffee, '"StaffRoom_CbTrashPull", $SCS_TRASH_PULL_X, $SCS_TRASH_PULL_Y')
+    Local $iCoffeeBack = StringInStr($sCoffee, '"StaffRoom_CbTrashPull", 0, 0')
+    _ok($iCoffeeDrop > 0, "cafe : le gobelet tombe sur drop01, toujours le meme")
+    _ok($iCoffeePull > $iCoffeeDrop And $iCoffeeBack > $iCoffeePull, "cafe : la corbeille tressaille puis revient")
+    _eq(StringRight(_Test_ScsNumbers($sCoffee, "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), 7), "50 500 ", _
+            "cafe : 50 ms de tressaillement, puis 500 ms")
+    _ok(StringInStr(_Test_ScsFuncBody("RenderStaffRoom.au3", "Render_DrawStaffRoomToGraphics"), "$g_iStaffRoomTrashDx") > 0, _
+            "la corbeille est dessinee a sa place du moment")
+    _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_Land"), "Sound_PlaySfx($SCS_SFX_DROP_01)") > 0, _
+            "l'objet passe tombe sur drop01")
+    ; Infirmiere : elle marche 500 ms, s'efface, et disparait 500 ms plus tard.
+    Local $sMedic = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_MedicVisit")
+    Local $iMedicWalk = StringInStr($sMedic, '"HomeMedic_CbPull", -0.5, 0, 1000')
+    Local $iMedicHide = StringInStr($sMedic, '"HomeMedic_CbHide"')
+    Local $iMedicGone = StringInStr($sMedic, '"HomeMedic_CbDestroy"')
+    _ok($iMedicWalk > 0 And $iMedicHide > $iMedicWalk And $iMedicGone > $iMedicHide, "infirmiere : part, s'efface, disparait")
+    _eq(_Test_ScsNumbers(StringMid($sMedic, $iMedicWalk, $iMedicGone - $iMedicWalk), "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), _
+            "500 500 ", "infirmiere : effacee 500 ms apres son depart, detruite 500 ms plus tard")
+    ; Sa visite dure plus que l'ancien garde-fou fixe de 20 s, qui la rangeait 100 ms
+    ; apres son premier pas : le garde-fou d'un morceau suit sa duree.
+    Local $aMedicWaits = StringSplit(StringStripWS(_Test_ScsNumbers($sMedic, "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), 3), " ", 2)
+    Local $iMedicMs = 0
+    For $i = 0 To UBound($aMedicWaits) - 1
+        $iMedicMs += Int($aMedicWaits[$i])
+    Next
+    _eq($iMedicMs, 20900, "la visite de l'infirmiere dure 20,9 s")
+    Local $sPartStart = _Test_ScsFuncBody("SceneScore.au3", "SceneScore_StartPart")
+    _ok(StringInStr($sPartStart, "SceneScore_PartPlannedMs($aSteps) + $SCS_PART_TIMEOUT_MS") > 0, _
+            "garde-fou d'un morceau : sa duree prevue plus la marge")
+    _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_AddPart"), '"SceneScore_IsPartDone", 0)') > 0, _
+            "... et plus de delai fixe sur son attente")
+    _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_IsPartDone"), "$g_iSceneScorePartGuardMs") > 0, _
+            "... applique par SceneScore_IsPartDone")
+    ; setDir sans changer de vue : le clip de la pose ne repart pas (coup de fil).
+    Local $sFace = _Test_ScsFuncBody("SkillScore.au3", "SkillScore_Face")
+    Local $iFaceGuard = StringInStr($sFace, "If SkillScore_IsPoseClipPlaying(")
+    _ok($iFaceGuard > 0 And $iFaceGuard < StringInStr($sFace, "SkillScore_SetPose($g_iSkillScorePose)"), _
+            "se tourner sans changer de vue ne relance pas le clip de la pose")
+    _ok(StringInStr(_Test_ScsFuncBody("SkillScore.au3", "SkillScore_SetPose"), "$g_iSkillScoreAppliedClip = $iClip") > 0, _
+            "... la partition retient le clip qu'elle a pose")
+    ; fl_visible : fondu de 250 ms (Iso.setVisible), y compris pour James.
+    _eq($SCS_VISIBILITY_MS, 250, "fl_visible : fondu de 250 ms")
+    _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_CbTeacherVisible"), "$SCS_VISIBILITY_MS") > 0, _
+            "James disparait en fondu, pas d'un coup")
 
     ; --- Fin de pause (skipChrono, issue #1354) ---------------------------------
     _eq($SCS_VOL_JINGLE, 0.5, "jingle de fin de pause a 0.5")

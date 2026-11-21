@@ -201,6 +201,12 @@ Global $g_fTeacherCutsceneCharAlpha = 1.0
 Global $g_iTeacherCutsceneFadeDirection = $TCS_FADE_OUT
 Global $g_iTeacherCutsceneFadeDurationMs = 0
 Global $g_hTeacherCutsceneFadeTimer = 0
+; Fondu de James lance hors step (TeacherCutscene_StartCharFade) : il court
+; pendant les steps suivants (TeacherCutscene_UpdateAsyncOverlays).
+Global $g_hTeacherCutsceneCharFadeTimer = 0
+Global $g_iTeacherCutsceneCharFadeMs = 0
+Global $g_fTeacherCutsceneCharFadeFrom = 1.0
+Global $g_fTeacherCutsceneCharFadeTo = 1.0
 
 ; Etat du HOP en cours (saut sur place vertical, courbe sin). Le offset
 ; Y applique au sprite varie de 0 a -height puis revient a 0 sur la duree.
@@ -412,6 +418,7 @@ Func TeacherCutscene_Stop()
     $g_hTeacherCutsceneScreenShakeTimer = 0
     $g_iTeacherCutsceneScreenShakeDurationMs = 0
     $g_fTeacherCutsceneCharAlpha = 1.0
+    $g_hTeacherCutsceneCharFadeTimer = 0
     $g_hTeacherCutsceneFadeTimer = 0
     $g_iTeacherCutsceneFadeDurationMs = 0
     $g_iTeacherCutsceneHopHeight = 0
@@ -464,6 +471,21 @@ EndFunc
 ; fade actif. Renvoie 1.0 si aucun fade en cours.
 Func TeacherCutscene_GetCharAlpha()
     Return $g_fTeacherCutsceneCharAlpha
+EndFunc
+
+; fl_visible de l'original (Iso.setVisible) : James apparait ou disparait en
+; fondu lineaire de $iMs, sans retenir la cinematique. $iMs <= 0 : d'un coup.
+Func TeacherCutscene_StartCharFade($bVisible, $iMs)
+    Local $fTo = ($bVisible ? 1.0 : 0.0)
+    If $iMs <= 0 Then
+        $g_fTeacherCutsceneCharAlpha = $fTo
+        $g_hTeacherCutsceneCharFadeTimer = 0
+        Return
+    EndIf
+    $g_fTeacherCutsceneCharFadeFrom = $g_fTeacherCutsceneCharAlpha
+    $g_fTeacherCutsceneCharFadeTo = $fTo
+    $g_iTeacherCutsceneCharFadeMs = $iMs
+    $g_hTeacherCutsceneCharFadeTimer = TimerInit()
 EndFunc
 
 ; Renvoie l'offset Y du HOP en cours (negatif = vers le haut). Courbe sin(pi * t/duration)
@@ -618,6 +640,17 @@ EndFunc
 ; en cours. Permet a une popup async de survivre pendant qu'un autre step
 ; (MOVE, WAIT, ...) est joue, et de disparaitre au bout de sa duree.
 Func TeacherCutscene_UpdateAsyncOverlays()
+    ; Fondu de James lance par TeacherCutscene_StartCharFade.
+    If $g_hTeacherCutsceneCharFadeTimer <> 0 Then
+        Local $fCharFadeRatio = TimerDiff($g_hTeacherCutsceneCharFadeTimer) / $g_iTeacherCutsceneCharFadeMs
+        If $fCharFadeRatio >= 1 Then
+            $g_fTeacherCutsceneCharAlpha = $g_fTeacherCutsceneCharFadeTo
+            $g_hTeacherCutsceneCharFadeTimer = 0
+        Else
+            $g_fTeacherCutsceneCharAlpha = $g_fTeacherCutsceneCharFadeFrom _
+                    + ($g_fTeacherCutsceneCharFadeTo - $g_fTeacherCutsceneCharFadeFrom) * $fCharFadeRatio
+        EndIf
+    EndIf
     If $g_sTeacherCutsceneSayText <> "" And $g_hTeacherCutsceneSayTimer <> 0 Then
         If TimerDiff($g_hTeacherCutsceneSayTimer) >= $g_iTeacherCutsceneSayDurationMs Then
             $g_sTeacherCutsceneSayText = ""

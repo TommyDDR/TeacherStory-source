@@ -21,7 +21,10 @@
 
 ;--- Reglages ---------------------------------------------------------------
 
-; Garde-fou de l'attente d'un morceau de partition.
+; Garde-fou de l'attente d'un morceau de partition : la marge laissee au-dela de
+; sa duree prevue (SceneScore_PartPlannedMs). Un delai fixe coupait les morceaux
+; plus longs que lui : la visite de l'infirmiere, 20,9 s, etait rangee 100 ms
+; apres son premier pas vers la porte (issue #1356).
 Global Const $SCS_PART_TIMEOUT_MS = 20000
 
 ; Crise de nerfs : la poussiere que James souleve en courant (Teacher.update de
@@ -72,6 +75,10 @@ Global $g_bSceneScoreCrazy = False
 Global $g_fSceneScoreCrazyDustMs = 0
 Global $g_iSceneScoreCrazyLastX = 0
 Global $g_iSceneScoreCrazyLastY = 0
+; Garde-fou du morceau en cours : son depart et le delai au-dela duquel la
+; cinematique ne l'attend plus.
+Global $g_hSceneScorePartTimer = 0
+Global $g_iSceneScorePartGuardMs = 0
 
 ;--- Cinematique ------------------------------------------------------------
 
@@ -84,11 +91,13 @@ Func SceneScore_AddBegin(ByRef $aSteps, ByRef $iRow)
 EndFunc
 
 ; Un morceau de partition : $sBuilder($vArg1, $vArg2) rend ses pas. $iStudent :
-; l'eleve de la scene ($SKS_WHO_TARGET), -1 si aucun.
+; l'eleve de la scene ($SKS_WHO_TARGET), -1 si aucun. Le WAIT_CALL n'a pas de
+; delai a lui : le garde-fou est celui de SceneScore_IsPartDone, regle sur la
+; duree du morceau.
 Func SceneScore_AddPart(ByRef $aSteps, ByRef $iRow, $sBuilder, $vArg1 = 0, $vArg2 = 0, $iStudent = -1)
     SceneScore_EnsureRows($aSteps, $iRow + 2)
     SkillAnim_SetStep($aSteps, $iRow, $TCS_CALL, "SceneScore_StartPart", $sBuilder, $vArg1, $vArg2, $iStudent)
-    SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_WAIT_CALL, "SceneScore_IsPartDone", $SCS_PART_TIMEOUT_MS)
+    SkillAnim_SetStep($aSteps, $iRow + 1, $TCS_WAIT_CALL, "SceneScore_IsPartDone", 0)
     $iRow += 2
 EndFunc
 
@@ -128,12 +137,33 @@ Func SceneScore_StartPart($sBuilder, $vArg1 = 0, $vArg2 = 0, $iStudent = -1)
         Next
         Return
     EndIf
+    $g_iSceneScorePartGuardMs = SceneScore_PartPlannedMs($aSteps) + $SCS_PART_TIMEOUT_MS
+    $g_hSceneScorePartTimer = TimerInit()
     SkillScore_StartScene($aSteps, Int($iStudent))
 EndFunc
 
+; Duree prevue d'un morceau : la somme de ses attentes ($SKS_WAIT) et des
+; garde-fous de ses $SKS_WAIT_UNTIL.
+Func SceneScore_PartPlannedMs(ByRef $aPart)
+    Local $iSum = 0
+    For $i = 0 To UBound($aPart) - 1
+        Switch Int($aPart[$i][$SAT_KIND])
+            Case $SKS_WAIT
+                $iSum += Int($aPart[$i][$SAT_A1])
+            Case $SKS_WAIT_UNTIL
+                $iSum += Int($aPart[$i][$SAT_A2])
+        EndSwitch
+    Next
+    Return $iSum
+EndFunc
+
+; Le morceau a fini ses pas -- ou depasse de $SCS_PART_TIMEOUT_MS sa duree prevue
+; (etat de jeu inattendu) : la cinematique ne l'attend plus.
 Func SceneScore_IsPartDone()
     If Not SkillScore_IsSceneContext() Then Return True
-    Return SkillScore_IsTimelineIdle()
+    If SkillScore_IsTimelineIdle() Then Return True
+    If $g_hSceneScorePartTimer = 0 Then Return False
+    Return (TimerDiff($g_hSceneScorePartTimer) >= $g_iSceneScorePartGuardMs)
 EndFunc
 
 ; Fin d'une scene (callback de fin de sa cinematique, ou nouvelle scene).
@@ -219,10 +249,14 @@ Func SceneScore_CbStaffDoor($iOpen = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     TeacherCutscene_SetFlag("staff_room_door_open", Int($iOpen))
 EndFunc
 
-; t.fl_visible = ... : James disparait ou reparait d'un coup. La fin de la
-; cinematique le rend visible (TeacherCutscene_Stop).
+; t.fl_visible = ... : James disparait ou reparait en fondu de 250 ms, comme tout
+; personnage de l'original (Iso.setVisible -> applyVisibility(250)), sans retenir
+; la partition. D'un coup quand la cinematique est soldee ou les animations
+; coupees. La fin de la cinematique le rend visible (TeacherCutscene_Stop).
 Func SceneScore_CbTeacherVisible($iVisible = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_fTeacherCutsceneCharAlpha = (Int($iVisible) <> 0) ? 1.0 : 0.0
+    Local $iMs = $SCS_VISIBILITY_MS
+    If Anim_IsMuted() Or TeacherCutscene_IsSkippingToEnd() Then $iMs = 0
+    TeacherCutscene_StartCharFade((Int($iVisible) <> 0), $iMs)
 EndFunc
 
 ; t.say(tg.groupe()) : une replique tiree au hasard d'un groupe de random.txt.
@@ -471,7 +505,7 @@ EndFunc
 Func SceneScore_CbPhoneBips($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If Anim_IsMuted() Then Return
     For $i = 0 To $SCS_PHONE_BIPS - 1
-        Local $fVolume = SceneScoreRules_PhoneBipVolume(Random())
+        Local $fVolume = SfxVariants_PickVolumeIn($SFX_VOLUME_RANGE_BIP02)
         Local $iDelay = SceneScoreRules_PhoneBipDelayMs($i, Random())
         If $iDelay <= 0 Then
             Sound_PlaySfxEx($SCS_SFX_BIP_02, $fVolume)
