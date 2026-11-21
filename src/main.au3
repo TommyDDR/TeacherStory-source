@@ -6155,7 +6155,9 @@ Func Game_Update()
     EndIf
 
     ; Audio : la musique d'ambiance suit la scene active et boucle. Place avant
-    ; le return « Chez soi » pour que la musique continue meme sur cet ecran fige.
+    ; le return « Chez soi » pour tourner aussi sous les ecrans hors jeu.
+    ; Sur tout ecran du bandeau autre que « Jouer » (Chez soi, Grandes vacances,
+    ; Classement, Forum), c'est la musique du home (issue #1369).
     ; Hors des ecrans ecole / staff / home, on met la musique en pause (issue #329).
     ; En arret maladie a la maison, elle se tait jusqu'a la fin de la visite de
     ; l'infirmiere (issue #1151) : retenue posee AVANT la synchronisation.
@@ -6165,11 +6167,18 @@ Func Game_Update()
     HomeMedic_SyncMusic()
     ; Fete de toutes les competences (issue #1367) : musique de la maison, quelle
     ; que soit la scene sous elle.
-    If Celebration_IsActive() Then
-        Sound_PlayMusic($SCENE_TYPE_HOME)
-    Else
-        Sound_UpdateSceneMusic(Game_IsMusicBlocked())
-    EndIf
+    Local $bMusicOutGame = (ScreenNav_GetCurrent() <> $SCREEN_NAV_GAME)
+    Local $bMusicBlocked = Game_IsMusicBlocked()
+    Switch MusicRules_Source(Celebration_IsActive(), $bMusicOutGame)
+        Case $MUSIC_SOURCE_HOME_CELEBRATION
+            Sound_PlayMusic($SCENE_TYPE_HOME)
+        Case Else
+            ; Ecran hors jeu : musique du home. Sinon (retour sur « Jouer »
+            ; compris), la scene active reprend la main.
+            If Not Sound_UpdateOutGameMusic($bMusicOutGame, $bMusicBlocked) Then
+                Sound_UpdateSceneMusic($bMusicBlocked)
+            EndIf
+    EndSwitch
     Sound_Update()
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_SOUND)
 

@@ -3,6 +3,7 @@
 #include "SfxDirectSound.au3"
 #include "SfxSchedule.au3"
 #include "SfxVariants.au3"
+#include "MusicRules.au3"
 
 ; ============================================================================
 ;  SoundSystem.au3
@@ -185,6 +186,12 @@ Global $g_fSoundMusicDuck = 1
 ; Derniere scene vue par Sound_UpdateSceneMusic, pour detecter un changement de
 ; scene (-1 = aucune encore).
 Global $g_iSoundLastSceneType = -1
+
+; Ecran hors « Jouer » vu a la frame precedente (issue #1369), et attenuation de
+; la scene mise de cote pendant ce temps : la musique du home y joue a plein
+; volume, l'attenuation de la scene est retablie au retour.
+Global $g_bSoundOutGame = False
+Global $g_fSoundOutGameSavedDuck = 1
 
 ; True quand les SFX doivent passer par DirectSound. Facteur commun a tous les
 ; aiguillages ci-dessous.
@@ -614,6 +621,47 @@ Func Sound_UpdateSceneMusic($bBlocked = False)
     EndIf
     ; Scene differente (ou aucune musique en cours) : (re)lancer la piste.
     Sound_PlayMusic($iSceneType)
+EndFunc
+
+; Musique des ecrans hors « Jouer » (issue #1369). A appeler chaque frame, avant
+; Sound_UpdateSceneMusic. Renvoie True quand elle tient la musique de la frame
+; (ecran hors jeu affiche) : la synchronisation de scene doit alors etre sautee.
+;
+; $bOutGame : un ecran du bandeau autre que « Jouer » est affiche.
+; $bBlocked : un ecran bloquant la musique de la scene est ouvert sous lui
+;             (Game_IsMusicBlocked), lu au retour sur « Jouer ».
+Func Sound_UpdateOutGameMusic($bOutGame, $bBlocked)
+    If Not $g_bSoundInitialized Then Return False
+
+    If $bOutGame Then
+        If Not $g_bSoundOutGame Then
+            $g_bSoundOutGame = True
+            ; La boucle sick.wav de l'arret maladie se tait sous l'ecran.
+            If $g_bSoundAmbientPlaying Then _Sound_Mci("pause " & $SOUND_AMBIENT_ALIAS)
+            ; Piste en pause sous un ecran bloquant : Sound_PlayMusic ne la
+            ; reprendrait pas si c'est deja celle du home. Coupee pour repartir.
+            If $g_bSoundSceneBlocked Then Sound_StopMusic()
+            ; Plein volume sur l'ecran, attenuation de la scene gardee de cote.
+            $g_fSoundOutGameSavedDuck = $g_fSoundMusicDuck
+            Sound_RestoreMusic()
+        EndIf
+        ; Sans effet quand la piste du home tourne deja : pas de redemarrage en
+        ; passant d'un ecran hors jeu a l'autre.
+        Sound_PlayMusic($SCENE_TYPE_HOME)
+        Return True
+    EndIf
+
+    If $g_bSoundOutGame Then
+        $g_bSoundOutGame = False
+        Local $bSceneIsHome = ($g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_HOME)
+        If MusicRules_ShouldStopOnReturn($bSceneIsHome, $g_bSoundSceneMusicHold, $bBlocked) Then Sound_StopMusic()
+        Sound_DuckMusic($g_fSoundOutGameSavedDuck)
+        If $g_bSoundAmbientPlaying And MusicRules_ShouldResumeAmbientOnReturn($bBlocked) Then
+            _Sound_Mci("resume " & $SOUND_AMBIENT_ALIAS)
+            $g_hSoundAmbientPlayTimer = TimerInit()
+        EndIf
+    EndIf
+    Return False
 EndFunc
 
 ; ----------------------------------------------------------------------------
