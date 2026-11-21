@@ -6025,14 +6025,26 @@ Func Input_HandleMouse()
                 ElseIf Scene_HandleDecorClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 Else
+                    ; Clic dans le vide : l'action en attente de cible est
+                    ; abandonnee (onClick de l'original, issue #1344). Un clic
+                    ; sur un eleve, ou une cible refusee avec son message, n'est
+                    ; pas un clic dans le vide : l'action reste en attente.
+                    If $g_tEngine[$ENGINE_HOVER_STUDENT] < 0 And Not ErrorOverlay_IsOpen() Then
+                        Hud_CancelPendingAction()
+                    EndIf
                     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
                 EndIf
             EndIf
 
             ; onRightClick : detail de l'eleve survole (le detail ouvert, lui, a
-            ; deja consomme le clic plus haut).
-            If $bRightPressed And $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
-                StudentInfo_OpenDetail($g_tEngine[$ENGINE_HOVER_STUDENT])
+            ; deja consomme le clic plus haut) ; hors de tout eleve, l'action en
+            ; attente de cible est abandonnee (issue #1344).
+            If $bRightPressed Then
+                If $g_tEngine[$ENGINE_HOVER_STUDENT] >= 0 Then
+                    StudentInfo_OpenDetail($g_tEngine[$ENGINE_HOVER_STUDENT])
+                Else
+                    Hud_CancelPendingAction()
+                EndIf
             EndIf
         Else
             $g_tEngine[$ENGINE_HOVER_STUDENT] = -1

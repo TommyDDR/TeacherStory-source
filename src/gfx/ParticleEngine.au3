@@ -2680,8 +2680,8 @@ EndFunc   ;==>Fx_Lightning
 ;  moteur depuis lightning. Il a apporte la brique "text" (BRIQUES-BLOQUANTES.md §8) :
 ;  les deux polices privees et le cache de bitmaps par chaine dans Text.au3, la quatrieme
 ;  liste de trace dans Renderer.au3, un index de slot par particule dans Particle.au3.
-;  Le pave $CFG_GRADE_* d'Utils.au3 detaille l'effet et ses trois ecarts assumes - dont
-;  la chaine Tx.LevelUp, absente des sources et reconstituee ici.
+;  Le pave $CFG_GRADE_* d'Utils.au3 detaille l'effet et ses ecarts assumes. La chaine
+;  Tx.LevelUp, absente des sources Haxe, vient des textes du jeu (parametre $sText).
 ;
 ;  UNE SEULE PARTICULE : elle monte de 48 px en une quinzaine de frames sous
 ;  frictY = 0.8, puis reste IMMOBILE le reste de ses 60 frames de vie. Ce n'est pas un
@@ -2692,25 +2692,28 @@ EndFunc   ;==>Fx_Lightning
 ;     point ECRAN de la tete, le -6 de localToGlobal(pt.x, pt.y-6) reste ici pour que le
 ;     meme point d'ancrage donne le meme resultat (PORTAGE-FX §10.3).
 ;   - `n` reste le gain de note du source (un flottant, cf. Manager.hx:4634 :
-;     fx.grade(s, noteDiv(gain))), mais c'est ici qu'il devient une chaine : Tx.LevelUp
-;     n'existe pas dans les sources fournies.
+;     fx.grade(s, noteDiv(gain))). Le jeu passe la chaine Tx.LevelUp resolue ; sans
+;     elle, c'est ici que le gain devient une chaine.
 ;   - `col` n'existe pas dans le Haxe (le champ est blanc, les deux GlowFilter portent des
 ;     teintes cablees) : le defaut -1 est accepte pour l'uniformite des emetteurs, mais
 ;     $PAL_VAR_GRADE porte la meme paire de couleurs pour les quatre entrees de la
 ;     palette. La touche num + ne repeint donc PAS ce texte, comme pour buff, la
 ;     poussiere ou la neige.
 ; =====================================================================================
-Func Fx_Grade($fX, $fY, $fGain = $CFG_GRADE_DEMO_GAIN, $iColor = -1)
+;
+;  $sText (issue #1344) : la chaine Tx.LevelUp deja resolue par le jeu, qui a les textes
+;  de l'original (« Note: +::gain:: »). Vide, le moteur compose le meme libelle seul.
+Func Fx_Grade($fX, $fY, $fGain = $CFG_GRADE_DEMO_GAIN, $iColor = -1, $sText = "")
 	Local $iSlot = Engine_ResolveSlot($iColor, $PAL_VAR_GRADE)   ; texte blanc, halo orange
 	$g_bSimDirty = True                            ; visible des la frame suivante
+	If $sText = "" Then $sText = $CFG_GRADE_TEXT_PREFIX & Fx_FormatGain($fGain)
 
 	; Le champ est construit AVANT la particule, comme dans le source : c'est sa largeur
 	; mesuree qui donne le recentrage. Le cache de Text.au3 ne rasterise la chaine qu'au
 	; premier appel ; les suivants ne font qu'une recherche dans une table.
 	; Le halo est CUIT avec le champ, dans l'espace du champ, exactement la ou Flash pose
 	; ses GlowFilter : blur 4 et strength 4 pour le halo serre, celui qui domine.
-	Local $iText = Text_GetSlot($TXT_FONT_BIG, $CFG_GRADE_TEXT_PREFIX & Fx_FormatGain($fGain), _
-			$CFG_GRADE_GLOW_BLUR, $CFG_GRADE_GLOW_GAIN)
+	Local $iText = Text_GetSlot($TXT_FONT_BIG, $sText, $CFG_GRADE_GLOW_BLUR, $CFG_GRADE_GLOW_GAIN)
 
 	; Hauteur de la montee : dy amorti par frictY a chaque frame, soit
 	; |dy| x f / (1 - f). Le texte ne doit pas finir au-dessus du haut de la vue (un

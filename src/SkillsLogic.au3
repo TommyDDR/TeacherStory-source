@@ -1094,16 +1094,14 @@ Func Skills_UseSelectedHudActionSkillOnStudent($iStudent)
         EndIf
 
         If $iSourceStudent < 0 Or $iSourceStudent = $iStudent Then
-            ; Etat lu AVANT le toggle : re-clic sur la 1ere selection = annulation,
-            ; sinon c'est la 1ere selection qui se pose (US #994).
-            Local $bWasSelected = ($iSourceStudent = $iStudent)
+            ; Re-clic sur la 1ere selection = annulation, sinon c'est la 1ere
+            ; selection qui se pose (US #994).
+            ; Le son est le meme dans les deux cas (onClick, Manager.hx l. 3840 a
+            ; 3854, issue #1344) : cible retiree ou ajoutee, tant qu'il en manque
+            ; une l'original joue actionSelect.
             Local $bToggleOk = Student_ToggleActiveGlowSelection($iStudent)
             If $bToggleOk Then
-                If $bWasSelected Then
-                    Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
-                Else
-                    Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
-                EndIf
+                Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
             EndIf
             Return $bToggleOk
         EndIf
@@ -1134,7 +1132,8 @@ Func Skills_UseSelectedHudActionSkillOnEmptyTable($iTableIndex)
     Local $iSelectedTable = Scene_GetSwapSelectedEmptyTable()
     If $iSelectedTable = $iTableIndex Then
         Scene_ClearSwapEmptyTableSelection()
-        Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
+        ; Cible retiree : actionSelect, comme pour un eleve (issue #1344).
+        Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
         Return True
     EndIf
     If $iSelectedTable >= 0 Then

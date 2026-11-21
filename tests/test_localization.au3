@@ -88,4 +88,56 @@ Func Test_Localization()
     $mRep["n"] = 2
     $mRep["s"] = L10n_PluralMark(2)
     _eq(L10n_Get("Objective_MaxRepeaters", $mRep), "2 redoublants maximum", "Objective_MaxRepeaters au pluriel")
+
+    ; --- Tirage sans remise (issue #1344) ---------------------------------------
+    ; Les trois premieres repliques d'Eddy et de Peggy ne se repetent jamais
+    ; (usedReplicas de l'original).
+    Local $aGroups[2] = ["m_eddy", "m_peggy"]
+    Local $aUsed[0]
+    For $g = 0 To UBound($aGroups) - 1
+        Local $bDistinct = True, $bRecorded = True
+        For $iter = 1 To 100
+            ReDim $aUsed[0]
+            Local $s1 = L10n_RandomDistinct($aGroups[$g], $aUsed)
+            Local $s2 = L10n_RandomDistinct($aGroups[$g], $aUsed)
+            Local $s3 = L10n_RandomDistinct($aGroups[$g], $aUsed)
+            If $s1 = "" Or $s1 == $s2 Or $s1 == $s3 Or $s2 == $s3 Then $bDistinct = False
+            If UBound($aUsed) <> 3 Then $bRecorded = False
+        Next
+        _ok($bDistinct, $aGroups[$g] & " : trois tirages sans remise, trois repliques differentes")
+        _ok($bRecorded, $aGroups[$g] & " : chaque replique tiree est retenue")
+    Next
+    ReDim $aUsed[0]
+    _eq(L10n_RandomDistinct("groupe_inexistant", $aUsed), "", "tirage sans remise d'un groupe absent -> ''")
+    _eq(UBound($aUsed), 0, "un groupe absent ne retient rien")
+    ; Groupe epuise : le tirage rend la main avec une ligne deja dite.
+    ReDim $aUsed[0]
+    Local $sSit1 = L10n_RandomDistinct("m_sit", $aUsed)
+    Local $sSit2 = L10n_RandomDistinct("m_sit", $aUsed)
+    Local $sSit3 = L10n_RandomDistinct("m_sit", $aUsed)
+    _ok($sSit1 <> $sSit2, "m_sit : les deux repliques du groupe sortent d'abord")
+    _ok($sSit3 = $sSit1 Or $sSit3 = $sSit2, "m_sit epuise : une replique deja dite revient")
+    Local $sRoom = FileRead(@ScriptDir & "\..\src\RoomCutscenes.au3")
+    _ok(StringInStr($sRoom, 'L10n_RandomDistinct("m_eddy", $g_aStaffRoomEddyUsedLines)') > 0, "Eddy tire ses repliques sans remise")
+    _ok(StringInStr($sRoom, 'L10n_RandomDistinct("m_peggy", $g_aStaffRoomPeggyUsedLines)') > 0, "Peggy tire ses repliques sans remise")
+
+    ; --- Texte de la note gagnee (issue #1344) ----------------------------------
+    ; Tx.LevelUp de l'original : « Note: +n ».
+    _eq(L10n_Get("LevelUp", __L10n_P("gain", "0.5")), "Note: +0.5", "LevelUp : le texte de l'original")
+    _ok(StringInStr(FileRead(@ScriptDir & "\..\src\SkillScore.au3"), 'L10n_Get("LevelUp", __L10n_P("gain", Fx_FormatGain(') > 0, _
+            "la note gagnee affiche la cle LevelUp")
+    _ok(StringRegExp(FileRead(@ScriptDir & "\..\src\gfx\Utils.au3"), '(?m)^Global Const \$CFG_GRADE_TEXT_PREFIX = "Note: \+"') = 1, _
+            "le libelle de repli du moteur est celui de l'original")
+
+    ; --- Action en attente de cible (issue #1344) -------------------------------
+    Local $sHud = FileRead(@ScriptDir & "\..\src\RenderHud.au3")
+    Local $iCancel = StringInStr($sHud, "Func Hud_CancelPendingAction()", 1)
+    _ok($iCancel > 0, "Hud_CancelPendingAction existe")
+    Local $sCancelBody = StringMid($sHud, $iCancel, StringInStr($sHud, @LF & "EndFunc", 1, 1, $iCancel) - $iCancel)
+    _ok(StringInStr($sCancelBody, 'Sound_PlaySfxEx("assets/sounds/sfx/74__SFX_cancel.wav", 0.5)') > 0, "l'abandon joue cancel a 0.5")
+    _ok(StringInStr($sCancelBody, "Hud_ClearSelection()") > 0, "l'abandon vide la selection")
+    Local $aCalls = StringRegExp(FileRead(@ScriptDir & "\..\src\main.au3"), 'Hud_CancelPendingAction\(\)', 3)
+    _eq((@error ? 0 : UBound($aCalls)), 2, "clic dans le vide et clic droit hors eleve abandonnent l'action")
+    Local $sSkills = FileRead(@ScriptDir & "\..\src\SkillsLogic.au3")
+    _ok(StringInStr($sSkills, "74__SFX_cancel.wav") = 0, "une cible retiree ne joue plus cancel")
 EndFunc

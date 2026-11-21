@@ -76,6 +76,32 @@ Func L10n_Random($sKey, $mParams = Default)
     Return __L10n_Format($sText, $mParams)
 EndFunc
 
+; Tire une entree du groupe $sKey qui n'est pas deja dans $aUsed, puis l'y
+; ajoute : le « while( usedReplicas.exists(r) ) r = man.tg.m_eddy(); » de
+; l'original (iso/Eddy.hx, iso/Peggy.hx, issue #1344). Un groupe epuise rend, au
+; bout de $L10N_RANDOM_DISTINCT_TRIES tirages, une ligne deja dite plutot que de
+; boucler sans fin. Retourne "" si le groupe est inconnu.
+Global Const $L10N_RANDOM_DISTINCT_TRIES = 50
+
+Func L10n_RandomDistinct($sKey, ByRef $aUsed, $mParams = Default)
+    Local $sLine = ""
+    For $iTry = 1 To $L10N_RANDOM_DISTINCT_TRIES
+        $sLine = L10n_Random($sKey, $mParams)
+        If $sLine = "" Then Return ""
+        Local $bUsed = False
+        For $i = 0 To UBound($aUsed) - 1
+            If $aUsed[$i] == $sLine Then
+                $bUsed = True
+                ExitLoop
+            EndIf
+        Next
+        If Not $bUsed Then ExitLoop
+    Next
+    ReDim $aUsed[UBound($aUsed) + 1]
+    $aUsed[UBound($aUsed) - 1] = $sLine
+    Return $sLine
+EndFunc
+
 ; True si le groupe de tirage $sKey existe (locale active ou repli). Pendant de
 ; L10n_Has pour random.txt.
 Func L10n_HasRandom($sKey)
