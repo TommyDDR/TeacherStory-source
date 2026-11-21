@@ -69,7 +69,7 @@ Func Test_ValeursHats()
     L10n_Init("fr")
 
     _ok(Valeurs_LoadDefinitions(), "Valeurs_LoadDefinitions() sur la base seedee")
-    _eq(UBound($g_aValeurDefs), 8, "8 valeurs chargees")
+    _eq(UBound($g_aValeurDefs), 9, "9 valeurs chargees (8 + valeur de l'eternel, issue #1373)")
 
     ; --- Index par id : bornes ----------------------------------------------
     _ok(Valeurs_GetIndexById(1) >= 0, "GetIndexById(1) trouve la premiere valeur")
@@ -101,7 +101,8 @@ Func Test_ValeursHats()
     _eq(Valeurs_BuildHeaderLine(7), L10n_Get("Valeur_HeaderPast", __L10n_P("ordinal", L10n_Get("Ordinal_Premiere"))), "en-tete du tableau 7 = Premiere valeur")
     _eq(Valeurs_BuildHeaderLine($VALEUR_PRESENT_ID), L10n_Get("Valeur_HeaderPresent"), "en-tete du tableau 8 = valeur du present")
     _eq(Valeurs_BuildHeaderLine(0), "", "en-tete hors bornes (0) -> ''")
-    _eq(Valeurs_BuildHeaderLine(9), "", "en-tete hors bornes (9) -> ''")
+    _eq(Valeurs_BuildHeaderLine($VALEUR_ETERNAL_ID), "Voici la valeur de l'éternel :", "en-tete du tableau 9 = valeur de l'eternel")
+    _eq(Valeurs_BuildHeaderLine(10), "", "en-tete hors bornes (10) -> ''")
     ; Aucun placeholder residuel dans les 8 en-tetes.
     Local $iHeaderLeftover = 0
     For $iId = 1 To 8
@@ -115,6 +116,11 @@ Func Test_ValeursHats()
     _ok(StringInStr($sLine1, Valeurs_GetFieldById(1, $VALEUR_DEF_NOM)) > 0, "ligne representee : contient le nom du personnage")
     _ok(StringInStr($sLine1, Valeurs_GetFieldById(1, $VALEUR_DEF_METIER)) > 0, "ligne representee : contient le metier")
     _eq(Valeurs_BuildRepresenteeLine($VALEUR_PRESENT_ID), L10n_Get("Valeur_RepresenteePresent"), "ligne representee du present = texte dedie")
+    ; Valeur de l'eternel (issue #1373) : texte de la popup.
+    _eq(Valeurs_BuildRepresenteeLine($VALEUR_ETERNAL_ID), "Représenté par Séleste", "ligne representee de l'eternel")
+    _eq(StringUpper(Valeurs_GetFieldById($VALEUR_ETERNAL_ID, $VALEUR_DEF_TITRE)), "L'AMOUR", "titre de l'eternel en majuscules")
+    _eq(Valeurs_GetFieldById($VALEUR_ETERNAL_ID, $VALEUR_DEF_DESC), "Tu resteras à jamais gravée dans mon coeur <3", "description de l'eternel")
+    _eq(Valeurs_GetFieldById($VALEUR_ETERNAL_ID, $VALEUR_DEF_CHAPEAU), "", "valeur de l'eternel : pas de chapeau")
     ; Les 7 valeurs du passe donnent toutes une ligne complete.
     Local $iLineIssues = 0
     For $iId = 1 To 7
@@ -125,15 +131,17 @@ Func Test_ValeursHats()
 
     ; --- Donnees de la table ------------------------------------------------
     _eq(_Test_Scalar("SELECT MIN(id) FROM valeurs"), 1, "valeurs : ids demarrent a 1")
-    _eq(_Test_Scalar("SELECT MAX(id) FROM valeurs"), 8, "valeurs : ids vont jusqu'a 8")
+    _eq(_Test_Scalar("SELECT MAX(id) FROM valeurs"), 9, "valeurs : ids vont jusqu'a 9")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE nom = '' OR titre = ''"), 0, "valeurs : nom et titre non vides")
-    ; Seule la valeur du present (id 8) n'a ni metier ni description.
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE (metier = '' OR description = '') AND id <> " & $VALEUR_PRESENT_ID), 0, "valeurs : metier et description remplis pour le passe")
+    ; Seules la valeur du present (id 8) et celle de l'eternel (id 9) echappent au
+    ; metier et a la description obligatoires.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE (metier = '' OR description = '') AND id NOT IN (" & $VALEUR_PRESENT_ID & ", " & $VALEUR_ETERNAL_ID & ")"), 0, "valeurs : metier et description remplis pour le passe")
 
     ; --- Chapeaux -----------------------------------------------------------
-    ; Un chapeau par valeur, tous distincts : la cle sert de nom de fichier.
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE chapeau = ''"), 0, "chapeaux : cle renseignee pour les 8 valeurs")
-    _eq(_Test_Scalar("SELECT COUNT(DISTINCT chapeau) FROM valeurs"), 8, "chapeaux : cles uniques")
+    ; Un chapeau par valeur (sauf l'eternel), tous distincts : la cle sert de nom
+    ; de fichier.
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM valeurs WHERE chapeau = '' AND id <> " & $VALEUR_ETERNAL_ID), 0, "chapeaux : cle renseignee pour les 8 valeurs d'ancetres")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT chapeau) FROM valeurs WHERE chapeau <> ''"), 8, "chapeaux : cles uniques")
     _eq(_Test_CountMissingHatSheets(), 0, "chapeaux : feuille de James coiffe presente pour chaque cle")
     _eq(_Test_CountMisfitHatSheets(), 0, "chapeaux : feuilles coiffees a la taille de james.png")
     ; James fatigue (issue #1153) : une feuille fatiguee tete nue et par chapeau.
