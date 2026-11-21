@@ -887,7 +887,7 @@ Func Teacher_StartGoToBedAction($bNewMission = False)
 EndFunc
 
 ; Arret maladie (game over) : clic sur "Se lever !". Lance la cinematique de
-; reveil "super James" (saut hors du lit, replique, gain de vie, cape super-pij)
+; reveil "super James" (bond hors du lit, replique, pyjama arrache, gain de vie)
 ; qui enchaine ensuite sur le prochain cours (cf. SickLeave_OnGetUpEnd).
 Func Teacher_StartSickLeaveGetUpAction()
     If Teacher_HasSpecialAnimation() Then
@@ -903,12 +903,15 @@ Func Teacher_StartSickLeaveGetUpAction()
     EndIf
 
     Hud_ClearSelection()
+    ; Arret volontaire (sickInfos.auto de l'original) : sa mise en scene differe.
+    ; A lire avant de consommer l'arret, qui efface la reponse.
+    Local $bAuto = Mission_IsCurrentSceneVoluntarySickLeave()
     ; Consomme l'arret maladie sur la cellule de pause courante : le home ne
     ; reaffichera plus le skin malade / "Se lever !" sur cette cellule, meme si
     ; le hub post-mission y est rendu apres validation (issue #403).
     Mission_RecordConsumedSickLeaveCell(RenderOutGameUi_GetActiveTimelineCell())
     $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = True
-    SickLeave_StartGetUpCutscene()
+    SickLeave_StartGetUpCutscene($bAuto)
     Return True
 EndFunc
 

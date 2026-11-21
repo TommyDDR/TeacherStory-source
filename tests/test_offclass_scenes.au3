@@ -188,9 +188,10 @@ Func Test_OffClassScenes()
     _ok($iXpWait > 0 And _Test_OffClassAfter($sShare, "$TCS_WAIT, 600", $iXpWait) > 0, "le gain d'XP joue avant les 600 ms de la fin")
     _ok(_Test_OffClassConst($sRoom, "ROOM_SHARE_XP_FEEDBACK_MS", "1500"), "retour du gain d'XP : 800 + 700 ms")
 
-    ; --- Jingle du depart en cours et du lever ------------------------------------
-    _ok(_Test_OffClassConst($sRoom, "ROOM_JINGLE_VOLUME", "0\.5"), "jingle a 0.5")
-    Local $aJingle = StringRegExp($sRoom, '27__SFX_jingle\.wav", \$ROOM_JINGLE_VOLUME', 3)
+    ; --- Jingle du depart en cours et du lever (partitions, issue #1354) ----------
+    Local $sScsRules = FileRead(@ScriptDir & "\..\src\SceneScoreRules.au3")
+    _ok(_Test_OffClassConst($sScsRules, "SCS_VOL_JINGLE", "0\.5"), "jingle a 0.5")
+    Local $aJingle = StringRegExp(FileRead(@ScriptDir & "\..\src\SceneScoreBook.au3"), '\$SCS_SFX_JINGLE, \$SCS_VOL_JINGLE\)', 3)
     _eq((@error ? 0 : UBound($aJingle)), 2, "les deux jingles de piece jouent a leur volume")
 
     ; --- Volume et retard d'un son de cinematique ---------------------------------

@@ -86,6 +86,8 @@
 ;   TA_Coffee1      boit        dos
 ;   TA_Coffee2      cafe        face
 ;   TA_Throw        lance       face
+;   Le reveil de l'arret maladie (issue #1354) :
+;   TA_SuperWakeUp  superPij    face (James arrache son pyjama, joue une fois)
 ;   setAnim()       $SKS_POSE_STAND : stand de la vue courante
 Global Enum $SKS_TA_POINT = 0, $SKS_TA_POINT_COOL, $SKS_TA_PALM, $SKS_TA_DOUBLE_PALM, _
         $SKS_TA_EXPLAIN, $SKS_TA_CHARGE, $SKS_TA_CHARGE_FLOAT, $SKS_TA_CHARGE_STAND, _
@@ -93,7 +95,7 @@ Global Enum $SKS_TA_POINT = 0, $SKS_TA_POINT_COOL, $SKS_TA_PALM, $SKS_TA_DOUBLE_
         $SKS_TA_WRITE_BOARD, $SKS_TA_HIT, $SKS_TA_WTF, $SKS_TA_SLAP, $SKS_TA_SHOCK, _
         $SKS_TA_PHONE, $SKS_TA_PHONE_OFF, $SKS_TA_TWINOID, $SKS_TA_DRINK_HEAL1, $SKS_TA_DRINK_HEAL2, _
         $SKS_TA_DRINK_HEAL3, $SKS_TA_CRAZY, $SKS_TA_CRAZY_POSE, $SKS_TA_PICK_UP, $SKS_TA_BED, _
-        $SKS_TA_COFFEE1, $SKS_TA_COFFEE2, $SKS_TA_THROW, $SKS_TA_COUNT
+        $SKS_TA_COFFEE1, $SKS_TA_COFFEE2, $SKS_TA_THROW, $SKS_TA_SUPER_WAKE_UP, $SKS_TA_COUNT
 
 Global Const $SKS_POSE_STAND = -1
 Global Const $SKS_NO_CLIP = -1
@@ -130,7 +132,8 @@ Global Const $SKS_TA_CLIPS[$SKS_TA_COUNT][2] = [ _
         [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_BED], _
         [$JAMES_ANIM_BACK_BOIT, $SKS_NO_CLIP], _
         [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_CAFE], _
-        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_LANCE]]
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_LANCE], _
+        [$SKS_NO_CLIP, $JAMES_ANIM_FRONT_SUPER_PIJ]]
 
 ;--- Table des poses des eleves ---------------------------------------------
 ;

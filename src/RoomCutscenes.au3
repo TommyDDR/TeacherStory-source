@@ -2,9 +2,6 @@
 
 Global Const $FADE_MS = 800
 Global Const $FADE_COLOR = 0x2B1E41
-; Jingle du depart en cours et du lever (skipChrono, Manager.hx l. 1462 et 1546,
-; issue #1343) : SBANK.jingle().playOnChannel(Const.MUSIC_CHANNEL, 0.5).
-Global Const $ROOM_JINGLE_VOLUME = 0.5
 
 Global $g_bRoomCutsceneCameraActive = False
 Global $g_iRoomCutsceneCameraTargetX = 0
@@ -656,55 +653,36 @@ EndFunc
 
 ;--- GO TO CLASS ------------------------------------------------------------
 
+; Depart en cours depuis la salle des profs : skipChrono de l'original
+; (Manager.hx l. 1537, issue #1354). James gagne la case devant la porte
+; (EXIT.x, EXIT.y + 1), pointe le doigt et lance sa replique
+; (SceneScoreBook_GoToClassPoint), marche jusqu'a la porte, qui s'ouvre et se
+; referme sur lui (SceneScoreBook_GoToClassExit), puis l'ecran fond en 2 s vers
+; Const.SHADOW_COLOR. Les phases d'action pilotent le HUD (bouton qui s'en va,
+; interactions verrouillees).
 Func StaffRoom_BuildGoToClassCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $iThrowFrames = Teacher_GetAnimationFrameCount($JAMES_ANIM_BACK_FINGER)
-    If $iThrowFrames < 1 Then $iThrowFrames = 1
-    Local $iLastFrameIndex = $iThrowFrames - 1
-    Local $iLastFrameStartMs = $iLastFrameIndex * $JAMES_SPONGE_THROW_FRAME_MS
-    Local $iThrowDoorOpenMs = $iLastFrameStartMs + $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS
-
-    ; James lache une replique "retour au combat" tiree au hasard du groupe
-    ; m_skipStaffRoom (issue #579), prononcee PENDANT l'anim BACK_FINGER (ouverture de
-    ; la porte) : SAY async (col 3 = 1), le step rend la main aussitot et la bulle
-    ; survit par-dessus le finger le temps de la replique, expirant seule (ou
-    ; effacee a la fin de la cinematique). Duree 0 si le groupe est vide.
-    Local $sLine = L10n_Random("m_skipStaffRoom")
-    Local $iSayMs = 0
-    If $sLine <> "" Then $iSayMs = TeacherCutscene_SayDurationMs($sLine)
-
-    Local $aSteps[17][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS, 0, 0, 0], _
-            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
-            [$TCS_FACE, 0, 0, 0, 0, 0], _
-            [$TCS_SAY, $sLine, $iSayMs, 1, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_BACK_FINGER, $iLastFrameIndex, $iThrowDoorOpenMs, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", $ROOM_JINGLE_VOLUME, 0, 0], _
-            [$TCS_WAIT, $iThrowDoorOpenMs, 0, 0, 0, 0], _
-            [$TCS_SET_FLAG, "staff_room_door_open", 1, 0, 0, 0], _
-            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS_EXIT, 0, 0, 0], _
-            [$TCS_FACE, 1, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
-            [$TCS_FADE, $TCS_FADE_OUT, $TEACHER_GO_TO_CLASS_FADE_OUT_MS, 0, 0, 0], _
-            [$TCS_SET_FLAG, "staff_room_door_open", 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    Local $aSteps[14][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_GoToClassPoint")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS_EXIT)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_GoToClassExit")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $SCS_SKIP_FADE_MS, $SCS_SHADOW_RGB)
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
 
 Func StaffRoom_StartGoToClassCutscene()
-    ; Reproduit la sequence native :
-    ;  1) marche jusqu'a la porte
-    ;  2) anim THROW (ouverture de la porte) + flag door_open=1 a la fin
-    ;  3) marche jusqu'a la sortie en STAND_BACK
-    ;  4) fade out, attente porte fermee, transition vers la classe
     Local $aSteps = StaffRoom_BuildGoToClassCutscene()
     TeacherCutscene_Start($aSteps, "StaffRoom_OnGoToClassEnd")
 EndFunc
 
 Func StaffRoom_OnGoToClassEnd()
+    SceneScore_End()
     Teacher_StopSpecialAnimation()
     ; Level-up : le choix de skill s'intercale APRÈS l'animation de James,
     ; juste avant le départ en cours. La transition vers la classe est alors
@@ -834,74 +812,50 @@ EndFunc
 
 ; Cinematique "Se lever !" depuis l'arret maladie (game over ou volontaire,
 ; toutes deux basees sur une cellule de cours "defaite" suivie de sa pause) :
-; James bondit du lit vers le node 9 (ENTER_BED) en parabole (1er frame de
-; SUPERJAMES fige, sprite flippe), lance sa replique, attend 2s, recupere
-; toute sa vie, joue le reste de l'animation, puis la cape super-pij apparait
-; derriere lui (frame 1 puis frame 2 figee). A la fin, on enchaine sur le
-; prochain cours (school) : dans le cas d'un arret maladie volontaire, le
-; cours saute a deja ete traite au clic sur "Se mettre en arret-maladie" (cf.
+; skipChrono de l'original (Manager.hx l. 1450, issue #1354). James bondit de
+; son lit -- t.pull(0,-1); t.pull(0,0, 400); : pose une case plus haut que le
+; pied du lit, il y glisse en 400 ms --, lance sa replique, arrache son pyjama
+; et recupere toute sa vie (SceneScoreBook_SickWakeUp), puis l'ecran fond en 2 s
+; vers Const.SHADOW_COLOR. Arret maladie volontaire ($iAuto, le sickInfos.auto
+; de l'original) : il part sitot sa replique dite, sans pyjama arrache ni
+; fondu. A la fin, on enchaine sur le prochain cours
+; (school) : dans le cas d'un arret maladie volontaire, le cours saute a deja
+; ete traite au clic sur "Se mettre en arret-maladie" (cf.
 ; SickLeave_OnVoluntaryFadeOutEnd), donc ce "prochain cours" est bien le
 ; premier cours reellement joue depuis le declenchement.
-Global Const $SICK_LEAVE_JUMP_MS = 700
-Global Const $SICK_LEAVE_JUMP_ARC = 20
-Global Const $SICK_LEAVE_ANIM_FRAME_MS = 130
-Global Const $SICK_LEAVE_PIJ_1_MS = 80
-Global Const $SICK_LEAVE_PIJ_2_HOLD_MS = 1000
 
-; TCS_CALL : soigne James a fond (gain de vie de l'arret maladie). Le heal se
-; fait en mode silencieux ($bSilentHeal) : comme dans l'original (TA_SuperWakeUp),
-; la jauge se remplit sans retour de soin, et le power-up 30__SFX_powerUp04.wav
-; sonne a la place.
+; $SKS_CALL : soigne James a fond (setLife(maxSelfControl) de l'original), sans
+; retour de soin -- la partition joue powerUp04 a la place.
 Func SickLeave_FullHeal($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iHeal = Int($g_tScene[$SCENE_PROF_HP_MAX]) - Int($g_tScene[$SCENE_PROF_HP])
-    If $iHeal > 0 Then
-        Scene_AdjustProfHp($iHeal, True)
-        Sound_PlaySfx("assets/sounds/sfx/30__SFX_powerUp04.wav")
-    EndIf
+    If $iHeal > 0 Then Scene_AdjustProfHp($iHeal, True)
 EndFunc
 
-Global Const $SICK_LEAVE_SAY_WAIT_MS = 4000
-
-Func SickLeave_BuildGetUpCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ; Au clic sur "Se lever !", on coupe la musique d'ambiance et on joue le
-    ; jingle (comme "Aller en cours") ; la scene school relancera sa musique.
-    ; Replique tiree au hasard (m_superjames) : « t.say( tg.m_superjames() );
-    ; 4000; » (Manager.hx l. 1471, issue #1291). La bulle ne retient pas la
-    ; cinematique, qui attend quatre secondes.
-    ; La boucle sick.wav de l'alitement s'arrete avec la musique (skipChrono de
-    ; l'original : music.stop(); ambiantLoop.stop(), issue #1151).
-    Local $sSay = L10n_Random("m_superjames")
-    Local $iSayMs = TeacherCutscene_SayDurationMs($sSay)
-    ; James n'est plus fatigue des qu'il bondit (t.setTired(false), l. 1468,
-    ; issue #1153).
-    Local $aSteps[17][$TCS_COLS] = [ _
-            [$TCS_SOUND, $TCS_SOUND_MUSIC_PAUSE, 0, 0, 0, 0], _
-            [$TCS_CALL, "HomeMedic_CbStopSickLoop", 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/27__SFX_jingle.wav", $ROOM_JINGLE_VOLUME, 0, 0], _
-            [$TCS_CALL, "TeacherTired_CbSet", 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_SUPER_PIJ, 0, 0, 0, 1], _
-            [$TCS_JUMP_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED, $SICK_LEAVE_JUMP_MS, $SICK_LEAVE_JUMP_ARC, 0], _
-            [$TCS_WAIT, 500, 0, 0, 0, 0], _
-            [$TCS_SAY, $sSay, $iSayMs, 1, 0, 0], _
-            [$TCS_WAIT, $SICK_LEAVE_SAY_WAIT_MS, 0, 0, 0, 0], _
-            [$TCS_CALL, "SickLeave_FullHeal", 0, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_SUPER_PIJ, 1, $SICK_LEAVE_ANIM_FRAME_MS, 0, 1], _
-            [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_1, 0, 0, 0, 0], _
-            [$TCS_WAIT, $SICK_LEAVE_PIJ_1_MS, 0, 0, 0, 0], _
-            [$TCS_BEHIND_SPRITE, $ASSET_JAMES_SUPER_PIJ_2, 0, 0, 0, 0], _
-            [$TCS_WAIT, $SICK_LEAVE_PIJ_2_HOLD_MS, 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+Func SickLeave_BuildGetUpCutscene($iAuto = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $bAuto = (Int($iAuto) <> 0)
+    Local $aSteps[10][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED, 0, -1, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED, 0, 0, 400)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_SickWakeUp", ($bAuto ? 1 : 0))
+    If Not $bAuto Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $SCS_SKIP_FADE_MS, $SCS_SHADOW_RGB)
+    EndIf
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
 
-Func SickLeave_StartGetUpCutscene()
-    Local $aSteps = SickLeave_BuildGetUpCutscene()
+; $bAuto : arret maladie volontaire, a lire AVANT que l'arret soit consomme.
+Func SickLeave_StartGetUpCutscene($bAuto = False)
+    Local $aSteps = SickLeave_BuildGetUpCutscene($bAuto ? 1 : 0)
     TeacherCutscene_Start($aSteps, "SickLeave_OnGetUpEnd")
 EndFunc
 
 Func SickLeave_OnGetUpEnd()
+    SceneScore_End()
+    Teacher_SetShadowHidden(False)
     Teacher_StopSpecialAnimation()
     Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
 EndFunc

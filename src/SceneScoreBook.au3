@@ -949,13 +949,13 @@ EndFunc
 Func SceneScoreBook_LivreurStaff($iArg1 = 0, $iArg2 = 0)
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
-    SceneScoreBook_Call($aSteps, "Livreur_CbStaffDoor", 1)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStaffDoor", 1)
     SceneScoreBook_AddLivreurRoomHandOver($aSteps, False)
     SceneScoreBook_Call($aSteps, "Livreur_CbLeave")
     SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "Livreur_IsAtExit", $SCS_PART_TIMEOUT_MS, 0, 0, 0, 1)
     SceneScoreBook_Call($aSteps, "Livreur_CbHide")
     SceneScoreBook_Wait($aSteps, 100)
-    SceneScoreBook_Call($aSteps, "Livreur_CbStaffDoor", 0)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStaffDoor", 0)
     SceneScoreBook_Wait($aSteps, 300)
     Return $aSteps
 EndFunc
@@ -1104,6 +1104,135 @@ Func SceneScoreBook_GoToIll($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Wait($aSteps, 1000)
     SceneScoreBook_Add($aSteps, $SKS_SAY, "T_GoToIll", 0, "")
     SceneScoreBook_Wait($aSteps, 2000)
+    Return $aSteps
+EndFunc
+
+;--- Fin de pause (skipChrono, l. 1442, issue #1354) --------------------------
+
+; Reveil de l'arret maladie (l. 1450), James alite au pied de son lit, de face
+; (t.setDir(2), pose a l'alitement, l. 1279) :
+;
+;     fx.flashBang(0.8, 1000);
+;     shake(2,500);
+;     t.setPyjama(true);
+;     music.stop();
+;     ambiantLoop.stop();
+;     SBANK.jingle().playOnChannel(Const.MUSIC_CHANNEL, 0.5);
+;     t.setAnim();
+;     t.jump(5);
+;     t.pull(0,-1);
+;     t.pull(0,0, 400);
+;     400>>SBANK.explosion03().play();
+;     t.setTired(false);
+;     200 >> t.setShadow(true);
+;     700;
+;     t.say( tg.m_superjames() );
+;     4000;
+;
+; puis, sauf si sickInfos.auto (l. 1458) :
+;
+;     500 >> fx.illuminate(t, 0x00FFFF);
+;     500 >> fx.flashBang(0.3, 3000);
+;     500 >> SBANK.explosion02().play();
+;     SBANK.powerUp04().play();
+;     t.setAnim(TA_SuperWakeUp);
+;     setLife(t.data.maxSelfControl);
+;     1300;
+;     fx.fadeOut(Const.SHADOW_COLOR, 2000); 2000;
+;
+; Les deux pull (un bond d'une case vers le pied du lit) et le fondu final sont
+; des pas de la cinematique (SickLeave_BuildGetUpCutscene). Alite, James n'a pas
+; d'ombre : elle revient 200 ms apres le bond.
+;
+; $iAuto : arret maladie pris volontairement, le sickInfos.auto de l'original
+; (Mission_IsCurrentSceneVoluntarySickLeave, issue #1321). James part alors en
+; cours sitot sa replique dite, sans arracher son pyjama. Le client de
+; l'original ne le soigne pas dans cette branche (son serveur, absent, tenait
+; la jauge) : le soin complet du jeu est garde, sans mise en scene.
+Func SceneScoreBook_SickWakeUp($iAuto = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, 0.8, 1000)
+    SceneScoreBook_Add($aSteps, $SKS_SHAKE, 2, 500)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSetPyjama")
+    SceneScoreBook_Call($aSteps, "SceneScore_CbMusicStop")
+    SceneScoreBook_Call($aSteps, "HomeMedic_CbStopSickLoop")
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_JINGLE, $SCS_VOL_JINGLE)
+    SceneScoreBook_Call($aSteps, "Room_SetTeacherShadow", 0)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 2)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Add($aSteps, $SKS_TJUMP, 5)
+    SceneScoreBook_After($aSteps, 400)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_EXPLOSION_03)
+    SceneScoreBook_Call($aSteps, "TeacherTired_CbSet", 0)
+    SceneScoreBook_After($aSteps, 200)
+    SceneScoreBook_Call($aSteps, "Room_SetTeacherShadow", 1)
+    SceneScoreBook_Wait($aSteps, 700)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSayRandom", "m_superjames")
+    SceneScoreBook_Wait($aSteps, 4000)
+    If Int($iAuto) <> 0 Then
+        SceneScoreBook_Call($aSteps, "SickLeave_FullHeal")
+        Return $aSteps
+    EndIf
+    SceneScoreBook_After($aSteps, 500)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_ILLUMINATE, $SKS_WHO_TEACHER, "", $FX_COL_ORIG_CYAN)
+    SceneScoreBook_After($aSteps, 500)
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, 0.3, 3000)
+    SceneScoreBook_After($aSteps, 500)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_EXPLOSION_02)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_POWER_UP_04)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_SUPER_WAKE_UP)
+    SceneScoreBook_Call($aSteps, "SickLeave_FullHeal")
+    SceneScoreBook_Wait($aSteps, 1300)
+    Return $aSteps
+EndFunc
+
+; Depart en cours depuis la salle des profs (l. 1537), James arrive devant la
+; porte (t.gotoXY(Const.EXIT.x, Const.EXIT.y+1) > end) :
+;
+;     t.setDir(0);
+;     100;
+;     t.setAnim(TA_Point);
+;     fx.airWave(t, t.getDir());
+;     fx.flashBang(0.3, 1000);
+;     music.stop();
+;     SBANK.jingle().playOnChannel(Const.MUSIC_CHANNEL, 0.5);
+;     300;
+;     t.say(tg.m_skipStaffRoom());
+;     1500;
+Func SceneScoreBook_GoToClassPoint($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Wait($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_POINT)
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_AIRWAVE, $SKS_WHO_TEACHER, String($SKS_DIR_CURRENT), $PAL_SOURCE, 0)
+    SceneScoreBook_Add($aSteps, $SKS_FLASH, 0.3, 1000)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbMusicStop")
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_JINGLE, $SCS_VOL_JINGLE)
+    SceneScoreBook_Wait($aSteps, 300)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSayRandom", "m_skipStaffRoom")
+    SceneScoreBook_Wait($aSteps, 1500)
+    Return $aSteps
+EndFunc
+
+; ... puis, James arrive sur la porte (t.goto(Const.EXIT) > end) :
+;
+;     t.setDir(0);
+;     openDoor();
+;     t.fl_visible = false;
+;     t.say();
+;     700;
+;     closeDoor();
+;     fx.fadeOut(Const.SHADOW_COLOR, 2000); 2000;
+;
+; Le fondu final est un pas de la cinematique (StaffRoom_BuildGoToClassCutscene).
+Func SceneScoreBook_GoToClassExit($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStaffDoor", 1)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbTeacherVisible", 0)
+    SceneScoreBook_Add($aSteps, $SKS_SAY, "", 0, "")
+    SceneScoreBook_Wait($aSteps, 700)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbStaffDoor", 0)
     Return $aSteps
 EndFunc
 

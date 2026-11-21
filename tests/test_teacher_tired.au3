@@ -93,7 +93,7 @@ Func Test_TeacherTired()
             "branchement : changement de self-control")
     _ok(StringInStr(_Test_TeacherTiredFuncBody("SceneScoreBook.au3", "SceneScoreBook_GoToIll"), '"TeacherTired_CbSet", 1') > 0, _
             "branchement : arret maladie volontaire -> fatigue")
-    _ok(StringInStr(_Test_TeacherTiredFuncBody("RoomCutscenes.au3", "SickLeave_BuildGetUpCutscene"), '"TeacherTired_CbSet", 0') > 0, _
+    _ok(StringInStr(_Test_TeacherTiredFuncBody("SceneScoreBook.au3", "SceneScoreBook_SickWakeUp"), '"TeacherTired_CbSet", 0') > 0, _
             "branchement : reveil de l'arret maladie -> en forme")
     _ok(StringInStr(_Test_TeacherTiredFuncBody("HatsModel.au3", "Hats_SyncBodySheet"), "TeacherTired_IsTired()") > 0, _
             "branchement : feuille de James selon la fatigue")

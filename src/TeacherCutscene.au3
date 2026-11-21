@@ -40,7 +40,6 @@ Global Enum _
         $TCS_CAMERA_TRAVEL, _
         $TCS_JUMP_NODE, _
         $TCS_ANIM_ONCE, _
-        $TCS_BEHIND_SPRITE, _
         $TCS_OVERLAY, _
         $TCS_TAP_TEXT, _
         $TCS_SOUND, _
@@ -255,13 +254,6 @@ Global $g_iTeacherCutscenePullDurationMs = 0
 Global $g_iTeacherCutscenePullSceneType = -1
 Global $g_hTeacherCutscenePullTimer = 0
 
-; Sprite rendu DERRIERE James (ex. cape super-pij). asset_id 0 = aucun. Un
-; offset XY optionnel positionne l'asset par rapport a l'origine du sprite.
-; Persiste jusqu'au prochain TCS_BEHIND_SPRITE 0 ou Stop.
-Global $g_iTeacherCutsceneBehindAsset = 0
-Global $g_iTeacherCutsceneBehindOffsetX = 0
-Global $g_iTeacherCutsceneBehindOffsetY = 0
-
 ; Etat du fade de scene complet (overlay opaque par dessus la game view).
 ; Persiste entre les steps : OUT laisse l'overlay opaque jusqu'au prochain IN.
 ; Alpha 1.0 = overlay totalement opaque, 0.0 = transparent (invisible).
@@ -433,9 +425,6 @@ Func TeacherCutscene_Stop()
     $g_iTeacherCutsceneAnimLoopTapCount = 0
     $g_iTeacherCutsceneJumpDurationMs = 0
     $g_hTeacherCutsceneJumpTimer = 0
-    $g_iTeacherCutsceneBehindAsset = 0
-    $g_iTeacherCutsceneBehindOffsetX = 0
-    $g_iTeacherCutsceneBehindOffsetY = 0
     ; Calque overlay : reset complet au stop d'une cutscene (contrairement au
     ; scene fade, on ne veut pas qu'un assombrissement persiste sur la scene
     ; suivante). Une cutscene qui veut conserver le calque doit le re-poser.
@@ -497,17 +486,6 @@ EndFunc
 Func TeacherCutscene_GetSpriteOverrideOffset(ByRef $iOffsetX, ByRef $iOffsetY)
     $iOffsetX = $g_iTeacherCutsceneSpriteOverrideOffsetX
     $iOffsetY = $g_iTeacherCutsceneSpriteOverrideOffsetY
-EndFunc
-
-; Asset rendu DERRIERE James (TCS_BEHIND_SPRITE), 0 si aucun.
-Func TeacherCutscene_GetBehindSpriteAsset()
-    Return $g_iTeacherCutsceneBehindAsset
-EndFunc
-
-; Offset XY a appliquer au sprite "derriere James".
-Func TeacherCutscene_GetBehindSpriteOffset(ByRef $iOffsetX, ByRef $iOffsetY)
-    $iOffsetX = $g_iTeacherCutsceneBehindOffsetX
-    $iOffsetY = $g_iTeacherCutsceneBehindOffsetY
 EndFunc
 
 ; Renvoie True + (alpha 0..1, color RGB) si un fade de scene est actif (alpha > 0),
@@ -1200,18 +1178,6 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             ; Glisse de l'original (t.pull), cf. TeacherCutscene_StartPull.
             ; Instantane : la glisse court pendant les steps suivants.
             TeacherCutscene_StartPull($iIdx)
-
-        Case $TCS_BEHIND_SPRITE
-            ; Asset rendu derriere James (cape, etc.). col1 = asset_id (0 = aucun),
-            ; col2 = offset_x, col3 = offset_y. Instantane, persistant.
-            $g_iTeacherCutsceneBehindAsset = Int($g_aTeacherCutsceneSteps[$iIdx][1])
-            If $g_iTeacherCutsceneBehindAsset = 0 Then
-                $g_iTeacherCutsceneBehindOffsetX = 0
-                $g_iTeacherCutsceneBehindOffsetY = 0
-            Else
-                $g_iTeacherCutsceneBehindOffsetX = Int($g_aTeacherCutsceneSteps[$iIdx][2])
-                $g_iTeacherCutsceneBehindOffsetY = Int($g_aTeacherCutsceneSteps[$iIdx][3])
-            EndIf
 
         Case $TCS_MOVE_TO
             ; col 5 = keep_anim : 0 (defaut) -> walk forcee, 1 -> conserve l'anim courante.

@@ -125,7 +125,7 @@ Func Test_HomeMedic()
     _ok($bAllDefined, "chaque rappel de la partition est defini")
     _ok(StringInStr($sAll, "Func SceneScoreBook_MedicVisit(", 1) > 0, "la partition de la visite existe")
     _ok(StringInStr(_Test_MedicReadSrc("HomeMedic.au3"), '"SceneScoreBook_MedicVisit"', 1) > 0, "la visite joue sa partition")
-    _ok(StringInStr(_Test_MedicReadSrc("RoomCutscenes.au3"), '"HomeMedic_CbStopSickLoop"', 1) > 0, "le reveil coupe la boucle sick.wav")
+    _ok(StringInStr(_Test_MedicReadSrc("SceneScoreBook.au3"), '"HomeMedic_CbStopSickLoop"', 1) > 0, "le reveil coupe la boucle sick.wav")
     _ok(StringInStr(_Test_MedicReadSrc("main.au3"), "james-malade.png") = 0, "l'image fixe de James malade n'est plus chargee")
     _ok(StringInStr($sAll, "$JAMES_ANIM_FRONT_MALADE_THERMO", 1) > 0, "James alite porte son thermometre")
 EndFunc
