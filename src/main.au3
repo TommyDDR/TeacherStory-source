@@ -6134,7 +6134,6 @@ Func Game_IsMusicBlocked()
     If Mission_ShouldChooseOffer() Then Return True ; ecran de choix de mission
     If MissionEnd_IsActive() Then Return True       ; ecran de fin de mission
     If SkillChoice_IsActive() Then Return True      ; ecran de choix de competence
-    If Celebration_IsActive() Then Return True      ; fete de toutes les competences
     Return False
 EndFunc
 
@@ -6164,7 +6163,13 @@ Func Game_Update()
     ; coutent qu'un test profiler eteint. Decoupe dans l'ordre des appels.
     If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_SOUND)
     HomeMedic_SyncMusic()
-    Sound_UpdateSceneMusic(Game_IsMusicBlocked())
+    ; Fete de toutes les competences (issue #1367) : musique de la maison, quelle
+    ; que soit la scene sous elle.
+    If Celebration_IsActive() Then
+        Sound_PlayMusic($SCENE_TYPE_HOME)
+    Else
+        Sound_UpdateSceneMusic(Game_IsMusicBlocked())
+    EndIf
     Sound_Update()
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_SOUND)
 

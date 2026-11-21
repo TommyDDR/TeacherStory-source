@@ -12,8 +12,8 @@
 ;      complet et symetrique.
 ;   3. LE CALENDRIER : repliques a la suite, chacune visible un moment, fete qui
 ;      finit apres la derniere.
-;   4. LES TIRAGES : sauts jamais sous le sol, « Séleste » confiee a un PNJ
-;      valide, replique dans 1..4.
+;   4. LES TIRAGES : bouche qui change a chaque pas, « Séleste » confiee a un
+;      PNJ valide, replique dans 1..4.
 
 Func Test_CelebrationRules()
     _Test_Section("Fete de toutes les competences (#1367)")
@@ -53,14 +53,18 @@ Func Test_CelebrationRules()
     _ok(CelebrationRules_GetLastLineEndMs(11) > CelebrationRules_GetLineStartMs(10), "derniere replique visible")
 
     ; --- 4. Tirages -------------------------------------------------------------
-    Local $bHopOk = True
-    For $t = 0 To 3000 Step 37
-        For $n = -1 To 10
-            Local $fHop = CelebrationRules_GetHop($t, $n)
-            If $fHop < 0 Or $fHop > $CELEB_HOP_HEIGHT Then $bHopOk = False
+    Local $bMouthOk = True
+    For $n = 0 To 10
+        Local $iPrev = CelebrationRules_GetMouthFrame(0, $n, 4)
+        For $t = $CELEB_MOUTH_STEP_MS To 3000 Step $CELEB_MOUTH_STEP_MS
+            Local $iFrame = CelebrationRules_GetMouthFrame($t, $n, 4)
+            If $iFrame < 0 Or $iFrame > 3 Or $iFrame = $iPrev Then $bMouthOk = False
+            $iPrev = $iFrame
         Next
     Next
-    _ok($bHopOk, "sauts entre le sol et leur hauteur")
+    _ok($bMouthOk, "bouche : une image valide, jamais deux fois la meme de suite")
+    _eq(CelebrationRules_GetMouthFrame($CELEB_MOUTH_STEP_MS - 1, 2, 4), CelebrationRules_GetMouthFrame(0, 2, 4), "bouche : meme image pendant un pas")
+    _eq(CelebrationRules_GetMouthFrame(500, 3, 1), 0, "bouche a une image : toujours la premiere")
     _eq(CelebrationRules_PickSelesteSpeaker(11, 0), 0, "Seleste : tirage bas, premier PNJ")
     _eq(CelebrationRules_PickSelesteSpeaker(11, 0.9999), 10, "Seleste : tirage haut, dernier PNJ")
     _eq(CelebrationRules_PickSelesteSpeaker(0, 0.5), -1, "Seleste : personne sans PNJ")

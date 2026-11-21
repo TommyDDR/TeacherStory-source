@@ -10,7 +10,8 @@
 ;
 ; Ecran plein ecran, comme les grandes vacances : la page du hub autour, et dans
 ; la zone de jeu une salle de classe sans tables ni chaises, James au centre, les
-; PNJ en cercle qui le felicitent chacun leur tour, des feux d'artifice au-dessus.
+; PNJ en cercle qui le felicitent chacun leur tour, des feux d'artifice au-dessus,
+; sur la musique de la maison.
 ; Aucune simulation ne tourne pendant la fete (Game_Update s'arrete avant).
 ;
 ; La salle est cuite une fois a l'ouverture, en basculant le contexte de scene
@@ -25,9 +26,7 @@
 Global Const $CELEB_CLASSROOM = 0
 Global Const $CELEB_SEEN_RECORD_KEY = "flag_celebration_seen"
 Global Const $CELEB_APPLAUSE_SFX = "assets/sounds/sfx/89__SFX_applause.wav"
-Global Const $CELEB_FIREWORK_SFX[3] = ["assets/sounds/sfx/24__SFX_explosion01.wav", _
-        "assets/sounds/sfx/101__SFX_explosion02.wav", "assets/sounds/sfx/103__SFX_explosion03.wav"]
-Global Const $CELEB_FIREWORK_VOLUME = 0.35
+Global Const $CELEB_FIREWORK_SFX = "assets/sounds/sfx/72__SFX_drop02.wav"
 ; Couleurs des feux (index de palette du moteur de particules).
 Global Const $CELEB_FIREWORK_COLORS[6] = [$FX_COL_ORIG_PINK, $FX_COL_ORIG_CYAN, $FX_COL_ORIG_GOLD, _
         $FX_COL_ORIG_PURE_RED, $FX_COL_ORIG_XP_GREEN, $PAL_BLUE]
@@ -126,6 +125,10 @@ Func Celebration_Start($iContinuation = -1)
     $g_bCelebrationActive = True
     $g_hCelebrationTimer = TimerInit()
     $g_fCelebrationNextFireworkMs = 300
+    ; Musique de la maison (Game_Update la tient a chaque image), relancee depuis
+    ; le debut : celle d'avant peut etre en pause sous un ecran qui la bloquait.
+    Sound_StopMusic()
+    Sound_PlayMusic($SCENE_TYPE_HOME)
     Sound_PlaySfx($CELEB_APPLAUSE_SFX)
     Log_Info("Fete de toutes les competences")
     Return True
@@ -139,6 +142,9 @@ Func Celebration_Stop()
     Gfx_Clear()
     SpeechBubble_KillPrefix("celebration:")
     If IsArray($g_tCelebrationCameraSave) Then $g_tCamera = $g_tCelebrationCameraSave
+    ; Musique de la maison coupee : la synchronisation de scene relance celle de
+    ; la scene, ou se tait si un ecran la bloque (bilan, choix de mission).
+    Sound_StopMusic()
     $g_tCelebrationCameraSave = 0
     Celebration_DisposeLayers()
     RenderOutGameUi_RequestRedraw()
@@ -180,7 +186,7 @@ Func Celebration_LaunchFirework()
     Local $iColor = $CELEB_FIREWORK_COLORS[Random(0, UBound($CELEB_FIREWORK_COLORS) - 1, 1)]
     Gfx_PlayAtWorld($TCS_GFX_EXPLOSION, $iWorldX, $iWorldY, 0, $iColor)
     Gfx_PlayAtWorld($TCS_GFX_DOTS_EXPLOSION, $iWorldX, $iWorldY, 0, $iColor)
-    Sound_PlaySfxEx($CELEB_FIREWORK_SFX[Random(0, UBound($CELEB_FIREWORK_SFX) - 1, 1)], $CELEB_FIREWORK_VOLUME)
+    Sound_PlaySfx($CELEB_FIREWORK_SFX)
 EndFunc
 
 ; Clic pendant la fete : la coupe, passe le delai de garde.
@@ -249,10 +255,8 @@ Func Celebration_DrawActors($hGfx, $fMs)
     For $k = 0 To $iCount
         Local $iNpc = $aOrder[$k][1]
         If $iNpc < 0 Then
-            ; Ombre comprise (elle saute avec lui, comme dans le bestiaire).
-            Local $fHop = CelebrationRules_GetHop($fMs, -1)
             BestiaryScreen_DrawJames($hGfx, $CELEB_JAMES_CLIP, $fMs, Render_WorldToScreenX($g_fCelebrationCenterX), _
-                    Render_WorldToScreenY($g_fCelebrationCenterY - $fHop))
+                    Render_WorldToScreenY($g_fCelebrationCenterY))
         Else
             Celebration_DrawNpc($hGfx, $iNpc, $fMs)
         EndIf
@@ -266,14 +270,15 @@ Func Celebration_GetNpcFeet($iNpc, ByRef $fFeetX, ByRef $fFeetY)
     $fFeetY = $g_fCelebrationCenterY + $fDy
 EndFunc
 
-; Un PNJ du cercle, pieds sur le cercle, en train de sauter ; celui qui parle
-; remue la bouche quand son sprite le permet.
+; Un PNJ du cercle, pieds sur le cercle. Celui qui parle remue la bouche quand
+; son sprite en a une : Einstein, l'infirmiere et Peggy (dessinee avec son
+; sprite de la salle des profs, le meme que son visage d'assistante, plus sa
+; bouche). Les autres assistants et le directeur n'ont pas d'images de bouche.
 Func Celebration_DrawNpc($hGfx, $iNpc, $fMs)
     Local $fFx = 0, $fFy = 0
     Celebration_GetNpcFeet($iNpc, $fFx, $fFy)
-    Local $fHop = CelebrationRules_GetHop($fMs, $iNpc)
     Local $bTalk = CelebrationRules_IsSpeaking($fMs, $iNpc)
-    Local $fY = $fFy - $fHop
+    Local $fY = $fFy
     Local $sKey = CelebrationRules_NpcKey($iNpc)
     Switch $sKey
         Case "Einstein"
@@ -281,6 +286,11 @@ Func Celebration_DrawNpc($hGfx, $iNpc, $fMs)
             If $bTalk Then $iMouth = StaffRoom_GetEinsteinMouthAssetAt($fMs)
             Render_DrawStaffRoomEinsteinAt($hGfx, $fFx - Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2), _
                     $fY - Render_GetAssetHeight($ASSET_EINSTEIN), False, False, $iMouth, -1)
+        Case "AssistPeggy"
+            Local $iPeggyMouth = -1
+            If $bTalk Then $iPeggyMouth = CelebrationRules_GetMouthFrame($fMs, $iNpc, $STAFF_ROOM_PEGGY_MOUTH_FRAME_COUNT)
+            Render_DrawStaffRoomPeggyAt($hGfx, $fFx - Int(Render_GetAssetWidth($ASSET_PEGGY) / 2), _
+                    $fY - Render_GetAssetHeight($ASSET_PEGGY), $ASSET_PEGGY, False, $iPeggyMouth, False)
         Case "Medic"
             BestiaryScreen_DrawMedic($hGfx, $MEDIC_ANIM_STAND, ($bTalk ? "Talk" : "Stand"), $fMs, $fFx, $fY)
         Case "CorridorProf"

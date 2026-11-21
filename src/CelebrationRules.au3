@@ -23,8 +23,8 @@ Global Const $CELEB_CIRCLE_RY = 31
 
 ; Calendrier, en ms depuis le debut de la fete.
 Global Const $CELEB_FIRST_LINE_MS = 900
-Global Const $CELEB_LINE_GAP_MS = 1100
-Global Const $CELEB_LINE_SHOW_MS = 2600
+Global Const $CELEB_LINE_GAP_MS = 2200
+Global Const $CELEB_LINE_SHOW_MS = 3000
 Global Const $CELEB_END_PAD_MS = 1200
 ; Le clic ne coupe la fete qu'apres ce delai : un clic de la page d'avant ne
 ; doit pas la sauter.
@@ -34,9 +34,9 @@ Global Const $CELEB_SKIP_AFTER_MS = 1500
 Global Const $CELEB_FIREWORK_GAP_MIN_MS = 300
 Global Const $CELEB_FIREWORK_GAP_MAX_MS = 700
 
-; Sauts de joie : hauteur (unites monde) et periode d'un saut.
-Global Const $CELEB_HOP_HEIGHT = 5
-Global Const $CELEB_HOP_PERIOD_MS = 520
+; Bouche de celui qui parle : une autre image toutes les 110 ms, comme le
+; cd.set("mouth", Std.random(2)+3) de l'original (3 a 4 images a 30 i/s).
+Global Const $CELEB_MOUTH_STEP_MS = 110
 
 Func CelebrationRules_NpcCount()
     Return UBound($CELEB_NPCS)
@@ -83,11 +83,18 @@ Func CelebrationRules_GetDurationMs($iCount)
     Return CelebrationRules_GetLastLineEndMs($iCount) + $CELEB_END_PAD_MS
 EndFunc
 
-; Hauteur de saut a l'instant $fMs, decalee par PNJ pour que tous ne sautent pas
-; ensemble ; James ($iNpc = -1) saute aussi. Toujours >= 0.
-Func CelebrationRules_GetHop($fMs, $iNpc)
-    Local $fPhase = ($fMs + (($iNpc + 1) * 137)) / $CELEB_HOP_PERIOD_MS
-    Return $CELEB_HOP_HEIGHT * Abs(Sin(3.14159265358979 * $fPhase))
+; Image de bouche du PNJ $iNpc a l'instant $fMs, parmi $iFrameCount : a chaque
+; pas, un saut pseudo-aleatoire de 1 a $iFrameCount - 1 images, donc jamais deux
+; fois la meme de suite ; la suite differe d'un PNJ a l'autre.
+Func CelebrationRules_GetMouthFrame($fMs, $iNpc, $iFrameCount)
+    If $iFrameCount < 2 Then Return 0
+    Local $iStep = Int($fMs / $CELEB_MOUTH_STEP_MS)
+    If $iStep < 0 Then $iStep = 0
+    Local $iFrame = Mod($iNpc, $iFrameCount)
+    For $k = 1 To $iStep
+        $iFrame = Mod($iFrame + 1 + Mod(($k * 7) + ($iNpc * 3), $iFrameCount - 1), $iFrameCount)
+    Next
+    Return $iFrame
 EndFunc
 
 ; PNJ qui dit « Séleste nous manque... » : n'importe lequel, tire par $fRoll dans
