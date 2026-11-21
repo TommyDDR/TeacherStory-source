@@ -1956,7 +1956,10 @@ Func SkillScore_DispatchFx($sName, $fX, $fY, $iColor, ByRef $aArgs)
         Case $TCS_GFX_DONE
             Fx_Done($fX, $fY, $iColor, False)
         Case $TCS_GFX_GRADE
-            Fx_Grade($fX, $fY, SkillScore_Arg($aArgs, 0, $CFG_GRADE_DEMO_GAIN))
+            ; Le texte est celui de l'original : Tx.LevelUp({_gain:n}), « Note: +n »
+            ; (Fx.hx l. 156, issue #1344).
+            Local $fGradeGain = SkillScore_Arg($aArgs, 0, $CFG_GRADE_DEMO_GAIN)
+            Fx_Grade($fX, $fY, $fGradeGain, -1, L10n_Get("LevelUp", __L10n_P("gain", Fx_FormatGain($fGradeGain))))
         Case $TCS_GFX_XP
             Fx_Xp($fX, $fY, Int(SkillScore_Arg($aArgs, 0, $CFG_XP_DEMO_GAIN)))
         Case Else

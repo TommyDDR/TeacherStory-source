@@ -1797,6 +1797,20 @@ Func Hud_ClearSelection()
     DebugAttackPicker_ClearPendingAttack()
 EndFunc
 
+; Abandonne l'action en attente de cible, avec le son de l'original (issue
+; #1344) : un clic gauche qui ne tombe sur aucune cible ni aucun decor cliquable
+; (onClick, Manager.hx l. 3857) et un clic droit hors de tout eleve
+; (onRightClick, l. 3669) font « SBANK.cancel().play(0.5); cancelAction(); ».
+; Renvoie True si une action attendait.
+Func Hud_CancelPendingAction()
+    If $g_iHudSelectedType = $HUD_SLOT_NONE Then
+        Return False
+    EndIf
+    Hud_ClearSelection()
+    Sound_PlaySfxEx("assets/sounds/sfx/74__SFX_cancel.wav", 0.5)
+    Return True
+EndFunc
+
 Func Hud_AreInteractionsLocked()
     Return (Hud_IsTeacherLockingActions() Or ($g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0) Or _
             ($g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE) Or SkillRoulette_IsLockingHud() Or _

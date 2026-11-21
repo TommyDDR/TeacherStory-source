@@ -2202,16 +2202,16 @@ Global Const $CFG_TEXT_GLOW_INTERP     = 6
 ;     enfant du Sprite : la liste de trace des textes n'a donc pas de cos/sin, elle
 ;     blitte le bitmap droit. Un effet de texte qui tournerait demanderait une
 ;     transformation par blit.
-;   - LA CHAINE Tx.LevelUp N'EXISTE PAS dans les sources fournies : il n'y a pas de
-;     dossier lang/ dans datas/, le clientTexts.xml que les .hxml declarent en
-;     -resource est absent et Tx.hx n'est qu'un stub genere de 63 octets. Elle est donc
-;     RECONSTITUEE ici. C'est le seul contenu manquant des six issues de texte - les
-;     cinq autres recoivent leur chaine en parametre.
+;   - LA CHAINE Tx.LevelUp n'est pas dans les sources Haxe (Tx.hx n'est qu'un stub
+;     genere de 63 octets) : elle vit dans les textes du jeu, cle LevelUp de
+;     lang/fr/ui.txt, « Note: +::gain:: ». Le jeu la resout et la passe a Fx_Grade
+;     (issue #1344) ; le prefixe ci-dessous compose le meme libelle quand le moteur
+;     est appele sans texte.
 ;     Le site d'appel (Manager.hx:4634, fx.grade(s, noteDiv(gain))) confirme que n est
 ;     un GAIN DE NOTE flottant, divise par le diviseur de langue, et que l'effet
-;     accompagne SBANK.levelUp() : d'ou ce libelle.
+;     accompagne SBANK.levelUp().
 ; -------------------------------------------------------------------------------------
-Global Const $CFG_GRADE_TEXT_PREFIX = "Note +"     ; Tx.LevelUp({_gain:n}), reconstitue
+Global Const $CFG_GRADE_TEXT_PREFIX = "Note: +"    ; Tx.LevelUp({_gain:n}) sans les textes du jeu
 Global Const $CFG_GRADE_OFFSET_Y    = 6            ; pt.y - 6
 ; p.dy = -12 dans l'original : avec frictY 0.8, le texte montait de 48 px et sortait de
 ; l'ecran au-dessus d'un eleve du premier rang (issue #1137). Moitie moins haut ici

@@ -1362,6 +1362,9 @@ Global $g_hStaffRoomPeggySayTimer = 0
 Global $g_iStaffRoomPeggySayMs = 0
 ; Nombre de fois que Peggy a parle depuis l'entree en salle des profs.
 Global $g_iStaffRoomPeggySayCount = 0
+; Repliques "m_peggy" deja dites depuis l'entree (usedReplicas d'iso/Peggy.hx) :
+; les premieres ne se repetent pas (issue #1344).
+Global $g_aStaffRoomPeggyUsedLines[0]
 ; Clignement : phase courante (attente ou clin en cours) chronometree.
 Global $g_hStaffRoomPeggyBlinkTimer = 0
 Global $g_bStaffRoomPeggyBlinking = False
@@ -1394,6 +1397,7 @@ Func StaffRoom_ResetPeggyState()
     $g_hStaffRoomPeggySayTimer = 0
     $g_iStaffRoomPeggySayMs = 0
     $g_iStaffRoomPeggySayCount = 0
+    ReDim $g_aStaffRoomPeggyUsedLines[0]
     $g_hStaffRoomPeggyBlinkTimer = 0
     $g_bStaffRoomPeggyBlinking = False
     $g_iStaffRoomPeggyBlinkNextMs = 0
@@ -1702,6 +1706,9 @@ Global $g_hStaffRoomEddySayTimer = 0
 Global $g_iStaffRoomEddySayMs = 0
 ; Nombre de fois qu'Eddy a parle depuis l'entree en salle des profs.
 Global $g_iStaffRoomEddySayCount = 0
+; Repliques "m_eddy" deja dites depuis l'entree (usedReplicas d'iso/Eddy.hx) :
+; les premieres ne se repetent pas (issue #1344).
+Global $g_aStaffRoomEddyUsedLines[0]
 ; Clignement : phase courante (attente ou clin en cours) chronometree.
 Global $g_hStaffRoomEddyBlinkTimer = 0
 Global $g_bStaffRoomEddyBlinking = False
@@ -1727,6 +1734,7 @@ Func StaffRoom_ResetEddyState()
     $g_hStaffRoomEddySayTimer = 0
     $g_iStaffRoomEddySayMs = 0
     $g_iStaffRoomEddySayCount = 0
+    ReDim $g_aStaffRoomEddyUsedLines[0]
     $g_hStaffRoomEddyBlinkTimer = 0
     $g_bStaffRoomEddyBlinking = False
     $g_iStaffRoomEddyBlinkNextMs = 0

@@ -1054,7 +1054,7 @@ Func StaffRoom_PeggySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     Local $sLine
     If $g_iStaffRoomPeggySayCount <= $STAFF_ROOM_PEGGY_INTRO_LINES Then
-        $sLine = L10n_Random("m_peggy")
+        $sLine = L10n_RandomDistinct("m_peggy", $g_aStaffRoomPeggyUsedLines)
     Else
         $sLine = L10n_Random("m_peggyend")
     EndIf
@@ -1101,7 +1101,7 @@ Func StaffRoom_EddySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     Local $sLine
     If $g_iStaffRoomEddySayCount <= $STAFF_ROOM_EDDY_INTRO_LINES Then
-        $sLine = L10n_Random("m_eddy")
+        $sLine = L10n_RandomDistinct("m_eddy", $g_aStaffRoomEddyUsedLines)
     Else
         $sLine = L10n_Random("m_eddyend")
     EndIf
