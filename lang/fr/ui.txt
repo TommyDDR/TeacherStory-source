@@ -574,7 +574,9 @@ BugReport_KeptLocally=Le rapport est gardé sur votre ordinateur : ::file::. Le 
 LockedSlotTip=Action supplémentaire|Vous débloquez cet emplacement d'action supplémentaire lors de votre première dépense de budget. Cet avantage sera acquis à vie !
 
 # --- Cadeaux de Noel hors-ligne (issue #1271) : gain au recap, ouverture au message modal ---
-MissionEnd_XmasGift=+::n:: cadeau de Noël
+# Encart du recap (issue #1388) : titre et texte absents des sources (page du serveur), traduits de la version anglaise
+MissionEnd_XmasGiftTitle=Chouette, un cadeau de Noël !
+MissionEnd_XmasGiftBody=L'Éducation nationale vous a envoyé un cadeau de Noël ! Vous devriez sans doute l'ouvrir en salle des profs ou chez vous.
 XmasGift_Opened=Vous ouvrez un cadeau de Noël et vous y trouvez : **::name::** !
 # --- Chapeaux de Noel : etoile des sapins (issue #1268) ---
 XmasStar=Cadeau :)
