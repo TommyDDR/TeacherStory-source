@@ -16,8 +16,8 @@
 ;
 ; Au tour de James, deux issues :
 ;   - le joueur CLIQUE l'objet : cela consomme son action du tour. James marche
-;     jusqu'a l'objet, joue RAMASSE puis POCKET, annonce l'objet et le deblocage
-;     est persiste.
+;     jusqu'a l'objet et le ramasse comme dans l'original (TAction.Grab,
+;     partition SceneScoreBook_TeacherGrab) ; le deblocage est persiste.
 ;   - le joueur joue AUTRE CHOSE : a l'avancee du tour, si l'eleve vise est
 ;     actif, il va ramasser l'objet ou qu'il soit, meme s'il a change de place
 ;     (Solver, methode 4792). Sinon l'objet attend le tour suivant.
@@ -90,12 +90,10 @@ Global $g_hClassObjectParticleTimer = 0
 Global $g_bClassObjectHovered = False
 Global $g_bClassObjectPickupActive = False
 Global $g_iClassObjectPickupItemId = -1
-; Clignotement du glow de confirmation (0 = aucun en cours).
-Global $g_hClassObjectPickupBlinkTimer = 0
 
 ; Glow bleu de survol, construit a la demande sur la derniere frame de la
 ; feuille (la seule affichee au sol) puis mis en cache. Le retour visuel du
-; ramassage, lui, est porte par James (halo clignotant).
+; ramassage, lui, est porte par James (contour clignotant de sa partition).
 Global $g_hClassObjectHoverGlow = 0
 
 ;--- API : cycle de vie ------------------------------------------------------
@@ -115,7 +113,6 @@ Func ClassroomObject_Reset()
     $g_bClassObjectHovered = False
     $g_bClassObjectPickupActive = False
     $g_iClassObjectPickupItemId = -1
-    ClassroomObject_StopPickupBlink()
 EndFunc
 
 ; Nouveau cours : plus d'objet au sol et le lancer redevient possible.
@@ -215,16 +212,12 @@ EndFunc
 Func ClassroomObject_Update()
     If Not Scene_IsSchool() Then
         If ClassroomObject_IsActive() Then ClassroomObject_Reset()
-        ClassroomObject_StopPickupBlink()
         ClassroomObject_ClearThrowExpressions()
         Return
     EndIf
 
-    ; Clignotement de James : hors du switch, l'objet n'existe deja plus quand il
-    ; se joue.
-    ClassroomObject_UpdatePickupBlink()
-    ; Idem pour les mines surprises : elles survivent a l'atterrissage, le temps
-    ; que l'eventail de traits se dissipe.
+    ; Mines surprises : hors du switch, elles survivent a l'atterrissage, le
+    ; temps que l'eventail de traits se dissipe.
     ClassroomObject_UpdateThrowExpressions()
 
     Switch $g_iClassObjectState
@@ -471,39 +464,10 @@ Func ClassroomObject_StartPickup()
     Hud_ClearSelection()
     ActionLock_OnActionSent()
 
-    Local $aSteps = ClassroomObject_BuildPickupCutscene()
+    ; TAction.Grab de l'original (issue #1352) : la marche, le geste, l'objet qui
+    ; quitte le sol (ClassroomObject_CbGrab), le commentaire, le retour au tableau.
+    Local $aSteps = SceneScore_BuildTeacherGrab($g_iClassObjectPickupItemId)
     TeacherCutscene_Start($aSteps, "ClassroomObject_OnPickupCutsceneEnd")
-EndFunc
-
-; James rejoint la case de l'objet (A* de la grille de navigation, US #1160), joue
-; RAMASSE puis les 5 premieres frames de POCKET, affiche l'objet obtenu (bulle
-; MUETTE : c'est une indication pour le joueur, pas une replique), puis commente
-; le ramassage en repartant (SAY async : la bulle vit pendant que le step de
-; deplacement suit) et regagne le tableau. Le halo clignotant du ramassage est
-; arme par le step CALL (ClassroomObject_CbGrab).
-Func ClassroomObject_BuildPickupCutscene()
-    Local $iStandX = 0
-    Local $iStandY = 0
-    ClassroomObject_GetPickupStandPoint($iStandX, $iStandY)
-    Local $bFlipX = (($g_iClassObjectWorldX < $iStandX) ? 1 : 0)
-
-    Local $sSayLine = L10n_Get("T_Exclamation", __L10n_P("word", CollectionItems_GetNameById($g_iClassObjectPickupItemId)))
-    ; t.say(tg.m_pickUpObject()) : une parole, a la duree de l'original (issue #1291).
-    Local $sComment = L10n_Random("m_pickUpObject")
-
-    Local $aSteps[10][$TCS_COLS] = [ _
-            [$TCS_MOVE_RESOLVED, "ClassroomObject_ResolveWalkPath", 0, 0, $SMR_TEACHER_GRAB_MUL, 0], _
-            [$TCS_FACE, 0, $bFlipX, 0, 0, 0], _
-            [$TCS_ANIM_ONCE, $JAMES_ANIM_FRONT_RAMASSE, 0, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, 0, $bFlipX], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, "assets/sounds/sfx/85__SFX_grabItem.wav", 0, 0, 0], _
-            [$TCS_CALL, "ClassroomObject_CbGrab", 0, 0, 0, 0], _
-            [$TCS_ANIM_RANGE, $JAMES_ANIM_FRONT_POCHE, 0, $CLASS_OBJECT_POCKET_LAST_FRAME, $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS, $TCS_ANIM_RANGE_FORWARD, 0, $bFlipX], _
-            [$TCS_SAY, $sSayLine, $CLASS_OBJECT_SAY_MS, 0, $COLOR_CLASS_OBJECT_SAY_BG, 0, $TCS_SAY_SILENT], _
-            [$TCS_SAY, $sComment, TeacherCutscene_SayDurationMs($sComment), 1, 0, 0], _
-            [$TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
 EndFunc
 
 ; Resolveur du moteur de cinematique : le point d'arret de James sur la case de
@@ -534,9 +498,10 @@ Func ClassroomObject_GetPickupStandPoint(ByRef $iStandX, ByRef $iStandY)
     $iStandX = Round($fWx)
     $iStandY = Round($fWy)
 EndFunc
-; Step CALL : l'objet quitte le sol (les particules cessent avec lui), le
-; deblocage est persiste et James se met a clignoter : c'est le retour visuel du
-; ramassage. Le ramassage rapporte aussi des points d'assistant (US #781).
+; obj.destroy() de la partition du ramassage ($SKS_CALL, donc joue meme quand la
+; cinematique est soldee d'un coup) : l'objet quitte le sol (les particules
+; cessent avec lui) et le deblocage est persiste. Le ramassage rapporte aussi
+; des points d'assistant (US #781).
 Func ClassroomObject_CbGrab($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If $g_iClassObjectPickupItemId >= 0 Then
         CollectionItems_Unlock($g_iClassObjectPickupItemId)
@@ -550,44 +515,18 @@ Func ClassroomObject_CbGrab($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iClassObjectState = $CLASS_OBJECT_STATE_NONE
     $g_iClassObjectTargetStudent = -1
     $g_hClassObjectParticleTimer = 0
-    $g_hClassObjectPickupBlinkTimer = TimerInit()
     ; Persiste tout de suite (objet confisque + points gagnes) : le bilan doit
     ; les retrouver meme si le joueur relance le jeu avant la prochaine
     ; sauvegarde complete.
     Save_PersistItemPickup()
 EndFunc
 
-; Clignotement de James apres le ramassage : $CLASS_OBJECT_PICKUP_BLINK_COUNT
-; cycles allume/eteint sur $CLASS_OBJECT_PICKUP_BLINK_MS. Pilote chaque frame
-; (independamment de l'etat de l'objet, deja retire du sol).
-Func ClassroomObject_UpdatePickupBlink()
-    If $g_hClassObjectPickupBlinkTimer = 0 Then Return
-
-    Local $fElapsed = TimerDiff($g_hClassObjectPickupBlinkTimer)
-    If $fElapsed >= $CLASS_OBJECT_PICKUP_BLINK_MS Then
-        ClassroomObject_StopPickupBlink()
-        Return
-    EndIf
-
-    Local $fCycleMs = $CLASS_OBJECT_PICKUP_BLINK_MS / $CLASS_OBJECT_PICKUP_BLINK_COUNT
-    If Mod($fElapsed, $fCycleMs) < ($fCycleMs / 2) Then
-        Teacher_SetGlowOverrideColor($CLASS_OBJECT_PICKUP_GLOW_COLOR_RGB)
-    Else
-        Teacher_SetGlowOverrideColor(0)
-    EndIf
-EndFunc
-
-Func ClassroomObject_StopPickupBlink()
-    $g_hClassObjectPickupBlinkTimer = 0
-    Teacher_SetGlowOverrideColor(0)
-EndFunc
-
 ; Fin de la mise en scene : James est revenu au tableau et le ramassage a
-; consomme son action du tour.
+; consomme son action du tour. La scene est rangee (pose, clignotement).
 Func ClassroomObject_OnPickupCutsceneEnd()
+    SceneScore_End()
     $g_bClassObjectPickupActive = False
     $g_iClassObjectPickupItemId = -1
-    ClassroomObject_StopPickupBlink()
     ClassroomObject_Reset()
     Teacher_StopSpecialAnimation()
     Scene_AdjustTurnElapsed(1)
@@ -611,7 +550,7 @@ Func ClassroomObject_Draw()
     If Not ClassroomObject_IsOnGround() Then Return
 
     ; L'objet ne reagit qu'au survol : au clic le glow disparait (le retour
-    ; visuel passe alors sur James, cf. ClassroomObject_UpdatePickupBlink).
+    ; visuel passe alors sur James, le fx.blink de sa partition).
     If $g_bClassObjectHovered And Not $g_bClassObjectPickupActive Then
         ClassroomObject_DrawGlow($g_tEngine[$ENGINE_LOGICAL_GFX], ClassroomObject_GetHoverGlow())
     EndIf

@@ -280,9 +280,6 @@ Global Const $COLOR_LIGHT_GREY = 0xFFE8E8E8        ; gris clair (fonds des cadre
 ; Colonne 6 d'un step SAY : bulle MUETTE, indication destinee au joueur et non
 ; replique de James (sa bouche ne s'anime pas).
 Global Const $TCS_SAY_SILENT = 1
-; Bulle de James annoncant l'objet de collection ramasse (US #745) :
-; t.event(obj.getObjectName(), 0x3D2C5C) de l'original (Manager.hx l. 6332).
-Global Const $COLOR_CLASS_OBJECT_SAY_BG = 0xFF3D2C5C
 ; Textes flottants de feedback gameplay (Teacher_ShowFloatingText).
 Global Const $COLOR_FLOAT_BLUE = 0xFFD7EEFF         ; feedback assistant (bleu clair)
 Global Const $COLOR_FLOAT_PEACH = 0xFFFFD59B        ; feedback (peche)
@@ -674,23 +671,10 @@ Global Const $CLASS_OBJECT_THROW_OFFSET_Y = 3       ; px monde
 ; couleur de cette palette (une feuille teintee par couleur, mise en cache).
 Global Const $CLASS_OBJECT_TINT_SOURCE_RGB = 0x00FF00
 Global $g_aClassObjectTintColors[6] = [0xFFB374, 0xFFFF73, 0x95AEFF, 0xFF7D89, 0xD58DE4, 0x86FFB5]
-; Retour visuel du ramassage : JAMES clignote $CLASS_OBJECT_PICKUP_BLINK_COUNT
-; fois (halo $CLASS_OBJECT_PICKUP_GLOW_COLOR_RGB) une fois l'objet empoche.
-; L'objet au sol, lui, n'a qu'un glow de survol.
-Global Const $CLASS_OBJECT_PICKUP_BLINK_MS = 500
-Global Const $CLASS_OBJECT_PICKUP_BLINK_COUNT = 3
-Global Const $CLASS_OBJECT_PICKUP_GLOW_COLOR_RGB = 0xD4B823 ; halo de James au ramassage
+; L'objet au sol n'a qu'un glow de survol ; le retour visuel du ramassage est le
+; clignotement de James, dans sa partition (SceneScoreBook_TeacherGrab).
 Global Const $CLASS_OBJECT_HOVER_GLOW_COLOR_RGB = 0x5AA8FF ; glow bleu de survol de l'objet
 Global Const $CLASS_OBJECT_GLOW_RADIUS = 1          ; epaisseur du glow, px monde
-; Cadence des animations RAMASSE / POCKET du ramassage (meme rythme que le
-; RAMASSE de la cinematique pyjama).
-Global Const $CLASS_OBJECT_PICKUP_ANIM_FRAME_MS = 150
-; POCKET n'est jouee que sur ses 5 premieres frames (0..4) : la suite de la
-; feuille ne sert pas au ramassage d'un objet.
-Global Const $CLASS_OBJECT_POCKET_LAST_FRAME = 4
-; Annonce de l'objet obtenu (bulle bloquante). Le commentaire lance ensuite en
-; asynchrone, pendant le retour de James au tableau, a la duree d'une parole.
-Global Const $CLASS_OBJECT_SAY_MS = 1000
 ; Particules emises par l'objet au sol.
 Global Const $CLASS_OBJECT_PARTICLE_COLOR_RGB = 0xFFFFFF
 ; Le coeur de la particule part opaque et s'eteint sur toute sa duree de vie.

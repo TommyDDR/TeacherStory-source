@@ -557,6 +557,28 @@ Func SceneScore_CbGrabObject($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ClassroomObject_Reset()
 EndFunc
 
+; James ramasse l'objet passe (TAction.Grab, Manager.hx l. 6319, issue #1352) :
+; il rejoint sa case a x 1.5 (t.goto(obj.getPoint(), 1.5) > end), joue la
+; partition SceneScoreBook_TeacherGrab, puis regagne le tableau par la fin
+; d'action commune (l. 7573) :
+;
+;     t.setAnim(); 300; t.back(); end;
+;
+; James est deja debout a la fin de la partition : il ne reste que l'attente.
+; $iItemId : l'objet de collection ramasse.
+Func SceneScore_BuildTeacherGrab($iItemId)
+    Local $aSteps[10][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_RESOLVED, "ClassroomObject_ResolveWalkPath", 0, 0, $SMR_TEACHER_GRAB_MUL)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_TeacherGrab", Int($iItemId))
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $SKS_END_POSE_HOLD_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
+    SceneScore_AddSettle($aSteps, $iRow)
+    SceneScore_AddEnd($aSteps, $iRow)
+    Return $aSteps
+EndFunc
+
 ; t.setPyjama(true).
 Func SceneScore_CbSetPyjama($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     TeacherCutscene_SetFlag("home_pyjama", 1)
