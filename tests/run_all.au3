@@ -72,6 +72,7 @@
 #include "test_student_attack_rules.au3"
 #include "test_collection_item_weights.au3"
 #include "test_xmas_gift_rules.au3"
+#include "test_xmas_boost_rules.au3"
 #include "test_xmas_hats.au3"
 #include "test_home_custom_rules.au3"
 #include "test_ranking_rules.au3"
@@ -223,6 +224,7 @@ Test_ValeursHats()
 Test_HomeValeurRules()
 Test_DebugAttackPicker()
 Test_XmasGiftRules()
+Test_XmasBoostRules()
 Test_XmasHats()
 Test_HomeCustomRules()
 Test_RankingRules()

@@ -51,6 +51,12 @@ Func Xmas_GetCurrentItemEvent()
     Return CollectionItemWeights_CurrentEvent(Xmas_IsActive())
 EndFunc
 
+; Bonus de Noel (issue #1390) : montant majore de 20 % tant que Noel est actif,
+; inchange sinon (XmasBoostRules.au3).
+Func Xmas_BoostGain($iAmount)
+    Return XmasBoostRules_Apply($iAmount, Xmas_IsActive())
+EndFunc
+
 ; Touche N : inverse l'etat du moment, puis le force.
 Func Xmas_ToggleDebug()
     $g_iXmasForce = (Xmas_IsActive() ? 0 : 1)

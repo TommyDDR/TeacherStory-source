@@ -12,8 +12,11 @@
 ;     skill_availability). Il prend place dans la rangee basse hors classe,
 ;     apres « Changer les assistants » (priorite -30 de l'original, apres -20),
 ;     avec le nombre de cadeaux sur l'icone, comme les objets ;
-;   - ouverture : un objet de collection de Noel, debloque avec ses points
-;     d'assistant comme un objet ramasse, annonce par le message modal.
+;   - ouverture (issue #1390) : une categorie tiree parmi trois, puis un lot
+;     de cette categorie (XmasGiftRules) : de l'XP, un objet de la barre, ou un
+;     objet de collection de Noel debloque avec ses points d'assistant comme un
+;     objet ramasse. Le message modal annonce la categorie, le nom et l'icone
+;     (taille native).
 ; Le stock est persiste dans save.teacher (colonne xmas_gifts).
 ; ============================================================================
 
@@ -84,9 +87,9 @@ Func XmasGift_HighlightButton()
     If $iSlot >= 0 Then HudItemHighlight_Set($iSlot, $HUD_SLOT_ACTION)
 EndFunc
 
-; Ouvre un cadeau : un objet de Noel tire au poids de sa rarete est debloque, ses
-; points d'assistant (rarete + 1) sont credites comme pour un objet ramasse
-; (ClassroomObject_CbGrab), puis le message modal annonce la trouvaille.
+; Ouvre un cadeau (issue #1390) : une categorie tiree a chances egales, puis un
+; lot de cette categorie, credite tout de suite ; le message modal annonce la
+; categorie, le nom du lot et son icone.
 Func XmasGift_Open()
     If Not XmasGiftRules_CanOpen($g_iXmasGiftStock) Then Return False
 
@@ -94,23 +97,72 @@ Func XmasGift_Open()
     Local $iSlot = XmasGift_GetSlotIndex()
     If $iSlot >= 0 And HudItemHighlight_IsOn($iSlot, $HUD_SLOT_ACTION) Then HudItemHighlight_Clear()
 
-    Local $iItem = CollectionItems_DrawXmasGift()
     $g_iXmasGiftStock = XmasGiftRules_StockAfterOpen($g_iXmasGiftStock)
-    If $iItem >= 0 Then
-        CollectionItems_Unlock($iItem)
-        AssistantUnlock_AddPoints(CollectionItems_GetConfiscationPoints($iItem))
-    EndIf
-    ; Persiste tout de suite (stock, points gagnes) : l'objet, lui, est deja
-    ; enregistre par CollectionItems_Unlock.
-    Save_PersistXmasGifts()
-    XmasGift_InvalidateCaches()
-    Log_Info("Cadeau de Noel ouvert : objet " & $iItem & ", " & $g_iXmasGiftStock & " en stock")
 
-    If $iItem >= 0 Then
-        MessageOverlay_Show(HtmlText_ToColorMarkup(L10n_Get("XmasGift_Opened", _
-                __L10n_P("name", CollectionItems_GetNameById($iItem))), "[0xAFBAC7]", "[0xFFFFFF]"))
-    EndIf
+    Local $iKind = XmasGiftRules_DrawKind(Random())
+    Local $sName = "", $hIcon = 0
+    ; Catalogue sans objet de Noel : le cadeau donne de l'XP a la place.
+    If $iKind = $XMAS_GIFT_KIND_COLLECTION And Not XmasGift_GrantCollectionItem($sName, $hIcon) Then $iKind = $XMAS_GIFT_KIND_XP
+    Switch $iKind
+        Case $XMAS_GIFT_KIND_ITEM
+            XmasGift_GrantItem(XmasGiftRules_DrawItemSlot(Random()), $sName, $hIcon)
+        Case $XMAS_GIFT_KIND_XP
+            XmasGift_GrantXp(XmasGiftRules_DrawXp(Random()), $sName, $hIcon)
+    EndSwitch
+
+    ; Persiste tout de suite (stock, XP, objets, points gagnes) ; l'objet de
+    ; collection, lui, est deja enregistre par CollectionItems_Unlock.
+    If $g_hSaveDb <> 0 Then Save_SaveTeacherState()
+    XmasGift_InvalidateCaches()
+    Log_Info("Cadeau de Noel ouvert : categorie " & $iKind & " (" & $sName & "), " & $g_iXmasGiftStock & " en stock")
+
+    Local $mParams[]
+    $mParams["kind"] = L10n_Get(XmasGiftRules_KindLabelKey($iKind))
+    $mParams["name"] = $sName
+    MessageOverlay_Show(HtmlText_ToColorMarkup(L10n_Get("XmasGift_Opened", $mParams), "[0xAFBAC7]", "[0xFFFFFF]"), "", $hIcon)
     Return True
+EndFunc
+
+; Objet de collection de Noel tire au poids de sa rarete : debloque, ses points
+; d'assistant (rarete + 1) sont credites comme pour un objet ramasse
+; (ClassroomObject_CbGrab). False si le catalogue n'en a aucun.
+Func XmasGift_GrantCollectionItem(ByRef $sName, ByRef $hIcon)
+    Local $iItem = CollectionItems_DrawXmasGift()
+    If $iItem < 0 Then Return False
+    CollectionItems_Unlock($iItem)
+    AssistantUnlock_AddPoints(CollectionItems_GetConfiscationPoints($iItem))
+    $sName = CollectionItems_GetNameById($iItem)
+    $hIcon = CollectionItems_GetImageById($iItem)
+    Return True
+EndFunc
+
+; Objet de la barre ($iItemSlot : Batoit, Eponge, Twinoide). Le Batoit est celui
+; du niveau de James (Teacher_GetDrinkType, via la definition active). La case
+; est surlignee comme apres une livraison.
+Func XmasGift_GrantItem($iItemSlot, ByRef $sName, ByRef $hIcon)
+    Scene_SetProfItemCount($iItemSlot, Scene_GetProfItemCount($iItemSlot) + 1)
+    HudItemHighlight_Set($iItemSlot)
+    Render_InvalidateHudCache()
+    $sName = Items_GetPopupNameByHudIndex($iItemSlot)
+    $hIcon = $g_aAssets[XmasGift_GetItemAsset($iItemSlot)]
+EndFunc
+
+; Icone de la barre d'objets pour une case (meme table que le HUD).
+Func XmasGift_GetItemAsset($iItemSlot)
+    Switch Int($iItemSlot)
+        Case 1
+            Return $ASSET_HUD_ITEM_EPONGE
+        Case 2
+            Return $ASSET_HUD_ITEM_TWINOIDE
+    EndSwitch
+    Return Teacher_GetDrinkHudAsset()
+EndFunc
+
+; XP d'un cadeau, sans le bonus de Noel (seule l'XP de fin de mission en a un).
+Func XmasGift_GrantXp($iXp, ByRef $sName, ByRef $hIcon)
+    Teacher_AddExperience($iXp, False)
+    $sName = L10n_Get("XmasGift_XpName", __L10n_P("xp", $iXp))
+    $hIcon = $g_aAssets[$ASSET_WWW_ICON_SMALL_XP]
 EndFunc
 
 ; Clic sur le bouton de la rangee basse. Le clic est toujours consomme.

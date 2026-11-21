@@ -15,6 +15,9 @@
 ;      leur rarete (table commune de #1272).
 ;   4. LA BASE : les skills 84 / 85 sont proposes en salle des profs / a la
 ;      maison sous la condition has_xmas_gift, et la sauvegarde porte le stock.
+;   5. LE CONTENU (#1390) : une categorie parmi trois a chances egales, puis
+;      5 a 10 XP, ou un objet parmi Batoit / Eponge / Twinoide, ou un objet de
+;      collection ; chaque categorie a son libelle.
 
 Func Test_XmasGiftRules()
     _Test_Section("Cadeaux de Noel hors-ligne (#1271)")
@@ -48,8 +51,40 @@ Func Test_XmasGiftRules()
     _eq(XmasGiftRules_ItemWeight(1, "halloween"), 0, "objet d'un autre evenement : jamais")
     _eq(XmasGiftRules_ItemWeight(9, "xmas"), 0, "rarete hors table : jamais")
 
+    _Test_XmasGiftRules_Content()
     _Test_XmasGiftRules_Catalog()
     _Test_XmasGiftRules_Seed()
+EndFunc
+
+; Contenu d'un cadeau (#1390) : jets dans [0, 1[.
+Func _Test_XmasGiftRules_Content()
+    _eq(XmasGiftRules_DrawKind(0), $XMAS_GIFT_KIND_XP, "jet 0 : experience")
+    _eq(XmasGiftRules_DrawKind(0.34), $XMAS_GIFT_KIND_ITEM, "jet 0,34 : objet")
+    _eq(XmasGiftRules_DrawKind(0.99), $XMAS_GIFT_KIND_COLLECTION, "jet 0,99 : objet de collection")
+    _eq(XmasGiftRules_DrawKind(1), $XMAS_GIFT_KIND_COLLECTION, "jet hors bornes haut : derniere categorie")
+    _eq(XmasGiftRules_DrawKind(-0.5), $XMAS_GIFT_KIND_XP, "jet hors bornes bas : premiere categorie")
+
+    _eq(XmasGiftRules_DrawXp(0), 5, "XP : 5 au plus bas")
+    _eq(XmasGiftRules_DrawXp(0.999), 10, "XP : 10 au plus haut")
+    _eq(XmasGiftRules_DrawItemSlot(0) & "," & XmasGiftRules_DrawItemSlot(0.5) & "," & XmasGiftRules_DrawItemSlot(0.9), _
+            "0,1,2", "objet : Batoit, Eponge, Twinoide")
+
+    ; Chances egales : sur une grille reguliere de jets, chaque valeur sort
+    ; autant de fois.
+    Local $aKinds[$XMAS_GIFT_KIND_COUNT], $aXp[11]
+    For $i = 0 To 299
+        $aKinds[XmasGiftRules_DrawKind(($i + 0.5) / 300)] += 1
+    Next
+    For $i = 0 To 59
+        $aXp[XmasGiftRules_DrawXp(($i + 0.5) / 60)] += 1
+    Next
+    _eq($aKinds[0] & "," & $aKinds[1] & "," & $aKinds[2], "100,100,100", "trois categories equiprobables")
+    _eq($aXp[5] & "," & $aXp[6] & "," & $aXp[7] & "," & $aXp[8] & "," & $aXp[9] & "," & $aXp[10], _
+            "10,10,10,10,10,10", "XP de 5 a 10 equiprobables")
+
+    _eq(XmasGiftRules_KindLabelKey($XMAS_GIFT_KIND_XP), "XmasGift_KindXp", "libelle : experience")
+    _eq(XmasGiftRules_KindLabelKey($XMAS_GIFT_KIND_ITEM), "XmasGift_KindItem", "libelle : objet")
+    _eq(XmasGiftRules_KindLabelKey($XMAS_GIFT_KIND_COLLECTION), "XmasGift_KindCollection", "libelle : objet de collection")
 EndFunc
 
 ; Tirage sur un petit catalogue fabrique (le vrai est restaure ensuite).

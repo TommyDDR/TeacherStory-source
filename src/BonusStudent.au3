@@ -130,7 +130,7 @@ Func BonusStudent_GetPopupText($iSlot)
     Local $mParams[]
     $mParams["name"] = BonusStudent_GetStudentName($iSlot)
     $mParams["target"] = Int($g_aBonusStudents[$iSlot][$BONUS_TARGET])
-    $mParams["budget"] = BonusStudentRules_BudgetReward(Mission_GetDifficulty())
+    $mParams["budget"] = Budget_GetEarnedAmount(BonusStudentRules_BudgetReward(Mission_GetDifficulty()))
     Return L10n_Get("BonusObjective_FilledPopup", $mParams)
 EndFunc
 

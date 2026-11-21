@@ -426,7 +426,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     $mRemaining["count"] = Mission_GetTotalCoursesPlayedForOffer($iOfferIndex)
     RenderOutGameUi_DrawObjectiveBox($hGraphics, $iObjectivesX, $iContentY + 5, $iObjectivesW, $sObjective, _
             (RenderOutGameUi_GetMissionOfferObjectivePopupText($iOfferIndex) <> ""), _
-            $g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD], L10n_Get("OutUi_RemainingCourses", $mRemaining), _
+            Mission_GetBoostedXpReward($g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD]), L10n_Get("OutUi_RemainingCourses", $mRemaining), _
             $g_aOutUiMissionObjectiveHoverRects, $g_aOutUiMissionRewardHoverRects, $iOfferIndex)
 
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + $iDifficulty - 1
@@ -842,7 +842,7 @@ Func RenderOutGameUi_DrawMissionRewardPopup($hGraphics, $iOfferIndex)
     EndIf
 
     RenderOutGameUi_DrawRewardPopup($hGraphics, $g_aOutUiMissionRewardHoverRects, $iOfferIndex, _
-            Int($g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD]), Mission_GetTotalCoursesPlayedForOffer($iOfferIndex), "mc_reward")
+            Mission_GetBoostedXpReward($g_aMissionOffers[$iOfferIndex][$MISSION_XP_REWARD]), Mission_GetTotalCoursesPlayedForOffer($iOfferIndex), "mc_reward")
 EndFunc
 
 ; Popup d'objectif d'une offre (issue #1081), ancree sur le texte de son objectif.

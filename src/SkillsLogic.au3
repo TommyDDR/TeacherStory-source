@@ -4004,11 +4004,20 @@ EndFunc
 ; Seul point d'entree des gains de budget (issue #1317) : recompenses de fin de
 ; cours, objectifs bonus, prime de professeur du mois. Un montant nul ou negatif
 ; ne change rien. Compte le budget gagne de la carriere.
+; Pendant Noel, le montant est majore de 20 % (issue #1390, Xmas_BoostGain) :
+; $iAmount est le montant de base, et tout montant affiche avant d'etre credite
+; passe par Budget_GetEarnedAmount. Renvoie le budget reellement credite.
 Func Budget_Earn($iAmount)
-    $iAmount = Int($iAmount)
-    If $iAmount <= 0 Then Return
+    $iAmount = Budget_GetEarnedAmount($iAmount)
+    If $iAmount <= 0 Then Return 0
     $g_tScene[$SCENE_PROF_BUDGET] = Int($g_tScene[$SCENE_PROF_BUDGET]) + $iAmount
     CareerStats_Add($CAREER_STAT_BUDGET_EARNED, $iAmount)
+    Return $iAmount
+EndFunc
+
+; Budget que crediterait Budget_Earn pour un montant de base (bonus de Noel).
+Func Budget_GetEarnedAmount($iAmount)
+    Return Xmas_BoostGain(Int($iAmount))
 EndFunc
 
 ; Ennui retire ou ajoute par une competence de James : Student_ApplyBoredomDelta,
