@@ -47,6 +47,7 @@ EndFunc
 
 Func Room_ResetShareChairAnimation($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iShareChairSceneType = -1
+    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_ANIM_DURATION_MS
     $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_NONE
     $g_hShareChairAnimTimer = 0
     $g_bShareChairVisualStateDirty = True
@@ -54,6 +55,7 @@ EndFunc
 
 Func Room_StartShareChairPush($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iShareChairSceneType = Int($iSceneType)
+    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_ANIM_DURATION_MS
     $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHING
     $g_hShareChairAnimTimer = TimerInit()
     $g_bShareChairVisualStateDirty = True
@@ -61,6 +63,7 @@ EndFunc
 
 Func Room_StartShareChairReturn($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iShareChairSceneType = Int($iSceneType)
+    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_RETURN_DURATION_MS
     $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_RETURNING_TO_COMPUTER
     $g_hShareChairAnimTimer = TimerInit()
     $g_bShareChairVisualStateDirty = True
@@ -68,6 +71,7 @@ EndFunc
 
 Func Room_StartShareChairExitPush($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iShareChairSceneType = Int($iSceneType)
+    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_ANIM_DURATION_MS
     $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_REPUSHING
     $g_hShareChairAnimTimer = TimerInit()
     $g_bShareChairVisualStateDirty = True
@@ -75,6 +79,7 @@ EndFunc
 
 Func Room_StartShareChairReturnToBase($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iShareChairSceneType = Int($iSceneType)
+    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_ANIM_DURATION_MS
     $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
     $g_hShareChairAnimTimer = TimerInit()
     $g_bShareChairVisualStateDirty = True
@@ -149,7 +154,7 @@ Func Room_GetShareChairAnimationState($iSceneType, ByRef $iAnimState, ByRef $fPr
                 $fProgress = 1.0
                 Return True
             EndIf
-            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $SHARE_CHAIR_ANIM_DURATION_MS
+            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $g_iShareChairAnimDurationMs
             If $fProgress >= 1.0 Then
                 $fProgress = 1.0
                 $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHED
@@ -166,7 +171,7 @@ Func Room_GetShareChairAnimationState($iSceneType, ByRef $iAnimState, ByRef $fPr
                 Room_ResetShareChairAnimation()
                 Return False
             EndIf
-            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $SHARE_CHAIR_ANIM_DURATION_MS
+            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $g_iShareChairAnimDurationMs
             If $fProgress >= 1.0 Then
                 $fProgress = 1.0
                 $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_NONE
@@ -183,7 +188,7 @@ Func Room_GetShareChairAnimationState($iSceneType, ByRef $iAnimState, ByRef $fPr
                 $fProgress = 1.0
                 Return True
             EndIf
-            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $SHARE_CHAIR_ANIM_DURATION_MS
+            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $g_iShareChairAnimDurationMs
             If $fProgress >= 1.0 Then
                 $fProgress = 1.0
                 $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHED
@@ -196,7 +201,7 @@ Func Room_GetShareChairAnimationState($iSceneType, ByRef $iAnimState, ByRef $fPr
                 Room_ResetShareChairAnimation()
                 Return False
             EndIf
-            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $SHARE_CHAIR_ANIM_DURATION_MS
+            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $g_iShareChairAnimDurationMs
             If $fProgress >= 1.0 Then
                 Room_ResetShareChairAnimation()
                 Return False
@@ -216,8 +221,9 @@ EndFunc
 ;--- REST (generique staff_room + home) -------------------------------------
 
 ; Demarre la cutscene REST sur la scene donnee, vers le node de canape donne :
-; marche jusqu'au canape, installation, soin, puis descente vers REST_EXIT.
-; Le deroule suit les deux partitions de l'original (issue #1343).
+; marche jusqu'au pied du canape, installation, soin, puis descente.
+; Le deroule suit les deux partitions de l'original, pull compris (issues #1343,
+; #1348).
 ;
 ; Chez soi (TAction.Rest, Manager.hx l. 6388) :
 ;     t.goto(sofa.getStandPoint()) > end;
@@ -239,37 +245,54 @@ EndFunc
 ;     t.setAnim(TA_UpSofa); 200>>t.setShadow(true); 200;
 ;     t.pull(0,0,100); t.setAnim(); 200;
 ;
-; Les pull de l'original sont la glisse du repere du canape (NavRoom.au3) : James
-; y arrive en marchant et en repart de meme. Clips, attentes, ombre et sons sont
-; ceux de l'original.
+; James reste donc au pied du canape : chez soi il lui tourne le dos (dir 2),
+; recule d'un tiers de case, prend la pose « up », puis glisse sur l'assise en
+; s'asseyant (dir 1). Les pull sont des $TCS_PULL, comptes depuis le point d'arret
+; du canape ; pull(0, 0) l'y ramene, il n'y a plus de marche de retour.
 ;
-; prof_resting est arme tant que James est assis (pose RELAX, HUD bloque) et
-; desarme AVANT qu'il se releve : sinon Teacher_StopSpecialAnimation (appele par
-; Room_OnRestEnd) reforcerait RELAX. C'est seulement une fois descendu et debout
-; que Room_OnRestEnd enchaine la transition pyjama.
+; Direction des poses de FACE. La feuille de James est le miroir du clip de
+; l'original (tools/james_sheet/report.txt : « Calage FRONT_STAND ... miroir=True
+; ») : sans miroir elle montre ce que l'original affiche avec scaleX = -1, soit
+; dir 1 ; dir 2 est la feuille retournee. Recoupe par L_TeacherHeal (l. 5027) :
+; assis en dir 1, le corps de James est 15 px a GAUCHE de son point (dx = -15),
+; comme la pose « relax » de la feuille sans miroir.
+;
+; prof_resting est arme tant que James est assis (pose RELAX, HUD bloque, soin
+; decale sur son corps) et desarme AVANT qu'il se releve : sinon
+; Teacher_StopSpecialAnimation (appele par Room_OnRestEnd) reforcerait RELAX.
+; C'est seulement une fois descendu et debout que Room_OnRestEnd enchaine la
+; transition pyjama.
 Global Const $ROOM_REST_SFX_SIT = "assets/sounds/sfx/64__SFX_teacherHit01.wav"
 Global Const $ROOM_REST_SIT_VOLUME = 0.3
 ; Duree du retour de soin de l'original (L_TeacherHeal l. 5026 : 500 puis 500).
 Global Const $ROOM_REST_HEAL_MS = 1000
+; Miroir de la feuille pour une pose de face : dir 1 et dir 2 de l'original.
+Global Const $ROOM_FRONT_DIR1_FLIP = 0
+Global Const $ROOM_FRONT_DIR2_FLIP = 1
 
 Func Room_BuildRestCutscene($iSceneType = 0, $iCouchNode = 0, $iArg3 = 0, $iArg4 = 0)
     Local $bHome = (Int($iSceneType) = $SCENE_TYPE_HOME)
-    ; setDir(2) chez soi, setDir(1) en salle des profs : de face, miroir ou non.
-    Local $iUpFlip = ($bHome ? 0 : 1)
-    Local $aSteps[28][$TCS_COLS]
+    ; La montee et la descente : setDir(2) chez soi, setDir(1) en salle des profs.
+    Local $iUpFlip = ($bHome ? $ROOM_FRONT_DIR2_FLIP : $ROOM_FRONT_DIR1_FLIP)
+    ; Assis : setDir(1) dans les deux pieces.
+    Local $iSitFlip = $ROOM_FRONT_DIR1_FLIP
+    Local $aSteps[36][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $iSceneType, $iCouchNode)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iUpFlip)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, $iUpFlip)
     If $bHome Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iCouchNode, 0, -0.3, 100)
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 100)
-        SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_UP)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_UP, 0, 0, 0, $iUpFlip)
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 300)
     Else
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     EndIf
-    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_RELAX)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iSitFlip)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_RELAX, 0, 0, 0, $iSitFlip)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SET_FLAG, "prof_resting", 1)
+    If $bHome Then SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iCouchNode, 0.2, -1.2, 300)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetTeacherShadow", 0)
     If $bHome Then
@@ -286,10 +309,18 @@ Func Room_BuildRestCutscene($iSceneType = 0, $iCouchNode = 0, $iArg3 = 0, $iArg4
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 600)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SET_FLAG, "prof_resting", 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iUpFlip)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_UP)
+    If $bHome Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iCouchNode, -0.5, -0.7, 0)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iCouchNode, -0.1, -0.5, 200)
+    Else
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iCouchNode, -0.5, 0.2, 0)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iCouchNode, -0.1, 0.2, 200)
+    EndIf
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_UP, 0, 0, 0, $iUpFlip)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetTeacherShadow", 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $iSceneType, $iArg3)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iCouchNode, 0, 0, 100)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, $iUpFlip)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
@@ -307,8 +338,8 @@ EndFunc
 
 Func Room_OnRestEnd()
     ; Fin commune des actions d'intercours (issue #812) : termine le mode
-    ; "special anim" et consomme le tour. James a deja quitte le canape (marche
-    ; jusqu'a REST_EXIT) et prof_resting a ete desarme en fin de cinematique de
+    ; "special anim" et consomme le tour. James a deja quitte le canape (revenu
+    ; sur son point d'arret) et prof_resting a ete desarme en fin de cinematique de
     ; repos, donc il reste debout (Teacher_StopSpecialAnimation ne reforce plus
     ; RELAX).
     OffClass_FinishAction()
@@ -424,8 +455,13 @@ EndFunc
 ;     600; chair.pull(0,0.5); SBANK.windShort().play(0.2); chair.fl_visible = true;
 ;     500 >> SBANK.windShort().play(0.1); 500 >> chair.pull(0,0, 300);
 ;     t.goto( chair.getStandPoint(), 1.2 ) > end;
-; La chaise garde l'animation du jeu ; sons, volumes, frappe et attentes sont
-; ceux de l'original.
+; La chaise garde l'animation du jeu a la sortie ; sous James, elle revient en
+; 100 ms comme dans l'original (issue #1348). Sons, volumes, frappe et attentes
+; sont ceux de l'original.
+; Entre le debut et la fin de l'action, l'original joue le gain d'XP (L_XP,
+; l. 5963 : 800 ms, fx.xp, 700 ms -- GameFeedbackBook_Xp) : James reste assis ce
+; temps-la, et le second bruit de clavier (2,6 s, parti a 1200 ms) s'eteint
+; avant qu'il se leve.
 Global Const $ROOM_SHARE_SFX_CHAIR = "assets/sounds/sfx/45__SFX_windShort.wav"
 Global Const $ROOM_SHARE_CHAIR_OUT_VOLUME = 0.2
 Global Const $ROOM_SHARE_CHAIR_IN_VOLUME = 0.1
@@ -434,9 +470,14 @@ Global Const $ROOM_SHARE_KEYBOARD_VOLUME = 0.5
 Global Const $ROOM_SHARE_KEYBOARD_SECOND_MS = 1200
 ; fx.symbols(..., 8, ...) : huit symboles de frappe.
 Global Const $ROOM_SHARE_TAP_COUNT = 8
+; Les symboles partent de l'ecran, comptes depuis le repere de la chaise.
+Global Const $ROOM_SHARE_TAP_DX = 20
+Global Const $ROOM_SHARE_TAP_DY = -22
+; Duree du retour de jeu du gain d'XP (L_XP : 800 puis 700).
+Global Const $ROOM_SHARE_XP_FEEDBACK_MS = 1500
 
 Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, $iComputerNode = 0, $iArg4 = 0)
-    Local $aSteps[32][$TCS_COLS] = [ _
+    Local $aSteps[33][$TCS_COLS] = [ _
             [$TCS_CALL, "Room_ResetShareChairAnimation", 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
@@ -449,14 +490,15 @@ Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, 
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_IN_VOLUME, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairReturn", $iSceneType, 0, 0, 0], _
-            [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
+            [$TCS_WAIT, $SHARE_CHAIR_RETURN_DURATION_MS, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_ORDI, 0, 0, 0, 0], _
             [$TCS_WAIT, 100, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_KEYBOARD, $ROOM_SHARE_KEYBOARD_VOLUME, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_KEYBOARD, $ROOM_SHARE_KEYBOARD_VOLUME, $ROOM_SHARE_KEYBOARD_SECOND_MS, 0], _
-            [$TCS_TAP_TEXT, L10n_Get("KeyboardTypeSound"), 0, $iComputerNode, 20, -15, $ROOM_SHARE_TAP_COUNT, 5], _
+            [$TCS_TAP_TEXT, L10n_Get("KeyboardTypeSound"), 0, $iComputerNode, $ROOM_SHARE_TAP_DX, $ROOM_SHARE_TAP_DY, $ROOM_SHARE_TAP_COUNT, 5], _
             [$TCS_WAIT, $TEACHER_SHARE_EXPERIENCE_HOLD_MS, 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ShareExperienceEffect", 0, 0, 0, 0], _
+            [$TCS_WAIT, $ROOM_SHARE_XP_FEEDBACK_MS, 0, 0, 0, 0], _
             [$TCS_WAIT, 600, 0, 0, 0, 0], _
             [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_OUT_VOLUME, 0, 0], _

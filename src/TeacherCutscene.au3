@@ -47,7 +47,8 @@ Global Enum _
         $TCS_ANIM_RANGE, _
         $TCS_ANIM_LOOP, _
         $TCS_WAIT_CALL, _
-        $TCS_ANIM_FRAME
+        $TCS_ANIM_FRAME, _
+        $TCS_PULL
 
 ; Modes de lecture du step $TCS_ANIM_RANGE (col 5) :
 ;   FORWARD = joue start_frame -> end_frame une fois puis fige sur end_frame
@@ -243,6 +244,17 @@ Global $g_iTeacherCutsceneJumpDurationMs = 0
 Global $g_iTeacherCutsceneJumpArc = 0
 Global $g_hTeacherCutsceneJumpTimer = 0
 
+; Glisse en cours d'un step $TCS_PULL (le t.pull de l'original, issue #1348) :
+; depart, cible et duree. Elle court pendant les steps suivants.
+Global $g_bTeacherCutscenePullActive = False
+Global $g_fTeacherCutscenePullFromX = 0
+Global $g_fTeacherCutscenePullFromY = 0
+Global $g_fTeacherCutscenePullToX = 0
+Global $g_fTeacherCutscenePullToY = 0
+Global $g_iTeacherCutscenePullDurationMs = 0
+Global $g_iTeacherCutscenePullSceneType = -1
+Global $g_hTeacherCutscenePullTimer = 0
+
 ; Sprite rendu DERRIERE James (ex. cape super-pij). asset_id 0 = aucun. Un
 ; offset XY optionnel positionne l'asset par rapport a l'origine du sprite.
 ; Persiste jusqu'au prochain TCS_BEHIND_SPRITE 0 ou Stop.
@@ -385,6 +397,8 @@ Func TeacherCutscene_Start(ByRef $aSteps, $sCallbackName = "")
 EndFunc
 
 Func TeacherCutscene_Stop()
+    ; Une glisse encore en route est soldee : James ne reste pas a mi-chemin.
+    TeacherCutscene_FinishPull()
     $g_iTeacherCutsceneIndex = -1
     $g_iTeacherCutsceneStepCount = 0
     $g_bTeacherCutsceneStepEntered = False
@@ -657,8 +671,60 @@ Func TeacherCutscene_UpdateAsyncOverlays()
     EndIf
 EndFunc
 
+; Step $TCS_PULL (issue #1348) : le t.pull(dx, dy, ms) de l'original. James
+; glisse, sans marcher et sans changer de pose, vers le point d'arret d'un repere
+; decale de (dx, dy) CASES, en ms millisecondes sur la courbe TBurnIn
+; (Iso.pull : tmp_xr / tmp_yr). Comme dans l'original la glisse ne retient pas la
+; cinematique : les steps suivants (pose, attente, son) se deroulent pendant
+; qu'elle court, et un nouveau PULL la remplace la ou elle en est.
+;   col1 = scene_type, col2 = repere, col3 = dx, col4 = dy, col5 = ms (0 = pose).
+; Le decalage est compte depuis le point d'arret du repere, pas depuis la
+; position courante : pull(0, 0) ramene James sur sa case.
+Func TeacherCutscene_StartPull($iIdx, $bInstant = False)
+    Local $fBaseX = $g_tScene[$SCENE_PROF_X], $fBaseY = $g_tScene[$SCENE_PROF_Y]
+    TeacherCutscene_ResolveSpotStand(Int($g_aTeacherCutsceneSteps[$iIdx][1]), Int($g_aTeacherCutsceneSteps[$iIdx][2]), $fBaseX, $fBaseY)
+    Local $fDx = Number($g_aTeacherCutsceneSteps[$iIdx][3])
+    Local $fDy = Number($g_aTeacherCutsceneSteps[$iIdx][4])
+    Local $iMs = Int($g_aTeacherCutsceneSteps[$iIdx][5])
+    $g_fTeacherCutscenePullFromX = $g_tScene[$SCENE_PROF_X]
+    $g_fTeacherCutscenePullFromY = $g_tScene[$SCENE_PROF_Y]
+    $g_fTeacherCutscenePullToX = $fBaseX + SkillScoreUnits_CaseToWorldX($fDx, $fDy)
+    $g_fTeacherCutscenePullToY = $fBaseY + SkillScoreUnits_CaseToWorldY($fDx, $fDy)
+    $g_iTeacherCutscenePullDurationMs = $iMs
+    $g_iTeacherCutscenePullSceneType = Int($g_tScene[$SCENE_ACTIVE_TYPE])
+    $g_hTeacherCutscenePullTimer = TimerInit()
+    $g_bTeacherCutscenePullActive = True
+    If $bInstant Or $iMs <= 0 Then TeacherCutscene_FinishPull()
+EndFunc
+
+; Pose James sur la cible de la glisse en cours. Une glisse d'une autre piece
+; (cinematique arretee par un changement de scene) est seulement oubliee : sa
+; cible n'a plus de sens la ou James vient d'etre pose.
+Func TeacherCutscene_FinishPull()
+    If Not $g_bTeacherCutscenePullActive Then Return
+    $g_bTeacherCutscenePullActive = False
+    $g_hTeacherCutscenePullTimer = 0
+    If $g_iTeacherCutscenePullSceneType <> Int($g_tScene[$SCENE_ACTIVE_TYPE]) Then Return
+    $g_tScene[$SCENE_PROF_X] = Round($g_fTeacherCutscenePullToX)
+    $g_tScene[$SCENE_PROF_Y] = Round($g_fTeacherCutscenePullToY)
+EndFunc
+
+; Une image de la glisse en cours.
+Func TeacherCutscene_UpdatePull()
+    If Not $g_bTeacherCutscenePullActive Then Return
+    Local $fElapsed = TimerDiff($g_hTeacherCutscenePullTimer)
+    If $fElapsed >= $g_iTeacherCutscenePullDurationMs Then
+        TeacherCutscene_FinishPull()
+        Return
+    EndIf
+    Local $fP = SkillScoreUnits_BurnIn($fElapsed / $g_iTeacherCutscenePullDurationMs)
+    $g_tScene[$SCENE_PROF_X] = Round($g_fTeacherCutscenePullFromX + ($g_fTeacherCutscenePullToX - $g_fTeacherCutscenePullFromX) * $fP)
+    $g_tScene[$SCENE_PROF_Y] = Round($g_fTeacherCutscenePullFromY + ($g_fTeacherCutscenePullToY - $g_fTeacherCutscenePullFromY) * $fP)
+EndFunc
+
 Func TeacherCutscene_Update()
     TeacherCutscene_UpdateAsyncOverlays()
+    TeacherCutscene_UpdatePull()
     ; L'animation avance a chaque frame de la cutscene, meme pendant les
     ; steps qui ne touchent pas a James (WAIT, SAY async, BURST, etc.).
     Teacher_UpdateAnimationFrame()
@@ -803,7 +869,12 @@ Func TeacherCutscene_SkipToEnd()
                     If Not $bEntered Then TeacherCutscene_EnterStep($iIdx, $iType)
 
                 Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE
+                    TeacherCutscene_FinishPull()
                     TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
+
+                Case $TCS_PULL
+                    ; La glisse est posee sur sa cible.
+                    TeacherCutscene_StartPull($iIdx, True)
             EndSwitch
             $iIdx += 1
         WEnd
@@ -927,8 +998,18 @@ Func TeacherCutscene_PlayStepInstant($iIdx, $iType, $bEntered)
 
         Case $TCS_MOVE_TO, $TCS_MOVE_REL, $TCS_MOVE_RESOLVED, $TCS_MOVE_PATH, $TCS_MOVE_NODE, $TCS_JUMP_NODE
             ; James est pose sur sa cible, comme au fast-forward de fermeture.
+            TeacherCutscene_FinishPull()
             TeacherCutscene_ApplySkipMoveTarget($iIdx, $iType, $bEntered)
             ScenePath_ClearCurrentPath()
+            Return True
+
+        Case $TCS_PULL
+            ; La glisse est posee sur sa cible (deja entamee : elle y est soldee).
+            If $bEntered Then
+                TeacherCutscene_FinishPull()
+            Else
+                TeacherCutscene_StartPull($iIdx, True)
+            EndIf
             Return True
 
         Case $TCS_ANIM
@@ -1114,6 +1195,11 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
             $g_iTeacherCutsceneJumpDurationMs = Int($g_aTeacherCutsceneSteps[$iIdx][3])
             $g_iTeacherCutsceneJumpArc = Int($g_aTeacherCutsceneSteps[$iIdx][4])
             $g_hTeacherCutsceneJumpTimer = TimerInit()
+
+        Case $TCS_PULL
+            ; Glisse de l'original (t.pull), cf. TeacherCutscene_StartPull.
+            ; Instantane : la glisse court pendant les steps suivants.
+            TeacherCutscene_StartPull($iIdx)
 
         Case $TCS_BEHIND_SPRITE
             ; Asset rendu derriere James (cape, etc.). col1 = asset_id (0 = aucun),
@@ -1696,6 +1782,8 @@ EndFunc
 ; step n'utilise pas la grille.
 Func TeacherCutscene_BeginGridMove($iIdx, $iType)
     $g_bTeacherCutsceneGlidePending = False
+    ; Une glisse ($TCS_PULL) encore en route est soldee avant de marcher.
+    TeacherCutscene_FinishPull()
     If Not Scene_IsSchool() Then Return TeacherCutscene_BeginRoomMove($iIdx, $iType)
     Local $iX = 0, $iY = 0
     If Not TeacherCutscene_ResolveSchoolMoveCell($iIdx, $iType, $iX, $iY) Then
@@ -1730,6 +1818,16 @@ EndFunc
 Func TeacherCutscene_ResolveSpotWorld($iSceneType, $iSpot, ByRef $fX, ByRef $fY)
     If Int($iSceneType) = $SCENE_TYPE_SCHOOL Then Return NavClass_SpotFeet(Int($iSpot), $fX, $fY)
     Return NavRoom_SpotWorld(Int($iSceneType), Int($iSpot), $fX, $fY)
+EndFunc
+
+; Point d'arret de James sur la case d'un repere (sa position dans la case
+; comprise), sans le point de glisse du meuble : la base d'un $TCS_PULL.
+Func TeacherCutscene_ResolveSpotStand($iSceneType, $iSpot, ByRef $fX, ByRef $fY)
+    If Int($iSceneType) = $SCENE_TYPE_SCHOOL Then Return NavClass_SpotFeet(Int($iSpot), $fX, $fY)
+    Local $iCellX = 0, $iCellY = 0
+    If Not NavRoom_SpotCell(Int($iSceneType), Int($iSpot), $iCellX, $iCellY) Then Return False
+    NavClass_TeacherCellFeet($iCellX, $iCellY, $fX, $fY)
+    Return True
 EndFunc
 
 ; Case visee par un step de deplacement en classe. False : rien a viser (resolveur
