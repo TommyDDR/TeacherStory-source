@@ -1323,8 +1323,8 @@ EndFunc
 ;     SBANK.footstep01().play();
 ;     300 >> SBANK.footstep02().play();
 ;     500 >> SBANK.footstep01().play();
-;     m.setAnim("walk"); m.pull(-0.5,0, 1000); 500;
-;     m.fl_visible = false; 500;      (fondu de 250 ms, Iso.setVisible)
+;     m.setAnim("walk"); m.pull(-0.5,0, 1000); 500;   (ici : 1000)
+;     m.fl_visible = false; 500;                       (ici : le fondu, 250)
 ;     m.destroy();
 ;     gameStarted = true; music.playLoop();
 ;     SBANK.doorClose().play(0.5);
@@ -1366,9 +1366,14 @@ Func SceneScoreBook_MedicVisit($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Sfx($aSteps, $MEDIC_SFX_FOOTSTEP_01)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbAnim", $MEDIC_ANIM_WALK)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbPull", -0.5, 0, 1000)
-    SceneScoreBook_Wait($aSteps, 500)
+    ; Ecart au source, sur observation de l'original en marche (issues #1179 et
+    ; #1356) : on l'y voit faire trois pas vers la porte avant de disparaitre.
+    ; Jouee aux 500 ms du source, elle s'efface chez nous au bout d'un pas a
+    ; peine. Elle marche donc ses 1000 ms, puis s'efface. La cause de cet ecart
+    ; entre le source et l'original en marche reste a trouver.
+    SceneScoreBook_Wait($aSteps, 1000)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbHide")
-    SceneScoreBook_Wait($aSteps, 500)
+    SceneScoreBook_Wait($aSteps, 250) ; le fondu ($MEDIC_HIDE_FADE_MS)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbDestroy")
     SceneScoreBook_Call($aSteps, "HomeMedic_CbMusicStart")
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_DOOR_CLOSE, $MEDIC_VOL_DOOR_CLOSE)

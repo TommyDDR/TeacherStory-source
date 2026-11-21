@@ -259,14 +259,22 @@ Func Test_SceneScore()
             "la corbeille est dessinee a sa place du moment")
     _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_Land"), "Sound_PlaySfx($SCS_SFX_DROP_01)") > 0, _
             "l'objet passe tombe sur drop01")
-    ; Infirmiere : elle disparait a mi-chemin (500 ms), detruite 500 ms plus tard.
+    ; Infirmiere : trois pas vers la porte (ses 1000 ms de marche), puis le fondu.
+    ; Ecart au source assume, sur observation de l'original (#1179, #1356).
     Local $sMedic = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_MedicVisit")
     Local $iMedicWalk = StringInStr($sMedic, '"HomeMedic_CbPull", -0.5, 0, 1000')
     Local $iMedicHide = StringInStr($sMedic, '"HomeMedic_CbHide"')
     Local $iMedicGone = StringInStr($sMedic, '"HomeMedic_CbDestroy"')
     _ok($iMedicWalk > 0 And $iMedicHide > $iMedicWalk And $iMedicGone > $iMedicHide, "infirmiere : part, s'efface, disparait")
     _eq(_Test_ScsNumbers(StringMid($sMedic, $iMedicWalk, $iMedicGone - $iMedicWalk), "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), _
-            "500 500 ", "infirmiere : effacee 500 ms apres son depart, detruite 500 ms plus tard")
+            "1000 250 ", "infirmiere : elle marche 1000 ms avant de s'effacer en 250 ms")
+    ; setDir sans changer de vue : le clip de la pose ne repart pas (coup de fil).
+    Local $sFace = _Test_ScsFuncBody("SkillScore.au3", "SkillScore_Face")
+    Local $iFaceGuard = StringInStr($sFace, "If SkillScore_IsPoseClipPlaying(")
+    _ok($iFaceGuard > 0 And $iFaceGuard < StringInStr($sFace, "SkillScore_SetPose($g_iSkillScorePose)"), _
+            "se tourner sans changer de vue ne relance pas le clip de la pose")
+    _ok(StringInStr(_Test_ScsFuncBody("SkillScore.au3", "SkillScore_SetPose"), "$g_iSkillScoreAppliedClip = $iClip") > 0, _
+            "... la partition retient le clip qu'elle a pose")
     ; fl_visible : fondu de 250 ms (Iso.setVisible), y compris pour James.
     _eq($SCS_VISIBILITY_MS, 250, "fl_visible : fondu de 250 ms")
     _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_CbTeacherVisible"), "$SCS_VISIBILITY_MS") > 0, _
