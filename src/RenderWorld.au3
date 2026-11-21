@@ -158,8 +158,14 @@ Func Render_RebuildStaticScene()
         Render_DrawHomeToGraphics($g_tEngine[$ENGINE_STATIC_GFX])
         If Render_EnsureSceneFurnitureLayers() Then
             _GDIPlus_GraphicsClear($g_hSceneFurnitureLayerAGraphics, 0x00000000)
-            Render_DrawHomeSdbWallGroupToGraphics($g_hSceneFurnitureLayerAGraphics)
+            Render_DrawHomeSdbWallFurnitureToGraphics($g_hSceneFurnitureLayerAGraphics)
+            ; Murs et sanitaires de la SdB a part (issue #1386) : pleins derriere
+            ; James, troues autour de lui devant.
+            _GDIPlus_GraphicsClear($g_hSceneFurnitureLayerBGraphics, 0x00000000)
+            Render_DrawHomeSdbWallRoomToGraphics($g_hSceneFurnitureLayerBGraphics)
         EndIf
+        ; Decoration changee : la source du mur troue est perimee.
+        If HomeDeco_IsStaticDirty() Then Render_DisposeActiveRoomMaskedWallCache()
     Else
         ; Le decor des salles est coupe en deux (US #830) : le statique s'arrete
         ; au couloir de la salle active, le bloc de la salle active part dans son
@@ -359,8 +365,9 @@ EndFunc
 ; Alloue (ou reutilise) les buffers persistants du mur masque pour $iAsset a la
 ; taille $iWidth x $iHeight (issue #737). Cuit au passage le mur SOURCE, qui ne
 ; depend pas de la position du trou et n'a donc aucune raison d'etre redessine a
-; chaque reconstruction du composite.
-Func Render_EnsureMaskedWallBuffers($iAsset, $iWidth, $iHeight)
+; chaque reconstruction du composite. $iWallWorldX/Y : coin monde du mur, pour
+; la maison dont le mur est un groupe d'assets (issue #1386).
+Func Render_EnsureMaskedWallBuffers($iAsset, $iWidth, $iHeight, $iWallWorldX = 0, $iWallWorldY = 0)
     If $g_hActiveRoomMaskedWallBitmap <> 0 And $g_iMaskedWallBuffersAsset = $iAsset And _
             $g_iMaskedWallBuffersWidth = $iWidth And $g_iMaskedWallBuffersHeight = $iHeight Then
         Return True
@@ -380,7 +387,11 @@ Func Render_EnsureMaskedWallBuffers($iAsset, $iWidth, $iHeight)
     _GDIPlus_GraphicsSetPixelOffsetMode($hSourceGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hSourceGraphics, 0)
     _GDIPlus_GraphicsClear($hSourceGraphics, 0x00000000)
-    Render_DrawAssetScreenToGraphics($hSourceGraphics, $iAsset, 0, 0, $WORLD_RENDER_SCALE)
+    If Scene_IsHome() Then
+        Render_DrawHomeSdbWallRoomSourceToGraphics($hSourceGraphics, $iWallWorldX, $iWallWorldY)
+    Else
+        Render_DrawAssetScreenToGraphics($hSourceGraphics, $iAsset, 0, 0, $WORLD_RENDER_SCALE)
+    EndIf
     _GDIPlus_GraphicsDispose($hSourceGraphics)
 
     ; Travail et masque en ARGB (cibles de LockBits pour le calcul d'alpha),
@@ -481,6 +492,16 @@ Func Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRo
     $iWallWorldX = 0
     $iWallWorldY = 0
 
+    ; Maison : murs et sanitaires de la SdB, troues autour de James (issue
+    ; #1386). L'asset de base du mur sert de cle ; la boite englobe tout le
+    ; groupe (cf. Render_GetMaskedWallWorldSize).
+    If Scene_IsHome() Then
+        $iAsset = HomeDeco_GetSdbMurAsset()
+        Local $iWorldWidth = 0, $iWorldHeight = 0
+        Render_GetHomeSdbWallRoomBounds($iWallWorldX, $iWallWorldY, $iWorldWidth, $iWorldHeight)
+        Return
+    EndIf
+
     ; Salle des profs : mur avant unique masque autour de James (issue #595),
     ; meme systeme que le mur avant de la classe active. Les coords de piece
     ; (salle de cours) sont ignorees ici.
@@ -507,6 +528,18 @@ Func Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRo
     EndSwitch
 EndFunc
 
+; Taille monde du mur troue : celle de son asset, ou la boite du groupe murs et
+; sanitaires de la SdB a la maison (issue #1386).
+Func Render_GetMaskedWallWorldSize($iAsset, ByRef $iWorldWidth, ByRef $iWorldHeight)
+    If Scene_IsHome() Then
+        Local $iWorldX = 0, $iWorldY = 0
+        Render_GetHomeSdbWallRoomBounds($iWorldX, $iWorldY, $iWorldWidth, $iWorldHeight)
+        Return
+    EndIf
+    $iWorldWidth = Render_GetAssetWidth($iAsset)
+    $iWorldHeight = Render_GetAssetHeight($iAsset)
+EndFunc
+
 Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     If $g_hRoomMaskImage = 0 Or Not Render_EnsureAlphaProc() Then
         Return 0
@@ -520,8 +553,11 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
         Return 0
     EndIf
 
-    Local $iWallWidth = Render_ScaledSize(Render_GetAssetWidth($iAsset))
-    Local $iWallHeight = Render_ScaledSize(Render_GetAssetHeight($iAsset))
+    Local $iWallWorldWidth = 0
+    Local $iWallWorldHeight = 0
+    Render_GetMaskedWallWorldSize($iAsset, $iWallWorldWidth, $iWallWorldHeight)
+    Local $iWallWidth = Render_ScaledSize($iWallWorldWidth)
+    Local $iWallHeight = Render_ScaledSize($iWallWorldHeight)
     If $iWallWidth < 1 Or $iWallHeight < 1 Then
         Return 0
     EndIf
@@ -542,6 +578,13 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     Local $iKeyMaskHeight = Render_ScaledSize(Render_GetRoomMaskHeight())
     Local $iKeyMaskX = Render_SnapToWorldGrid(($iTeacherCenterX - Render_WorldToScreenX($iWallWorldX)) - Int($iKeyMaskWidth / 2))
     Local $iKeyMaskY = Render_SnapToWorldGrid(($iTeacherCenterY - Render_WorldToScreenY($iWallWorldY)) - Int($iKeyMaskHeight / 2))
+    ; Trou entierement hors du mur : une seule cle, le mur plein, pour ne pas
+    ; recomposer a chaque pas quand James est loin du mur (issue #1386).
+    If $iKeyMaskX + $iKeyMaskWidth <= 0 Or $iKeyMaskY + $iKeyMaskHeight <= 0 Or _
+            $iKeyMaskX >= $iWallWidth Or $iKeyMaskY >= $iWallHeight Then
+        $iKeyMaskX = -$iKeyMaskWidth
+        $iKeyMaskY = -$iKeyMaskHeight
+    EndIf
     If $g_hActiveRoomMaskedWallBitmap <> 0 And _
             $g_iMaskedWallBuffersAsset = $iAsset And _
             $g_iMaskedWallBuffersWidth = $iWallWidth And $g_iMaskedWallBuffersHeight = $iWallHeight And _
@@ -553,7 +596,7 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     EndIf
 
     ; Buffers persistants : ne realloue que si le mur change (issue #737).
-    If Not Render_EnsureMaskedWallBuffers($iAsset, $iWallWidth, $iWallHeight) Then
+    If Not Render_EnsureMaskedWallBuffers($iAsset, $iWallWidth, $iWallHeight, $iWallWorldX, $iWallWorldY) Then
         Return 0
     EndIf
 
