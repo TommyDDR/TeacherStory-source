@@ -3,6 +3,11 @@
 #include "StateScene.au3"
 
 Global Const $PROGRESSION_XP_MAX = -1
+; Dernier grade avec son icone (grade9.png). Au-dela, James monte toujours de
+; grade aux grandes vacances (et garde une competence de plus), mais tout se
+; passe comme s'il rejouait ce grade en boucle : icone, nom, prime du professeur
+; du mois (issue #1365).
+Global Const $PROGRESSION_LOOP_GRADE = 9
 
 ; Table teacher_progression prechargee en memoire (issue #737). C'etait le
 ; DERNIER modele a interroger SQLite a la LECTURE : tous les autres
@@ -127,6 +132,14 @@ Func Progression_GetHighestLevel()
         EndIf
     Next
     Return $iLevel
+EndFunc
+
+; Grade du prof tel qu'il se voit et compte : borne a 1..$PROGRESSION_LOOP_GRADE.
+Func Progression_GetEffectiveGrade()
+    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
+    If $iGrade < 1 Then Return 1
+    If $iGrade > $PROGRESSION_LOOP_GRADE Then Return $PROGRESSION_LOOP_GRADE
+    Return $iGrade
 EndFunc
 
 Func Progression_IsTeacherAtGradeCap()

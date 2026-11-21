@@ -1165,15 +1165,10 @@ Func RenderOutGameUi_DrawTopStatus($hGraphics)
     RenderOutGameUi_DrawTopStatusAt($hGraphics, $OUT_UI_LEFT_X, $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y, $OUT_UI_LEFT_W, True)
 EndFunc
 
-; Grade affiche dans le bloc de statut (clampe a la plage des assets disponibles).
+; Grade affiche dans le bloc de statut (borne au dernier grade avec son icone,
+; rejoue en boucle au-dela, issue #1365).
 Func RenderOutGameUi_GetTopStatusGrade()
-    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
-    If $iGrade < 1 Then
-        Return 1
-    ElseIf $iGrade > 9 Then
-        Return 9
-    EndIf
-    Return $iGrade
+    Return Progression_GetEffectiveGrade()
 EndFunc
 
 ; Padding vertical de l'icone de grade dans le bloc de statut.

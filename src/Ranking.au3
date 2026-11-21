@@ -414,11 +414,11 @@ Func __Ranking_ClosePeriod()
     Next
     Local $iWinner = RankingRules_GetWinnerIndex($aScores, $aOrder)
     If $iWinner >= 0 Then
-        Forum_OnMonthClosed($iWinner, RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE]))
+        Forum_OnMonthClosed($iWinner, RankingRules_GetMonthReward(Progression_GetEffectiveGrade()))
         $g_aRankingTeachers[$iWinner][$RANKING_T_TITLES] += 1
         $g_iRankingLastWinner = Int($g_aRankingTeachers[$iWinner][$RANKING_T_ID])
         If $iWinner = 0 Then
-            $g_iRankingPendingReward += RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
+            $g_iRankingPendingReward += RankingRules_GetMonthReward(Progression_GetEffectiveGrade())
             Log_Info("Classement : James professeur du mois, prime de " & $g_iRankingPendingReward & " a verser")
         Else
             Log_Info("Classement : " & $g_aRankingTeachers[$iWinner][$RANKING_T_NAME] & " professeur du mois")
@@ -449,7 +449,7 @@ Func __Ranking_ShowMonthMessage()
     Local $sHtml
     If $iPlace = 1 Then
         Local $iReward = $g_iRankingPendingReward
-        If $iReward <= 0 Then $iReward = RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
+        If $iReward <= 0 Then $iReward = RankingRules_GetMonthReward(Progression_GetEffectiveGrade())
         $sHtml = L10n_Get("Ranking_MonthWon", __L10n_P("budget", $iReward))
     Else
         Local $mParams[]

@@ -79,6 +79,17 @@ Func Test_ProgressionState()
     _ok(Not Progression_CanTeacherGainExperience(), "grade 8 niveau 40 : plus de gain d'XP")
     _ok(Progression_IsTeacherXpBarFull(), "grade 8 niveau 40 (sans requis) : jauge pleine")
 
+    ; --- Grade rejoue en boucle (issue #1365) ---------------------------------
+    _Test_SetTeacherState(5, 1, 0)
+    _eq(Progression_GetEffectiveGrade(), 5, "grade effectif = grade reel jusqu'au grade 9")
+    _Test_SetTeacherState(9, 1, 0)
+    _eq(Progression_GetEffectiveGrade(), 9, "grade 9 : grade effectif 9")
+    _Test_SetTeacherState(14, 1, 0)
+    _eq(Progression_GetEffectiveGrade(), 9, "grade 14 : rejoue le grade 9")
+    _eq(Progression_GetMaxLevelForGrade(14), 40, "grade 14 : niveaux 1 a 40 comme le grade 9")
+    _Test_SetTeacherState(0, 1, 0)
+    _eq(Progression_GetEffectiveGrade(), 1, "grade 0 : grade effectif 1")
+
     ; --- Normalisation de l'etat --------------------------------------------
     ; Valeurs negatives ou nulles ramenees dans le domaine valide.
     _Test_SetTeacherState(0, -5, -3)
