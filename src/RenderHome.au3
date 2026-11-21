@@ -68,17 +68,19 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
         HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     EndIf
     If Not Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() Then
-        Render_DrawHomeCoffeeTableToGraphics($hGraphics, True)
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics, False)
     EndIf
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) And Not $bSharingExperience Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, 80, _
                 ($g_iHomeHoverKind = $HOME_HIT_COMPUTER))
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8)
-    If Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) And _
-            Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair, $iComputerChairWorldY) Then
+    Local $bChairInFront = Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair, $iComputerChairWorldY)
+    If Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) And Not $bChairInFront Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iComputerChairWorldX, $iComputerChairWorldY)
     EndIf
+    ; Trophee toujours apres la chaise de l'ordinateur.
+    If Not Render_IsHomeTrophyInFrontLayer($bChairInFront) Then Render_DrawHomeTrophyToGraphics($hGraphics, True)
 EndFunc
 
 Func Render_DrawHomeToGraphics($hGraphics)
@@ -130,19 +132,33 @@ Func HomePaperPile_IsPointOver($iMouseX, $iMouseY)
             $HOME_RENDER_Y + $HOME_PAPER_PILE_OFFSET_Y, $iMouseX, $iMouseY)
 EndFunc
 
+; $bWithTrophy : False quand l'appelant dessine le trophee lui-meme, plus tard
+; (scene maison : toujours apres la chaise de l'ordinateur, cf.
+; Render_DrawHomeTrophyToGraphics).
+Func Render_DrawHomeCoffeeTableToGraphics($hGraphics, $bWithTrophy = True)
+    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_TABLE_BASSE), $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
+    If $bWithTrophy Then Render_DrawHomeTrophyToGraphics($hGraphics)
+EndFunc
+
+; Trophee pose sur la table une fois la fete vue (issue #1367).
 ; $bHover : scene maison, le survol du trophee y pose son glow bleu. Chez soi
 ; (vue figee) le dessine sans.
-Func Render_DrawHomeCoffeeTableToGraphics($hGraphics, $bHover = False)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_TABLE_BASSE), $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
-    ; Trophee pose sur la table une fois la fete vue (issue #1367).
-    If Celebration_IsUnlocked() Then
-        Local $iTrophyX = $HOME_TABLE_BASSE_RENDER_X + $HOME_TROPHY_OFFSET_X
-        Local $iTrophyY = $HOME_TABLE_BASSE_RENDER_Y + $HOME_TROPHY_OFFSET_Y
-        If $bHover And $g_iHomeHoverKind = $HOME_HIT_TROPHY Then
-            Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetHomeTrophyHoverGlow(), $ASSET_HOME_TROPHY, $iTrophyX, $iTrophyY)
-        EndIf
-        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TROPHY, $iTrophyX, $iTrophyY)
+Func Render_DrawHomeTrophyToGraphics($hGraphics, $bHover = False)
+    If Not Celebration_IsUnlocked() Then Return
+    Local $iTrophyX = $HOME_TABLE_BASSE_RENDER_X + $HOME_TROPHY_OFFSET_X
+    Local $iTrophyY = $HOME_TABLE_BASSE_RENDER_Y + $HOME_TROPHY_OFFSET_Y
+    If $bHover And $g_iHomeHoverKind = $HOME_HIT_TROPHY Then
+        Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetHomeTrophyHoverGlow(), $ASSET_HOME_TROPHY, $iTrophyX, $iTrophyY)
     EndIf
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TROPHY, $iTrophyX, $iTrophyY)
+EndFunc
+
+; Couche du trophee en scene maison : il suit la chaise de l'ordinateur, et la
+; table basse quand celle-ci passe dans une couche plus tardive. Renvoie True
+; s'il se dessine dans la couche avant (Render_DrawHomeFrontLayerToGraphics),
+; False dans celle des glows (Render_DrawHomeInteractiveGlows).
+Func Render_IsHomeTrophyInFrontLayer($bChairInFront)
+    Return $bChairInFront Or Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher()
 EndFunc
 
 Func Render_GetHomeTrophyHoverGlow()
@@ -353,13 +369,18 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     Local $iChairWorldX = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_X
     Local $iChairWorldY = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y
     Render_GetHomeShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
+    Local $bChairInFront = Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair, $iChairWorldY)
     If $bDrawCoffeeTableInFrontOfTeacher Then
-        Render_DrawHomeCoffeeTableToGraphics($hGraphics, True)
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics, False)
+        ; Chaise derriere (couche des glows) : trophee avec la table, avant le mur.
+        If Not $bChairInFront Then Render_DrawHomeTrophyToGraphics($hGraphics, True)
     EndIf
     Render_DrawHomeSdbWallLayerToGraphics($hGraphics, True)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
-    If Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_HOME, $bSharingExperience, $bReturningChair, $iChairWorldY) Then
+    If $bChairInFront Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
+        ; Trophee toujours apres la chaise de l'ordinateur.
+        Render_DrawHomeTrophyToGraphics($hGraphics, True)
     EndIf
 EndFunc
 
@@ -581,12 +602,13 @@ Func Scene_BuildHomeHitCandidates()
     __HomeAddDecorCand($aCand, $iRow, $aItems, 1) ; lit
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COUCH, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, True) ; canape (repos)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 0) ; table basse (devant le canape)
-    ; Trophee pose dessus (issue #1367) : rejoue la fete. Pas en arret maladie.
+    __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COMPUTER, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, False) ; ordinateur (partage)
+    ; Trophee pose sur la table (issue #1367) : rejoue la fete. Pas en arret
+    ; maladie. Dessine apres l'ordinateur et sa chaise, donc candidat apres eux.
     If Celebration_IsUnlocked() And Not HomeMedic_IsSickAtHome() Then
         __HomeAddHitCand($aCand, $iRow, $HOME_HIT_TROPHY, $ASSET_HOME_TROPHY, $HOME_TABLE_BASSE_RENDER_X + $HOME_TROPHY_OFFSET_X, _
                 $HOME_TABLE_BASSE_RENDER_Y + $HOME_TROPHY_OFFSET_Y, True)
     EndIf
-    __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COMPUTER, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, False) ; ordinateur (partage)
     ; Copies : seulement pendant une mission active (indispo dans le hub
     ; post-mission). Candidat sur les COPIES elles-memes (paper_2, 111,48) et non
     ; sur le bureau entier : c'est le sprite qui porte le glow d'action, et le
