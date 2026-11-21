@@ -24,8 +24,6 @@ Global Const $HOME_LIGHT_SWITCH_X1 = 36
 Global Const $HOME_LIGHT_SWITCH_Y1 = 8
 Global Const $HOME_LIGHT_SWITCH_X2 = 44
 Global Const $HOME_LIGHT_SWITCH_Y2 = 18
-Global Const $HOME_LIGHT_SWITCH_HOP_HEIGHT = 1
-Global Const $HOME_LIGHT_SWITCH_HOP_MS = 250
 Global Const $HOME_LIGHT_SWITCH_CLICK_VOLUME = 0.6
 
 ; Halo de l'ordinateur, unites monde relatives au coin de rendu de la maison :
@@ -73,7 +71,11 @@ Func HomeLight_GetSwitchScreenBounds(ByRef $iLeft, ByRef $iTop, ByRef $iRight, B
             $HOME_RENDER_X + $HOME_LIGHT_SWITCH_X2, $HOME_RENDER_Y + $HOME_LIGHT_SWITCH_Y2, $iLeft, $iTop, $iRight, $iBottom)
 EndFunc
 
-; Clic sur l'interrupteur : James y va, saute, appuie, la lumiere bascule.
+; Clic sur l'interrupteur (Manager.hx l. 2779) : James y va, appuie, la lumiere
+; bascule. Sans saut : seul le coucher saute (skipChrono, issue #1355).
+;     gotoAndDo(i, function() {
+;         SBANK.click().play(0.6); fx.word(i, Tx.LightSwitchNoise);
+;         setHomeLight(!homeLight); });
 Func HomeLight_StartSwitch()
     ; gotoAndDo : rien en arret maladie (James est au lit).
     If Mission_IsCurrentSceneSickLeave() Then Return True
@@ -82,7 +84,6 @@ Func HomeLight_StartSwitch()
     Local $aSteps[8][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_INTERRUPTEUR)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_HOP, $HOME_LIGHT_SWITCH_HOP_HEIGHT, $HOME_LIGHT_SWITCH_HOP_MS, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "HomeLight_CbClick")
     SceneScore_AddStep($aSteps, $iRow, $TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $NAV_HOME_SPOT_INTERRUPTEUR, 0, -12, 1, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "HomeLight_CbSet", -1)

@@ -966,16 +966,21 @@ EndFunc
 ;     SBANK.windShort().play(0.5);
 ;     _launch(); ...
 ;
-; Le lancer est deja arme par l'attaque d'eleve qui l'a decide : la partition
-; part avec lui. L'objet finit toujours au sol chez nous (le lancer « rate »).
+; Le lancer est arme par l'attaque d'eleve qui l'a decide, juste apres son
+; annonce (doStudentAction : « Passe un truc » n'a que l'annonce, bytecode
+; SAction.70 -> cas vide) : les 500 ms partent de l'annonce, puis _launch()
+; fait partir l'objet (issue #1355). L'objet finit toujours au sol chez nous
+; (le lancer « rate »).
 Func SceneScoreBook_PassObjectThrow()
     Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Wait($aSteps, 500)
     SceneScoreBook_Add($aSteps, $SKS_JUMP, $SKS_WHO_EACH, 2)
     SceneScoreBook_After($aSteps, 100)
     SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_SURPRISE)
     SceneScoreBook_After($aSteps, 500)
     SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_EACH, "S_Oops", $PAL_SOURCE, 0)
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT, $SCS_VOL_PASS_WIND)
+    SceneScoreBook_Call($aSteps, "ClassroomObject_CbLaunch")
     Return $aSteps
 EndFunc
 
@@ -1083,6 +1088,24 @@ Func SceneScoreBook_Pyjama($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Call($aSteps, "SceneScore_CbSetPyjama")
     SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
     SceneScoreBook_Wait($aSteps, 900)
+    Return $aSteps
+EndFunc
+
+; Fin de soiree, lumiere allumee, James sur la case de l'interrupteur
+; (skipChrono, l. 1517, issue #1355) :
+;
+;     SBANK.click().play(0.6);
+;     fx.word(t, Tx.LightSwitchNoise);
+;     t.jump(2);
+;     setHomeLight(false);
+;     400;
+Func SceneScoreBook_GoToBedLight($iArg1 = 0, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Call($aSteps, "HomeLight_CbClick")
+    SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_TEACHER, "LightSwitchNoise", $PAL_SOURCE, 0)
+    SceneScoreBook_Add($aSteps, $SKS_TJUMP, 2)
+    SceneScoreBook_Call($aSteps, "HomeLight_CbSet", 0)
+    SceneScoreBook_Wait($aSteps, 400)
     Return $aSteps
 EndFunc
 

@@ -226,10 +226,15 @@ EndFunc
 Global Const $JAMES_SICK_BED_OFFSET_X = -9
 Global Const $JAMES_SICK_BED_OFFSET_Y = 9
 ; James couche (clip « bed », fin de soiree home, issue #1099) : decalage du
-; cadre logique sur le lit. Il porte le t.pull(0.65, -0.1) de l'original, cale
-; au pixel sur les images fixes James_dort-1/2 qu'il remplace.
+; cadre logique sur le lit, cale au pixel sur les images fixes James_dort-1/2
+; qu'il remplace. En jeu, James y glisse par le t.pull(0.65, -0.1) de
+; l'original ($TCS_PULL, issue #1355) : il ne reste que l'ecart entre le point
+; de la glisse (51, 35) et ce calage (53, 33). Le bestiaire, qui dessine James
+; sur un point fixe sans glisse, garde le decalage complet.
 Global Const $JAMES_BED_OFFSET_X = 4
 Global Const $JAMES_BED_OFFSET_Y = 0
+Global Const $JAMES_BED_PULLED_OFFSET_X = 2
+Global Const $JAMES_BED_PULLED_OFFSET_Y = -2
 ; Point de l'Iso de l'original (sprite.x, sprite.y) dans le cadre logique de face,
 ; dir 2 (feuille retournee) : releve sur le canevas de tools/build_james_sheet.au3.
 Global Const $JAMES_ISO_POINT_X = 12
@@ -553,8 +558,8 @@ Func Render_DrawTeacherSprite($iScreenX, $iScreenY, $iAnim, $iFrame, $bFlipX = F
     EndIf
     ; Couche (clip « bed », issue #1099) : sur le lit.
     If $iAnim = $JAMES_ANIM_FRONT_BED Then
-        $iDstX += Render_ScaledOffset($JAMES_BED_OFFSET_X)
-        $iDstY += Render_ScaledOffset($JAMES_BED_OFFSET_Y)
+        $iDstX += Render_ScaledOffset($JAMES_BED_PULLED_OFFSET_X)
+        $iDstY += Render_ScaledOffset($JAMES_BED_PULLED_OFFSET_Y)
     EndIf
     Local $iDstWidth = Render_ScaledSize($JAMES_FRAME_WIDTH)
     Local $iDstHeight = Render_ScaledSize($JAMES_FRAME_HEIGHT)

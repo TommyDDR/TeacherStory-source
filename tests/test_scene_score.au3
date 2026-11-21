@@ -376,16 +376,41 @@ Func Test_SceneScore()
     _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene"), _
             '"SceneScoreBook_GoToIll"') > 0, "l'arret maladie suit L_GoToIll")
 
-    ; --- Mise au lit (issue #1156) ----------------------------------------------
+    ; --- Mise au lit (issues #1156, #1355) ---------------------------------------
     ; L_GoToIll chez soi et la fin de soiree couchent James de la meme facon :
-    ; arrivee, 250 ms, setDir(2) debout en pyjama, 250 ms, clip « bed ».
+    ; pull(0.65, -0.1, 250) anime, 250 ms, setDir(2) debout en pyjama, 250 ms,
+    ; clip « bed ».
     Local $sLieDown = _Test_ScsFuncBody("RoomCutscenes.au3", "Home_AddLieDownSteps")
-    Local $iStandPij = StringInStr($sLieDown, "$JAMES_ANIM_FRONT_STAND_PIJ")
+    Local $iLiePull = StringInStr($sLieDown, "$TCS_PULL, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED")
+    Local $iStandPij = StringInStr($sLieDown, "$JAMES_ANIM_FRONT_STAND_PIJ, 0, 0, 0, 1")
     Local $iBed = StringInStr($sLieDown, "$JAMES_ANIM_FRONT_BED")
+    _ok($iLiePull > 0 And $iStandPij > $iLiePull, "James glisse sur le lit (pull anime), puis se tourne")
     _ok($iStandPij > 0 And $iBed > $iStandPij, "James se tourne debout en pyjama, puis se couche")
     Local $sRoomSrc = _Test_ScsReadSrc("RoomCutscenes.au3")
-    _ok(StringRegExp($sRoomSrc, '(?m)^Global Const \$HOME_LIE_DOWN_ARRIVAL_MS = 250\b'), _
-            "250 ms entre l'arrivee au lit et setDir(2)")
+    _ok(StringRegExp($sRoomSrc, '(?m)^Global Const \$HOME_LIE_DOWN_PULL_X = 0\.65\b') _
+            And StringRegExp($sRoomSrc, '(?m)^Global Const \$HOME_LIE_DOWN_PULL_Y = -0\.1\b') _
+            And StringRegExp($sRoomSrc, '(?m)^Global Const \$HOME_LIE_DOWN_PULL_MS = 250\b'), _
+            "pull(0.65, -0.1, 250), puis 250 ms avant setDir(2)")
+    _ok(StringInStr($sLieDown, "$TCS_WAIT, $HOME_LIE_DOWN_PULL_MS") > $iLiePull, "250 ms apres le pull")
+    ; setDir(1) avant la glisse : fin de soiree seulement.
+    Local $sBedScene = _Test_ScsFuncBody("RoomCutscenes.au3", "Home_BuildGoToBedCutscene")
+    _ok(StringInStr($sBedScene, "Home_AddLieDownSteps($aSteps, $iRow, True)") > 0, "fin de soiree : setDir(1) avant la glisse")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene"), _
+            "Home_AddLieDownSteps($aSteps, $iRow)") > 0, "arret maladie : pas de setDir(1)")
+    ; L'interrupteur et le lit sont la meme case : une seule marche, puis le
+    ; saut jump(2) de la partition, et 400 ms.
+    Local $aBedMoves = StringRegExp($sBedScene, '\$TCS_MOVE_NODE', 3)
+    _eq((@error ? 0 : UBound($aBedMoves)), 1, "fin de soiree : une seule marche")
+    _ok(StringInStr($sBedScene, "$TCS_HOP") = 0, "plus de saut maison")
+    _ok(StringInStr($sBedScene, '"SceneScoreBook_GoToBedLight"') > 0, "l'interrupteur suit la partition de l'original")
+    Local $sLight = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_GoToBedLight")
+    _ok(StringInStr($sLight, "$SKS_TJUMP, 2") > 0, "jump(2)")
+    _ok(StringInStr($sLight, '"HomeLight_CbSet", 0') > StringInStr($sLight, "$SKS_TJUMP, 2"), "setHomeLight(false) apres le saut")
+    _ok(StringInStr($sLight, "SceneScoreBook_Wait($aSteps, 400)") > 0, "puis 400 ms")
+    _ok(StringInStr(_Test_ScsFuncBody("HomeLight.au3", "HomeLight_StartSwitch"), "$TCS_HOP") = 0, _
+            "l'interrupteur clique ne fait pas sauter James (gotoAndDo)")
+    Local $sNavRoom = _Test_ScsReadSrc("NavRoom.au3")
+    _ok(StringRegExp($sNavRoom, '\[1, 4, -999, -999, 0\], _\s*; ENTER_BED') = 1, "le lit : la case seule, sans point de glisse")
     _ok(StringRegExp($sRoomSrc, '(?m)^Global Const \$HOME_LIE_DOWN_TURN_MS = 250\b'), _
             "250 ms entre setDir(2) et le clip « bed »")
     Local $sIll = _Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene")
@@ -437,6 +462,47 @@ Func Test_SceneScore()
     ; Le moteur est avance hors de la classe pour les scenes qui y jouent.
     _ok(StringInStr(_Test_ScsFuncBody("SkillAnimKit.au3", "SkillAnim_RegisterAll"), '"SceneScore_UpdateAway"') > 0, _
             "le module des scenes est enregistre (mise a jour hors classe)")
+
+    ; --- Petits ecarts de mise en scene (issue #1355) ----------------------------
+    ; fl_visible : 250 ms, apparition en TEaseOut, disparition lineaire.
+    _eq(SceneScoreRules_VisibilityAlpha(1, 0, 0.5), 0.5, "disparition lineaire")
+    _eq(SceneScoreRules_VisibilityAlpha(0, 1, 0.5), 0.6875, "apparition en TEaseOut (bezier 0, 0.5, 1, 1)")
+    _eq(SceneScoreRules_VisibilityAlpha(0.2, 1, 1), 1, "fin du fondu : la cible")
+    _eq(SceneScoreRules_VisibilityAlpha(0.2, 1, 0), 0.2, "depart du fondu : l'alpha courant")
+    ; Arrivee en classe : fin au tableau, sans pose « scribe » ni attente.
+    Local $sArrival = _Test_ScsFuncBody("RoomCutscenes.au3", "School_BuildArrivalCutscene")
+    _ok(StringInStr($sArrival, "$JAMES_ANIM_FRONT_SCRIBE") = 0, "arrivee : plus de pose scribe")
+    _ok(StringInStr($sArrival, "$TCS_FADE,") = 0, "arrivee : plus de disparition d'un coup")
+    _ok(StringInStr($sArrival, '"SceneScore_CbTeacherVisible", 0') > 0 And StringInStr($sArrival, '"SceneScore_CbTeacherVisible", 1') > 0, _
+            "arrivee : fondus fl_visible")
+    Local $iArrBoard = StringInStr($sArrival, "$NAV_SPOT_BOARD)")
+    _ok($iArrBoard > 0 And StringInStr($sArrival, "$TCS_WAIT", 1, 1, $iArrBoard) = 0, "arrivee : rien n'attend apres le retour au tableau")
+    _ok(StringInStr($sRing, "$TCS_FADE,") = 0 And StringInStr($sCrisis, "$TCS_FADE,") = 0, _
+            "fin de cours et crise de nerfs : fondus fl_visible")
+    Local $sIllStaff = _Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene")
+    _ok(StringInStr($sIllStaff, "$NAV_STAFF_SPOT_GO_TO_CLASS_EXIT") > 0 And StringInStr($sIllStaff, '"SceneScore_CbStaffDoor", 1') > 0 _
+            And StringInStr($sIllStaff, '"SceneScore_CbStaffDoor", 0') > 0 And StringInStr($sIllStaff, "$TCS_FADE,") = 0, _
+            "arret maladie en salle des profs : EXIT, porte ouverte, fondu, 500 ms, porte fermee")
+    ; Passe un truc : 500 ms entre l'annonce et le saut, l'objet part avec _launch().
+    Local $sThrow = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_PassObjectThrow")
+    Local $iThrowWait = StringInStr($sThrow, "SceneScoreBook_Wait($aSteps, 500)")
+    Local $iThrowJump = StringInStr($sThrow, "$SKS_JUMP")
+    Local $iThrowLaunch = StringInStr($sThrow, '"ClassroomObject_CbLaunch"')
+    _ok($iThrowWait > 0 And $iThrowJump > $iThrowWait, "passe un truc : 500 ms, puis le saut")
+    _ok($iThrowLaunch > StringInStr($sThrow, "$SCS_SFX_WIND_SHORT"), "puis le vent et le lancer")
+    _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_TryThrow"), "$CLASS_OBJECT_STATE_ARMED") > 0, _
+            "l'objet attend _launch() avant de voler")
+    ; Eleves, livreur : fondus de 250 ms.
+    Local $sWalk = _Test_ScsReadSrc("StudentWalk.au3")
+    _ok(StringRegExp($sWalk, '(?m)^Global Const \$STUDENT_EXIT_FADE_MS = 250\b') _
+            And StringRegExp($sWalk, '(?m)^Global Const \$STUDENT_EXCLUDE_FADE_MS = 250\b'), "eleve qui sort : 250 ms")
+    _ok(StringRegExp(_Test_ScsReadSrc("LateStudent.au3"), '(?m)^Global Const \$LATE_STUDENT_FADEIN_MS = 250\b'), "eleve qui entre : 250 ms")
+    _ok(StringInStr(_Test_ScsReadSrc("LateStudent.au3"), '"LateStudent_BeginFadeIn")' & @CRLF & '    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL') = 0 _
+            And StringInStr(_Test_ScsReadSrc("RaiseHand.au3"), '"LateStudent_BeginFadeIn")' & @CRLF & '    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL') = 0, _
+            "l'eleve marche pendant qu'il apparait")
+    Local $sLivreur = _Test_ScsReadSrc("Livreur.au3")
+    _ok(StringRegExp($sLivreur, '(?m)^Global Const \$LIVREUR_VISIBILITY_MS = 250\b'), "livreur : 250 ms")
+    _ok(StringInStr(_Test_ScsFuncBody("Livreur.au3", "Livreur_DrawCorridor"), "Livreur_GetAlpha()") > 0, "livreur : fondu aussi dans le couloir")
 
     ; --- 7. Les couleurs dans la palette ---------------------------------------
     Local $sUtils = _Test_ScsReadSrc("gfx\Utils.au3")

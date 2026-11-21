@@ -68,10 +68,10 @@ Func Test_OffClassScenes()
     ; --- Correction des copies ----------------------------------------------------
     Local $sCorrect = _Test_OffClassFuncBody("RoomCutscenes.au3", "Room_BuildCorrectCutscene")
     _ok($sCorrect <> "", "la cinematique de la correction existe")
-    Local $iPocketIn = StringInStr($sCorrect, "[$TCS_ANIM, $JAMES_ANIM_FRONT_COLIS", 1)
+    Local $iPocketIn = StringInStr($sCorrect, "$TCS_ANIM, $JAMES_ANIM_FRONT_COLIS)", 1)
     Local $iWrite = _Test_OffClassAfter($sCorrect, "$TCS_SOUND, $TCS_SOUND_SFX, $TEACHER_CORRECT_WRITE_SFX, $ROOM_CORRECT_WRITE_VOLUME", $iPocketIn)
     Local $iEffect = _Test_OffClassAfter($sCorrect, '"Room_CorrectEffect"', $iWrite)
-    Local $iPocketOut = _Test_OffClassAfter($sCorrect, "[$TCS_ANIM, $JAMES_ANIM_FRONT_COLIS", $iEffect)
+    Local $iPocketOut = _Test_OffClassAfter($sCorrect, "$TCS_ANIM, $JAMES_ANIM_FRONT_COLIS)", $iEffect)
     _ok($iPocketIn > 0, "James sort ses copies (clip colis)")
     _ok($iWrite > 0, "puis ecrit : write a son volume")
     _ok($iEffect > 0, "puis les notes montent")
@@ -80,6 +80,26 @@ Func Test_OffClassScenes()
     _ok(_Test_OffClassConst($sRoom, "ROOM_CORRECT_POCKET_OUT_MS", "800"), "copies rangees en 800 ms")
     _ok(_Test_OffClassConst($sRoom, "ROOM_CORRECT_WRITE_VOLUME", "0\.3"), "premier bruit d'ecriture a 0.3")
     _ok(_Test_OffClassConst($sMain, "TEACHER_CORRECT_NAME_STAGGER_MS", "900"), "un eleve toutes les 900 ms")
+    ; Debut (issue #1355) : setDir(2), 100 ms, setDir(1) 200 ms plus tard, et les
+    ; deux pull de la piece ; fin : pull(0, 0, 600), setDir(0) a 200 ms, sans marche.
+    Local $sCPull = "$TCS_PULL, $iSceneType, $iChairNode, "
+    Local $iDir2 = StringInStr($sCorrect, "$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 1")
+    Local $iWait100 = _Test_OffClassAfter($sCorrect, "$TCS_WAIT, 100)", $iDir2)
+    _ok($iDir2 > 0 And $iWait100 > 0 And $iDir2 < $iPocketIn, "setDir(2), puis 100 ms")
+    _ok(StringInStr($sCorrect, $sCPull & "0.2, 0.8, 500") > $iWait100 And StringInStr($sCorrect, $sCPull & "0.4, 1, 150") > $iWait100, _
+            "salle des profs : pull(0.2, 0.8, 500) puis pull(0.4, 1, 150)")
+    _ok(StringInStr($sCorrect, $sCPull & "0.3, 1, 500") > $iWait100 And StringInStr($sCorrect, $sCPull & "0.5, 1.2, 200") > $iWait100, _
+            "chez soi : pull(0.3, 1, 500) puis pull(0.5, 1.2, 200)")
+    Local $iDir1 = StringInStr($sCorrect, "$TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0")
+    _ok($iDir1 > $iWait100 And $iDir1 < $iPocketIn, "setDir(1) pendant la premiere glisse")
+    Local $iLeave = _Test_OffClassAfter($sCorrect, "$TCS_PULL, $iSceneType, $iExitNode, 0, 0, $ROOM_CORRECT_LEAVE_MS", $iPocketOut)
+    _ok($iLeave > 0, "fin : pull(0, 0, 600)")
+    _ok(_Test_OffClassAfter($sCorrect, "$TCS_ANIM, $JAMES_ANIM_BACK_STAND", $iLeave) > 0, "puis setDir(0)")
+    _ok(StringInStr($sCorrect, "$TCS_MOVE_NODE, $iSceneType, $iExitNode") = 0, "plus de marche vers un repere de sortie")
+    _ok(_Test_OffClassConst($sRoom, "ROOM_CORRECT_LEAVE_MS", "600"), "retour en 600 ms")
+    Local $sNavCorrect = FileRead(@ScriptDir & "\..\src\NavRoom.au3")
+    _ok(StringRegExp($sNavCorrect, '\[2, 5, -999, -999, 0\], _\s*; CORRECT_CHAIR') = 1 _
+            And StringRegExp($sNavCorrect, '\[5, 3, -999, -999, 0\], _\s*; CORRECT_CHAIR') = 1, "copies : la case seule, sans point de glisse")
     _ok(_Test_OffClassConst($sMain, "TEACHER_CORRECT_WRITE_DELAY_MS", "400"), "son bruit d'ecriture 400 ms apres son prenom")
     _ok(_Test_OffClassConst($sMain, "TEACHER_CORRECT_GRADE_VOLUME", "0\.5"), "levelUp a 0.5")
     Local $sGrades = _Test_OffClassFuncBody("TeacherLogic.au3", "Teacher_UpdateCorrectCopiesGrades")
@@ -108,6 +128,17 @@ Func Test_OffClassScenes()
     _ok(_Test_OffClassConst($sRoom, "ROOM_SHARE_KEYBOARD_SECOND_MS", "1200"), "second keyboard a 1200 ms")
     _ok(_Test_OffClassConst($sRoom, "ROOM_SHARE_TAP_COUNT", "8"), "huit symboles de frappe")
     _ok(_Test_OffClassConst($sMain, "TEACHER_SHARE_EXPERIENCE_HOLD_MS", "1800"), "1800 ms devant l'ecran")
+    ; Fin (issue #1355) : James repart aussitot, a x 1.2 ; la chaise revient
+    ; 500 ms plus tard, en 300 ms, pendant qu'il marche.
+    _ok(StringInStr($sShare, "$ROOM_SHARE_CHAIR_IN_VOLUME, $SHARE_CHAIR_EXIT_HOLD_MS") > 0, "le second windShort part 500 ms apres la sortie de la chaise")
+    _ok(StringInStr($sShare, "$SHARE_CHAIR_ANIM_DURATION_MS") = 0, "plus d'attente de la chaise avant de repartir")
+    _ok(StringInStr($sShare, '"Room_ResolveShareExitPath", $iSceneType, $iComputerExitNode, $ROOM_SHARE_LEAVE_MUL') > 0, "il repart a x 1.2")
+    _ok(_Test_OffClassConst($sRoom, "ROOM_SHARE_LEAVE_MUL", "1\.2"), "x 1.2")
+    _ok(_Test_OffClassConst($sMain, "SHARE_CHAIR_EXIT_HOLD_MS", "500") And _Test_OffClassConst($sMain, "SHARE_CHAIR_EXIT_RETURN_MS", "300"), _
+            "500 >> chair.pull(0,0, 300)")
+    _ok(_Test_OffClassConst($sMain, "SHARE_CHAIR_EXIT_PULL_RATIO", "0\.5 / 0\.65"), "chair.pull(0, 0.5)")
+    _ok(StringInStr(_Test_OffClassFuncBody("RoomCutscenes.au3", "Room_OnShareExperienceEnd"), "Room_IsShareChairLeaving()") > 0, _
+            "la chaise finit son retour apres la cinematique")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\45__SFX_windShort.wav"), "windShort existe")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\41__SFX_keyboard.wav"), "keyboard existe")
 

@@ -89,11 +89,12 @@ Func CrisisCutscene_Start()
     ; La fuite par la porte.
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_FURAX_RUN, 0, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_EXIT, 0, $fRunMul, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
+    ; fl_visible : fondus de 250 ms qui ne retiennent pas la scene (issue #1355).
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherVisible", 0)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DeathAtDoor")
     ; La course dans le couloir.
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, 74 + $iDx, 357 + $iDy)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_IN, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherVisible", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 100)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SAY, L10n_Get("T_DeathCry"), TeacherCutscene_SayDurationMs(L10n_Get("T_DeathCry")), 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_FURAX_RUN, 0, 0, 0, 1)

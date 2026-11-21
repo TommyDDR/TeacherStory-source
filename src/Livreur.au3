@@ -119,12 +119,22 @@ Global Const $LIVREUR_FEET_TO_ANCHOR_X = -8
 Global Const $LIVREUR_FEET_TO_ANCHOR_Y = -14
 
 ; --- Porte, fondu et deplacement en salle -------------------------------------
-; Porte ouverte, puis apparition en fondu cote classe. La porte reste ouverte
-; jusqu'a ce que le livreur la refranchisse au depart.
-Global Const $LIVREUR_DOOR_OPEN_MS = 350
-Global Const $LIVREUR_FADE_MS = 180
-; Hors classe, l.fl_visible = false : Iso.applyVisibility fond l'alpha en 250 ms.
-Global Const $LIVREUR_ROOM_HIDE_FADE_MS = 250
+; En classe (Manager.hx l. 5328, issue #1355), arrive devant la porte :
+;     end; l.updateDir(1,0); 100; openDoor(); teacher.setDir(3); 100;
+;     l.fl_visible = false; 300; l.setPos(Const.EXIT); l.fl_visible = true;
+;     l.gotoXY(teacher.cx-1, teacher.cy, 0.6);
+; et au depart, revenu sur la porte :
+;     end; l.fl_visible = false; 200; l.setPos(Const.EXIT.x-2, Const.EXIT.y);
+;     l.fl_visible = true; 100; closeDoor(); 100; l.gotoXY(l.cx, l.cy-6);
+; fl_visible = fondu de 250 ms (Iso.applyVisibility) : il marche pendant qu'il
+; apparait. Hors classe, il disparait sur la porte de la maison en 250 ms.
+Global Const $LIVREUR_DOOR_OPEN_AT_MS = 100
+Global Const $LIVREUR_DOOR_HIDE_AT_MS = 200
+Global Const $LIVREUR_DOOR_ENTER_AT_MS = 500
+Global Const $LIVREUR_EXIT_SHOW_AT_MS = 200
+Global Const $LIVREUR_EXIT_CLOSE_AT_MS = 300
+Global Const $LIVREUR_EXIT_LEAVE_AT_MS = 400
+Global Const $LIVREUR_VISIBILITY_MS = 250
 
 ; --- Cinematique de James -----------------------------------------------------
 ; Garde-fou du WAIT_CALL : si le livreur n'atteignait jamais James (etat de jeu
@@ -142,7 +152,8 @@ Global Enum _
         $LIVREUR_STATE_WALK_OUT, _
         $LIVREUR_STATE_FADE_OUT, _
         $LIVREUR_STATE_CORRIDOR_OUT, _
-        $LIVREUR_STATE_AT_EXIT
+        $LIVREUR_STATE_AT_EXIT, _
+        $LIVREUR_STATE_DOOR_OUT ; reparu dans le couloir, la porte se ferme
 
 ; --- Etat runtime (rien de persiste) -------------------------------------------
 Global $g_iLivreurState = $LIVREUR_STATE_NONE
@@ -158,6 +169,10 @@ Global $g_iLivreurWalkFrame = 0
 Global $g_hLivreurWalkTimer = 0
 Global $g_bLivreurWalking = False          ; a bouge sur la derniere frame
 Global $g_hLivreurPhaseTimer = 0           ; porte / fondu en cours
+; Fondu fl_visible en cours : alpha de depart, cible, et son depart (0 : aucun).
+Global $g_fLivreurAlphaFrom = 1.0
+Global $g_fLivreurAlphaTo = 1.0
+Global $g_hLivreurAlphaTimer = 0
 Global $g_bLivreurDoorOpen = False
 Global $g_hLivreurBlinkTimer = 0
 Global $g_iLivreurBlinkDelayMs = 0
@@ -231,6 +246,9 @@ Func Livreur_Reset()
     $g_hLivreurWalkTimer = 0
     $g_bLivreurWalking = False
     $g_hLivreurPhaseTimer = 0
+    $g_fLivreurAlphaFrom = 1.0
+    $g_fLivreurAlphaTo = 1.0
+    $g_hLivreurAlphaTimer = 0
     $g_bLivreurBlinking = False
     $g_hLivreurBlinkTimer = 0
     $g_sLivreurSayText = ""
@@ -479,6 +497,7 @@ Func Livreur_CbHide($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If $g_iLivreurPlace = $LIVREUR_PLACE_HOME Then
         $g_iLivreurState = $LIVREUR_STATE_FADE_OUT
         $g_hLivreurPhaseTimer = TimerInit()
+        Livreur_SetVisible(False)
         Return
     EndIf
     Livreur_Reset()
@@ -564,6 +583,8 @@ Func Livreur_Update()
             $g_bLivreurWalking = False
         Case $LIVREUR_STATE_FADE_OUT
             Livreur_UpdateFadeOut()
+        Case $LIVREUR_STATE_DOOR_OUT
+            Livreur_UpdateDoorOut()
         Case $LIVREUR_STATE_CORRIDOR_OUT
             Livreur_UpdateCorridor(1)
     EndSwitch
@@ -589,49 +610,72 @@ Func Livreur_UpdateCorridor($iDirection)
     Livreur_ApplyMotion($g_fLivreurX - $fStartX, $g_fLivreurY - $fStartY)
 
     If $iDirection < 0 And $g_fLivreurK <= $LIVREUR_K_DOOR Then
-        ; Devant la porte : elle s'ouvre, il patiente le temps du battant.
+        ; Devant la porte : il se tourne vers elle (updateDir(1,0)), elle
+        ; s'ouvre 100 ms plus tard (Livreur_UpdateDoorWait).
         $g_iLivreurState = $LIVREUR_STATE_DOOR_WAIT
         $g_bLivreurWalking = False
+        $g_bLivreurFacingBack = False
+        $g_bLivreurFacingRight = True
         $g_hLivreurPhaseTimer = TimerInit()
-        Livreur_OpenDoor()
     ElseIf $iDirection > 0 And $g_fLivreurK >= $LIVREUR_K_OUT Then
         Livreur_Reset()
     EndIf
 EndFunc
 
+; Devant la porte : 100 ms, elle s'ouvre ; 100 ms, il disparait ; 300 ms, il
+; reparait sur la porte cote classe et marche aussitot vers James.
 Func Livreur_UpdateDoorWait()
-    If TimerDiff($g_hLivreurPhaseTimer) < $LIVREUR_DOOR_OPEN_MS Then
-        Return
-    EndIf
-    ; Teleportation en fondu cote classe, comme James a l'arrivee en cours.
+    Local $fMs = TimerDiff($g_hLivreurPhaseTimer)
+    If $fMs >= $LIVREUR_DOOR_OPEN_AT_MS Then Livreur_OpenDoor()
+    If $fMs >= $LIVREUR_DOOR_HIDE_AT_MS And $g_fLivreurAlphaTo > 0 Then Livreur_SetVisible(False)
+    If $fMs < $LIVREUR_DOOR_ENTER_AT_MS Then Return
     Livreur_GetDoorAnchor($g_fLivreurX, $g_fLivreurY)
-    $g_iLivreurState = $LIVREUR_STATE_FADE_IN
-    $g_hLivreurPhaseTimer = TimerInit()
-EndFunc
-
-Func Livreur_UpdateFadeIn()
-    If TimerDiff($g_hLivreurPhaseTimer) < $LIVREUR_FADE_MS Then
-        Return
-    EndIf
+    Livreur_SetVisible(True)
     $g_iLivreurState = $LIVREUR_STATE_WALK_IN
     Livreur_BeginRoomWalk()
 EndFunc
 
+; Plus emprunte (l'apparition court pendant la marche) : par securite, il
+; repart vers James.
+Func Livreur_UpdateFadeIn()
+    $g_iLivreurState = $LIVREUR_STATE_WALK_IN
+    Livreur_BeginRoomWalk()
+EndFunc
+
+; Revenu sur la porte, il disparait. Hors classe, le fondu l'efface
+; (l.destroy()) ; en classe, 200 ms plus tard, il reparait dans le couloir.
 Func Livreur_UpdateFadeOut()
-    If TimerDiff($g_hLivreurPhaseTimer) < Livreur_GetFadeOutMs() Then
-        Return
-    EndIf
-    ; Hors classe, le fondu le fait disparaitre (l.destroy()).
     If Livreur_IsRoomMode() Then
-        Livreur_Reset()
+        If TimerDiff($g_hLivreurPhaseTimer) >= $LIVREUR_VISIBILITY_MS Then Livreur_Reset()
         Return
     EndIf
-    ; Il refranchit la porte : elle se referme, et il remonte le couloir.
-    Livreur_CloseDoor()
+    If TimerDiff($g_hLivreurPhaseTimer) < $LIVREUR_EXIT_SHOW_AT_MS Then Return
     $g_fLivreurK = $LIVREUR_K_DOOR
     Livreur_GetCorridorAnchor($g_fLivreurX, $g_fLivreurY)
+    Livreur_SetVisible(True)
+    $g_iLivreurState = $LIVREUR_STATE_DOOR_OUT
+    $g_bLivreurWalking = False
+EndFunc
+
+; Dans le couloir : 100 ms, la porte se referme ; 100 ms, il remonte le couloir.
+Func Livreur_UpdateDoorOut()
+    Local $fMs = TimerDiff($g_hLivreurPhaseTimer)
+    If $fMs >= $LIVREUR_EXIT_CLOSE_AT_MS Then Livreur_CloseDoor()
+    If $fMs < $LIVREUR_EXIT_LEAVE_AT_MS Then Return
     $g_iLivreurState = $LIVREUR_STATE_CORRIDOR_OUT
     $g_bLivreurWalking = True
+EndFunc
+
+; l.fl_visible = $bVisible : fondu de 250 ms depuis l'alpha courant (apparition
+; en TEaseOut, disparition lineaire). Animations coupees : d'un coup.
+Func Livreur_SetVisible($bVisible)
+    $g_fLivreurAlphaFrom = Livreur_GetAlpha()
+    $g_fLivreurAlphaTo = ($bVisible ? 1.0 : 0.0)
+    $g_hLivreurAlphaTimer = TimerInit()
+    If Anim_IsDisabled() Then
+        $g_fLivreurAlphaFrom = $g_fLivreurAlphaTo
+        $g_hLivreurAlphaTimer = 0
+    EndIf
 EndFunc
 
 ; Deplacement en salle vers la cible courante (poste de remise a l'aller, porte
@@ -718,6 +762,7 @@ Func Livreur_OnRoomWalkArrived()
     EndIf
     $g_iLivreurState = $LIVREUR_STATE_FADE_OUT
     $g_hLivreurPhaseTimer = TimerInit()
+    Livreur_SetVisible(False)
 EndFunc
 
 ; Oriente le sprite d'apres le deplacement de la frame : de dos seulement quand
@@ -789,7 +834,7 @@ EndFunc
 Func Livreur_IsInCorridor()
     If Livreur_IsRoomMode() Then Return False
     Switch $g_iLivreurState
-        Case $LIVREUR_STATE_CORRIDOR_IN, $LIVREUR_STATE_DOOR_WAIT, $LIVREUR_STATE_CORRIDOR_OUT
+        Case $LIVREUR_STATE_CORRIDOR_IN, $LIVREUR_STATE_DOOR_WAIT, $LIVREUR_STATE_DOOR_OUT, $LIVREUR_STATE_CORRIDOR_OUT
             Return True
     EndSwitch
     Return False
@@ -814,25 +859,16 @@ Func Livreur_GetWorldX()
     Return $g_fLivreurX
 EndFunc
 
-; Alpha courant : fondu d'apparition a la porte a l'aller, fondu de disparition
-; au retour.
+; Alpha courant : le fondu fl_visible en cours (Livreur_SetVisible).
 Func Livreur_GetAlpha()
-    Local $fAlpha = 1.0
-    If $g_iLivreurState = $LIVREUR_STATE_FADE_IN Then
-        $fAlpha = TimerDiff($g_hLivreurPhaseTimer) / $LIVREUR_FADE_MS
-    ElseIf $g_iLivreurState = $LIVREUR_STATE_FADE_OUT Then
-        $fAlpha = 1.0 - (TimerDiff($g_hLivreurPhaseTimer) / Livreur_GetFadeOutMs())
+    If $g_hLivreurAlphaTimer = 0 Then Return $g_fLivreurAlphaTo
+    Local $fT = TimerDiff($g_hLivreurAlphaTimer) / $LIVREUR_VISIBILITY_MS
+    If $fT >= 1 Then
+        $g_fLivreurAlphaFrom = $g_fLivreurAlphaTo
+        $g_hLivreurAlphaTimer = 0
+        Return $g_fLivreurAlphaTo
     EndIf
-    If $fAlpha < 0 Then
-        $fAlpha = 0
-    ElseIf $fAlpha > 1 Then
-        $fAlpha = 1
-    EndIf
-    Return $fAlpha
-EndFunc
-
-Func Livreur_GetFadeOutMs()
-    Return (Livreur_IsRoomMode() ? $LIVREUR_ROOM_HIDE_FADE_MS : $LIVREUR_FADE_MS)
+    Return SceneScoreRules_VisibilityAlpha($g_fLivreurAlphaFrom, $g_fLivreurAlphaTo, $fT)
 EndFunc
 
 ; Ligne de la feuille a dessiner : marche ou pose, de dos ou de face, avec ou
@@ -851,7 +887,7 @@ Func Livreur_DrawCorridor($hGraphics)
     If $hGraphics = 0 Or Not Livreur_IsInCorridor() Then
         Return
     EndIf
-    Livreur_DrawSprite($hGraphics, 1.0)
+    Livreur_DrawSprite($hGraphics, Livreur_GetAlpha())
 EndFunc
 
 ; Acteur de la passe triee en profondeur (Render_DrawDepthSortedClassroom).

@@ -74,8 +74,10 @@ Global Enum _
 ; --- Sortie de classe (cinematique de fin de cours, issue #638) --------------
 ; Tous les eleves vont a la porte (EXIT) et disparaissent en fondu en
 ; l'atteignant.
-Global Const $STUDENT_EXIT_FADE_MS = 100           ; fondu de disparition a la porte
-Global Const $STUDENT_EXCLUDE_FADE_MS = 150         ; fondu de l'eleve exclu (skill Exclusion, US #727)
+; Student.onArrive : arrive sur EXIT, fl_visible = false, soit le fondu lineaire
+; de 250 ms de Iso.applyVisibility (issue #1355).
+Global Const $STUDENT_EXIT_FADE_MS = 250           ; fondu de disparition a la porte
+Global Const $STUDENT_EXCLUDE_FADE_MS = 250         ; fondu de l'eleve exclu (skill Exclusion, US #727)
 ; Marcheur de sortie seul ($SWALK_EXCLUDE) : l'exclu qui pleure (pas lent), ou
 ; l'eleve qui sort de lui-meme, au pas presse.
 Global Const $STUDENT_EXCLUDE_RUNNER_CRYING = 1

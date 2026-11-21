@@ -88,6 +88,8 @@ Global Enum _
 
 ; Colonnes : case x, case y, point x, point y (relatifs au coin de rendu ; -999
 ; = aucun), glisse vers le point (1) ou simple ancrage (0).
+; Correction des copies et lit (issue #1355) : aucun point, la cinematique y
+; glisse par les pull de l'original ($TCS_PULL).
 ; Canapes (issue #1348) : aucun point. James s'arrete sur la case du point d'arret
 ; -- maison (6, 1) a (0.5, 0.9), salle des profs (1, 7) a (0.8, 0.5) -- et c'est
 ; la cinematique qui le fait glisser sur l'assise par les pull de l'original
@@ -103,7 +105,7 @@ Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         [4, 2, -999, -999, 0], _ ; SPAWN : une case sous la porte (entree)
         [1, 7, -999, -999, 0], _  ; REST_COUCH : point d'arret du canape (0, 7), ou il s'assoit
         [1, 7, -999, -999, 0], _  ; REST_EXIT : point d'arret du canape (0, 7)
-        [2, 5, 100, 81, 1], _     ; CORRECT_CHAIR : assis devant les copies
+        [2, 5, -999, -999, 0], _  ; CORRECT_CHAIR : gotoXY(2, 5), puis les pull de la cinematique
         [2, 5, -999, -999, 0], _  ; CORRECT_EXIT : gotoXY(2, 5) de la correction
         [3, 1, 161, 44, 1], _     ; COMPUTER : la case de la chaise (2, 1)
         [3, 1, -999, -999, 0], _  ; COMPUTER_EXIT : point d'arret de la chaise (2, 1)
@@ -122,9 +124,9 @@ Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
         [5, 1, -999, -999, 0], _  ; COMPUTER_EXIT : point d'arret de la chaise (4, 1)
         [6, 1, -999, -999, 0], _  ; REST_COUCH : point d'arret du canape (5, 0), d'ou il monte
         [6, 1, -999, -999, 0], _  ; REST_EXIT : point d'arret du canape (5, 0)
-        [5, 3, 99, 64, 1], _     ; CORRECT_CHAIR : assis au bureau
+        [5, 3, -999, -999, 0], _  ; CORRECT_CHAIR : gotoXY(5, 3), puis les pull de la cinematique
         [5, 3, -999, -999, 0], _  ; CORRECT_CHAIR_EXIT : gotoXY(5, 3) de la correction
-        [1, 4, 49, 33, 1], _     ; ENTER_BED : au pied du lit, point d'arret du lit (0, 3)
+        [1, 4, -999, -999, 0], _  ; ENTER_BED : gotoXY(1, 4), puis le pull du coucher
         [1, 4, 40, 25, 0], _     ; INTERRUPTEUR : point d'arret, ancre sur l'interrupteur
         [3, 4, -999, -999, 0] _  ; LIVREUR : (EXIT.x + 2, EXIT.y) de la livraison (issue #1211)
         ]

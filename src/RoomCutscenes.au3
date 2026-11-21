@@ -66,9 +66,13 @@ Func Room_StartShareChairReturn($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 
     $g_bShareChairVisualStateDirty = True
 EndFunc
 
+; Sortie de la chaise (l. 6516, issue #1355) : chair.pull(0, 0.5) la pose d'un
+; coup, reculee d'une demi-case, puis « 500 >> chair.pull(0,0, 300) » la remet
+; en place pendant que James s'en va. Les deux temps tiennent dans l'etat
+; REPUSHING (pose, $SHARE_CHAIR_EXIT_HOLD_MS) puis RETURNING_TO_BASE.
 Func Room_StartShareChairExitPush($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iShareChairSceneType = Int($iSceneType)
-    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_ANIM_DURATION_MS
+    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_EXIT_HOLD_MS
     $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_REPUSHING
     $g_hShareChairAnimTimer = TimerInit()
     $g_bShareChairVisualStateDirty = True
@@ -76,10 +80,15 @@ EndFunc
 
 Func Room_StartShareChairReturnToBase($iSceneType = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iShareChairSceneType = Int($iSceneType)
-    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_ANIM_DURATION_MS
+    $g_iShareChairAnimDurationMs = $SHARE_CHAIR_EXIT_RETURN_MS
     $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
     $g_hShareChairAnimTimer = TimerInit()
     $g_bShareChairVisualStateDirty = True
+EndFunc
+
+; La chaise est-elle sortie ou en route vers sa place, apres l'action ?
+Func Room_IsShareChairLeaving()
+    Return ($g_iShareChairAnimState = $SHARE_CHAIR_ANIM_REPUSHING Or $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_RETURNING_TO_BASE)
 EndFunc
 
 Func Room_ResetShareChairDrawOrder($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -179,18 +188,12 @@ Func Room_GetShareChairAnimationState($iSceneType, ByRef $iAnimState, ByRef $fPr
             Return True
 
         Case $SHARE_CHAIR_ANIM_REPUSHING
-            If $g_hShareChairAnimTimer = 0 Then
-                $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHED
-                $iAnimState = $SHARE_CHAIR_ANIM_PUSHED
-                $fProgress = 1.0
-                Return True
+            ; Posee a pull(0, 0.5) ; le delai ecoule, elle repart vers sa place.
+            If $g_hShareChairAnimTimer = 0 Or TimerDiff($g_hShareChairAnimTimer) >= $g_iShareChairAnimDurationMs Then
+                Room_StartShareChairReturnToBase($g_iShareChairSceneType)
+                $iAnimState = $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
             EndIf
-            $fProgress = TimerDiff($g_hShareChairAnimTimer) / $g_iShareChairAnimDurationMs
-            If $fProgress >= 1.0 Then
-                $fProgress = 1.0
-                $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_PUSHED
-                $iAnimState = $SHARE_CHAIR_ANIM_PUSHED
-            EndIf
+            $fProgress = 0.0
             Return True
 
         Case $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
@@ -353,6 +356,8 @@ EndFunc
 Global Const $ROOM_CORRECT_POCKET_IN_MS = 400
 Global Const $ROOM_CORRECT_POCKET_OUT_MS = 800
 Global Const $ROOM_CORRECT_WRITE_VOLUME = 0.3
+; Retour sur sa case, en glisse : t.pull(0,0, 600); ...; 600;
+Global Const $ROOM_CORRECT_LEAVE_MS = 600
 
 Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0, $iArg4 = 0)
     ; James reste assis pendant l'apparition sequentielle des prenoms "+0.5"
@@ -365,39 +370,68 @@ Func Room_BuildCorrectCutscene($iSceneType = 0, $iChairNode = 0, $iExitNode = 0,
     EndIf
 
     ; Correction des copies (TAction.HBonusReward / SRBonusReward, Manager.hx
-    ; l. 6446, issue #1343). Debut :
-    ;     t.gotoXY(...) > end; t.setDir(2); 100; 200 >> t.setDir(1); t.pull(...);
+    ; l. 6446, issues #1343, #1355). Debut :
+    ;     t.gotoXY(2,5) > end;                (chez soi : t.gotoXY(5,3))
+    ;     t.setDir(2); 100; 200 >> t.setDir(1);
+    ;     t.pull(0.2, 0.8, 500); 500; t.pull(0.4, 1, 150); 200;
+    ;                      (chez soi : pull(0.3, 1, 500); 500; pull(0.5, 1.2, 200); 200;)
     ;     t.setAnim(TA_Pocket); 400;
     ;     t.setAnim(TA_WriteDesk); SBANK.write().play(0.3); t.setShadow(false); 200;
     ; puis les notes (L_ExtraReward, Room_CorrectEffect), puis la fin :
     ;     500; t.setShadow(true); t.setAnim(TA_Pocket); 800;
     ;     t.setAnim(); t.pull(0,0, 600); 200 >> t.setDir(0); 600;
-    ; Les pull sont la glisse du repere de la chaise (NavRoom.au3). TA_Pocket est
-    ; le clip « colis » : James sort ses copies, puis les range. Le clip
-    ; « correct » (#1141) pose la copie (1re image) puis boucle sur le geste du
-    ; stylo ; son ombre est coupee par le rendu tant qu'il le joue.
-    Local $aSteps[20][$TCS_COLS] = [ _
-            [$TCS_MOVE_NODE, $iSceneType, $iChairNode, 0, 0, 0], _
-            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD, 0, 0, 0], _
-            [$TCS_FACE, 0, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_COLIS, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ROOM_CORRECT_POCKET_IN_MS, 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, $TEACHER_CORRECT_WRITE_SFX, $ROOM_CORRECT_WRITE_VOLUME, 0, 0], _
-            [$TCS_WAIT, 200, 0, 0, 0, 0], _
-            [$TCS_CALL, "Room_CorrectEffect", 0, 0, 0, 0], _
-            [$TCS_CALL, "Room_SetCorrectOverTable", 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
-            [$TCS_WAIT, $iNamesHoldMs, 0, 0, 0, 0], _
-            [$TCS_CALL, "Room_ResetCorrectOverTable", 0, 0, 0, 0], _
-            [$TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_CORRECT, 0, 0, 0, 0], _
-            [$TCS_WAIT, 500, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_FRONT_COLIS, 0, 0, 0, 0], _
-            [$TCS_WAIT, $ROOM_CORRECT_POCKET_OUT_MS, 0, 0, 0, 0], _
-            [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
-            [$TCS_MOVE_NODE, $iSceneType, $iExitNode, 0, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
+    ; Les pull sont des $TCS_PULL comptes depuis le point d'arret de la case :
+    ; James ne marche pas pour repartir, il glisse vers sa case. TA_Pocket est le
+    ; clip « colis » : James sort ses copies, puis les range. Le clip « correct »
+    ; (#1141) pose la copie (1re image) puis boucle sur le geste du stylo ; son
+    ; ombre est coupee par le rendu tant qu'il le joue.
+    Local $bHome = ($iSceneType = $SCENE_TYPE_HOME)
+    Local $aSteps[40][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $iSceneType, $iChairNode)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_HOLD)
+    ; setDir(2) ; 100 ; puis setDir(1) 200 ms plus tard, pendant la 1re glisse.
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 1)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 100)
+    If $bHome Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iChairNode, 0.3, 1, 500)
+    Else
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iChairNode, 0.2, 0.8, 500)
+    EndIf
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND, 0, 0, 0, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 300)
+    If $bHome Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iChairNode, 0.5, 1.2, 200)
+    Else
+        SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iChairNode, 0.4, 1, 150)
+    EndIf
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_COLIS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $ROOM_CORRECT_POCKET_IN_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_CORRECT)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SOUND, $TCS_SOUND_SFX, $TEACHER_CORRECT_WRITE_SFX, $ROOM_CORRECT_WRITE_VOLUME)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_CorrectEffect")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetCorrectOverTable")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_CORRECT)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $iNamesHoldMs)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_ResetCorrectOverTable")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM_FRAME, $JAMES_ANIM_FRONT_CORRECT)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_COLIS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $ROOM_CORRECT_POCKET_OUT_MS)
+    ; t.setAnim(); t.pull(0,0, 600); 200 >> t.setDir(0); 600;
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $iSceneType, $iExitNode, 0, 0, $ROOM_CORRECT_LEAVE_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 1, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_BACK_STAND)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $ROOM_CORRECT_LEAVE_MS - 200)
+    SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
 
@@ -447,6 +481,8 @@ EndFunc
 ;     600; chair.pull(0,0.5); SBANK.windShort().play(0.2); chair.fl_visible = true;
 ;     500 >> SBANK.windShort().play(0.1); 500 >> chair.pull(0,0, 300);
 ;     t.goto( chair.getStandPoint(), 1.2 ) > end;
+; James repart aussitot la chaise sortie, a x 1.2 ; elle revient pendant qu'il
+; marche (issue #1355).
 ; La chaise garde l'animation du jeu a la sortie ; sous James, elle revient en
 ; 100 ms comme dans l'original (issue #1348). Sons, volumes, frappe et attentes
 ; sont ceux de l'original.
@@ -467,9 +503,11 @@ Global Const $ROOM_SHARE_TAP_DX = 20
 Global Const $ROOM_SHARE_TAP_DY = -22
 ; Duree du retour de jeu du gain d'XP (L_XP : 800 puis 700).
 Global Const $ROOM_SHARE_XP_FEEDBACK_MS = 1500
+; t.goto( chair.getStandPoint(), 1.2 ).
+Global Const $ROOM_SHARE_LEAVE_MUL = 1.2
 
 Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, $iComputerNode = 0, $iArg4 = 0)
-    Local $aSteps[33][$TCS_COLS] = [ _
+    Local $aSteps[30][$TCS_COLS] = [ _
             [$TCS_CALL, "Room_ResetShareChairAnimation", 0, 0, 0, 0], _
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
@@ -492,15 +530,12 @@ Func Room_BuildShareExperienceCutscene($iSceneType = 0, $iComputerExitNode = 0, 
             [$TCS_CALL, "Room_ShareExperienceEffect", 0, 0, 0, 0], _
             [$TCS_WAIT, $ROOM_SHARE_XP_FEEDBACK_MS, 0, 0, 0, 0], _
             [$TCS_WAIT, 600, 0, 0, 0, 0], _
-            [$TCS_ANIM, $JAMES_ANIM_BACK_STAND, 0, 0, 0, 0], _
             [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_OUT_VOLUME, 0, 0], _
             [$TCS_CALL, "Room_StartShareChairExitPush", $iSceneType, 0, 0, 0], _
-            [$TCS_WAIT, $SHARE_CHAIR_ANIM_DURATION_MS, 0, 0, 0, 0], _
-            [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_IN_VOLUME, 0, 0], _
-            [$TCS_CALL, "Room_StartShareChairReturnToBase", $iSceneType, 0, 0, 0], _
+            [$TCS_SOUND, $TCS_SOUND_SFX, $ROOM_SHARE_SFX_CHAIR, $ROOM_SHARE_CHAIR_IN_VOLUME, $SHARE_CHAIR_EXIT_HOLD_MS, 0], _
             [$TCS_CALL, "Room_SetActionPhase", $TEACHER_ACTION_PHASE_MOVE_TO_EXIT, 0, 0, 0], _
-            [$TCS_MOVE_RESOLVED, "Room_ResolveShareExitPath", $iSceneType, $iComputerExitNode, 0, 0], _
-            [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, 0, 0], _
+            [$TCS_MOVE_RESOLVED, "Room_ResolveShareExitPath", $iSceneType, $iComputerExitNode, $ROOM_SHARE_LEAVE_MUL, 0], _
+            [$TCS_MOVE_NODE, $iSceneType, $iComputerExitNode, 0, $ROOM_SHARE_LEAVE_MUL, 0], _
             [$TCS_CALL, "Room_ResetShareChairDrawOrder", 0, 0, 0, 0], _
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
@@ -530,7 +565,9 @@ Func Room_ShareExperienceEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 Func Room_OnShareExperienceEnd()
-    Room_ResetShareChairAnimation()
+    ; La chaise finit son retour seule (500 >> chair.pull(0,0, 300)) : James a
+    ; pu arriver avant elle.
+    If Not Room_IsShareChairLeaving() Then Room_ResetShareChairAnimation()
     Room_ResetShareChairDrawOrder()
     ; Fin commune des actions d'intercours (issue #812) : termine le mode
     ; "special anim", libere la phase d'action et consomme le tour.
@@ -697,36 +734,47 @@ EndFunc
 
 ;--- GO TO BED (home only) -------------------------------------------------
 
-; Mise au lit de James, au pied du lit (node ENTER_BED), en pyjama : commune a
-; la fin de soiree (Manager.hx l. 1524) et a l'arret maladie volontaire
-; (L_GoToIll, l. 5930, issue #1156) :
+; Mise au lit de James, sur la case (1, 4) au pied du lit (node ENTER_BED), en
+; pyjama : commune a la fin de soiree (Manager.hx l. 1524) et a l'arret maladie
+; volontaire (L_GoToIll, l. 5930, issue #1156) :
 ;
+;     [t.setDir(1);]            (fin de soiree seulement, $bFaceSide)
 ;     t.pull(0.65, -0.1, 250); 250;
 ;     t.setDir(2); 250;
 ;     t.setShadow(false); t.setAnim(TA_Bed);
 ;
-; setDir(2) = de face, feuille retournee : debout (« standPij »), puis le clip
-; « bed » (TA_Bed, joue une fois a ses durees, reste couche), dessine sur le lit
-; et sans ombre par Render_DrawTeacherSprite (issue #1099). Le pull n'est pas
-; anime : $JAMES_BED_OFFSET_X le porte au passage au clip.
-Global Const $HOME_LIE_DOWN_ARRIVAL_MS = 250
+; La glisse sur le lit est un $TCS_PULL anime (issue #1355). setDir(1) = de
+; face sans miroir, setDir(2) = de face retourne : debout (« standPij »), puis
+; le clip « bed » (TA_Bed, joue une fois a ses durees, reste couche), dessine
+; sans ombre par Render_DrawTeacherSprite (issue #1099).
+Global Const $HOME_LIE_DOWN_PULL_X = 0.65
+Global Const $HOME_LIE_DOWN_PULL_Y = -0.1
+Global Const $HOME_LIE_DOWN_PULL_MS = 250
 Global Const $HOME_LIE_DOWN_TURN_MS = 250
 
-Func Home_AddLieDownSteps(ByRef $aSteps, ByRef $iRow)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_LIE_DOWN_ARRIVAL_MS)
+Func Home_AddLieDownSteps(ByRef $aSteps, ByRef $iRow, $bFaceSide = False)
+    If $bFaceSide Then
+        SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 0)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND_PIJ, 0, 0, 0, 0)
+    EndIf
+    SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED, _
+            $HOME_LIE_DOWN_PULL_X, $HOME_LIE_DOWN_PULL_Y, $HOME_LIE_DOWN_PULL_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_LIE_DOWN_PULL_MS)
     SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND_PIJ, 0, 0, 0, 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_LIE_DOWN_TURN_MS)
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_BED, 0, 0, 0, 1)
 EndFunc
 
-; Cinematique de fin de soiree home : marche jusqu'a l'interrupteur, saute
-; sur place s'il faut eteindre, marche au pied du lit et se couche
-; (Home_AddLieDownSteps). Une
-; seconde plus tard, fade scene-wide vers 0x2B1E41 puis transition vers la
-; scene school (Manager.hx l. 1529 : _sleep(); 1000; fadeOut).
-Global Const $HOME_GO_TO_BED_HOP_HEIGHT = 1
-Global Const $HOME_GO_TO_BED_HOP_MS = 250
+; Cinematique de fin de soiree home (skipChrono, Manager.hx l. 1507) :
+;
+;     t.gotoXY(1,4); end;
+;     if( homeLight ) { click; fx.word; t.jump(2); setHomeLight(false); 400; }
+;     t.setDir(1); [coucher, Home_AddLieDownSteps]
+;     1000; fx.fadeOut(Const.SHADOW_COLOR, 2000); 2000;
+;
+; L'interrupteur et le pied du lit sont la meme case (1, 4) : James n'y marche
+; qu'une fois. Le fondu final mene a la scene school.
 Global Const $HOME_GO_TO_BED_ASLEEP_MS = 1000
 ; Extinction de la lumiere : calque sombre sous le HUD pose juste apres
 ; l'appui sur l'interrupteur (HOP), le meme que celui de l'interrupteur clique
@@ -736,26 +784,18 @@ Global Const $HOME_GO_TO_BED_LIGHTS_OFF_COLOR = 0x000000
 Global Const $HOME_GO_TO_BED_LIGHTS_OFF_ALPHA = 40   ; %
 
 Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    Local $aSteps[16][$TCS_COLS]
+    Local $aSteps[20][$TCS_COLS]
     Local $iRow = 0
+    SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SET_FLAG, "home_pyjama", 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_INTERRUPTEUR)
-    ; « if( homeLight ) { click; « Clic. »; jump; setHomeLight(false); 400; } »
-    ; (Manager.hx l. 1517) : lumiere deja eteinte a la main, James passe par
-    ; l'interrupteur sans y toucher (issue #1242). Les actions sont bloquees
-    ; pendant la cinematique : l'etat lu ici ne change plus.
-    If Not HomeLight_IsOff() Then
-        SceneScore_AddStep($aSteps, $iRow, $TCS_HOP, $HOME_GO_TO_BED_HOP_HEIGHT, $HOME_GO_TO_BED_HOP_MS, 1)
-        ; SBANK.click().play(0.6).
-        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "HomeLight_CbClick")
-        SceneScore_AddStep($aSteps, $iRow, $TCS_TAP_TEXT, L10n_Get("LightSwitchNoise"), 0, $NAV_HOME_SPOT_INTERRUPTEUR, 0, -12, 1, 0)
-        ; La lumiere de la maison s'eteint (HomeLight, issue #1177) : meme voile
-        ; que l'interrupteur clique a la main.
-        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "HomeLight_CbSet", 0)
-    EndIf
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_ENTER_BED)
-    Home_AddLieDownSteps($aSteps, $iRow)
+    ; Lumiere deja eteinte a la main : James passe par l'interrupteur sans y
+    ; toucher (issue #1242). Les actions sont bloquees pendant la cinematique :
+    ; l'etat lu ici ne change plus.
+    If Not HomeLight_IsOff() Then SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_GoToBedLight")
+    Home_AddLieDownSteps($aSteps, $iRow, True)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
+    SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
@@ -771,6 +811,7 @@ Func Home_StartGoToBedCutscene($bNewMission = False)
 EndFunc
 
 Func Home_OnGoToBedEnd()
+    SceneScore_End()
     Teacher_StopSpecialAnimation()
     ; Level-up en inter-cours : choix de skill après l'animation, puis cours.
     If SkillChoice_HasPending() Then
@@ -786,6 +827,7 @@ EndFunc
 ; laisse par la cinematique, puis on genere un nouveau pool d'offres et on ouvre
 ; l'ecran de choix de mission.
 Func Home_OnGoToBedNewMissionEnd()
+    SceneScore_End()
     Teacher_StopSpecialAnimation()
     ; Level-up post-mission : choix de skill après l'animation, puis ouverture
     ; du choix de mission (finalisation différée via continuation NEW_MISSION).
@@ -891,9 +933,13 @@ Func SickLeave_BuildVoluntaryFadeOutCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0,
         Home_AddLieDownSteps($aSteps, $iRow)
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
     ElseIf Scene_IsStaffRoom() Then
-        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS)
-        SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
+        ; teacher.goto(Const.EXIT) > end; openDoor(); teacher.fl_visible = false;
+        ; 500; closeDoor(); (issue #1355)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_GO_TO_CLASS_EXIT)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbStaffDoor", 1)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherVisible", 0)
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbStaffDoor", 0)
     EndIf
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
@@ -1504,13 +1550,14 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; teacher.fl_visible = false; shake(1, 300); openDoor(); 200;
     ; teacher.setPos(EXIT); 800 >> closeDoor(); 400 >> centerScroll(1000);
     ; teacher.fl_visible = true; teacher.gotoXY(EXIT.x + 2, EXIT.y, 2) > end;
-    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
+    ; fl_visible : fondus de 250 ms qui ne retiennent pas la scene (issue #1355).
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherVisible", 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_SCREEN_SHAKE, 0, SkillScoreUnits_ShakePx($SCHOOL_DOOR_OPEN_SHAKE_POW), $SCHOOL_DOOR_OPEN_SHAKE_MS)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iJamesInsideX, $iJamesInsideY)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_ArrivalInside", $iCameraBoardX, $iCameraBoardY)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_IN, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherVisible", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BONJOUR, 0, $SMR_ARRIVAL_AFTER_DOOR_MUL)
     If $bMorning Then
         ; 300; teacher.setDir(0); 100; teacher.say(Tx.T_GoodMorning); 600;
@@ -1549,6 +1596,8 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; fx.bigText(Tx.Fight, 0xD70000); 200 >> fx.flashBang(0.5, 1700);
     ; 200 >> shake(0.6, 500); 200 >> SBANK.explosion02().play();
     ; SBANK.jingle().playOnChannel(...); teacher.back() > end;
+    ; teacher.back() = goto(Const.BOARD) : la scene finit a son arrivee au
+    ; tableau (l. 1236, issue #1355).
     ; Le bandeau vie/ennui des eleves revient avec le « Fight » (US #900).
     SceneScore_AddStep($aSteps, $iRow, $TCS_SPLASH_SCREEN, L10n_Get("Fight"), $iSplashMs, $ARRIVAL_FIGHT_TEXT_COLOR, _
             $ARRIVAL_FIGHT_OUTLINE_COLOR, $TCS_SPLASH_EDGE_LEFT, $TCS_SPLASH_MODE_CENTER)
@@ -1558,8 +1607,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "School_ArrivalBackPull")
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "AssistVisual_OnGameStarted")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_SCRIBE, 0, 0, 0, 1)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 1000)
+    SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
@@ -1749,14 +1797,15 @@ Func School_BuildCourseEndCutscene($iCause)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DESK)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_RingDismiss", $iWin)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_EXIT, 0, $SMR_COURSE_END_EXIT_MUL)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_OUT, 0)
+    ; fl_visible : fondus de 250 ms qui ne retiennent pas la scene (issue #1355).
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherVisible", 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     If ClassLight_IsNeonOn() Then
         SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "ClassLight_CbExitSwitchOff")
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $LIGHT_EXIT_SWITCH_WAIT_MS)
     EndIf
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iOutsideX, $iOutsideY)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_FADE, $TCS_FADE_IN, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherVisible", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)

@@ -26,9 +26,10 @@ Global Const $LATE_STUDENT_ROLL_PERCENT = 25
 Global Const $LATE_STUDENT_MIN_TURNS = 1
 Global Const $LATE_STUDENT_MAX_TURNS = 5
 
-; Duree du fondu d'apparition de l'eleve a la porte. Il marche ensuite a sa
-; vitesse propre, dans la grille de la classe (US #1160).
-Global Const $LATE_STUDENT_FADEIN_MS = 150
+; Fondu d'apparition de l'eleve a la porte : s.fl_visible = true, le fondu de
+; 250 ms de Iso.applyVisibility (TEaseOut). Il marche pendant qu'il apparait, a
+; sa vitesse propre, dans la grille de la classe (US #1160, issue #1355).
+Global Const $LATE_STUDENT_FADEIN_MS = 250
 ; NIVEAU de police du billet (police "big" 1894_big.ttf) : comme partout dans le
 ; projet, la police "big" prend un niveau (pas des px) converti en taille par
 ; Render_NormalizeFontSize (6 * 2^(niveau-1) px), cf. Render_GetBigFont /
@@ -55,7 +56,6 @@ Global $g_bLateNotePrevMouseDown = False
 ; anime) le temps de la mise en scene, en dehors de la passe des eleves assis.
 Global Enum _
         $LATE_ENTRANCE_NONE = 0, _
-        $LATE_ENTRANCE_FADEIN, _
         $LATE_ENTRANCE_MOVING, _
         $LATE_ENTRANCE_HOLD
 Global $g_iLateEntranceStudent = -1
@@ -63,8 +63,10 @@ Global $g_iLateEntrancePhase = $LATE_ENTRANCE_NONE
 ; Demarrage differe : arme par TriggerArrival, la cinematique ne demarre (depuis
 ; LateStudent_Update) qu'une fois toute autre cinematique terminee.
 Global $g_bLateEntranceStartPending = False
-Global $g_hLateEntranceFadeTimer = 0
-Global $g_fLateEntranceAlpha = 1.0
+; Fondu d'apparition en cours : l'eleve et son depart. Il survit a l'acteur
+; d'entree : l'eleve qui rejoint sa place (StudentWalk) finit d'apparaitre.
+Global $g_iLateFadeStudent = -1
+Global $g_hLateFadeTimer = 0
 Global $g_bLateEntranceFacingRight = True
 ; Mover de la grille qui porte l'acteur d'entree (NavMover.au3), et son temps de
 ; marche (animation « walk », US #1162).
@@ -268,7 +270,8 @@ EndFunc
 ; Deroule de l'original (L_StudentGoBack, retardataire, Manager.hx l. 5676,
 ; issue #1138) :
 ;     knock (0.6, a gauche) ; « toc » x3 ; 300 ; James se tourne ; 1000 ;
-;     openDoor() > 300 ; l'eleve apparait ; 200 >> closeDoor() ;
+;     openDoor() > 300 ; l'eleve apparait (fondu de 250 ms, pendant qu'il
+;     marche) ; 200 >> closeDoor() ;
 ;     s.gotoXY(t.cx, t.cy-3) > end ; teacher.setDir(0) ; 200 ;
 ;     teacher.gotoXY(t.cx, t.cy-1) > end ; TA_Wait ; 600 ;
 ;     note(s, tg.m_retard()) > end("message") ;
@@ -282,7 +285,6 @@ Func LateStudent_StartEntranceCutscene()
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_StudentKnock", 0, 0, $iStudent)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginFadeIn")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginWalkToNode")
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
@@ -326,7 +328,6 @@ Func LateStudent_StartNewbieCutscene()
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_StudentKnock", 0, 0, $iStudent)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginFadeIn")
-    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "LateStudent_IsEntranceStepDone", 3000)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "LateStudent_BeginWalkStepIn")
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 0, 0)
@@ -402,9 +403,9 @@ Func LateStudent_BeginFadeIn($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     $g_iLateEntranceStudent = $iStudent
     $g_bLateEntranceFacingRight = True
-    $g_fLateEntranceAlpha = 0.0
-    $g_hLateEntranceFadeTimer = TimerInit()
-    $g_iLateEntrancePhase = $LATE_ENTRANCE_FADEIN
+    $g_iLateFadeStudent = $iStudent
+    $g_hLateFadeTimer = TimerInit()
+    $g_iLateEntrancePhase = $LATE_ENTRANCE_HOLD
 EndFunc
 
 Func LateStudent_BeginWalkToNode($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
@@ -479,7 +480,6 @@ EndFunc
 
 Func LateStudent_StartMove()
     If $g_iLateEntranceStudent < 0 Then Return
-    $g_fLateEntranceAlpha = 1.0
     $g_iLateEntrancePhase = $LATE_ENTRANCE_MOVING
 EndFunc
 
@@ -518,15 +518,6 @@ Func LateStudent_Update()
     EndIf
 
     Switch $g_iLateEntrancePhase
-        Case $LATE_ENTRANCE_FADEIN
-            Local $fT = TimerDiff($g_hLateEntranceFadeTimer) / $LATE_STUDENT_FADEIN_MS
-            If $fT >= 1.0 Then
-                $g_fLateEntranceAlpha = 1.0
-                $g_iLateEntrancePhase = $LATE_ENTRANCE_HOLD
-            Else
-                $g_fLateEntranceAlpha = $fT
-            EndIf
-
         Case $LATE_ENTRANCE_MOVING
             If NavMover_IsMoving($g_iLateEntranceMover) Then
                 $g_fLateEntranceWalkMs += NavClass_GetDeltaMs()
@@ -573,7 +564,6 @@ Func LateStudent_ClearEntranceActor()
     $g_iLateEntranceMover = -1
     $g_iLateEntranceStudent = -1
     $g_iLateEntrancePhase = $LATE_ENTRANCE_NONE
-    $g_fLateEntranceAlpha = 1.0
 EndFunc
 
 ; --- Accessoires acteur d'entree (rendu) ------------------------------------
@@ -613,9 +603,18 @@ Func LateStudent_GetEntranceWorldX()
     Return $g_aStudents[$g_iLateEntranceStudent][$STUDENT_WORLD_X]
 EndFunc
 
-; Alpha/orientation consommes par Render_DrawWalkingStudent pour l'acteur d'entree.
-Func LateStudent_GetEntranceAlpha()
-    Return $g_fLateEntranceAlpha
+; Alpha du fondu d'apparition de l'eleve $iStudent (1 hors fondu), consomme par
+; Render_DrawWalkingStudent, qu'il soit encore l'acteur d'entree ou deja en route
+; vers sa place. Animations coupees : visible d'un coup.
+Func LateStudent_GetFadeInAlpha($iStudent)
+    If $g_hLateFadeTimer = 0 Or $iStudent <> $g_iLateFadeStudent Then Return 1.0
+    Local $fT = TimerDiff($g_hLateFadeTimer) / $LATE_STUDENT_FADEIN_MS
+    If $fT >= 1 Or Anim_IsDisabled() Then
+        $g_hLateFadeTimer = 0
+        $g_iLateFadeStudent = -1
+        Return 1.0
+    EndIf
+    Return SceneScoreRules_VisibilityAlpha(0, 1, $fT)
 EndFunc
 
 Func LateStudent_IsEntranceFacingRight()

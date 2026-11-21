@@ -740,6 +740,11 @@ Global Enum _
 Global Const $SHARE_CHAIR_ANIM_DURATION_MS = 500
 ; Retour de la chaise sous James (chair.pull(0, 0.4, 100); 100;, issue #1348).
 Global Const $SHARE_CHAIR_RETURN_DURATION_MS = 100
+; Sortie de la chaise (l. 6516, issue #1355) : chair.pull(0, 0.5), soit la
+; part 0.5 / 0.65 de la poussee de l'entree ; « 500 >> chair.pull(0,0, 300) ».
+Global Const $SHARE_CHAIR_EXIT_PULL_RATIO = 0.5 / 0.65
+Global Const $SHARE_CHAIR_EXIT_HOLD_MS = 500
+Global Const $SHARE_CHAIR_EXIT_RETURN_MS = 300
 ; Sortie de la chaise : James passe devant elle quand ses pieds descendent sous
 ; ce seuil, compte depuis le coin haut de la chaise (issues #1179, #1348).
 Global Const $SHARE_CHAIR_FRONT_THRESHOLD_DY = 17
