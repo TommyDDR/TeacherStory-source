@@ -258,6 +258,20 @@ Global Const $SCS_SKIP_FADE_MS = 2000
 ; ou disparait (fl_visible).
 Global Const $SCS_VISIBILITY_MS = 250
 
+; Alpha d'un fondu fl_visible a l'instant $fT (0..1), parti de $fFrom vers $fTo :
+; apparition en TEaseOut (bezier(0, 0.5, 1, 1)), disparition lineaire, comme
+; Iso.applyVisibility.
+Func SceneScoreRules_VisibilityAlpha($fFrom, $fTo, $fT)
+    If $fT <= 0 Then Return $fFrom
+    If $fT >= 1 Then Return $fTo
+    Local $fCurve = $fT
+    If $fTo > $fFrom Then
+        Local $fU = 1 - $fT
+        $fCurve = 1.5 * $fU * $fU * $fT + 3 * $fU * $fT * $fT + $fT * $fT * $fT
+    EndIf
+    Return $fFrom + ($fTo - $fFrom) * $fCurve
+EndFunc
+
 ;--- Classe et couloir ------------------------------------------------------
 
 Global Const $SCS_SFX_KNOCK = "assets/sounds/sfx/36__SFX_knock.wav"

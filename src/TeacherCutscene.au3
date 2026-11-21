@@ -647,8 +647,8 @@ Func TeacherCutscene_UpdateAsyncOverlays()
             $g_fTeacherCutsceneCharAlpha = $g_fTeacherCutsceneCharFadeTo
             $g_hTeacherCutsceneCharFadeTimer = 0
         Else
-            $g_fTeacherCutsceneCharAlpha = $g_fTeacherCutsceneCharFadeFrom _
-                    + ($g_fTeacherCutsceneCharFadeTo - $g_fTeacherCutsceneCharFadeFrom) * $fCharFadeRatio
+            $g_fTeacherCutsceneCharAlpha = SceneScoreRules_VisibilityAlpha($g_fTeacherCutsceneCharFadeFrom, _
+                    $g_fTeacherCutsceneCharFadeTo, $fCharFadeRatio)
         EndIf
     EndIf
     If $g_sTeacherCutsceneSayText <> "" And $g_hTeacherCutsceneSayTimer <> 0 Then

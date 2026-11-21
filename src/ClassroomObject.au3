@@ -43,6 +43,7 @@ Global Const $CLASS_OBJECT_CENTER_IN_FRAME_Y = 3
 
 Global Enum _
         $CLASS_OBJECT_STATE_NONE = 0, _
+        $CLASS_OBJECT_STATE_ARMED, _ ; lancer decide, l'objet part avec _launch() (issue #1355)
         $CLASS_OBJECT_STATE_FLYING, _
         $CLASS_OBJECT_STATE_GROUND
 
@@ -135,6 +136,18 @@ Func ClassroomObject_IsFlying()
     Return ($g_iClassObjectState = $CLASS_OBJECT_STATE_FLYING)
 EndFunc
 
+; Lancer decide, objet pas encore parti (les 500 ms de L_LaunchItem).
+Func ClassroomObject_IsArmed()
+    Return ($g_iClassObjectState = $CLASS_OBJECT_STATE_ARMED)
+EndFunc
+
+; _launch() de L_LaunchItem : l'objet quitte la main du lanceur ($SKS_CALL).
+Func ClassroomObject_CbLaunch($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    If Not ClassroomObject_IsArmed() Then Return
+    $g_fClassObjectFlightMs = 0
+    $g_iClassObjectState = $CLASS_OBJECT_STATE_FLYING
+EndFunc
+
 ;--- API : lancer ------------------------------------------------------------
 
 ; Vrai quand l'action « Passe un truc » a deja ete jouee dans ce cours : elle
@@ -173,13 +186,14 @@ Func ClassroomObject_TryThrow($iAttacker, $iTarget)
     $g_fClassObjectFlightMs = 0
     $g_iClassObjectFrame = 0
     $g_fClassObjectFrameMs = 0
-    $g_iClassObjectState = $CLASS_OBJECT_STATE_FLYING
+    $g_iClassObjectState = $CLASS_OBJECT_STATE_ARMED
     ; Couleur du sprite tiree a la creation de l'objet.
     $g_iClassObjectColorIndex = Random(0, UBound($g_aClassObjectTintColors) - 1, 1)
 
-    ; L_LaunchItem de l'original (issue #1138) : le lanceur saute, prend une mine
-    ; surprise, lache « Oops! » et le vent part avec l'objet. Partition parallele
-    ; des retours de jeu : elle ne retient rien.
+    ; L_LaunchItem de l'original (issue #1138) : 500 ms apres l'annonce de
+    ; l'attaque, le lanceur saute, prend une mine surprise, lache « Oops! », et
+    ; le vent part avec l'objet (ClassroomObject_CbLaunch, issue #1355).
+    ; Partition parallele des retours de jeu : elle ne retient rien.
     $g_iClassObjectExprThrower = $iAttacker
     GameFeedback_StartParallel(SceneScoreBook_PassObjectThrow(), $iAttacker)
     Return True
@@ -277,8 +291,8 @@ EndFunc
 ; cible s'est dissipe.
 Func ClassroomObject_UpdateThrowExpressions()
     If $g_iClassObjectExprThrower < 0 And $g_iClassObjectExprTarget < 0 Then Return
-    ; Tant que l'objet vole, l'eventail n'a pas encore ete emis.
-    If ClassroomObject_IsFlying() Then Return
+    ; Tant que l'objet n'a pas atterri, l'eventail n'a pas encore ete emis.
+    If ClassroomObject_IsFlying() Or ClassroomObject_IsArmed() Then Return
     If $g_iClassObjectExprTarget >= 0 And HeadTraits_IsActiveFor($g_iClassObjectExprTarget) Then Return
 
     ClassroomObject_ClearThrowExpressions()

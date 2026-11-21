@@ -664,10 +664,10 @@ Func Render_DrawWalkingStudent($iIndex)
     $g_fStudentWalkDrawAlpha = StudentWalk_GetExitDrawAlpha($iIndex)
     ; Eleve en retard en cours d'entree (US #711) : fondu d'apparition pilote par
     ; l'automate d'entree, jamais grise (il n'est pas battu).
-    If LateStudent_IsEntranceActor($iIndex) Then
-        $g_fStudentWalkDrawAlpha = LateStudent_GetEntranceAlpha()
-        $bDefeated = False
-    EndIf
+    If LateStudent_IsEntranceActor($iIndex) Then $bDefeated = False
+    ; Fondu d'apparition a la porte (retard, eleve recu, retour des toilettes) :
+    ; il court encore quand l'eleve marche vers sa place (issue #1355).
+    $g_fStudentWalkDrawAlpha *= LateStudent_GetFadeInAlpha($iIndex)
 
     ; Etat "Invisible" (id 9, issue #658) : deplacement furtif, le corps anime
     ; en direct (pieds) doit rester translucide comme le reste du sprite.

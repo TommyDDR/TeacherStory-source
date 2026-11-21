@@ -139,9 +139,10 @@ Func Render_GetShareExperienceChairWorldPosition($iSceneType, $iBaseX, $iBaseY, 
             EndIf
 
         Case $SHARE_CHAIR_ANIM_REPUSHING
+            ; chair.pull(0, 0.5) : posee d'un coup, reculee d'une demi-case.
             $bReturningChair = True
-            Local $fChairX = $iReturnTargetX + (($iPushedChairX - $iReturnTargetX) * $fProgress)
-            Local $fChairY = $iReturnTargetY + (($iPushedChairY - $iReturnTargetY) * $fProgress)
+            Local $fChairX = $iBaseX + ($iPushX * $SHARE_CHAIR_EXIT_PULL_RATIO)
+            Local $fChairY = $iBaseY + ($iPushY * $SHARE_CHAIR_EXIT_PULL_RATIO)
             If $fChairX >= 0 Then
                 $iChairWorldX = Int($fChairX + 0.5)
             Else
@@ -154,9 +155,11 @@ Func Render_GetShareExperienceChairWorldPosition($iSceneType, $iBaseX, $iBaseY, 
             EndIf
 
         Case $SHARE_CHAIR_ANIM_RETURNING_TO_BASE
+            ; chair.pull(0,0, 300) : de la demi-case vers sa place, en TBurnIn.
             $bReturningChair = True
-            Local $fChairX = $iPushedChairX + (($iBaseX - $iPushedChairX) * $fProgress)
-            Local $fChairY = $iPushedChairY + (($iBaseY - $iPushedChairY) * $fProgress)
+            Local $fExitRatio = $SHARE_CHAIR_EXIT_PULL_RATIO * (1 - SkillScoreUnits_BurnIn($fProgress))
+            Local $fChairX = $iBaseX + ($iPushX * $fExitRatio)
+            Local $fChairY = $iBaseY + ($iPushY * $fExitRatio)
             If $fChairX >= 0 Then
                 $iChairWorldX = Int($fChairX + 0.5)
             Else
