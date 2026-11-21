@@ -46,6 +46,13 @@ Global $g_iHomeHoverDecorIndex = -1
 ; cf. Render_GetHomeCorrectZOrderStage.
 Global Enum $HOME_CORRECT_ZORDER_NORMAL, $HOME_CORRECT_ZORDER_CHAIR_BEHIND, $HOME_CORRECT_ZORDER_ALL_BEHIND
 
+; Mobilier du bureau trie element par element contre James (issue #1382),
+; dans l'ordre de dessin du groupe mur SdB. Cases de l'original (Manager.hx,
+; scene Home) : chaise (5, 4), bureau et copies (6, 4), piles (6, 5) et (7, 4).
+Global Enum $HOME_DESK_ITEM_CHAIR, $HOME_DESK_ITEM_DESK, $HOME_DESK_ITEM_PILE_LEFT, _
+        $HOME_DESK_ITEM_PILE_RIGHT, $HOME_DESK_ITEM_COPIES, $HOME_DESK_ITEM_COUNT
+Global Const $HOME_DESK_ITEM_CASE[$HOME_DESK_ITEM_COUNT][2] = [[5, 4], [6, 4], [6, 5], [7, 4], [6, 4]]
+
 Func Render_DrawHomeInteractiveGlows($hGraphics)
     Local $bSharingExperience = ($g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_SHARE_EXPERIENCE And _
             $g_tScene[$SCENE_PROF_ACTION_PHASE] = $TEACHER_ACTION_PHASE_HOLD And _
@@ -246,7 +253,17 @@ EndFunc
 ; Piles de papiers du decor, au pied du bureau (cases (6, 5) et (7, 4) de
 ; l'original). Elles restent sous les murs de la salle de bain.
 Func Render_DrawHomeSdbWallPilesToGraphics($hGraphics)
+    Render_DrawHomeSdbWallPileLeftToGraphics($hGraphics)
+    Render_DrawHomeSdbWallPileRightToGraphics($hGraphics)
+EndFunc
+
+; Pile de papiers de la case (6, 5), retournee.
+Func Render_DrawHomeSdbWallPileLeftToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
+EndFunc
+
+; Pile de papiers de la case (7, 4).
+Func Render_DrawHomeSdbWallPileRightToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
 EndFunc
 
@@ -325,7 +342,17 @@ Func Render_DrawHomeSdbWallLayerToGraphics($hGraphics, $bFrontLayer)
             Return
     EndSwitch
 
-    If $bFrontLayer <> Render_ShouldDrawHomeSdbWallInFrontOfTeacher() Then
+    Local $bWallInFront = Render_ShouldDrawHomeSdbWallInFrontOfTeacher()
+
+    ; Mur devant James mais James plus profond qu'une partie du mobilier du
+    ; bureau (colonne 7, case (5, 5), issue #1382) : le mobilier est trie
+    ; element par element, les murs restent devant. Dessin direct, rare.
+    If $bWallInFront And Render_GetHomeTeacherDepth() > Render_GetHomeDeskItemDepth($HOME_DESK_ITEM_CHAIR) Then
+        Render_DrawHomeDeskItemsSortedToGraphics($hGraphics, $bFrontLayer)
+        Return
+    EndIf
+
+    If $bFrontLayer <> $bWallInFront Then
         Return
     EndIf
 
@@ -448,6 +475,59 @@ Func Render_IsTeacherInFrontOfHomeSdbWall()
     Render_PosToIsoSortPos($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y], $iTeacherIsoX, $iTeacherIsoY)
     Render_PosToIsoSortPos($iNodeX, $iNodeY, $iNodeIsoX, $iNodeIsoY)
     Return ($iTeacherIsoY > $iNodeIsoY)
+EndFunc
+
+; Profondeur de l'original (Iso.calcDepth, sans zpriority ni uid) :
+; Std.int(100 + (cx - 0.5 + xr) * 7 + (cy - 0.5 + yr) * 7). Nos cases ont leur
+; centre aux entiers, donc (cx - 0.5 + xr) est directement la position en cases.
+Func Render_GetHomeDepthFromCase($fX, $fY)
+    Return Int(100 + ($fX * 7) + ($fY * 7))
+EndFunc
+
+; Profondeur de James, depuis ses pieds.
+Func Render_GetHomeTeacherDepth()
+    Local $fOx = 0, $fOy = 0, $fX = 0, $fY = 0
+    NavRoom_GetOrigin($SCENE_TYPE_HOME, $fOx, $fOy)
+    NavGrid_FeetToCase($g_tScene[$SCENE_PROF_X], $g_tScene[$SCENE_PROF_Y], $fOx, $fOy, $fX, $fY)
+    Return Render_GetHomeDepthFromCase($fX, $fY)
+EndFunc
+
+; Profondeur d'un element du mobilier du bureau (centre de sa case).
+Func Render_GetHomeDeskItemDepth($iItem)
+    Return Render_GetHomeDepthFromCase($HOME_DESK_ITEM_CASE[$iItem][0], $HOME_DESK_ITEM_CASE[$iItem][1])
+EndFunc
+
+; Un element du mobilier du bureau.
+Func Render_DrawHomeDeskItemToGraphics($hGraphics, $iItem)
+    Switch $iItem
+        Case $HOME_DESK_ITEM_CHAIR
+            Render_DrawHomeSdbWallChairToGraphics($hGraphics)
+        Case $HOME_DESK_ITEM_DESK
+            Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
+        Case $HOME_DESK_ITEM_PILE_LEFT
+            Render_DrawHomeSdbWallPileLeftToGraphics($hGraphics)
+        Case $HOME_DESK_ITEM_PILE_RIGHT
+            Render_DrawHomeSdbWallPileRightToGraphics($hGraphics)
+        Case $HOME_DESK_ITEM_COPIES
+            Render_DrawHomeSdbWallCopiesToGraphics($hGraphics)
+    EndSwitch
+EndFunc
+
+; Groupe mur SdB quand le mobilier du bureau est trie contre James (issue
+; #1382) : un element passe devant James si sa profondeur est superieure ou
+; egale a celle de James (a egalite, James, cree avant le mobilier dans
+; l'original, a le plus petit uid et passe derriere). Les murs restent devant.
+; Le glow pulse des copies suit la couche des copies.
+Func Render_DrawHomeDeskItemsSortedToGraphics($hGraphics, $bFrontLayer)
+    Local $iTeacherDepth = Render_GetHomeTeacherDepth()
+    Local $bCopiesInFront = (Render_GetHomeDeskItemDepth($HOME_DESK_ITEM_COPIES) >= $iTeacherDepth)
+    For $iItem = 0 To $HOME_DESK_ITEM_COUNT - 1
+        If (Render_GetHomeDeskItemDepth($iItem) >= $iTeacherDepth) = $bFrontLayer Then
+            Render_DrawHomeDeskItemToGraphics($hGraphics, $iItem)
+        EndIf
+    Next
+    If $bFrontLayer Then Render_DrawHomeSdbWallRoomToGraphics($hGraphics)
+    If $bCopiesInFront = $bFrontLayer Then Render_DrawHomeSdbWallPaperGlowToGraphics($hGraphics)
 EndFunc
 
 Func Render_IsTeacherInFrontOfHomeObstacle($iLeftX, $iLeftY, $iRightX, $iRightY)
