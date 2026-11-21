@@ -132,6 +132,24 @@ Global Const $OUT_UI_BUTTON_BOLD_PAD = 10
 ; Barre d'XP du bloc de statut (issue #613) : hauteur et coins arrondis.
 Global Const $OUT_UI_XP_BAR_H = 19
 Global Const $OUT_UI_XP_BAR_RADIUS = 3
+; Couleurs de la jauge : bord, piste et remplissage.
+Global Const $COLOR_XP_BAR_BORDER = 0xFF9D7F65
+Global Const $COLOR_XP_BAR_TRACK = 0xFFE2BF8B
+Global Const $COLOR_XP_BAR_FILL = 0xFFFFC400
+; Jauge pleine (issue #1365) : remplissage et bord passent en fondu d'un etat
+; jaune a un etat vert et retour (XpBarFxRules.au3). Couleurs relevees sur les
+; captures de l'original.
+Global Const $COLOR_XP_BAR_FULL_BORDER = 0xFFD2A825
+Global Const $COLOR_XP_BAR_FULL_ALT_FILL = 0xFFACE400
+Global Const $COLOR_XP_BAR_FULL_ALT_BORDER = 0xFF6F9600
+; Position de la jauge dans le bloc de statut : decalage depuis le bord gauche
+; du bloc, et largeur retiree a celle du bloc.
+Global Const $OUT_UI_XP_BAR_OFFSET_X = 120
+Global Const $OUT_UI_XP_BAR_WIDTH_TRIM = 130
+; Calque de la jauge pleine animee (RenderOutGameUi_DrawXpBarFx).
+Global $g_hOutUiXpBarFxBmp = 0
+Global $g_hOutUiXpBarFxGfx = 0
+Global $g_iOutUiXpBarFxW = 0
 ; Boutons de volume Musique / Sons (issue #323) : metriques partagees entre leur
 ; dessin (RenderOutGameUi_DrawVolumeButtons) et la feuille qui doit les englober
 ; pour poser le bouton « Aide » en dessous (RenderOutGameUi_GetPaperHeight, #611).
@@ -248,8 +266,10 @@ Global $g_iOutUiGradeRectW = 0
 Global $g_iOutUiGradeRectH = 0
 ; Bouton « Grandes vacances » affiche sous le bloc XP quand le prof a atteint le
 ; niveau max de son grade (issue #389). Meme style que « Envoyer un eleve » ;
-; largeur ajustee au libelle au dessin (issue #599).
-Global Const $OUT_UI_SEASON_BREAK_H = 22
+; largeur ajustee au libelle au dessin (issue #599). Taille de l'original (issue
+; #1365) : environ 1,75 fois la hauteur de la jauge d'XP, police plus grande.
+Global Const $OUT_UI_SEASON_BREAK_H = 33
+Global Const $OUT_UI_SEASON_BREAK_TEXT_SIZE = 11
 Global Const $OUT_UI_SEASON_BREAK_MARGIN_TOP = 6
 Global Const $OUT_UI_SEASON_BREAK_MARGIN_BOTTOM = 8
 Global $g_iOutUiSeasonBreakX = 0
@@ -542,6 +562,9 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
 
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_FIXED, RenderOutGameUi_BuildFixedCacheKey(), True)
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TOP_STATUS, RenderOutGameUi_BuildTopStatusCacheKey())
+    ; Jauge pleine animee, avant les infobulles qui peuvent la recouvrir ; les
+    ; frames sans redessin la reprennent dans Render_Frame (issue #1365).
+    RenderOutGameUi_DrawHubXpBarFx($hGraphics)
     ; Hub post-mission (maison, mission validee) : la timeline, les objectifs et
     ; la liste des eleves n'ont plus de sens tant qu'aucune mission n'est active.
     If Mission_HasActive() Then
@@ -1142,15 +1165,10 @@ Func RenderOutGameUi_DrawTopStatus($hGraphics)
     RenderOutGameUi_DrawTopStatusAt($hGraphics, $OUT_UI_LEFT_X, $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y, $OUT_UI_LEFT_W, True)
 EndFunc
 
-; Grade affiche dans le bloc de statut (clampe a la plage des assets disponibles).
+; Grade affiche dans le bloc de statut (borne au dernier grade avec son icone,
+; rejoue en boucle au-dela, issue #1365).
 Func RenderOutGameUi_GetTopStatusGrade()
-    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
-    If $iGrade < 1 Then
-        Return 1
-    ElseIf $iGrade > 9 Then
-        Return 9
-    EndIf
-    Return $iGrade
+    Return Progression_GetEffectiveGrade()
 EndFunc
 
 ; Padding vertical de l'icone de grade dans le bloc de statut.
@@ -1189,7 +1207,7 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
         $g_iOutUiGradeRectH = $iGradeH
     EndIf
     Local $iTextY = $iY + Int(($iH - 18) / 2)
-    Local $iXpY = $iY + Int(($iH - $OUT_UI_XP_BAR_H) / 2)
+    Local $iXpY = RenderOutGameUi_GetXpBarY($iY)
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_LevelLabel"), $iX + 40, $iTextY, 11, $COLOR_BRAND_TEAL, True, 85, 18)
     RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 93, $iTextY, 11, $COLOR_BRAND_ORANGE, True, 28, 18)
     If $bRegisterXpRect Then
@@ -1198,18 +1216,36 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
         $g_iOutUiXpRectW = $iW - 122
         $g_iOutUiXpRectH = $OUT_UI_XP_BAR_H
     EndIf
-    RenderOutGameUi_DrawXpBar($hGraphics, $iX + 120, $iXpY, $iW - 130, $OUT_UI_XP_BAR_H)
+    RenderOutGameUi_DrawXpBar($hGraphics, $iX + $OUT_UI_XP_BAR_OFFSET_X, $iXpY, $iW - $OUT_UI_XP_BAR_WIDTH_TRIM, $OUT_UI_XP_BAR_H)
+EndFunc
+
+; Haut de la jauge d'XP, centree verticalement dans le bloc de statut pose en $iY.
+Func RenderOutGameUi_GetXpBarY($iY)
+    Return $iY + Int((RenderOutGameUi_GetTopStatusHeight() - $OUT_UI_XP_BAR_H) / 2)
+EndFunc
+
+; Horloge du fondu de la jauge pleine (issue #1365), partagee par tous les ecrans.
+Func RenderOutGameUi_GetXpBarFxBlend()
+    Local Static $hTimer = TimerInit()
+    Return XpBarFxRules_GetBlend(TimerDiff($hTimer))
 EndFunc
 
 Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
     Local $iRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
-    Local $fRatio = 0
-    If Progression_IsTeacherAtGradeCap() Then
-        ; Au plafond de grade, l'XP est figee a 0 (plus de montee possible) mais la
-        ; barre s'affiche pleine : le prof a « rempli » son dernier niveau (#389).
-        $fRatio = 1
-    ElseIf $iRequired > 0 Then
+    ; Niveau maximum du grade : jauge toujours pleine (issue #1365).
+    Local $bShownFull = Progression_IsTeacherXpBarShownFull()
+    Local $fRatio = 1
+    If Not $bShownFull And $iRequired > 0 Then
         $fRatio = $g_tScene[$SCENE_PROF_XP] / $iRequired
+    EndIf
+    ; Jauge pleine (passage de niveau en attente ou niveau maximum) : remplissage
+    ; et bord en fondu entre leurs deux etats (issue #1365).
+    Local $iBorderColor = $COLOR_XP_BAR_BORDER
+    Local $iFillColor = $COLOR_XP_BAR_FILL
+    If $bShownFull Then
+        Local $fBlend = RenderOutGameUi_GetXpBarFxBlend()
+        $iBorderColor = XpBarFxRules_LerpArgb($COLOR_XP_BAR_FULL_BORDER, $COLOR_XP_BAR_FULL_ALT_BORDER, $fBlend)
+        $iFillColor = XpBarFxRules_LerpArgb($COLOR_XP_BAR_FILL, $COLOR_XP_BAR_FULL_ALT_FILL, $fBlend)
     EndIf
     If $fRatio < 0 Then
         $fRatio = 0
@@ -1224,13 +1260,13 @@ Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 2)
     Local $iInnerRadius = $OUT_UI_XP_BAR_RADIUS - 1
 
-    Local $hBorderBrush = Render_CreateSolidBrush(0xFF9D7F65)
+    Local $hBorderBrush = Render_CreateSolidBrush($iBorderColor)
     If $hBorderBrush <> 0 Then
         Render_FillRoundedRect($hGraphics, $iX, $iY, $iW, $iH, $OUT_UI_XP_BAR_RADIUS, $hBorderBrush)
         _GDIPlus_BrushDispose($hBorderBrush)
     EndIf
 
-    Local $hTrackBrush = Render_CreateSolidBrush(0xFFE2BF8B)
+    Local $hTrackBrush = Render_CreateSolidBrush($COLOR_XP_BAR_TRACK)
     If $hTrackBrush <> 0 Then
         Render_FillRoundedRect($hGraphics, $iX + 1, $iY + 1, $iW - 2, $iH - 2, $iInnerRadius, $hTrackBrush)
         _GDIPlus_BrushDispose($hTrackBrush)
@@ -1238,7 +1274,7 @@ Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
 
     Local $iFillW = Int(($iW - 2) * $fRatio)
     If $iFillW > 0 Then
-        Local $hFillBrush = Render_CreateSolidBrush(0xFFFFC400)
+        Local $hFillBrush = Render_CreateSolidBrush($iFillColor)
         If $hFillBrush <> 0 Then
             Render_FillRoundedRect($hGraphics, $iX + 1, $iY + 1, $iFillW, $iH - 2, $iInnerRadius, $hFillBrush)
             _GDIPlus_BrushDispose($hFillBrush)
@@ -1246,6 +1282,79 @@ Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
     EndIf
 
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
+EndFunc
+
+; Jauge pleine animee par-dessus une page en cache (issue #1365). Les ecrans qui
+; montrent le bloc de statut le gardent dans un calque reconstruit seulement
+; quand il change : la jauge pleine y est figee. Chaque frame, l'ecran rappelle
+; ceci avec la position du bloc ($iTopX, $iTopY, $iTopW, comme pour
+; RenderOutGameUi_DrawTopStatusAt) : la jauge est redessinee seule, fond jaune
+; du bloc compris (elle est opaque, rien ne s'accumule dans un buffer garde
+; d'une frame a l'autre). $bZoomed : bloc dans la zone agrandie par le zoom de
+; la fenetre (ZoomedPage), dessine en x1 puis etire sans lissage comme elle.
+; Jauge pas pleine : rien a faire, le calque est a jour.
+Func RenderOutGameUi_DrawXpBarFx($hGraphics, $iTopX, $iTopY, $iTopW, $iScrollY = 0, $bZoomed = False)
+    If $hGraphics = 0 Or Not Progression_IsTeacherXpBarShownFull() Then
+        Return
+    EndIf
+
+    Local $iX = $iTopX + $OUT_UI_XP_BAR_OFFSET_X
+    Local $iY = RenderOutGameUi_GetXpBarY($iTopY)
+    Local $iW = $iTopW - $OUT_UI_XP_BAR_WIDTH_TRIM
+    Local $iH = $OUT_UI_XP_BAR_H
+    If $iW < 1 Then
+        Return
+    EndIf
+
+    If $g_hOutUiXpBarFxBmp = 0 Or $g_iOutUiXpBarFxW <> $iW Then
+        RenderOutGameUi_DisposeXpBarFx()
+        Local $hFxGfx = 0
+        $g_hOutUiXpBarFxBmp = Render_CreateOffscreenBitmap($iW, $iH, $hFxGfx)
+        If $g_hOutUiXpBarFxBmp = 0 Then
+            Return
+        EndIf
+        $g_hOutUiXpBarFxGfx = $hFxGfx
+        $g_iOutUiXpBarFxW = $iW
+        Render_ConfigurePixelArtGraphics($hFxGfx, False)
+        Render_RegisterDisposer("RenderOutGameUi_DisposeXpBarFx")
+    EndIf
+
+    _GDIPlus_GraphicsClear($g_hOutUiXpBarFxGfx, $COLOR_HIGHLIGHT_YELLOW)
+    RenderOutGameUi_DrawXpBar($g_hOutUiXpBarFxGfx, 0, 0, $iW, $iH)
+
+    Local $iDstW = $iW
+    Local $iDstH = $iH
+    If $bZoomed Then
+        ZoomedPage_ScaleRect($iX, $iY, $iDstW, $iDstH)
+    EndIf
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hOutUiXpBarFxBmp, $iX, $iY - $iScrollY, $iDstW, $iDstH)
+EndFunc
+
+Func RenderOutGameUi_DisposeXpBarFx()
+    If $g_hOutUiXpBarFxGfx <> 0 Then
+        _GDIPlus_GraphicsDispose($g_hOutUiXpBarFxGfx)
+    EndIf
+    If $g_hOutUiXpBarFxBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hOutUiXpBarFxBmp)
+    EndIf
+    $g_hOutUiXpBarFxGfx = 0
+    $g_hOutUiXpBarFxBmp = 0
+    $g_iOutUiXpBarFxW = 0
+EndFunc
+
+; Jauge pleine animee du bloc de statut de la colonne de gauche (issue #1365),
+; pose par RenderOutGameUi_DrawTopStatus : hub, Chez soi, classement, forums.
+; $iScrollY : defilement de la page qui le porte.
+Func RenderOutGameUi_DrawSidebarXpBarFx($hGraphics, $iScrollY = 0)
+    RenderOutGameUi_DrawXpBarFx($hGraphics, $OUT_UI_LEFT_X, $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y, $OUT_UI_LEFT_W, $iScrollY)
+EndFunc
+
+; Variante du hub : rien pendant le choix de mission (page sans bloc de statut).
+Func RenderOutGameUi_DrawHubXpBarFx($hGraphics)
+    If Mission_ShouldChooseOffer() Then
+        Return
+    EndIf
+    RenderOutGameUi_DrawSidebarXpBarFx($hGraphics)
 EndFunc
 
 ; Hauteur reservee sous le bloc XP pour le bouton « Grandes vacances » (issue
@@ -1271,9 +1380,9 @@ Func RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $iX, $iY)
     EndIf
     ; Bouton « fin » (issue #599) : largeur ajustee au libelle + marge interieure.
     Local $sLabel = L10n_Get("OutUi_SeasonBreakButton")
-    $g_iOutUiSeasonBreakW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, 8, False)
+    $g_iOutUiSeasonBreakW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, $OUT_UI_SEASON_BREAK_TEXT_SIZE, False)
     RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $iX, $iY, $g_iOutUiSeasonBreakW, $OUT_UI_SEASON_BREAK_H, _
-            8, False, $g_iOutUiHoveredSeasonBreak)
+            $OUT_UI_SEASON_BREAK_TEXT_SIZE, False, $g_iOutUiHoveredSeasonBreak)
 EndFunc
 
 ; Position du bouton dans le hub (juste sous le bloc XP, au-dessus des objectifs).

@@ -51,6 +51,11 @@ Global $g_iMissionEndConfiscatedPoints = 0
 ; (PopupAnim_BlitBitmap) : le parsing du markup, l'enroulement et les mesures de
 ; la description ne sont pas refaits tant que le texte et l'ancre ne bougent pas.
 Global $g_iMissionEndConfiscatedRectX = 0
+; Bloc d'experience du bilan, en coordonnees de base, pour animer sa jauge pleine
+; par-dessus le calque (MissionEnd_DrawXpBarFx, issue #1365). Absent du recap.
+Global $g_bMissionEndXpBlockShown = False
+Global $g_iMissionEndXpTopX = 0
+Global $g_iMissionEndXpTopY = 0
 Global $g_iMissionEndConfiscatedRectY = 0
 Global $g_iMissionEndConfiscatedRectW = 0
 Global $g_iMissionEndConfiscatedRectH = 0
@@ -210,6 +215,8 @@ Func MissionEnd_TriggerObjectiveValidatedFromHub()
     ; Mission_GetCurrentXpReward). Une seule fois : ce trigger n'est appele qu'a
     ; la validation, pas au rechargement (MissionEnd_RestoreFromState).
     Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
+    ; XP vraiment recue, marquee au classement (issue #1365).
+    Ranking_SetJamesCreditedXp($g_iTeacherLastXpGain)
     BonusStudent_ResolveRewards()
 
     $g_tScene[$SCENE_PROF_MISSION_END_CAUSE] = $MISSION_END_CAUSE_VICTORY_TIMEOUT
@@ -361,6 +368,8 @@ Func MissionEnd_Continue()
         ; rechargement. Une eventuelle montee de niveau est drainee par le bloc
         ; SkillChoice_HasPending ci-dessus au clic « Continuer » du recap.
         Teacher_AddExperience(Mission_GetCurrentXpReward(), False)
+        ; XP vraiment recue, marquee au classement (issue #1365).
+        Ranking_SetJamesCreditedXp($g_iTeacherLastXpGain)
         ; Objectifs bonus juges et recompenses versees (issue #1187).
         BonusStudent_ResolveRewards()
 
@@ -816,6 +825,8 @@ Func MissionEnd_Draw($hGraphics)
     If Not $g_bMissionEndSequence Or $hGraphics = 0 Then
         Return
     EndIf
+    ; Repose par MissionEnd_DrawExperienceBlock si le bloc est dessine.
+    $g_bMissionEndXpBlockShown = False
 
     RenderOutGameUi_TileAsset($hGraphics, $ASSET_WWW_BG, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
     RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
@@ -1228,6 +1239,15 @@ Func MissionEnd_DrawGameOverBlock($hGraphics, $iX, $iY, $iW)
     Return 22 + $iLineH
 EndFunc
 
+; Jauge pleine animee par-dessus le calque du bilan (issue #1365) : bloc dans la
+; colonne agrandie par le zoom de la fenetre, ecran non defilant.
+Func MissionEnd_DrawXpBarFx($hGraphics)
+    If Not $g_bMissionEndXpBlockShown Then
+        Return
+    EndIf
+    RenderOutGameUi_DrawXpBarFx($hGraphics, $g_iMissionEndXpTopX, $g_iMissionEndXpTopY, $OUT_UI_LEFT_W, 0, True)
+EndFunc
+
 Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_Experience"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
@@ -1236,6 +1256,9 @@ Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
     ; $OUT_UI_LEFT_W pour que le bloc soit identique a celui affiche en cours et
     ; Chez soi (et non etire sur la largeur de la colonne du milieu) (issue #589).
     RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY + 22, $OUT_UI_LEFT_W, True)
+    $g_bMissionEndXpBlockShown = True
+    $g_iMissionEndXpTopX = $iX
+    $g_iMissionEndXpTopY = $iY + 22
 
     Local $iTotalXp = Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) + Int($g_iMissionEndPerfectXpBonus)
     Local $iLineY = $iY + 22 + 56

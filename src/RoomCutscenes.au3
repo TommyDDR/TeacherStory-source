@@ -572,6 +572,13 @@ Func Room_OnShareExperienceEnd()
     ; Fin commune des actions d'intercours (issue #812) : termine le mode
     ; "special anim", libere la phase d'action et consomme le tour.
     OffClass_FinishAction()
+    ; Passage de niveau verifie des la fin de l'action, comme le checkLevelUp()
+    ; de l'original (Manager.hx, TAction.SRMoreXp / HMoreXp, issue #1365) : la
+    ; jauge pleine ouvre aussitot le choix de skill. A la maison, le passage en
+    ; pyjama reprend a sa fermeture.
+    If SkillChoice_HasPending() Then
+        If SkillChoice_Open(Scene_IsHome() ? $SKILL_CHOICE_CONT_HOME_PYJAMA : $SKILL_CHOICE_CONT_NONE) Then Return
+    EndIf
     ; Chez soi : transition en pyjama apres l'action (RAMASSE + fumee, issue #539).
     If Scene_IsHome() Then Home_StartPyjamaTransition()
 EndFunc

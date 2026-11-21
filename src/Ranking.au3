@@ -45,8 +45,17 @@ Global $g_bRankingRewardMessageShown = False
 Global Const $RANKING_REWARD_SFX = "assets/sounds/sfx/85__SFX_grabItem.wav"
 ; Records relus a l'ouverture de l'ecran : cle -> valeur.
 Global $g_mRankingRecords[]
+; XP de mission vraiment recue par James (bornee au niveau maximum du grade,
+; issue #1365), posee par le bilan au credit, lue puis remise a -1 a la
+; validation. -1 : inconnue (partie rechargee entre les deux).
+Global $g_iRankingJamesCreditedXp = -1
 
 ;--- Donnees -----------------------------------------------------------------
+
+; XP de mission que James vient de recevoir (bilan, au credit de la recompense).
+Func Ranking_SetJamesCreditedXp($iXp)
+    $g_iRankingJamesCreditedXp = Int($iXp)
+EndFunc
 
 ; Reference `ranking_teachers` (Game_Init). Les scores sont remis a zero : ceux
 ; de la sauvegarde arrivent par Ranking_Load.
@@ -236,7 +245,9 @@ Func Ranking_OnMissionValidated()
     ; Place de James avant la mission, pour le forum (issue #1265).
     Local $iPlaceBefore = Ranking_GetJamesPlace()
     Local $iRefXp = Int($g_tMission[$MISSION_XP_REWARD])
-    $g_aRankingTeachers[0][$RANKING_T_LAST_GAIN] = Int(Mission_GetCurrentXpReward())
+    $g_aRankingTeachers[0][$RANKING_T_LAST_GAIN] = RankingRules_GetJamesGain(Mission_GetCurrentXpReward(), _
+            $g_iRankingJamesCreditedXp, Progression_IsTeacherAtGradeCap())
+    $g_iRankingJamesCreditedXp = -1
     For $i = 1 To UBound($g_aRankingTeachers) - 1
         Local $iLo, $iHi
         RankingRules_GetFactorRange($g_aRankingTeachers[$i][$RANKING_T_MIN], $g_aRankingTeachers[$i][$RANKING_T_MAX_FACTOR], _
@@ -403,11 +414,11 @@ Func __Ranking_ClosePeriod()
     Next
     Local $iWinner = RankingRules_GetWinnerIndex($aScores, $aOrder)
     If $iWinner >= 0 Then
-        Forum_OnMonthClosed($iWinner, RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE]))
+        Forum_OnMonthClosed($iWinner, RankingRules_GetMonthReward(Progression_GetEffectiveGrade()))
         $g_aRankingTeachers[$iWinner][$RANKING_T_TITLES] += 1
         $g_iRankingLastWinner = Int($g_aRankingTeachers[$iWinner][$RANKING_T_ID])
         If $iWinner = 0 Then
-            $g_iRankingPendingReward += RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
+            $g_iRankingPendingReward += RankingRules_GetMonthReward(Progression_GetEffectiveGrade())
             Log_Info("Classement : James professeur du mois, prime de " & $g_iRankingPendingReward & " a verser")
         Else
             Log_Info("Classement : " & $g_aRankingTeachers[$iWinner][$RANKING_T_NAME] & " professeur du mois")
@@ -438,7 +449,7 @@ Func __Ranking_ShowMonthMessage()
     Local $sHtml
     If $iPlace = 1 Then
         Local $iReward = $g_iRankingPendingReward
-        If $iReward <= 0 Then $iReward = RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
+        If $iReward <= 0 Then $iReward = RankingRules_GetMonthReward(Progression_GetEffectiveGrade())
         $sHtml = L10n_Get("Ranking_MonthWon", __L10n_P("budget", $iReward))
     Else
         Local $mParams[]

@@ -76,8 +76,8 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
         Return
     EndIf
 
-    ; Au plafond de grade, la jauge est pleine et fige : la popup l'explique au
-    ; lieu d'afficher une valeur d'XP (issue #389).
+    ; Au plafond de grade, la jauge est toujours pleine (issue #1365) : la popup
+    ; l'explique au lieu d'afficher une valeur d'XP (issue #389).
     If Progression_IsTeacherAtGradeCap() Then
         Local $iCapAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
         Local $iCapAnchorY = $g_iOutUiXpRectY

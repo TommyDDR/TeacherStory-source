@@ -74,6 +74,7 @@
 #include "test_xmas_gift_rules.au3"
 #include "test_xmas_hats.au3"
 #include "test_ranking_rules.au3"
+#include "test_xp_bar_fx_rules.au3"
 #include "test_career_stats.au3"
 #include "test_forum_rules.au3"
 #include "test_screen_nav_rules.au3"
@@ -219,6 +220,7 @@ Test_DebugAttackPicker()
 Test_XmasGiftRules()
 Test_XmasHats()
 Test_RankingRules()
+Test_XpBarFxRules()
 Test_CareerStats()
 Test_ForumRules()
 Test_ScreenNavRules()

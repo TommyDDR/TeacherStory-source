@@ -31,7 +31,8 @@ Global $g_aSkillChoices[0][$SKILL_CHOICE_MAX]
 ; aucun id ne vaut -1, la ligne ne reserve donc aucun passif (SkillChoice_IsSkillReserved).
 Global Const $SKILL_CHOICE_PROPOSALS_REDRAW = "-1"
 
-Global Enum $SKILL_CHOICE_CONT_NONE = 0, $SKILL_CHOICE_CONT_MISSION_END, $SKILL_CHOICE_CONT_GO_TO_CLASS, $SKILL_CHOICE_CONT_NEW_MISSION
+Global Enum $SKILL_CHOICE_CONT_NONE = 0, $SKILL_CHOICE_CONT_MISSION_END, $SKILL_CHOICE_CONT_GO_TO_CLASS, $SKILL_CHOICE_CONT_NEW_MISSION, _
+        $SKILL_CHOICE_CONT_HOME_PYJAMA
 Global $g_bSkillChoiceActive = False
 Global $g_iSkillChoiceContinuation = $SKILL_CHOICE_CONT_NONE
 Global $g_iSkillChoiceCurrent = -1
@@ -693,6 +694,10 @@ Func SkillChoice_Close()
             Scene_SetActiveScene($SCENE_TYPE_SCHOOL)
         Case $SKILL_CHOICE_CONT_NEW_MISSION
             Home_FinalizeNewMission()
+        Case $SKILL_CHOICE_CONT_HOME_PYJAMA
+            ; « Partager son experience » a la maison (issue #1365) : le passage
+            ; en pyjama qui suit l'action reprend apres le choix.
+            Home_StartPyjamaTransition()
     EndSwitch
 EndFunc
 

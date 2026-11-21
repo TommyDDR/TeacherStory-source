@@ -396,7 +396,7 @@ EndFunc
 Func RankingScreen_LayoutTeachers($hGfx, $iX, $iY, $iW, $bDraw)
     Local $mIntro[]
     $mIntro["n"] = $RANKING_PERIOD_MISSIONS
-    $mIntro["budget"] = RankingRules_GetMonthReward($g_tScene[$SCENE_PROF_GRADE])
+    $mIntro["budget"] = RankingRules_GetMonthReward(Progression_GetEffectiveGrade())
     Local $iCurY = $iY + RankingScreen_DrawIntro($hGfx, L10n_Get("Ranking_TeachersIntro", $mIntro), $iX, $iY, $iW, $bDraw)
 
     Local $aOrder = Ranking_GetDisplayOrder()
