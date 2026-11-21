@@ -457,9 +457,10 @@ Func RankingScreen_DrawTeacherRow($hGfx, $iRow, $iRank, $iX, $iY, $iW)
     If $bJames Then
         RankingScreen_DrawImageFit($hGfx, $g_aAssets[$ASSET_WWW_ICON_JAMES_HEAD], $iPortraitX, $iPortraitY)
     ElseIf String($g_aRankingTeachers[$iRow][$RANKING_T_CHARACTER]) <> "" Then
-        ; Assistants : leur sprite du jeu, pas l'encart de convocation (issue #1319).
-        BestiaryScreen_DrawAssistantStill($hGfx, String($g_aRankingTeachers[$iRow][$RANKING_T_CHARACTER]), _
-                $iPortraitX + Int($RANKING_PORTRAIT / 2), $iPortraitY + $RANKING_PORTRAIT)
+        ; Assistants : le buste de leur sprite du jeu, pas l'encart de
+        ; convocation (issues #1319, #1361).
+        BestiaryScreen_DrawAssistantBust($hGfx, String($g_aRankingTeachers[$iRow][$RANKING_T_CHARACTER]), _
+                $iPortraitX, $iPortraitY, $RANKING_PORTRAIT)
     ElseIf $iRow < UBound($g_aRankingImages) Then
         RankingScreen_DrawImageFit($hGfx, $g_aRankingImages[$iRow], $iPortraitX, $iPortraitY)
     EndIf

@@ -268,6 +268,38 @@ Func BestiaryRules_ReplayMs($fMs, $iDurationMs, $iPauseMs)
     Return Mod(Int($fMs), $iPeriod)
 EndFunc
 
+;--- Buste d'un assistant (classement, forum, issue #1361) ---------------------
+
+; Carre de la feuille de l'assistant garde pour son buste, en pixels de la
+; feuille : agrandi x 2, il remplit la case de 40 px du portrait.
+Global Const $BEST_BUST_SRC_SIZE = 20
+; Marge gardee au-dessus du premier pixel visible de la tete.
+Global Const $BEST_BUST_TOP_MARGIN = 1
+
+; Premiere ligne visible (alpha non nul) d'une image de $iW x $iH dont les
+; alphas sont lus ligne par ligne dans $aAlpha[$iH][$iW]. -1 si tout est vide.
+Func BestiaryRules_FirstOpaqueRow(ByRef $aAlpha, $iW, $iH)
+    For $y = 0 To $iH - 1
+        For $x = 0 To $iW - 1
+            If $aAlpha[$y][$x] > 0 Then Return $y
+        Next
+    Next
+    Return -1
+EndFunc
+
+; Carre du buste dans une image de $iFrameW x $iFrameH dont la tete commence a
+; la ligne $iTopRow : centre en largeur, $BEST_BUST_TOP_MARGIN pixel au-dessus de
+; la tete, sans sortir de l'image. Ecrit son coin ($iX, $iY) et son cote ($iSize).
+Func BestiaryRules_BustRect($iTopRow, $iFrameW, $iFrameH, ByRef $iX, ByRef $iY, ByRef $iSize)
+    $iSize = $BEST_BUST_SRC_SIZE
+    If $iSize > $iFrameW Then $iSize = $iFrameW
+    If $iSize > $iFrameH Then $iSize = $iFrameH
+    $iX = Int(($iFrameW - $iSize) / 2)
+    $iY = $iTopRow - $BEST_BUST_TOP_MARGIN
+    If $iTopRow < 0 Or $iY < 0 Then $iY = 0
+    If $iY + $iSize > $iFrameH Then $iY = $iFrameH - $iSize
+EndFunc
+
 ; Nombre de cases de $iCellW par ligne de $iW, ecart $iGap (au moins une).
 Func BestiaryRules_GridColumns($iW, $iCellW, $iGap)
     Local $iCols = Int(($iW + $iGap) / ($iCellW + $iGap))

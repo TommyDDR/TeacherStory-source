@@ -144,7 +144,8 @@ Func ForumScreen_LoadImages()
     For $i = 0 To $iCount - 1
         $g_aForumImages[$i] = 0
         If String($g_aRankingTeachers[$i][$RANKING_T_SPRITE]) <> "" Then
-            $g_aForumImages[$i] = Render_LoadImage($g_aRankingTeachers[$i][$RANKING_T_SPRITE])
+            ; Assistants : le buste de leur sprite (ForumScreen_DrawAuthorPortrait).
+            If String($g_aRankingTeachers[$i][$RANKING_T_CHARACTER]) = "" Then $g_aForumImages[$i] = Render_LoadImage($g_aRankingTeachers[$i][$RANKING_T_SPRITE])
         EndIf
     Next
     Render_RegisterDisposer("ForumScreen_Dispose")
@@ -516,7 +517,8 @@ Func ForumScreen_GetRowInfo($iRow, ByRef $sTitle, ByRef $sMeta, ByRef $iAuthor, 
     $bRead = $g_aForumThreads[$iRow][$FORUM_THREAD_READ]
 EndFunc
 
-; Portrait d'un auteur (0 = James) dans une case de $FORUM_PORTRAIT px.
+; Portrait d'un auteur (0 = James) dans une case de $FORUM_PORTRAIT px. Un
+; assistant : le buste de son sprite du jeu, comme au classement (issue #1361).
 Func ForumScreen_DrawAuthorPortrait($hGfx, $iAuthor, $iX, $iY)
     If $iAuthor < 0 Then Return
     If $iAuthor = $RANKING_JAMES_ID Then
@@ -524,7 +526,13 @@ Func ForumScreen_DrawAuthorPortrait($hGfx, $iAuthor, $iX, $iY)
         Return
     EndIf
     Local $iRow = Ranking_GetRowById($iAuthor)
-    If $iRow < 0 Or $iRow >= UBound($g_aForumImages) Then Return
+    If $iRow < 0 Or $iRow >= UBound($g_aRankingTeachers) Then Return
+    Local $sCharacter = String($g_aRankingTeachers[$iRow][$RANKING_T_CHARACTER])
+    If $sCharacter <> "" Then
+        BestiaryScreen_DrawAssistantBust($hGfx, $sCharacter, $iX, $iY, $FORUM_PORTRAIT)
+        Return
+    EndIf
+    If $iRow >= UBound($g_aForumImages) Then Return
     RankingScreen_DrawImageFit($hGfx, $g_aForumImages[$iRow], $iX, $iY)
 EndFunc
 
