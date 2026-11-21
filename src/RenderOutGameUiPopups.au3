@@ -151,12 +151,13 @@ Func RenderOutGameUi_DrawGradePopup($hGraphics)
         Return
     EndIf
 
-    Local $iGrade = RenderOutGameUi_GetTopStatusGrade()
+    ; Numero = grade reel (non plafonne) ; nom = grade plafonne a 9 (issue #1371).
+    Local $iGrade = Progression_GetRealGrade()
     Local $iAnchorX = $g_iOutUiGradeRectX + Int($g_iOutUiGradeRectW / 2)
     Local $iAnchorY = $g_iOutUiGradeRectY
     ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
     ; son dessin a chaque frame (issue #1193).
-    Local $sGradeText = "[0xFFFFFF]" & L10n_Get("OutUi_GradeWord") & " " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName($iGrade) & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_GradePopupDesc")
+    Local $sGradeText = "[0xFFFFFF]" & L10n_Get("OutUi_GradeWord") & " " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName(RenderOutGameUi_GetTopStatusGrade()) & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_GradePopupDesc")
     Local $sGradeKey = $sGradeText & "|" & $iAnchorX & "|" & $iAnchorY
     If PopupAnim_ReuseLayer($hGraphics, "grade", $sGradeKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "grade")

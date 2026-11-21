@@ -163,6 +163,14 @@ Func Progression_GetEffectiveGrade()
     Return $iGrade
 EndFunc
 
+; Grade reel du prof, sans plafond (minimum 1) : numero affiche dans la popup
+; du grade, au-dela du grade 9 qui borne icone et nom (issue #1371).
+Func Progression_GetRealGrade()
+    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
+    If $iGrade < 1 Then Return 1
+    Return $iGrade
+EndFunc
+
 Func Progression_IsTeacherAtGradeCap()
     ; Progression infinie : plus de niveau maximum (issue #1367).
     If $g_bProgressionEndless Then Return False
