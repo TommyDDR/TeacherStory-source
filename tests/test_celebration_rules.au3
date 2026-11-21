@@ -9,7 +9,7 @@
 ;   1. LES PNJ : onze, les huit assistants, Einstein, le directeur et
 ;      l'infirmiere ; cles de repliques par PNJ.
 ;   2. LE CERCLE : premier PNJ devant James, tous a distance du centre, cercle
-;      complet et symetrique.
+;      complet et symetrique ; la moitie droite regarde a gauche (#1384).
 ;   3. LE CALENDRIER : repliques a la suite, chacune visible un moment, fete qui
 ;      finit apres la derniere.
 ;   4. LES TIRAGES : bouche qui change a chaque pas, « Séleste » confiee a un
@@ -42,6 +42,17 @@ Func Test_CelebrationRules()
     Next
     _ok($bOnEllipse, "tous les PNJ sur l'ellipse")
     _ok(Abs($fSumX) < 0.001, "cercle symetrique : decalages x equilibres")
+    ; Moitie droite : regarde a gauche (issue #1384).
+    Local $iRight = 0
+    For $i = 0 To 10
+        CelebrationRules_GetCircleOffset($i, 11, $fDx, $fDy)
+        If CelebrationRules_IsOnRightHalf($fDx) Then $iRight += 1
+    Next
+    _eq($iRight, 5, "cinq PNJ sur la moitie droite")
+    CelebrationRules_GetCircleOffset(0, 11, $fDx, $fDy)
+    _ok(Not CelebrationRules_IsOnRightHalf($fDx), "PNJ devant James : pas retourne")
+    _ok(CelebrationRules_IsOnRightHalf($CELEB_CIRCLE_RX), "bord droit : retourne")
+    _ok(Not CelebrationRules_IsOnRightHalf(-$CELEB_CIRCLE_RX), "bord gauche : pas retourne")
 
     ; --- 3. Calendrier ----------------------------------------------------------
     _eq(CelebrationRules_GetLineStartMs(0), $CELEB_FIRST_LINE_MS, "premiere replique apres l'entree")

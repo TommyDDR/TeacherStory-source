@@ -539,8 +539,9 @@ Func BestiaryScreen_DrawLivreur($hGfx, $sAnim, $fMs, $fFx, $fFy, $bBlink)
     Livreur_DrawSpriteAt($hGfx, $fFx - 7, $fFy - 21, $iRow, $iFrame, $bBack, $bParcel, $bBlink, False, 1.0)
 EndFunc
 
-; Assistant de cours : la ligne de sa feuille qui porte l'animation.
-Func BestiaryScreen_DrawAssistant($hGfx, $sKey, $sAnim, $fMs, $fFx, $fFy)
+; Assistant de cours : la ligne de sa feuille qui porte l'animation. $bFlip :
+; regarde a gauche (feuilles orientees a droite).
+Func BestiaryScreen_DrawAssistant($hGfx, $sKey, $sAnim, $fMs, $fFx, $fFy, $bFlip = False)
     Local $iRoster = __BestiaryScreen_AssistRoster($sKey)
     If $iRoster < 0 Then Return
     Local $hSheet = AssistantComposit_GetSheet($iRoster)
@@ -567,7 +568,7 @@ Func BestiaryScreen_DrawAssistant($hGfx, $sKey, $sAnim, $fMs, $fFx, $fFy)
         If $iLine = $ASSIST_VISUAL_LINE_FACE And $iRoster = $COURSE_ASSISTANT_TIPPEX Then $iFrameMs = $ASSIST_VISUAL_TIPPEX_IDLE_FRAME_MS
         $iFrame = BestiaryRules_CycleFrame($fMs, $iFrameMs, AssistVisual_GetLineFrameCount($iRoster, $iLine))
     EndIf
-    AssistVisual_DrawSpriteAt($hGfx, $hSheet, $fFx - 7, $fFy - 21, 0, $iLine, $iFrame, False, 1.0, 0, 0)
+    AssistVisual_DrawSpriteAt($hGfx, $hSheet, $fFx - 7, $fFy - 21, 0, $iLine, $iFrame, $bFlip, 1.0, 0, 0)
 EndFunc
 
 ; Buste de l'assistant $sKey (« AssistPeggy »...) dans la case carree
