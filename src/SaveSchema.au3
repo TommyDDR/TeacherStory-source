@@ -310,6 +310,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureCollectionItems()
     Save_EnsureValeurs()
     Save_EnsureXmasHats()
+    Save_EnsureHomeCustom()
     Save_EnsureRankingTeachers()
     Save_EnsureForum()
     Save_EnsureAssistants()
@@ -639,6 +640,125 @@ Func Save_EnsureXmasHats()
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion xmas_hats")
+EndFunc
+
+; Personnalisation de l'appartement (issue #1378), d'apres le XML de l'original
+; (`_xml_customizer`) et le SWF :
+;   - home_levels : niveau d'appartement -> missions terminees cumulees requises.
+;     Le niveau de l'original venait du serveur (`cinit._home._l`) ; il est
+;     remplace par les paliers de missions de la spec #301, un palier par niveau
+;     (increments 1, 2, 2, 3, 3, 4, 4...).
+;   - home_custom : une ligne <l> du XML. Frame 0 = pas de frame (jamais le cas
+;     ici) ; couleur = attribut colors ; texte = cle L10n du message de deblocage
+;     ('' au niveau 1). L'ordre des id est celui du XML : il fixe l'ordre de
+;     defilement des frames (getAvailableValues).
+;   - home_custom_frames : frames teintables (le clip de la frame porte un
+;     `_colorize`, skinnableCanBeColored). Toute frame absente est non teintable.
+Func Save_EnsureHomeCustom()
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS home_levels (" & _
+            "niveau INTEGER PRIMARY KEY, " & _
+            "missions INTEGER NOT NULL)")
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS home_custom (" & _
+            "id INTEGER PRIMARY KEY, " & _
+            "niveau INTEGER NOT NULL, " & _
+            "element TEXT NOT NULL, " & _
+            "frame INTEGER NOT NULL, " & _
+            "couleur INTEGER NOT NULL, " & _
+            "texte TEXT NOT NULL)")
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS home_custom_frames (" & _
+            "element TEXT NOT NULL, " & _
+            "frame INTEGER NOT NULL, " & _
+            "PRIMARY KEY (element, frame))")
+
+    Local $aSql[85] = [ _
+        "INSERT INTO home_levels (niveau, missions) VALUES (1, 0);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (2, 1);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (3, 3);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (4, 5);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (5, 8);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (6, 11);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (7, 15);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (8, 19);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (9, 24);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (10, 29);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (11, 35);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (12, 41);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (13, 48);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (14, 55);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (15, 63);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (16, 71);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (17, 80);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (18, 89);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (19, 99);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (20, 109);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (21, 120);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (22, 131);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (23, 143);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (24, 155);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (25, 168);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (26, 181);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (27, 195);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (28, 209);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (29, 224);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (30, 239);", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (1, 1, 'roomWall', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (2, 1, 'roomGround', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (3, 1, 'bathGround', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (4, 1, 'bathWall', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (5, 1, 'sofa', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (6, 1, 'bed', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (7, 1, 'smallTable', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (8, 1, 'desk', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (9, 1, 'bath', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (10, 1, 'sink', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (11, 1, 'base', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (12, 1, 'wc', 1, 0, '');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (13, 2, 'wc', 2, 0, 'CustUnlock_wc_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (14, 3, 'bed', 2, 0, 'CustUnlock_bed_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (15, 4, 'bath', 2, 0, 'CustUnlock_bath_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (16, 5, 'roomGround', 2, 1, 'CustUnlock_roomGround_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (17, 6, 'roomWall', 2, 0, 'CustUnlock_roomWall_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (18, 7, 'sink', 2, 0, 'CustUnlock_sink_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (19, 8, 'roomWall', 3, 1, 'CustUnlock_roomWall_2');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (20, 9, 'bed', 3, 0, 'CustUnlock_bed_2');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (21, 10, 'bathGround', 2, 1, 'CustUnlock_bathGround_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (22, 11, 'smallTable', 2, 0, 'CustUnlock_smallTable_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (23, 12, 'sofa', 2, 0, 'CustUnlock_sofa_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (24, 13, 'bathWall', 2, 1, 'CustUnlock_bathWall_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (25, 14, 'base', 2, 1, 'CustUnlock_base_1');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (26, 15, 'roomWall', 4, 1, 'CustUnlock_roomWall_3');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (27, 16, 'sofa', 3, 1, 'CustUnlock_sofa_2');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (28, 17, 'roomWall', 5, 1, 'CustUnlock_roomWall_4');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (29, 18, 'bath', 3, 0, 'CustUnlock_bath_2');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (30, 19, 'bed', 4, 0, 'CustUnlock_bed_3');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (31, 20, 'roomWall', 6, 1, 'CustUnlock_roomWall_5');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (32, 21, 'roomGround', 3, 0, 'CustUnlock_roomGround_2');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (33, 22, 'smallTable', 3, 0, 'CustUnlock_smallTable_2');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (34, 23, 'roomWall', 7, 1, 'CustUnlock_roomWall_6');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (35, 24, 'bed', 5, 0, 'CustUnlock_bed_4');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (36, 25, 'sofa', 4, 0, 'CustUnlock_sofa_3');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (37, 26, 'smallTable', 4, 0, 'CustUnlock_smallTable_3');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (38, 27, 'roomWall', 9, 0, 'CustUnlock_roomWall_7');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (39, 28, 'bathGround', 3, 0, 'CustUnlock_bathGround_2');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (40, 29, 'bed', 6, 0, 'CustUnlock_bed_5');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (41, 30, 'wc', 3, 0, 'CustUnlock_wc_2');", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 3);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 4);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 5);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 6);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 7);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 8);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomGround', 2);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomGround', 3);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('roomGround', 4);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('bathGround', 2);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('bathWall', 2);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('base', 2);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('sofa', 3);", _
+        "INSERT INTO home_custom_frames (element, frame) VALUES ('sofa', 4);" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion personnalisation appartement")
 EndFunc
 
 ; Collegues du classement « professeur du mois » (issue #1264). A chaque mission

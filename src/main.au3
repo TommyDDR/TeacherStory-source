@@ -1395,6 +1395,7 @@ Global Enum _
     $ASSET_HOME_APPART_WALLPAPER_5, _
     $ASSET_HOME_APPART_WALLPAPER_6, _
     $ASSET_HOME_APPART_WALLPAPER_7, _
+    $ASSET_HOME_APPART_WALLPAPER_PEINT, _
     $ASSET_HOME_APPART_WALLPAPER_ALT_1, _
     $ASSET_HOME_APPART_WALLPAPER_ALT_2, _
     $ASSET_HOME_SDB_MUR_EXT_0, _
@@ -1410,7 +1411,6 @@ Global Enum _
     $ASSET_HOME_CANAPE_0, _
     $ASSET_HOME_CANAPE_1, _
     $ASSET_HOME_CANAPE_2, _
-    $ASSET_HOME_CANAPE_3, _
     $ASSET_HOME_CANAP_SUPER, _
     $ASSET_HOME_LIT_0, _
     $ASSET_HOME_LIT_1, _
@@ -2662,6 +2662,8 @@ Func Game_Init()
     Valeurs_LoadDefinitions()
     ; Chapeaux de Noel de l'encart « Chapeaux » (issue #1268).
     XmasHats_LoadDefinitions()
+    ; Frames, couleurs et paliers de la personnalisation de l'appartement (issue #1378).
+    HomeUnlocks_LoadDefinitions()
     ; Collegues du classement « professeur du mois » (issue #1264).
     Ranking_LoadDefinitions()
     ; Modeles de fils et astuces du forum de l'ecole (issue #1265).
@@ -3273,6 +3275,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_5] = Render_LoadImage("assets/images/home/appart-wallpaper5.png")
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_6] = Render_LoadImage("assets/images/home/appart-wallpaper6.png")
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_7] = Render_LoadImage("assets/images/home/appart-wallpaper7.png")
+    ; Frame 3 du mur de la chambre (platre peint, teintable) de l'original (issue #1378).
+    $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_PEINT] = Render_LoadImage("assets/images/home/appart-wallpaper-peint.png")
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_ALT_1] = Render_LoadImage("assets/images/home/appart_wallapaer1.png")
     $g_aAssets[$ASSET_HOME_APPART_WALLPAPER_ALT_2] = Render_LoadImage("assets/images/home/appart_wallapaer2.png")
     $g_aAssets[$ASSET_HOME_SDB_MUR_EXT_0] = Render_LoadImage("assets/images/home/sdb-mur-ext0.png")
@@ -3288,7 +3292,6 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HOME_CANAPE_0] = Render_LoadImage("assets/images/home/canape0.png")
     $g_aAssets[$ASSET_HOME_CANAPE_1] = Render_LoadImage("assets/images/home/canape1.png")
     $g_aAssets[$ASSET_HOME_CANAPE_2] = Render_LoadImage("assets/images/home/canape2.png")
-    $g_aAssets[$ASSET_HOME_CANAPE_3] = Render_LoadImage("assets/images/home/canape3.png")
     $g_aAssets[$ASSET_HOME_CANAP_SUPER] = Render_LoadImage("assets/images/home/canap-super.png")
     $g_aAssets[$ASSET_HOME_LIT_0] = Render_LoadImage("assets/images/home/lit0.png")
     $g_aAssets[$ASSET_HOME_LIT_1] = Render_LoadImage("assets/images/home/lit1.png")
