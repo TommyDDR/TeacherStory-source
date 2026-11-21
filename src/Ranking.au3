@@ -246,7 +246,7 @@ Func Ranking_OnMissionValidated()
     Local $iPlaceBefore = Ranking_GetJamesPlace()
     Local $iRefXp = Int($g_tMission[$MISSION_XP_REWARD])
     $g_aRankingTeachers[0][$RANKING_T_LAST_GAIN] = RankingRules_GetJamesGain(Mission_GetCurrentXpReward(), _
-            $g_iRankingJamesCreditedXp, Progression_IsTeacherAtGradeCap() And Progression_IsTeacherXpBarFull())
+            $g_iRankingJamesCreditedXp, Progression_IsTeacherAtGradeCap())
     $g_iRankingJamesCreditedXp = -1
     For $i = 1 To UBound($g_aRankingTeachers) - 1
         Local $iLo, $iHi
