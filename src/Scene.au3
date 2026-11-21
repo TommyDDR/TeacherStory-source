@@ -1532,7 +1532,8 @@ Func Scene_HandleInterrupteurClick($iMouseX, $iMouseY)
     For $i = 0 To 2
         Render_GetWorldRectScreenBounds($aRoomX[$i] + 63, $aRoomY[$i] + 65, $aRoomX[$i] + 68, $aRoomY[$i] + 72, $iLeft, $iTop, $iRight, $iBottom)
         If HitTest_PointInRect($iMouseX, $iMouseY, $iLeft, $iTop, $iRight, $iBottom) Then
-            Sound_PlaySfx("assets/sounds/sfx/54__SFX_click.wav")
+            ; setNeon : SBANK.click().play(0.6) (Manager.hx l. 2886, issue #1342).
+            Sound_PlaySfxEx("assets/sounds/sfx/54__SFX_click.wav", $LIGHT_SWITCH_SFX_VOLUME)
             Teacher_SpawnTapText($iMouseX, $iMouseY, L10n_Get("LightSwitchNoise"), 0xFFFFFF)
             Return True
         EndIf
@@ -1727,11 +1728,16 @@ Func Scene_ToggleVideoprojecteurByRoom($iRoom)
     Else
         Return False
     EndIf
+    ; Clic sur le projecteur : SBANK.click(0.6) (Manager.hx l. 2179 et 2225,
+    ; issue #1342).
+    Sound_PlaySfxEx("assets/sounds/sfx/54__SFX_click.wav", $LIGHT_SWITCH_SFX_VOLUME)
     Render_RebuildStaticScene()
     Return True
 EndFunc
 
 ; Ouvre/ferme l'armoire double de la salle donnee (0..2) + SFX + rebuild.
+; Volumes du placard de l'original (Manager.hx l. 2237, issue #1342) :
+; doorCreek a 0.4 a l'ouverture, doorClose a 0.5 a la fermeture.
 Func Scene_ToggleArmoireDoubleByRoom($iRoom)
     Local $iField
     Switch $iRoom
@@ -1746,9 +1752,9 @@ Func Scene_ToggleArmoireDoubleByRoom($iRoom)
     EndSwitch
     $g_tScene[$iField] = Not $g_tScene[$iField]
     If $g_tScene[$iField] Then
-        Sound_PlaySfx("assets/sounds/sfx/58__SFX_doorCreek.wav")
+        Sound_PlaySfxEx("assets/sounds/sfx/58__SFX_doorCreek.wav", 0.4)
     Else
-        Sound_PlaySfx("assets/sounds/sfx/39__SFX_doorClose.wav")
+        Sound_PlaySfxEx("assets/sounds/sfx/39__SFX_doorClose.wav", $SCS_VOL_DOOR_CLOSE)
     EndIf
     Render_RebuildStaticScene()
     Return True

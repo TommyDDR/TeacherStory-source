@@ -519,7 +519,9 @@ Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
     Local $iWhiteY = $iY + $iBlockH
     If HitTest_PointInRectWH($iMouseX, $iMouseY, $iWhiteX, $iWhiteY, $HOMEDECO_PICKER_CELL, $HOMEDECO_PICKER_CELL) Then
         HomeDeco_ClearColor($g_iHomeDecoPickerCategory)
-        Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+        ; Case sans couleur : SBANK.cancel().play() (HomeCustomizer.hx l. 48,
+        ; issue #1342).
+        Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
         Return True
     EndIf
 
@@ -660,11 +662,17 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
                 Else
                     $g_iHomeDecoPickerCategory = $iCat
                 EndIf
-                Sound_PlaySfx("assets/sounds/sfx/21__SFX_actionSend.wav")
+                ; Ligne couleur : SBANK.actionSend().play(0.5) (HomeCustomizer.hx
+                ; l. 167, issue #1342).
+                Sound_PlaySfxEx("assets/sounds/sfx/21__SFX_actionSend.wav", 0.5)
             Else
                 ; Tout autre element de la liste ferme le nuancier.
                 $g_iHomeDecoPickerCategory = -1
+                ; Volumes de l'original (HomeCustomizer.hx l. 127 a 150, issue
+                ; #1342) : ouverture actionSelect a 1, fermeture cancel a 0.5,
+                ; changement de modele actionSelect a 0.5.
                 Local $sSfx = "assets/sounds/sfx/56__SFX_actionSelect.wav"
+                Local $fSfxVolume = 1
                 If $iKind = $HOMEDECO_ROW_HEADER Then
                     ; Rien a personnaliser (HomeCustomizer.hx l. 114, issue #1292) :
                     ; « SBANK.error01().play(); man.message(Tx.NothingToCustomize); »,
@@ -678,11 +686,13 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
                     ; l'ouverture garde le son de selection standard.
                     If Not $g_bHomeDecoMenuOpen Then
                         $sSfx = "assets/sounds/sfx/74__SFX_cancel.wav"
+                        $fSfxVolume = 0.5
                     EndIf
                 ElseIf $iKind = $HOMEDECO_ROW_CATEGORY Then
                     HomeDeco_Cycle($g_aHomeDecoMenuRowCat[$iRow])
+                    $fSfxVolume = 0.5
                 EndIf
-                Sound_PlaySfx($sSfx)
+                Sound_PlaySfxEx($sSfx, $fSfxVolume)
             EndIf
             Return True
         EndIf

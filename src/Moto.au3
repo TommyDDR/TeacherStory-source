@@ -101,7 +101,8 @@ EndFunc
 Func Moto_OnSpawn()
     $g_hMotoHopActiveTimer = 0
     Moto_ArmNextHop()
-    Sound_PlaySfx("assets/sounds/sfx/83__SFX_moto.wav")
+    Sound_PlaySfxAfter("assets/sounds/sfx/83__SFX_moto.wav", $STREET_MOTO_SFX_DELAY_MS, _
+            $STREET_MOTO_VOLUME, $STREET_MOTO_PAN)
 EndFunc
 
 ; ============================================================================

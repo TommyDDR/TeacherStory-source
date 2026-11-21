@@ -53,6 +53,11 @@ Global Const $STREET_BUS_START_PAN_TARGET = -0.5
 Global Const $STREET_BUS_START_PAN_MS = 5000
 
 Global Const $STREET_MOTO_SPEED = 0.2
+; Bruit du moteur : « man.delayer.add(function() SBANK.moto().play(0.2, 0.6), 700) »
+; (Bike.hx l. 31, issue #1342).
+Global Const $STREET_MOTO_SFX_DELAY_MS = 700
+Global Const $STREET_MOTO_VOLUME = 0.2
+Global Const $STREET_MOTO_PAN = 0.6
 
 Global Const $STREET_PEDESTRIAN_SPEED_MIN = 0.04
 Global Const $STREET_PEDESTRIAN_SPEED_MAX = 0.08

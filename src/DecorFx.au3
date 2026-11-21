@@ -17,6 +17,10 @@
 
 Global Const $DECORFX_HOP_HEIGHT_WORLD_PX = 2
 Global Const $DECORFX_HOP_DURATION_MS = 220
+; Son du saut de Skully et de Bonaparte : « SBANK.handUp01().play(0.7) »
+; (iso/Skully.hx l. 34, iso/Skully2.hx l. 30, issue #1342).
+Global Const $DECORFX_SKULL_HOP_SFX = "assets/sounds/sfx/47__SFX_handUp01.wav"
+Global Const $DECORFX_SKULL_HOP_VOLUME = 0.7
 
 ; Hamster (lib.Hamster = « hamster chaise » de gfx.fla) : au repos, image 0
 ; (stop()). mc.play() joue les images suivantes a 30 i/s puis revient a l'image 0
@@ -103,7 +107,7 @@ EndFunc
 
 Func DecorFx_TriggerSkullyHop()
     $g_hDecorFxSkullyHopTimer = TimerInit()
-    Sound_PlaySfx(SfxVariants_PickHandUp())
+    Sound_PlaySfxEx($DECORFX_SKULL_HOP_SFX, $DECORFX_SKULL_HOP_VOLUME)
     ; Rebuild : skully est desormais exclu du bake (dessine en dynamique).
     Render_RebuildStaticScene()
 EndFunc
@@ -160,7 +164,7 @@ EndFunc
 
 Func DecorFx_TriggerBonaparteHop()
     $g_hDecorFxBonaparteHopTimer = TimerInit()
-    Sound_PlaySfx(SfxVariants_PickHandUp())
+    Sound_PlaySfxEx($DECORFX_SKULL_HOP_SFX, $DECORFX_SKULL_HOP_VOLUME)
     Render_RebuildStaticScene()
 EndFunc
 

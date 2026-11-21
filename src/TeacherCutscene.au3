@@ -2162,6 +2162,12 @@ EndFunc
 ; Centralise ici (appele depuis TeacherCutscene_SetFlag sur changement reel du
 ; flag) pour garantir le son a CHAQUE ouverture/fermeture de porte, sans avoir a
 ; ajouter un step SFX explicite dans chaque cinematique.
+; Volumes de l'original (issue #1342) : openDoor joue doorOpen a 1, closeDoor
+; joue doorClose a 0.5 (Manager.hx l. 2847 et 2859).
 Func TeacherCutscene_PlayDoorSfx($bOpen)
-    Sound_PlaySfx($bOpen ? $SCHOOL_DOOR_OPEN_SFX : $SCHOOL_DOOR_CLOSE_SFX)
+    If $bOpen Then
+        Sound_PlaySfx($SCHOOL_DOOR_OPEN_SFX)
+    Else
+        Sound_PlaySfxEx($SCHOOL_DOOR_CLOSE_SFX, $SCS_VOL_DOOR_CLOSE)
+    EndIf
 EndFunc

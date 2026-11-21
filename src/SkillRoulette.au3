@@ -38,13 +38,21 @@ Global Const $SKILL_ROULETTE_INERTIA_RISE_PX = 2   ; puis remonte de 2 px
 
 Global Const $SKILL_ROULETTE_SFX_LOOP = "assets/sounds/sfx/32__SFX_shuffleLoop.wav"
 Global Const $SKILL_ROULETTE_SFX_STOP = "assets/sounds/sfx/44__SFX_shuffleEnd.wav"
+; Volumes de l'original (ActionBar.hx l. 306 a 325, issue #1342) : chaque roue
+; lance SA boucle « shuffleLoop().play(0.1) », coupee a son arret, et s'arrete
+; sur « shuffleEnd().play(0.4) ». Lancees dans la meme image, ces boucles
+; identiques s'additionnent : le jeu n'en joue qu'une, au volume de 0.1 par roue
+; qui tourne encore.
+Global Const $SKILL_ROULETTE_LOOP_VOLUME_PER_REEL = 0.1
+Global Const $SKILL_ROULETTE_STOP_VOLUME = 0.4
 
 Global $g_bSkillRouletteActive = False
 Global $g_hSkillRouletteTimer = 0          ; TimerInit du debut de l'animation
 Global $g_iSkillRouletteFirstReel = 0      ; index (draw order) de la 1ere roue animee
 Global $g_iSkillRouletteReelCount = 0      ; nombre de roues animees
 Global $g_iSkillRouletteStoppedReels = 0   ; nb de roues ayant deja joue leur SFX d'arret
-Global $g_bSkillRouletteLoopPlaying = False
+; Roues comptees dans le volume de la boucle en cours (0 = boucle coupee).
+Global $g_iSkillRouletteLoopReels = 0
 ; Les roues de la main bloquent-elles les actions ? Pas celles de « Plus de
 ; choix » : dans l'original, les actions se degrisent des que les nouvelles
 ; apparaissent, avant l'arret des roues.
@@ -84,19 +92,44 @@ EndFunc
 ; Boucle de brassage partagee par les deux animations : l'alias MCI de
 ; Sound_PlaySfxLoop est unique, une animation ne doit donc jamais couper la
 ; boucle de l'autre. On resynchronise sur "au moins une roue tourne encore",
-; toutes animations confondues.
+; toutes animations confondues, et son volume suit le nombre de roues qui
+; tournent encore.
 Func __SkillRoulette_SyncLoopSfx()
-    Local $bWanted = (SkillRoulette_HasSpinningReel() Or SkillRoulette_IsSlotSpinning())
-    If $bWanted = $g_bSkillRouletteLoopPlaying Then
+    Local $iReels = __SkillRoulette_CountSpinningReels()
+    If $iReels = $g_iSkillRouletteLoopReels Then
         Return
     EndIf
 
-    If $bWanted Then
-        Sound_PlaySfxLoop($SKILL_ROULETTE_SFX_LOOP)
-    Else
+    Local $fVolume = SkillRoulette_LoopVolume($iReels)
+    If $iReels <= 0 Then
         Sound_StopSfxLoop()
+    ElseIf $g_iSkillRouletteLoopReels <= 0 Then
+        Sound_PlaySfxLoop($SKILL_ROULETTE_SFX_LOOP, $fVolume)
+    Else
+        ; Une roue s'est arretee (ou d'autres sont parties) : sa boucle se tait.
+        Sound_FadeSfx($SKILL_ROULETTE_SFX_LOOP, $fVolume, 0)
     EndIf
-    $g_bSkillRouletteLoopPlaying = $bWanted
+    $g_iSkillRouletteLoopReels = $iReels
+EndFunc
+
+; Roues qui tournent encore, main et rangee basse confondues.
+Func __SkillRoulette_CountSpinningReels()
+    Local $iReels = 0
+    If $g_bSkillRouletteActive Then
+        $iReels += $g_iSkillRouletteReelCount - $g_iSkillRouletteStoppedReels
+    EndIf
+    If $g_bSlotRouletteActive Then
+        $iReels += UBound($g_aSlotRouletteReels) - $g_iSlotRouletteStoppedReels
+    EndIf
+    Return ($iReels > 0 ? $iReels : 0)
+EndFunc
+
+; Volume de la boucle de brassage pour $iReels roues qui tournent.
+Func SkillRoulette_LoopVolume($iReels)
+    Local $fVolume = $SKILL_ROULETTE_LOOP_VOLUME_PER_REEL * Int($iReels)
+    If $fVolume < 0 Then Return 0
+    If $fVolume > 1 Then Return 1
+    Return $fVolume
 EndFunc
 
 ; Instant (ms depuis le debut) auquel la roue $iReel (index absolu / draw order)
@@ -189,7 +222,7 @@ Func SkillRoulette_Update()
     While $g_iSkillRouletteStoppedReels < $iStoppedNow
         Local $iJustStopped = $g_iSkillRouletteFirstReel + $g_iSkillRouletteStoppedReels
         If Not SkillRoulette_IsLockReel($iJustStopped) Then
-            Sound_PlaySfx($SKILL_ROULETTE_SFX_STOP)
+            Sound_PlaySfxEx($SKILL_ROULETTE_SFX_STOP, $SKILL_ROULETTE_STOP_VOLUME)
         EndIf
         $g_iSkillRouletteStoppedReels += 1
     WEnd
@@ -323,7 +356,7 @@ Func SkillRoulette_UpdateSlots()
     ; aucune autre roue ne tourne.
     While $g_iSlotRouletteStoppedReels < $iCount And $iElapsed >= SkillRoulette_GetSlotReelStopMs($g_iSlotRouletteStoppedReels)
         $g_iSlotRouletteStoppedReels += 1
-        Sound_PlaySfx($SKILL_ROULETTE_SFX_STOP)
+        Sound_PlaySfxEx($SKILL_ROULETTE_SFX_STOP, $SKILL_ROULETTE_STOP_VOLUME)
     WEnd
     __SkillRoulette_SyncLoopSfx()
 

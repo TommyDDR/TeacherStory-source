@@ -9,8 +9,8 @@
 ;
 ; Familles :
 ;   - chute d'objet (objet de classe qui retombe, gobelet dans la corbeille) ;
-;   - main levee (sauts de Skully / Bonaparte, Explications, texte d'invocation
-;     d'un assistant) ;
+;   - main levee (Explications, texte d'invocation d'un assistant) ; les sauts
+;     de Skully et de Bonaparte jouent le handUp01 de l'original (issue #1342) ;
 ;   - James touche, eleve touche (issue #1132) : le « Sfx.playOne([teacherHit01,
 ;     teacherHit02]) » et le « [studentHit01, studentHit02, studentHit03] » de
 ;     l'original.
@@ -58,6 +58,11 @@ Global Const $SFX_FAMILY_STUDENT_HIT = "@studentHit"
 ; Plages de volume de l'original (Manager.hx).
 Global Const $SFX_VOLUME_RANGE_WRITE[2] = [0.1, 0.4]
 Global Const $SFX_VOLUME_RANGE_BIP02[2] = [0.05, 0.12]
+; Bruit de criterium (Student.hx l. 940, issue #1342) :
+; « criterium().play( Lib.rnd(0.1, 0.7), Lib.rnd(-0.2, 0.2) ) », volume et
+; panoramique tires a chaque bruit.
+Global Const $SFX_VOLUME_RANGE_CRITERIUM[2] = [0.1, 0.7]
+Global Const $SFX_PAN_RANGE_CRITERIUM[2] = [-0.2, 0.2]
 
 ; Une variante au hasard, equiprobable. Liste vide = chaine vide (rien a jouer).
 Func SfxVariants_Pick($aVariants)

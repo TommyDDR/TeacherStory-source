@@ -502,7 +502,8 @@ Func StateFx_UpdateCriteriumNoise($iStudent, $fNowMs, $bHasCriterium)
     EndIf
 
     $g_aStateFxCriteriumNextMs[$iStudent] = $fNowMs + Random($STATE_FX_CRITERIUM_MIN_MS, $STATE_FX_CRITERIUM_MAX_MS, 1)
-    Sound_PlaySfx($STATE_FX_CRITERIUM_SFX)
+    Sound_PlaySfxEx($STATE_FX_CRITERIUM_SFX, SfxVariants_PickVolumeIn($SFX_VOLUME_RANGE_CRITERIUM), _
+            SfxVariants_PickVolumeIn($SFX_PAN_RANGE_CRITERIUM))
     Teacher_SpawnStudentTapText($iStudent, L10n_Get("S_CriteriumNoise"))
 EndFunc
 

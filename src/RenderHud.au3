@@ -1755,7 +1755,8 @@ Func Hud_HandleLeftClick($iMouseX, $iMouseY)
                 Or Hud_IsSpongeSelected())
         Hud_ClearSelection()
         If $bWasAwaitingTarget Then
-            Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
+            ; onClickAction (Manager.hx l. 3977) : SBANK.cancel().play(0.5).
+            Sound_PlaySfxEx("assets/sounds/sfx/74__SFX_cancel.wav", 0.5)
         EndIf
     Else
         $g_iHudSelectedType = $iType

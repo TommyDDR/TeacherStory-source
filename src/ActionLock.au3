@@ -68,13 +68,25 @@ EndFunc
 ; soit : la bulle d'alerte s'en va (hidePointer, issue #1291) et le son d'envoi
 ; part. Tout envoi d'action passe par ici (balayage de tests/test_game_tip_rules.au3).
 Global Const $ACTION_LOCK_SEND_SFX = "assets/sounds/sfx/21__SFX_actionSend.wav"
+; sendAction : SBANK.actionSend().play(0.4) (l. 4162, issue #1342).
+Global Const $ACTION_LOCK_SEND_VOLUME = 0.4
+; query : SBANK.actionSend().play(0.5) a la ligne choisie d'une popup dont le
+; choix n'est pas une reponse a un eleve (l. 3633).
+Global Const $ACTION_LOCK_QUERY_CHOICE_VOLUME = 0.5
 
 Func ActionLock_OnActionSent()
     ActionLock_NotifyActionSent()
-    Sound_PlaySfx($ACTION_LOCK_SEND_SFX)
+    Sound_PlaySfxEx($ACTION_LOCK_SEND_SFX, $ACTION_LOCK_SEND_VOLUME)
 EndFunc
 
-; Le meme, sans le son : les envois qui ont deja le leur (achat valide).
+; Le meme, sans le son : la popup d'achat validee, dont l'action choisie joue
+; ensuite le sien.
 Func ActionLock_NotifyActionSent()
     GameTip_Hide()
+EndFunc
+
+; Ligne choisie dans une popup d'achat : le son de query, joue avant celui de
+; l'action envoyee.
+Func ActionLock_PlayQueryChoiceSfx()
+    Sound_PlaySfxEx($ACTION_LOCK_SEND_SFX, $ACTION_LOCK_QUERY_CHOICE_VOLUME)
 EndFunc
