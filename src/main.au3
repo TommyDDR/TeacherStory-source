@@ -2348,6 +2348,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ItemsModel.au3"
 #include "ItemsDb.au3"
 #include "CollectionItemsModel.au3"
+#include "CollectionListRules.au3"
 #include "CollectionItemsDb.au3"
 #include "ValeursModel.au3"
 #include "ValeursDb.au3"

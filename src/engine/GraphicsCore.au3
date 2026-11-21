@@ -405,6 +405,63 @@ Func Render_CreateTintImageAttributes($iRgb)
     Return $hAttributes
 EndFunc
 
+; ImageAttributes de silhouette unie (issue #1394) : le RVB de chaque pixel est
+; remplace par la couleur $iArgb, l'alpha de l'image est garde, multiplie par
+; celui de $iArgb (la forme reste, les details disparaissent). Un seul handle mis en cache, recree si la couleur
+; change ; ne pas disposer (libere au shutdown par le registre).
+Global $g_hSilhouetteImageAttributes = 0
+Global $g_iSilhouetteImageAttributesColor = -1
+
+Func Render_GetSilhouetteImageAttributes($iArgb)
+    If $g_hSilhouetteImageAttributes <> 0 And $g_iSilhouetteImageAttributesColor = $iArgb Then
+        Return $g_hSilhouetteImageAttributes
+    EndIf
+    Render_DisposeSilhouetteImageAttributes()
+
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+    ; Matrice 5x5 : lignes R, G, B a zero, alpha conserve, couleur en translation.
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", 0, 1)
+    DllStructSetData($tMatrix, "m", 0, 7)
+    DllStructSetData($tMatrix, "m", 0, 13)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iArgb, 24), 0xFF) / 255, 19)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iArgb, 16), 0xFF) / 255, 21)
+    DllStructSetData($tMatrix, "m", BitAND(BitShift($iArgb, 8), 0xFF) / 255, 22)
+    DllStructSetData($tMatrix, "m", BitAND($iArgb, 0xFF) / 255, 23)
+    DllStructSetData($tMatrix, "m", 1, 25)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+
+    $g_hSilhouetteImageAttributes = $hAttributes
+    $g_iSilhouetteImageAttributesColor = $iArgb
+    Render_RegisterDisposer("Render_DisposeSilhouetteImageAttributes")
+    Return $hAttributes
+EndFunc
+
+Func Render_DisposeSilhouetteImageAttributes()
+    If $g_hSilhouetteImageAttributes <> 0 Then
+        _GDIPlus_ImageAttributesDispose($g_hSilhouetteImageAttributes)
+        $g_hSilhouetteImageAttributes = 0
+    EndIf
+    $g_iSilhouetteImageAttributesColor = -1
+EndFunc
+
+; Dessine $hImage en silhouette unie de couleur $iArgb (cf. ci-dessus).
+Func Render_DrawImageSilhouetteToGraphics($hGraphics, $hImage, $iX, $iY, $iWidth, $iHeight, $iArgb)
+    If $hGraphics = 0 Or $hImage = 0 Then
+        Return
+    EndIf
+    Local $iSrcWidth = _GDIPlus_ImageGetWidth($hImage)
+    Local $iSrcHeight = _GDIPlus_ImageGetHeight($hImage)
+    Local $hAttributes = Render_GetSilhouetteImageAttributes($iArgb)
+    If $iSrcWidth < 1 Or $iSrcHeight < 1 Or $hAttributes = 0 Then
+        Return
+    EndIf
+    _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hImage, 0, 0, $iSrcWidth, $iSrcHeight, $iX, $iY, $iWidth, $iHeight, $hAttributes)
+EndFunc
+
 ; Mis a True pendant la construction d'un composite hors ecran (groupe de
 ; table) : les coordonnees ecran y sont remappees par un TranslateTransform,
 ; le culling contre les bornes logiques n'a donc aucun sens dans ce contexte.
