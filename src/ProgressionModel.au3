@@ -137,34 +137,23 @@ Func Progression_IsTeacherAtGradeCap()
 EndFunc
 
 ; Sous le plafond de grade, l'XP s'accumule sans limite (au-dela du requis, en
-; attendant le choix de skill, issue #379). Au niveau maximum du grade, elle
-; monte comme dans l'original jusqu'au requis du niveau, puis la jauge reste
-; pleine : « Une fois votre jauge d'experience pleine, vous resterez au niveau
-; actuel » (ecran des vacances, issue #1365).
+; attendant le choix de skill, issue #379). Au niveau maximum du grade, tout est
+; fige : jauge toujours pleine, plus d'XP ni de points au classement (« vous
+; resterez au niveau actuel et ne gagnerez plus de points pour le classement »,
+; ecran des vacances, issue #1365).
 Func Progression_CanTeacherGainExperience()
-    Local $iRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
-    If $iRequired <= 0 Then
+    If Progression_IsTeacherAtGradeCap() Then
         Return False
     EndIf
-    If Progression_IsTeacherAtGradeCap() Then
-        Return (Int($g_tScene[$SCENE_PROF_XP]) < $iRequired)
-    EndIf
-    Return True
+    Return (Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL])) > 0)
 EndFunc
 
 ; Part d'un gain de $iXpDelta que James recoit vraiment : tout sous le plafond
-; de grade, le reste a remplir de la jauge au niveau maximum, 0 jauge pleine.
+; de grade, rien au niveau maximum.
 Func Progression_GetGainableXp($iXpDelta)
     $iXpDelta = Int($iXpDelta)
     If $iXpDelta <= 0 Or Not Progression_CanTeacherGainExperience() Then
         Return 0
-    EndIf
-    If Not Progression_IsTeacherAtGradeCap() Then
-        Return $iXpDelta
-    EndIf
-    Local $iRoom = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL])) - Int($g_tScene[$SCENE_PROF_XP])
-    If $iXpDelta > $iRoom Then
-        Return $iRoom
     EndIf
     Return $iXpDelta
 EndFunc
@@ -186,18 +175,11 @@ Func Progression_IsTeacherXpBarShownFull()
     Return Progression_IsTeacherAtGradeCap() Or Progression_IsTeacherXpBarFull()
 EndFunc
 
-; Au niveau maximum du grade, l'XP ne depasse jamais le requis du niveau
-; (jauge pleine) : l'excedent d'un passage de niveau ou d'une sauvegarde est
-; perdu.
+; Au niveau maximum du grade, l'XP est figee a 0 (jauge affichee pleine) :
+; l'excedent d'un passage de niveau ou d'une sauvegarde est perdu.
 Func Progression_ClampXpAtGradeCap()
-    If Not Progression_IsTeacherAtGradeCap() Then
-        Return
-    EndIf
-    Local $iRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
-    If $iRequired <= 0 Then
+    If Progression_IsTeacherAtGradeCap() Then
         $g_tScene[$SCENE_PROF_XP] = 0
-    ElseIf Int($g_tScene[$SCENE_PROF_XP]) > $iRequired Then
-        $g_tScene[$SCENE_PROF_XP] = $iRequired
     EndIf
 EndFunc
 

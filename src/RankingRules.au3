@@ -81,11 +81,10 @@ EndFunc
 
 ; Gain de James pour une mission validee : l'XP qu'elle lui rapporte
 ; ($iMissionXp), bornee a celle qu'il a vraiment recue ($iCreditedXp, -1 si
-; inconnue) : au niveau maximum du grade, la jauge pleine ne recoit plus rien et
-; James ne marque plus de points, comme dans l'original (« Une fois votre jauge
-; d'experience pleine, [...] vous ne gagnerez plus de points pour le classement »,
-; issue #1365). XP recue inconnue (partie rechargee entre le credit et la
-; validation) : 0 si la jauge est pleine au niveau maximum, sinon l'XP de mission.
+; inconnue) : au niveau maximum du grade, il ne recoit plus rien et ne marque
+; plus de points (« vous ne gagnerez plus de points pour le classement », issue
+; #1365). XP recue inconnue (partie rechargee entre le credit et la validation) :
+; 0 au niveau maximum ($bXpBarFullAtCap), sinon l'XP de mission.
 Func RankingRules_GetJamesGain($iMissionXp, $iCreditedXp, $bXpBarFullAtCap)
     Local $iGain = Int($iMissionXp)
     If Int($iCreditedXp) >= 0 Then
