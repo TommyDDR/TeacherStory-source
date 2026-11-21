@@ -34,6 +34,9 @@ Func ActionLock_IsRawLocked()
     If $g_tScene[$SCENE_PROF_RESTING] And $g_tScene[$SCENE_PROF_REST_TIMER] <> 0 Then Return True
     If $g_tScene[$SCENE_PROF_ACTION_PHASE] <> $TEACHER_ACTION_PHASE_NONE Then Return True
     If $g_iMissionPendingEndCause <> $MISSION_END_CAUSE_NONE Then Return True
+    ; Cadre ou dessin d'enfant affiche : loadPicture pose lockActions = true, le
+    ; clic qui le ferme le leve (Manager.hx l. 1716, 3756-3759).
+    If ValeurTableau_IsOpen() Or KidsDrawing_IsOpen() Then Return True
     If Not Scene_IsSchool() Then Return False
     If $g_iScenePendingTurnDelta > 0 Then Return True
     If StudentAttackAnim_IsActive() Or StudentAttacks_IsTurnPending() Then Return True

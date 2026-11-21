@@ -471,6 +471,11 @@ Func Scene_HandleRoomGoToClassButtonClick($iMouseX, $iMouseY)
     If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
         Return False
     EndIf
+    ; Bouton cache (menu de personnalisation ouvert) ou inerte (verrou
+    ; d'actions) : cf. Render_IsRoomChronoHidden / setLockActions.
+    If Render_IsRoomChronoHidden() Or ActionLock_IsOn() Then
+        Return False
+    EndIf
 
     Local $iButtonWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HUD_ORANGE_BUTTON))
     Local $iButtonHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HUD_ORANGE_BUTTON))
@@ -514,9 +519,22 @@ Global Const $ROOM_CHRONO_TIP_MAX_W = 122    ; largeur max, comme les popups d'o
 ; Les infobulles du bouton et du chrono ne sont pas dessinees ici : la fonction
 ; note le texte a afficher ($g_sRoomChronoTipText) et Render_DrawMouseTips le
 ; pose au-dessus de toute l'interface, comme le man.tip de l'original (DP_TIP).
+; Verrou d'actions : chrono et bouton a 10 % d'opacite et inertes
+; (setLockActions : globalTimer.wrapper.alpha = 0.1, mouseEnabled = false).
+Global Const $ROOM_CHRONO_LOCK_ALPHA = 0.1
+
+; Menu de personnalisation ouvert : chrono et bouton caches, donc inertes
+; (HomeCustomizer : globalTimer.wrapper.visible = !open).
+Func Render_IsRoomChronoHidden()
+    Return Scene_IsHome() And HomeDecoMenu_IsOpen()
+EndFunc
+
 Func Render_DrawRoomChrono()
     $g_sRoomChronoTipText = ""
     If Not (Scene_IsStaffRoom() Or Scene_IsHome()) Then
+        Return
+    EndIf
+    If Render_IsRoomChronoHidden() Then
         Return
     EndIf
     ; Une bulle de dialogue a l'ecran ne masque plus le chrono ni le bouton
@@ -591,6 +609,8 @@ Func Render_DrawRoomChrono()
         $iHudOffsetY = -Int(Render_ScaledOffset($TEACHER_GO_TO_CLASS_HUD_EXIT_Y) * $fHudExitRatio)
         $fHudAlpha = 1 - $fHudExitRatio
     EndIf
+    Local $bLocked = ActionLock_IsOn()
+    If $bLocked Then $fHudAlpha *= $ROOM_CHRONO_LOCK_ALPHA
 
     $iButtonY += $iHudOffsetY
     $iY += $iHudOffsetY
@@ -607,6 +627,7 @@ Func Render_DrawRoomChrono()
         $iAlphaByte = 255
     EndIf
 
+    If $bLocked Then $bButtonHovered = False
     If $bButtonHovered And $fHudAlpha > 0.01 Then
         Render_DrawScreenGlowBitmapToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], Render_GetHudOrangeButtonGlowAsset(), $iButtonX, $iButtonY, $iButtonWidth, $iButtonHeight)
     EndIf

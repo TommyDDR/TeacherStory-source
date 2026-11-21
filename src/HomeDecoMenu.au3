@@ -66,6 +66,16 @@ Global $g_aHomeDecoMenuRowCat[18] = [ _
 ; Opacite d'une ligne inactive (HomeCustomizer : `bt.isActive() ? 1 : 0.3`).
 Global Const $HOMEDECO_ROW_INACTIVE_ALPHA = 0.3
 
+; Verrou d'actions (setLockActions de l'original appelle homeCustomizer.lock()) :
+; tout le menu est inerte et a 20 % d'opacite, ouvert ou ferme, tant que les
+; actions sont bloquees (cadre ou dessin affiche, cinematique...).
+Global Const $HOMEDECO_MENU_LOCK_ALPHA = 0.2
+
+Func HomeDecoMenu_IsLocked()
+    Return ActionLock_IsOn()
+EndFunc
+
+
 ; Libelle affiche d'une ligne, localise au moment du rendu. Les lignes "Couleur"
 ; sont prefixees "> " comme dans la maquette d'origine.
 Func HomeDecoMenu_RowLabel($iRow)
@@ -77,6 +87,12 @@ Func HomeDecoMenu_RowLabel($iRow)
 EndFunc
 
 Global $g_bHomeDecoMenuOpen = False
+; Le menu est-il ouvert ? Le chrono et son bouton sont caches tant qu'il l'est
+; (globalTimer.wrapper.visible = !open).
+Func HomeDecoMenu_IsOpen()
+    Return $g_bHomeDecoMenuOpen
+EndFunc
+
 Global $g_iHomeDecoMenuWidth = 0
 Global $g_iHomeDecoMenuRowH = 0
 
@@ -259,12 +275,14 @@ Func HomeDecoMenu_Render($hGfx)
         $g_sHomeDecoCacheKey = $sKey
     EndIf
 
-    ; Partie depliee : blit du cache a l'opacite du fondu. L'en-tete est ensuite
-    ; redessine opaque par-dessus (bouton toujours visible, jamais en fondu).
-    If $g_fHomeDecoMenuFade >= 0.997 Then
+    ; Partie depliee : blit du cache a l'opacite du fondu (x 0.2 sous verrou).
+    ; L'en-tete est ensuite redessine par-dessus, sans fondu.
+    Local $fLockAlpha = HomeDecoMenu_IsLocked() ? $HOMEDECO_MENU_LOCK_ALPHA : 1.0
+    Local $fBlitAlpha = $g_fHomeDecoMenuFade * $fLockAlpha
+    If $fBlitAlpha >= 0.997 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
-    ElseIf $g_fHomeDecoMenuFade > 0.003 Then
-        Local $hAttr = Render_ApplyFadeImageAttributes($g_fHomeDecoMenuFade)
+    ElseIf $fBlitAlpha > 0.003 Then
+        Local $hAttr = Render_ApplyFadeImageAttributes($fBlitAlpha)
         If $hAttr = 0 Then
             _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
         Else
@@ -273,8 +291,8 @@ Func HomeDecoMenu_Render($hGfx)
         EndIf
     EndIf
 
-    ; En-tete opaque au-dessus du blit (couvre l'en-tete attenue du cache).
-    HomeDecoMenu_DrawRow($hGfx, 0, 0)
+    ; En-tete au-dessus du blit (couvre l'en-tete attenue du cache).
+    HomeDecoMenu_DrawRow($hGfx, 0, 0, $fLockAlpha)
 EndFunc
 
 ; Dessine le contenu (lignes + nuancier) sur le graphique fourni (cache ou direct).
@@ -297,6 +315,10 @@ Func HomeDecoMenu_GetHoveredRow()
     ; Souris dans le repere de la zone de jeu (issue #1127) : le menu est en
     ; haut a droite de la zone de jeu, le bandeau superieur ne doit pas le survoler.
     Local $iMouseX = 0, $iMouseY = 0
+    ; Menu verrouille : aucun survol (mouseEnabled = false).
+    If HomeDecoMenu_IsLocked() Then
+        Return -1
+    EndIf
     If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
         Return -1
     EndIf
@@ -312,7 +334,7 @@ EndFunc
 ; Cle d'invalidation : tout ce qui change l'apparence du menu + nuancier.
 Func HomeDecoMenu_BuildCacheKey()
     ; Le compteur de missions terminees pilote l'etat verrouille/grise des lignes.
-    Local $sKey = "deco|" & ($g_bHomeDecoMenuOpen ? 1 : 0) & "|hr" & HomeDecoMenu_GetHoveredRow() & "|pc" & $g_iHomeDecoPickerCategory & "|mc" & Save_GetCompletedMissionCount()
+    Local $sKey = "deco|" & ($g_bHomeDecoMenuOpen ? 1 : 0) & "|lk" & (HomeDecoMenu_IsLocked() ? 1 : 0) & "|hr" & HomeDecoMenu_GetHoveredRow() & "|pc" & $g_iHomeDecoPickerCategory & "|mc" & Save_GetCompletedMissionCount()
     ; La frame courante pilote l'etat actif des lignes "> Couleur" (teintable ?).
     For $i = 0 To $HOMEDECO_COUNT - 1
         $sKey &= "|" & HomeDeco_GetColor($i) & "/" & HomeDeco_GetFrame($i)
@@ -410,7 +432,7 @@ Func HomeDecoColorPicker_GetHoveredCell(ByRef $iCol, ByRef $iRow, ByRef $bWhite)
     $iCol = -1
     $iRow = -1
     $bWhite = False
-    If $g_iHomeDecoPickerCategory < 0 Then
+    If $g_iHomeDecoPickerCategory < 0 Or HomeDecoMenu_IsLocked() Then
         Return
     EndIf
 
@@ -556,13 +578,14 @@ Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
 EndFunc
 
 ; $iPos = position d'affichage (geometrie) ; $iRow = index absolu (contenu/etat).
-Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
+; $fAlphaMul : opacite supplementaire (en-tete sous verrou d'actions).
+Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow, $fAlphaMul = 1.0)
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
     HomeDecoMenu_GetRowRect($iPos, $iX, $iY, $iW, $iH)
     Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
     ; Ligne inactive ("> Couleur" sur une frame non teintable) : 30 % d'opacite.
     Local $bEnabled = HomeDecoMenu_IsRowEnabled($iRow)
-    Local $fAlpha = $bEnabled ? 1.0 : $HOMEDECO_ROW_INACTIVE_ALPHA
+    Local $fAlpha = ($bEnabled ? 1.0 : $HOMEDECO_ROW_INACTIVE_ALPHA) * $fAlphaMul
 
     ; Fond noir translucide.
     Local $hBg = Render_CreateSolidBrush(HomeDecoMenu_ScaleAlpha(0xE6101010, $fAlpha))
@@ -589,7 +612,7 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
     Local $bClickable = ($iKind = $HOMEDECO_ROW_HEADER Or $iKind = $HOMEDECO_ROW_CATEGORY Or $iKind = $HOMEDECO_ROW_COLOR)
     Local $iMouseX = 0, $iMouseY = 0
     Input_GetGameMousePoint($iMouseX, $iMouseY)
-    If $bClickable And $bEnabled And HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
+    If $bClickable And $bEnabled And Not HomeDecoMenu_IsLocked() And HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
         Local $hHover = Render_CreateSolidBrush(0x33FFFFFF)
         _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hHover)
         _GDIPlus_BrushDispose($hHover)
@@ -639,6 +662,10 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
         Return False
     EndIf
     If $g_iHomeDecoMenuRowH <= 0 Then
+        Return False
+    EndIf
+    ; Menu verrouille : inerte, le clic passe au travers (mouseEnabled = false).
+    If HomeDecoMenu_IsLocked() Then
         Return False
     EndIf
 
