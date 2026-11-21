@@ -566,8 +566,6 @@ Global Const $TEACHER_REST_HEAL_AMOUNT = 4
 ; Valeurs de base modifiées par les skills passifs (issue #241).
 ; Les chances de base de critique et de resistance vivent dans HitRules.au3.
 Global Const $TEACHER_BASE_SELF_CONTROL_MAX = 30
-Global Const $JAMES_SPONGE_THROW_FRAME_MS = 50
-Global Const $JAMES_GO_TO_CLASS_THROW_LAST_FRAME_MS = 2000
 Global Const $STUDENT_LOSS_ICON_MOVE_MS = 520
 Global Const $STUDENT_LOSS_ICON_FADE_MS = 1000
 ; Animation "pop" a l'apparition d'un nouvel element des barres eleve (#648) :
@@ -1199,8 +1197,6 @@ Global Enum _
     $ASSET_HUD_OVER, _
     $ASSET_PROF_BODY, _
     $ASSET_JAMES_MALADE, _
-    $ASSET_JAMES_SUPER_PIJ_1, _
-    $ASSET_JAMES_SUPER_PIJ_2, _
     $ASSET_JAMES_VESTE_VENT, _
     $ASSET_JAMES_VESTE_VENT_FLIP, _
     $ASSET_STUDENT_SHEET, _
@@ -3480,8 +3476,6 @@ Func Render_LoadAssets()
     ; remplace james.png au premier dessin de James (Hats_SyncBodySheet, issue
     ; #1099).
     Hats_LoadDefinitions()
-    $g_aAssets[$ASSET_JAMES_SUPER_PIJ_1] = Render_LoadImage("assets/images/james/super-pij-1.png")
-    $g_aAssets[$ASSET_JAMES_SUPER_PIJ_2] = Render_LoadImage("assets/images/james/super-pij-2.png")
     ; Veste au vent (US #802) : bande de 4 frames, pre-miroir pour James retourne
     ; (le sprite n'est PAS symetrique).
     $g_aAssets[$ASSET_JAMES_VESTE_VENT] = Render_LoadImage("assets/images/james/veste_vent.png")

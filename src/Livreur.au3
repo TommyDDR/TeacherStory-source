@@ -454,11 +454,6 @@ Func Livreur_CbSayBuy($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     TeacherCutscene_ShowSayBubble($sLine, TeacherCutscene_SayDurationMs($sLine))
 EndFunc
 
-; openDoor() / closeDoor() de la salle des profs (le flag joue le son).
-Func Livreur_CbStaffDoor($iOpen = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    TeacherCutscene_SetFlag("staff_room_door_open", Int($iOpen))
-EndFunc
-
 Func Livreur_CbDropParcel($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; Le colis disparait : le livreur repasse tout seul sur ses lignes sans
     ; colis (Livreur_ResolveRow).

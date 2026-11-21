@@ -27,6 +27,18 @@ Func _Test_ScsFuncBody($sFile, $sFuncName)
     Return StringMid($sSrc, $iStart, $iEnd - $iStart)
 EndFunc
 
+; Les nombres captures par $sPattern dans $sBody, dans l'ordre, separes par une
+; espace (« 200 1000 ») : la suite des attentes d'une partition.
+Func _Test_ScsNumbers($sBody, $sPattern)
+    Local $aFound = StringRegExp($sBody, $sPattern, 3)
+    If Not IsArray($aFound) Then Return ""
+    Local $sOut = ""
+    For $i = 0 To UBound($aFound) - 1
+        $sOut &= $aFound[$i] & " "
+    Next
+    Return $sOut
+EndFunc
+
 ; Tous les modules de src\, concatenes.
 Func _Test_ScsAllSrc()
     Local $sAll = ""
@@ -206,14 +218,8 @@ Func Test_SceneScore()
     _ok(StringInStr(StringMid($sGrab, $iGrabDestroy, $iGrabBlink - $iGrabDestroy), "SceneScoreBook_Wait(") = 0, _
             "... dans le meme instant (aucune attente entre eux)")
     ; 200 ; 200 ; 1000 ; 100 ; 1000 ; 1000 : les attentes de l'original, dans l'ordre.
-    Local $aGrabWaits = StringRegExp($sGrab, "SceneScoreBook_Wait\(\$aSteps, (\d+)\)", 3)
-    Local $sGrabWaits = ""
-    If IsArray($aGrabWaits) Then
-        For $i = 0 To UBound($aGrabWaits) - 1
-            $sGrabWaits &= $aGrabWaits[$i] & " "
-        Next
-    EndIf
-    _eq($sGrabWaits, "200 200 1000 100 1000 1000 ", "le ramassage suit les attentes de TAction.Grab")
+    _eq(_Test_ScsNumbers($sGrab, "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), "200 200 1000 100 1000 1000 ", _
+            "le ramassage suit les attentes de TAction.Grab")
     _ok(StringInStr($sGrab, "$SKS_TA_POCKET") = 0, "pas de geste de poche au ramassage")
     _ok(StringInStr($sGrab, '"m_pickUpObject"') > $iGrabBlink, "James commente apres coup (m_pickUpObject)")
     Local $sGrabScene = _Test_ScsFuncBody("SceneScore.au3", "SceneScore_BuildTeacherGrab")
@@ -226,6 +232,84 @@ Func Test_SceneScore()
     _ok(StringInStr(_Test_ScsReadSrc("ClassroomObject.au3"), "$TCS_SOUND") = 0, "le ramassage n'a plus son step de son maison")
     _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_OnPickupCutsceneEnd"), "SceneScore_End()") > 0, _
             "le ramassage range sa scene")
+
+    ; --- Fin de pause (skipChrono, issue #1354) ---------------------------------
+    _eq($SCS_VOL_JINGLE, 0.5, "jingle de fin de pause a 0.5")
+    _eq($SCS_SKIP_FADE_MS, 2000, "fondu de fin de pause : 2000 ms")
+    _eq(Hex($SCS_SHADOW_RGB, 6), "281C3C", "... vers Const.SHADOW_COLOR")
+    _ok(StringInStr($SCS_SFX_JINGLE, "jingle") > 0 And StringInStr($SCS_SFX_POWER_UP_04, "powerUp04") > 0, _
+            "sons de fin de pause : jingle et powerUp04")
+
+    ; Reveil de l'arret maladie (l. 1450).
+    Local $sWake = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_SickWakeUp")
+    _eq(_Test_ScsNumbers($sWake, "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), "700 4000 1300 ", "reveil : attentes de l'original")
+    _eq(_Test_ScsNumbers($sWake, "SceneScoreBook_After\(\$aSteps, (\d+)\)"), "400 200 500 500 500 ", "reveil : retards de l'original")
+    _ok(StringInStr($sWake, "$SKS_FLASH, 0.8, 1000") > 0 And StringInStr($sWake, "$SKS_SHAKE, 2, 500") > 0, _
+            "reveil : flash 0.8 et tremblement 2 au depart")
+    Local $iWakeJump = StringInStr($sWake, "$SKS_TJUMP, 5")
+    Local $iWakeBlast = StringInStr($sWake, "$SCS_SFX_EXPLOSION_03")
+    Local $iWakeSay = StringInStr($sWake, '"m_superjames"')
+    Local $iWakePower = StringInStr($sWake, "$SCS_SFX_POWER_UP_04")
+    Local $iWakePose = StringInStr($sWake, "$SKS_TA_SUPER_WAKE_UP")
+    _ok($iWakeJump > 0 And $iWakeBlast > $iWakeJump And $iWakeSay > $iWakeBlast, "reveil : bond, explosion03, puis la replique")
+    _ok($iWakePower > $iWakeSay And $iWakePose > $iWakePower, "reveil : powerUp04 et le clip superPij apres la replique")
+    _ok(StringInStr($sWake, "$TCS_GFX_ILLUMINATE") > $iWakeSay And StringInStr($sWake, "$SKS_FLASH, 0.3, 3000") > $iWakeSay _
+            And StringInStr($sWake, "$SCS_SFX_EXPLOSION_02") > $iWakeSay, "reveil : illuminate, flash 0.3 et explosion02")
+    _ok(StringInStr($sWake, '"SickLeave_FullHeal"', 0, -1) > $iWakePose, "reveil : soin complet avec le clip")
+    ; sickInfos.auto (arret volontaire) : rien apres la replique, sauf le soin du jeu.
+    Local $iWakeAuto = StringInStr($sWake, "If Int($iAuto) <> 0 Then")
+    Local $iWakeAutoEnd = StringInStr($sWake, "EndIf", 0, 1, $iWakeAuto)
+    _ok($iWakeAuto > $iWakeSay And $iWakeAuto < $iWakePower, "reveil volontaire : la partition s'arrete apres la replique")
+    _ok(StringInStr(StringMid($sWake, $iWakeAuto, $iWakeAutoEnd - $iWakeAuto), '"SickLeave_FullHeal"') > 0, _
+            "... en gardant le soin complet")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_FullHeal"), "Sound_PlaySfx") = 0, _
+            "... dont le son vient de la partition, pas du soin")
+    Local $sWakeScene = _Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildGetUpCutscene")
+    Local $iWakePull1 = StringInStr($sWakeScene, "$NAV_HOME_SPOT_ENTER_BED, 0, -1, 0)")
+    Local $iWakePull2 = StringInStr($sWakeScene, "$NAV_HOME_SPOT_ENTER_BED, 0, 0, 400)")
+    Local $iWakePart = StringInStr($sWakeScene, '"SceneScoreBook_SickWakeUp"')
+    _ok($iWakePull1 > 0 And $iWakePull2 > $iWakePull1 And $iWakePart > $iWakePull2, _
+            "reveil : pull(0,-1) puis pull(0,0, 400), puis la partition")
+    _ok(StringInStr($sWakeScene, "$TCS_SCENE_FADE, $TCS_FADE_OUT, $SCS_SKIP_FADE_MS, $SCS_SHADOW_RGB") > $iWakePart, _
+            "reveil : fondu de 2000 ms a la fin")
+    _ok(StringRegExp($sWakeScene, "If Not \$bAuto Then\s+SceneScore_AddStep\(\$aSteps, \$iRow, \$TCS_SCENE_FADE"), _
+            "reveil volontaire : pas de fondu")
+    Local $sWakeAction = _Test_ScsFuncBody("TeacherLogic.au3", "Teacher_StartSickLeaveGetUpAction")
+    Local $iWakeRead = StringInStr($sWakeAction, "Mission_IsCurrentSceneVoluntarySickLeave()")
+    _ok($iWakeRead > 0 And $iWakeRead < StringInStr($sWakeAction, "Mission_RecordConsumedSickLeaveCell("), _
+            "l'arret volontaire est lu avant d'etre consomme")
+    _ok(StringInStr($sWakeScene, "$TCS_JUMP_NODE") = 0 And StringInStr($sWakeScene, "$TCS_ANIM") = 0, _
+            "reveil : plus de saut ni de clip maison")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_OnGetUpEnd"), "SceneScore_End()") > 0, "le reveil range sa scene")
+    _ok(StringRegExp(_Test_ScsReadSrc("SkillScore.au3"), "\$SKS_TA_SUPER_WAKE_UP, \$SKS_TA_COUNT") _
+            And StringInStr(_Test_ScsReadSrc("SkillScore.au3"), "[$SKS_NO_CLIP, $JAMES_ANIM_FRONT_SUPER_PIJ]]") > 0, _
+            "TA_SuperWakeUp : derniere pose de la table, clip superPij de face")
+
+    ; Depart en cours depuis la salle des profs (l. 1537).
+    Local $sGoPoint = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_GoToClassPoint")
+    _eq(_Test_ScsNumbers($sGoPoint, "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), "100 300 1500 ", "depart : attentes de l'original")
+    Local $iGoPose = StringInStr($sGoPoint, "$SKS_TA_POINT)")
+    Local $iGoJingle = StringInStr($sGoPoint, "$SCS_SFX_JINGLE, $SCS_VOL_JINGLE")
+    _ok($iGoPose > 0 And StringInStr($sGoPoint, "$TCS_GFX_AIRWAVE") > $iGoPose And StringInStr($sGoPoint, "$SKS_FLASH, 0.3, 1000") > $iGoPose, _
+            "depart : doigt pointe, airWave et flash 0.3")
+    _ok($iGoJingle > $iGoPose And StringInStr($sGoPoint, '"m_skipStaffRoom"') > $iGoJingle, "depart : la replique apres le geste et le jingle")
+    Local $sGoExit = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_GoToClassExit")
+    Local $iGoOpen = StringInStr($sGoExit, '"SceneScore_CbStaffDoor", 1')
+    Local $iGoHide = StringInStr($sGoExit, '"SceneScore_CbTeacherVisible", 0')
+    Local $iGoWait = StringInStr($sGoExit, "SceneScoreBook_Wait($aSteps, 700)")
+    Local $iGoClose = StringInStr($sGoExit, '"SceneScore_CbStaffDoor", 0')
+    _ok($iGoOpen > 0 And $iGoHide > $iGoOpen And $iGoWait > $iGoHide And $iGoClose > $iGoWait, _
+            "depart : porte ouverte, James disparait, 700 ms, porte fermee")
+    Local $sGoScene = _Test_ScsFuncBody("RoomCutscenes.au3", "StaffRoom_BuildGoToClassCutscene")
+    Local $iGoSpot = StringInStr($sGoScene, "$NAV_STAFF_SPOT_GO_TO_CLASS)")
+    Local $iGoPartPoint = StringInStr($sGoScene, '"SceneScoreBook_GoToClassPoint"')
+    Local $iGoSpotExit = StringInStr($sGoScene, "$NAV_STAFF_SPOT_GO_TO_CLASS_EXIT)")
+    Local $iGoPartExit = StringInStr($sGoScene, '"SceneScoreBook_GoToClassExit"')
+    _ok($iGoSpot > 0 And $iGoPartPoint > $iGoSpot And $iGoSpotExit > $iGoPartPoint And $iGoPartExit > $iGoSpotExit, _
+            "depart : devant la porte, le geste, la porte, la sortie")
+    _ok(StringInStr($sGoScene, "$TCS_SCENE_FADE, $TCS_FADE_OUT, $SCS_SKIP_FADE_MS, $SCS_SHADOW_RGB") > $iGoPartExit, _
+            "depart : fondu de 2000 ms a la fin")
+    _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "StaffRoom_OnGoToClassEnd"), "SceneScore_End()") > 0, "le depart range sa scene")
     _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "Home_BuildPyjamaTransitionCutscene"), _
             '"SceneScoreBook_Pyjama"') > 0, "le pyjama suit setPyjama")
     _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene"), _

@@ -234,6 +234,15 @@ Func SceneScoreRules_PlusText($iAmount)
     Return "+" & Int($iAmount)
 EndFunc
 
+;--- Fin de pause (skipChrono, l. 1442, issue #1354) -------------------------
+
+Global Const $SCS_SFX_JINGLE = "assets/sounds/sfx/27__SFX_jingle.wav"
+Global Const $SCS_SFX_POWER_UP_04 = "assets/sounds/sfx/30__SFX_powerUp04.wav"
+; SBANK.jingle().playOnChannel(Const.MUSIC_CHANNEL, 0.5).
+Global Const $SCS_VOL_JINGLE = 0.5
+; fx.fadeOut(Const.SHADOW_COLOR, 2000); 2000;
+Global Const $SCS_SKIP_FADE_MS = 2000
+
 ;--- Classe et couloir ------------------------------------------------------
 
 Global Const $SCS_SFX_KNOCK = "assets/sounds/sfx/36__SFX_knock.wav"

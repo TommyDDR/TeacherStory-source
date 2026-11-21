@@ -214,6 +214,17 @@ Func SceneScore_CbMusicStop($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Sound_PauseMusic()
 EndFunc
 
+; openDoor() / closeDoor() de la salle des profs (le drapeau joue le son).
+Func SceneScore_CbStaffDoor($iOpen = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    TeacherCutscene_SetFlag("staff_room_door_open", Int($iOpen))
+EndFunc
+
+; t.fl_visible = ... : James disparait ou reparait d'un coup. La fin de la
+; cinematique le rend visible (TeacherCutscene_Stop).
+Func SceneScore_CbTeacherVisible($iVisible = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    $g_fTeacherCutsceneCharAlpha = (Int($iVisible) <> 0) ? 1.0 : 0.0
+EndFunc
+
 ; t.say(tg.groupe()) : une replique tiree au hasard d'un groupe de random.txt.
 Func SceneScore_CbSayRandom($sGroup = "", $iMs = 0, $iArg3 = 0, $iArg4 = 0)
     If Anim_IsMuted() Then Return

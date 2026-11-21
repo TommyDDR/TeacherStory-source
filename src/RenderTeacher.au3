@@ -502,8 +502,8 @@ Func Render_DrawTeacher()
     EndIf
     ; Combine avec le fade de cutscene (multiplie les alphas).
     $fAlpha = $fAlpha * TeacherCutscene_GetCharAlpha()
-    ; Ombre au sol (issue #690) : dessinee en premier pour rester sous James et
-    ; sous le sprite "derriere". Suit le fondu du personnage, statique au sol
+    ; Ombre au sol (issue #690) : dessinee en premier pour rester sous James.
+    ; Suit le fondu du personnage, statique au sol
     ; (n'accompagne pas les sauts/tremblements du sprite). Pas d'ombre pendant la
     ; correction des copies (issue #814) : James est assis a une table, l'ombre au
     ; sol sous ses pieds n'a pas de sens. Le test sur l'anim courante couvre les
@@ -518,47 +518,7 @@ Func Render_DrawTeacher()
                 $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X), _
                 $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y), $fAlpha)
     EndIf
-    ; Sprite rendu DERRIERE James (cape super-pij, etc.) pose par une cinematique.
-    Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha)
     Render_DrawTeacherSprite($iScreenX, $iScreenY, $g_tScene[$SCENE_PROF_ANIM], $g_tScene[$SCENE_PROF_FRAME], $g_tScene[$SCENE_PROF_FLIP_X], $fAlpha)
-EndFunc
-
-; Dessine l'asset "derriere James" arme par TCS_BEHIND_SPRITE, centre comme le
-; sprite override (horizontalement dans le cadre James, aligne au sol) + offset.
-Func Render_DrawTeacherBehindSprite($iScreenX, $iScreenY, $fAlpha = 1.0)
-    Local $iAsset = TeacherCutscene_GetBehindSpriteAsset()
-    If $iAsset <= 0 Or $g_aAssets[$iAsset] = 0 Then
-        Return
-    EndIf
-
-    Local $iDstX = 0
-    Local $iDstY = 0
-    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
-
-    Local $iW = Render_GetAssetWidth($iAsset)
-    Local $iH = Render_GetAssetHeight($iAsset)
-    If $iW <= 0 Or $iH <= 0 Then
-        Return
-    EndIf
-    Local $iOffX = 0
-    Local $iOffY = 0
-    TeacherCutscene_GetBehindSpriteOffset($iOffX, $iOffY)
-    Local $iDstW = Render_ScaledSize($iW)
-    Local $iDstH = Render_ScaledSize($iH)
-    Local $iX = $iDstX + Render_ScaledOffset(Int(($JAMES_FRAME_WIDTH - $iW) / 2)) + Render_ScaledOffset($iOffX)
-    Local $iY = $iDstY + Render_ScaledOffset($JAMES_FRAME_HEIGHT - $iH) + Render_ScaledOffset($iOffY)
-
-    If $fAlpha >= 0.995 Then
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
-    Else
-        ; Handle partage (issue #737), ne pas disposer.
-        Local $hAttribs = Render_ApplyFadeImageAttributes($fAlpha)
-        If $hAttribs <> 0 Then
-            _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], 0, 0, $iW, $iH, $iX, $iY, $iDstW, $iDstH, $hAttribs)
-        Else
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], $iX, $iY, $iDstW, $iDstH)
-        EndIf
-    EndIf
 EndFunc
 
 ; L'assistant etranger a son propre acteur (ForeignAssistant.au3, issue #686) :
