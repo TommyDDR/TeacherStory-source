@@ -905,7 +905,7 @@ Func ChezSoi_BuildCacheKey()
     $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE])
     ; ... et l'etoile des sapins, ceux de Noel (issue #1268).
     $sKey &= "|xh" & XmasHats_GetOwnedCount()
-    $sKey &= "|sb" & Int(RenderOutGameUi_GetSeasonBreakOffset())
+    $sKey &= "|sb" & Int(RenderOutGameUi_GetSeasonBreakOffset()) & Int(Progression_IsEndless())
     $sKey &= "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     $sKey &= "|co" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
     $sKey &= "|cc" & ChezSoi_GetCollectionOwned()
@@ -1454,6 +1454,8 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
     ; (issue #391). La zone cliquable est en coords ecran (repositionnee par
     ; ChezSoi_Render apres blit). Le retour se fera vers « Chez soi ».
     If RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY) Then
+        ; Grise une fois toutes les competences possedees (issue #1367).
+        If Not RenderOutGameUi_IsSeasonBreakEnabled() Then Return True
         ChezSoi_Exit()
         GrandesVacances_Enter(True)
         Return True

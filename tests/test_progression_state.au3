@@ -90,6 +90,22 @@ Func Test_ProgressionState()
     _Test_SetTeacherState(0, 1, 0)
     _eq(Progression_GetEffectiveGrade(), 1, "grade 0 : grade effectif 1")
 
+    ; --- Progression infinie : toutes les competences (issue #1367) -----------
+    Progression_SetEndless(True)
+    _Test_SetTeacherState(27, 40, 0)
+    _ok(Not Progression_IsTeacherAtGradeCap(), "progression infinie : plus de niveau maximum")
+    _ok(Progression_CanTeacherGainExperience(), "progression infinie : l'XP compte de nouveau")
+    _eq(Progression_GetXpRequiredForLevel(40), 3771, "progression infinie : niveau 40 = XP du niveau 39")
+    _eq(Progression_GetXpRequiredForLevel(57), 3771, "progression infinie : niveau 57 = XP du niveau 39")
+    _eq(Progression_GetXpRequiredForLevel(12), 370, "progression infinie : niveaux de la table inchanges")
+    _Test_SetTeacherState(27, 45, 100)
+    Progression_NormalizeTeacherState()
+    _eq(Int($g_tScene[$SCENE_PROF_LEVEL]), 45, "progression infinie : niveau 45 conserve au chargement")
+    _eq(Int($g_tScene[$SCENE_PROF_XP]), 100, "progression infinie : XP conservee au chargement")
+    _ok(Not Progression_IsTeacherXpBarShownFull(), "progression infinie : jauge pas forcee pleine")
+    Progression_SetEndless(False)
+    _eq(Progression_GetXpRequiredForLevel(40), $PROGRESSION_XP_MAX, "progression finie : niveau 40 sans requis")
+
     ; --- Normalisation de l'etat --------------------------------------------
     ; Valeurs negatives ou nulles ramenees dans le domaine valide.
     _Test_SetTeacherState(0, -5, -3)

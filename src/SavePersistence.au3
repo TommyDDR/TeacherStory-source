@@ -88,6 +88,8 @@ Func Save_LoadGame()
     XmasHats_LoadOwned()
     ; Scores du classement « professeur du mois » (issue #1264).
     Ranking_Load()
+    ; Fete de toutes les competences deja vue : trophee sur la table (issue #1367).
+    Celebration_Load()
     ; Fils du forum de l'ecole et astuces lues (issue #1265).
     Forum_Load()
 

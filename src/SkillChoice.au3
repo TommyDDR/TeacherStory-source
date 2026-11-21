@@ -166,6 +166,34 @@ Func SkillChoice_InvalidatePassiveCache()
     ; force a se reconstruire pour ne pas afficher une valeur perimee (issue #545).
     SkillsUi_DisposePopupCache()
     ChezSoi_InvalidateSkillPopupCache()
+    ; Toutes les competences possedees : progression infinie (issue #1367).
+    Progression_SetEndless(SkillChoice_AreAllSkillsOwned())
+EndFunc
+
+; James possede-t-il toutes les competences deblocables (issue #1367) ? Chaque
+; competence active a choisir et chaque niveau de passif choisi, et aucun choix
+; en attente. Faux tant que la reference n'est pas chargee : une liste vide ne
+; doit pas passer pour une collection complete.
+Func SkillChoice_AreAllSkillsOwned()
+    SkillChoice_EnsureGridActives()
+    SkillChoice_EnsurePassiveDefs()
+    If UBound($g_aSkillChoiceGridActives) = 0 Or UBound($g_aPassiveSkillDefs) = 0 Then
+        Return False
+    EndIf
+    If SkillChoice_HasPending() Then
+        Return False
+    EndIf
+    For $i = 0 To UBound($g_aSkillChoiceGridActives) - 1
+        If Not SkillChoice_IsActiveSkillChosen(Int($g_aSkillChoiceGridActives[$i])) Then
+            Return False
+        EndIf
+    Next
+    For $i = 0 To UBound($g_aPassiveSkillDefs) - 1
+        If Not SkillChoice_IsPassiveSkillOwned(Int($g_aPassiveSkillDefs[$i][$PASSIVE_DEF_ID])) Then
+            Return False
+        EndIf
+    Next
+    Return True
 EndFunc
 
 ; Reconstruit le cache en une seule passe : somme des `value` par logic_key des
@@ -437,6 +465,12 @@ Func SkillChoice_OnLevelUp($iLevelReached, $sRewardType)
 
     Local $sProposals = SkillChoice_DrawProposals($sType)
     If $sProposals = "" Then
+        ; Plus rien a debloquer dans le type prevu par le niveau : l'autre type
+        ; est propose (issue #1367). Plus rien du tout : pas de choix.
+        $sType = ($sType = "active") ? "passive" : "active"
+        $sProposals = SkillChoice_DrawProposals($sType)
+    EndIf
+    If $sProposals = "" Then
         Return
     EndIf
 
@@ -687,6 +721,15 @@ Func SkillChoice_Close()
     ; la transition finale (cours suivant / nouvelles offres de mission).
     Local $iContinuation = $g_iSkillChoiceContinuation
     $g_iSkillChoiceContinuation = $SKILL_CHOICE_CONT_NONE
+    ; Derniere competence debloquee (issue #1367) : la fete passe d'abord, la
+    ; continuation reprend a sa fin.
+    If Celebration_TryStartFirstTime($iContinuation) Then Return
+    SkillChoice_RunContinuation($iContinuation)
+EndFunc
+
+; Suite d'une transition interrompue par le choix de skill (ou par la fete qui
+; le suit, issue #1367).
+Func SkillChoice_RunContinuation($iContinuation)
     Switch $iContinuation
         Case $SKILL_CHOICE_CONT_MISSION_END
             MissionEnd_Continue()

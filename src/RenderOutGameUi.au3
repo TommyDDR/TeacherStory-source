@@ -270,6 +270,10 @@ Global $g_iOutUiGradeRectH = 0
 ; #1365) : environ 1,75 fois la hauteur de la jauge d'XP, police plus grande.
 Global Const $OUT_UI_SEASON_BREAK_H = 33
 Global Const $OUT_UI_SEASON_BREAK_TEXT_SIZE = 11
+; Bouton plat desactive (grise) : fond et texte, partages avec les grandes
+; vacances.
+Global Const $COLOR_BTN_DISABLED_BG = 0xFFB9C7C9
+Global Const $COLOR_BTN_DISABLED_TEXT = 0xFF7E9395
 Global Const $OUT_UI_SEASON_BREAK_MARGIN_TOP = 6
 Global Const $OUT_UI_SEASON_BREAK_MARGIN_BOTTOM = 8
 Global $g_iOutUiSeasonBreakX = 0
@@ -470,7 +474,7 @@ Func RenderOutGameUi_BuildCheapKey()
             "," & Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]) & _
             "," & String($g_tMission[$MISSION_CLASS_LEVEL]) & String($g_tMission[$MISSION_CLASS_LETTER]) & _
             "," & Int($g_tMission[$MISSION_COURSE_TYPE]) & "," & Int($g_tMission[$MISSION_DIFFICULTY]) & _
-            "|p:" & Int($g_tScene[$SCENE_PROF_GRADE]) & "," & Int($g_tScene[$SCENE_PROF_LEVEL]) & _
+            "|p:" & Int($g_tScene[$SCENE_PROF_GRADE]) & "," & Int($g_tScene[$SCENE_PROF_LEVEL]) & "," & Int(Progression_IsEndless()) & _
             "," & Int($g_tScene[$SCENE_PROF_XP]) & "," & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
             "," & Int($g_tScene[$SCENE_TURN_ELAPSED]) & _
             "|n:" & UBound($g_aStudents) & "," & UBound($g_aMissionDefeatedCourseCells) & _
@@ -1361,7 +1365,7 @@ EndFunc
 ; #389). Nulle hors plafond de grade ; sinon, tous les blocs qui suivent le bloc
 ; XP (objectifs, mission suivante, liste des eleves...) decalent d'autant.
 Func RenderOutGameUi_GetSeasonBreakOffset()
-    If Not Progression_IsTeacherAtGradeCap() Then
+    If Not RenderOutGameUi_IsSeasonBreakShown() Then
         Return 0
     EndIf
     Return $OUT_UI_SEASON_BREAK_MARGIN_TOP + $OUT_UI_SEASON_BREAK_H + $OUT_UI_SEASON_BREAK_MARGIN_BOTTOM
@@ -1374,15 +1378,33 @@ Func RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $iX, $iY)
     $g_iOutUiSeasonBreakX = $iX
     $g_iOutUiSeasonBreakY = $iY
     $g_iOutUiSeasonBreakH = $OUT_UI_SEASON_BREAK_H
-    If Not Progression_IsTeacherAtGradeCap() Then
+    If Not RenderOutGameUi_IsSeasonBreakShown() Then
         $g_iOutUiSeasonBreakW = 0
         Return
     EndIf
     ; Bouton « fin » (issue #599) : largeur ajustee au libelle + marge interieure.
     Local $sLabel = L10n_Get("OutUi_SeasonBreakButton")
     $g_iOutUiSeasonBreakW = RenderOutGameUi_MeasureButtonWidth($hGraphics, $sLabel, $OUT_UI_SEASON_BREAK_TEXT_SIZE, False)
-    RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $iX, $iY, $g_iOutUiSeasonBreakW, $OUT_UI_SEASON_BREAK_H, _
-            $OUT_UI_SEASON_BREAK_TEXT_SIZE, False, $g_iOutUiHoveredSeasonBreak)
+    If RenderOutGameUi_IsSeasonBreakEnabled() Then
+        RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $iX, $iY, $g_iOutUiSeasonBreakW, $OUT_UI_SEASON_BREAK_H, _
+                $OUT_UI_SEASON_BREAK_TEXT_SIZE, False, $g_iOutUiHoveredSeasonBreak)
+    Else
+        ; Toutes les competences possedees : grise, l'infobulle explique pourquoi
+        ; (issue #1367). Zone gardee pour le survol.
+        RenderOutGameUi_DrawButtonRect($hGraphics, $sLabel, $iX, $iY, $g_iOutUiSeasonBreakW, $OUT_UI_SEASON_BREAK_H, _
+                $OUT_UI_SEASON_BREAK_TEXT_SIZE, False, False, $COLOR_BTN_DISABLED_BG, $COLOR_BTN_DISABLED_TEXT)
+    EndIf
+EndFunc
+
+; Bouton « Grandes vacances » affiche : au niveau maximum du grade, ou grise
+; une fois toutes les competences possedees (issue #1367).
+Func RenderOutGameUi_IsSeasonBreakShown()
+    Return Progression_IsTeacherAtGradeCap() Or Progression_IsEndless()
+EndFunc
+
+; Bouton cliquable : plus rien a conserver une fois tout possede (issue #1367).
+Func RenderOutGameUi_IsSeasonBreakEnabled()
+    Return Not Progression_IsEndless()
 EndFunc
 
 ; Position du bouton dans le hub (juste sous le bloc XP, au-dessus des objectifs).
@@ -1411,9 +1433,9 @@ Func RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
 
     Local $iAnchorX = $g_iOutUiSeasonBreakX + Int($g_iOutUiSeasonBreakW / 2)
     Local $iAnchorY = $g_iOutUiSeasonBreakY
-    Local $sKey = "sb|" & $iAnchorX & "|" & $iAnchorY
+    Local $sKey = "sb|" & $iAnchorX & "|" & $iAnchorY & "|" & Int(RenderOutGameUi_IsSeasonBreakEnabled())
     RenderOutGameUi__DrawCachedAnchorPopup($hGraphics, "seasonbreak", $sKey, $iAnchorX, $iAnchorY, _
-            L10n_Get("OutUi_MaxLevelPopup"), $g_hOutUiSeasonBreakPopupBmp, _
+            L10n_Get(RenderOutGameUi_IsSeasonBreakEnabled() ? "OutUi_MaxLevelPopup" : "OutUi_AllSkillsPopup"), $g_hOutUiSeasonBreakPopupBmp, _
             $g_hOutUiSeasonBreakPopupGfx, $g_sOutUiSeasonBreakPopupKey)
 EndFunc
 
