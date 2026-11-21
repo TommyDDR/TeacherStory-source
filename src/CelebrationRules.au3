@@ -61,6 +61,13 @@ Func CelebrationRules_GetCircleOffset($iNpc, $iCount, ByRef $fDx, ByRef $fDy)
     $fDy = $CELEB_CIRCLE_RY * Sin($fAngle)
 EndFunc
 
+; Le PNJ au decalage horizontal $fDx est-il sur la moitie droite du cercle ? Il
+; regarde alors a gauche, vers James (issue #1384). Celui de l'axe (devant
+; James, cos a peu pres nul) garde son sens.
+Func CelebrationRules_IsOnRightHalf($fDx)
+    Return ($fDx > 0.5)
+EndFunc
+
 ; Debut de la replique du PNJ $iNpc.
 Func CelebrationRules_GetLineStartMs($iNpc)
     Return $CELEB_FIRST_LINE_MS + ($iNpc * $CELEB_LINE_GAP_MS)

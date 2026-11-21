@@ -297,30 +297,59 @@ EndFunc
 ; son sprite en a une : Einstein, l'infirmiere et Peggy (dessinee avec son
 ; sprite de la salle des profs, le meme que son visage d'assistante, plus sa
 ; bouche). Les autres assistants et le directeur n'ont pas d'images de bouche.
+; Tous les sprites regardent a droite : ceux de la moitie droite du cercle sont
+; retournes pour regarder a gauche, vers James (issue #1384) ; le directeur, de
+; face, tourne la tete.
 Func Celebration_DrawNpc($hGfx, $iNpc, $fMs)
     Local $fFx = 0, $fFy = 0
     Celebration_GetNpcFeet($iNpc, $fFx, $fFy)
     Local $bTalk = CelebrationRules_IsSpeaking($fMs, $iNpc)
     Local $fY = $fFy
+    Local $fDx = 0, $fDy = 0
+    CelebrationRules_GetCircleOffset($iNpc, CelebrationRules_NpcCount(), $fDx, $fDy)
+    Local $bLookLeft = CelebrationRules_IsOnRightHalf($fDx)
     Local $sKey = CelebrationRules_NpcKey($iNpc)
     Switch $sKey
         Case "Einstein"
             Local $iMouth = -1
             If $bTalk Then $iMouth = StaffRoom_GetEinsteinMouthAssetAt($fMs)
+            ; Pas de feuille miroir : miroir autour de ses pieds (centre du sprite).
+            If $bLookLeft Then Celebration_BeginMirror($hGfx, $fFx)
             Render_DrawStaffRoomEinsteinAt($hGfx, $fFx - Int(Render_GetAssetWidth($ASSET_EINSTEIN) / 2), _
                     $fY - Render_GetAssetHeight($ASSET_EINSTEIN), False, False, $iMouth, -1)
+            If $bLookLeft Then Celebration_EndMirror($hGfx, $fFx)
         Case "AssistPeggy"
             Local $iPeggyMouth = -1
             If $bTalk Then $iPeggyMouth = CelebrationRules_GetMouthFrame($fMs, $iNpc, $STAFF_ROOM_PEGGY_MOUTH_FRAME_COUNT)
-            Render_DrawStaffRoomPeggyAt($hGfx, $fFx - Int(Render_GetAssetWidth($ASSET_PEGGY) / 2), _
-                    $fY - Render_GetAssetHeight($ASSET_PEGGY), $ASSET_PEGGY, False, $iPeggyMouth, False)
+            ; Version miroir de la salle des profs (bouche replacee en miroir).
+            Local $iPeggyAsset = $ASSET_PEGGY
+            If $bLookLeft And $g_aAssets[$ASSET_PEGGY_FLIP] <> 0 Then $iPeggyAsset = $ASSET_PEGGY_FLIP
+            Render_DrawStaffRoomPeggyAt($hGfx, $fFx - Int(Render_GetAssetWidth($iPeggyAsset) / 2), _
+                    $fY - Render_GetAssetHeight($iPeggyAsset), $iPeggyAsset, False, $iPeggyMouth, False)
         Case "Medic"
+            ; Case centree sur ses pieds : miroir autour d'eux.
+            If $bLookLeft Then Celebration_BeginMirror($hGfx, $fFx)
             BestiaryScreen_DrawMedic($hGfx, $MEDIC_ANIM_STAND, ($bTalk ? "Talk" : "Stand"), $fMs, $fFx, $fY)
+            If $bLookLeft Then Celebration_EndMirror($hGfx, $fFx)
         Case "CorridorProf"
-            CorridorProf_DrawAt($hGfx, $fFx - 7, $fY - 21, $g_aCorridorProfWalkCycle[0], $CORRIDOR_PROF_HEAD_MIDDLE)
+            CorridorProf_DrawAt($hGfx, $fFx - 7, $fY - 21, $g_aCorridorProfWalkCycle[0], _
+                    ($bLookLeft ? $CORRIDOR_PROF_HEAD_LEFT : $CORRIDOR_PROF_HEAD_MIDDLE))
         Case Else
-            BestiaryScreen_DrawAssistant($hGfx, $sKey, "Stand", $fMs, $fFx, $fY)
+            BestiaryScreen_DrawAssistant($hGfx, $sKey, "Stand", $fMs, $fFx, $fY, $bLookLeft)
     EndSwitch
+EndFunc
+
+; Miroir horizontal de la vue autour de l'abscisse monde $fWorldX, pour les
+; sprites sans version retournee. Defait par l'inverse (Celebration_EndMirror)
+; plutot que ResetTransform (#703), pour garder un transform exterieur.
+Func Celebration_BeginMirror($hGfx, $fWorldX)
+    _GDIPlus_GraphicsTranslateTransform($hGfx, 2 * Render_WorldToScreenX($fWorldX), 0)
+    _GDIPlus_GraphicsScaleTransform($hGfx, -1, 1)
+EndFunc
+
+Func Celebration_EndMirror($hGfx, $fWorldX)
+    _GDIPlus_GraphicsScaleTransform($hGfx, -1, 1)
+    _GDIPlus_GraphicsTranslateTransform($hGfx, -2 * Render_WorldToScreenX($fWorldX), 0)
 EndFunc
 
 ; Bulles des PNJ qui parlent (SpeechBubble_DrawAll). Hauteur de tete propre aux
