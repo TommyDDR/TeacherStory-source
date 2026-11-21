@@ -331,20 +331,50 @@ Func Render_GetHomeSdbWallRoomBounds(ByRef $iWorldX, ByRef $iWorldY, ByRef $iWor
     $iWorldHeight = $iBottom - $iTop
 EndFunc
 
-; Cuit les murs et sanitaires de la SdB dans $hGraphics, coin de la boite en
-; (0, 0) : source du mur troue (issue #1386). La camera est posee sur le coin
-; le temps du dessin, et le culling coupe (la boite peut depasser la vue).
-Func Render_DrawHomeSdbWallRoomSourceToGraphics($hGraphics, $iWorldX, $iWorldY)
+; Cuit le mur troue $iSlot de la maison dans $hGraphics, coin du mur en (0, 0) :
+; murs et sanitaires de la SdB ($MASKED_WALL_SLOT_ROOM) ou mur exterieur de la
+; SdB ($MASKED_WALL_SLOT_HOME_EXT), teintes compris (issue #1386). La camera est
+; posee sur le coin le temps du dessin, et le culling coupe (le mur peut
+; depasser la vue).
+Func Render_DrawHomeMaskedWallSourceToGraphics($iSlot, $hGraphics, $iWorldX, $iWorldY)
     Local $fSavedCameraX = $g_tCamera[$CAMERA_X]
     Local $fSavedCameraY = $g_tCamera[$CAMERA_Y]
     Local $bSavedSkipCulling = $g_bRenderSkipWorldCulling
     $g_tCamera[$CAMERA_X] = $iWorldX
     $g_tCamera[$CAMERA_Y] = $iWorldY
     $g_bRenderSkipWorldCulling = True
-    Render_DrawHomeSdbWallRoomToGraphics($hGraphics)
+    If $iSlot = $MASKED_WALL_SLOT_HOME_EXT Then
+        Render_DrawHomeSdbMurExtToGraphics($hGraphics)
+    Else
+        Render_DrawHomeSdbWallRoomToGraphics($hGraphics)
+    EndIf
     $g_bRenderSkipWorldCulling = $bSavedSkipCulling
     $g_tCamera[$CAMERA_X] = $fSavedCameraX
     $g_tCamera[$CAMERA_Y] = $fSavedCameraY
+EndFunc
+
+; Mur exterieur de la SdB (MurBain de l'original), toujours devant James.
+Func Render_DrawHomeSdbMurExtToGraphics($hGraphics)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
+EndFunc
+
+; Mur exterieur de la SdB troue autour de James (issue #1386, meme ecart avec
+; l'original que les murs de la SdB). Qualite basse ou composite indisponible :
+; mur plein.
+Func Render_DrawHomeSdbMurExtHoledToGraphics($hGraphics)
+    If Quality_IsLow() Then
+        Render_DrawHomeSdbMurExtToGraphics($hGraphics)
+        Return
+    EndIf
+    Local $iAsset = HomeDeco_GetSdbMurExtAsset()
+    Local $hMaskedBitmap = Render_EnsureMaskedWall($MASKED_WALL_SLOT_HOME_EXT, $iAsset, $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y, _
+            Render_GetAssetWidth($iAsset), Render_GetAssetHeight($iAsset))
+    If $hMaskedBitmap = 0 Then
+        Render_DrawHomeSdbMurExtToGraphics($hGraphics)
+        Return
+    EndIf
+    _GDIPlus_GraphicsDrawImage($hGraphics, $hMaskedBitmap, Render_WorldToScreenX($HOME_SDB_MUR_EXT_RENDER_X), _
+            Render_WorldToScreenY($HOME_SDB_MUR_EXT_RENDER_Y))
 EndFunc
 
 ; Murs et sanitaires pleins (derriere James) : blit du calque mobilier B,
@@ -499,7 +529,7 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
         If Not $bChairInFront Then Render_DrawHomeTrophyToGraphics($hGraphics, True)
     EndIf
     Render_DrawHomeSdbWallLayerToGraphics($hGraphics, True)
-    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
+    Render_DrawHomeSdbMurExtHoledToGraphics($hGraphics)
     If $bChairInFront Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
         ; Trophee toujours apres la chaise de l'ordinateur.

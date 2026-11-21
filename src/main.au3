@@ -2273,32 +2273,27 @@ Global $g_aRoomMaskAlphaProc = 0
 Global $g_aMemsetProc = 0
 Global $g_aGlowApplyProc = 0
 Global $g_aBitmapGrayscaleProc = 0
-Global $g_hActiveRoomMaskedWallBitmap = 0
-; Buffers PERSISTANTS du composite du mur masque (issue #737). Le composite
+; Buffers PERSISTANTS des murs troues autour de James (issue #737), un jeu par
+; emplacement : le mur principal de la scene (mur avant de la classe active,
+; mur de la salle des profs #595, murs de la SdB a la maison #1386) et le mur
+; exterieur de la SdB (maison, #1386), troues en meme temps. Le composite
 ; etait entierement realloue a chaque reconstruction : 2 BitmapCreateFromScan0,
 ; 2 contextes graphiques, un DrawImage plein mur de l'asset, un BitmapCloneArea
 ; pour la copie de travail et un second vers PARGB — le tout a chaque frame ou
 ; James bougeait. On garde desormais : le mur source intact, un buffer de
 ; travail ARGB (le proc alpha ecrit dedans, il est donc destructif) et le
 ; composite PARGB blitte par frame. Recrees seulement si le mur change de
-; taille / d'asset.
-Global $g_hMaskedWallSourceBitmap = 0
-Global $g_hMaskedWallWorkBitmap = 0
-Global $g_hMaskedWallWorkGraphics = 0
-Global $g_hMaskedWallMaskBitmap = 0
-Global $g_hMaskedWallMaskGraphics = 0
-Global $g_hMaskedWallCompositeGraphics = 0
-Global $g_iMaskedWallBuffersAsset = -1
-Global $g_iMaskedWallBuffersWidth = 0
-Global $g_iMaskedWallBuffersHeight = 0
-Global $g_iActiveRoomMaskedWallClassroom = -1
-; Type de scene du composite en cache : le mur masque sert aussi en salle des
-; profs (mur ASSET_MUR_SALLE_PROF, issue #595), on distingue cours / profs.
-Global $g_iActiveRoomMaskedWallSceneType = -1
-; Cle du composite du mur masque : offset du trou relatif au mur (independant
-; de la camera, cf. Render_EnsureActiveRoomMaskedWall, issue #565).
-Global $g_iActiveRoomMaskedWallMaskX = -100000
-Global $g_iActiveRoomMaskedWallMaskY = -100000
+; taille / d'asset. Cle du composite : type de scene + classe active (le mur
+; principal sert en cours, en salle des profs et a la maison) et offset du trou
+; relatif au mur (independant de la camera, cf. Render_EnsureMaskedWall,
+; issue #565).
+Global Enum $MASKED_WALL_SLOT_ROOM, $MASKED_WALL_SLOT_HOME_EXT, $MASKED_WALL_SLOT_COUNT
+Global Enum $MASKED_WALL_SOURCE_BITMAP, $MASKED_WALL_WORK_BITMAP, $MASKED_WALL_WORK_GRAPHICS, _
+        $MASKED_WALL_MASK_BITMAP, $MASKED_WALL_MASK_GRAPHICS, $MASKED_WALL_COMPOSITE_BITMAP, _
+        $MASKED_WALL_COMPOSITE_GRAPHICS, $MASKED_WALL_ASSET, $MASKED_WALL_WIDTH, $MASKED_WALL_HEIGHT, _
+        $MASKED_WALL_CLASSROOM, $MASKED_WALL_SCENE_TYPE, $MASKED_WALL_MASK_X, $MASKED_WALL_MASK_Y, _
+        $MASKED_WALL_FIELD_COUNT
+Global $g_aMaskedWall[$MASKED_WALL_SLOT_COUNT][$MASKED_WALL_FIELD_COUNT]
 
 ; Repere logique de l'eleve, en unites monde depuis son ancre : son centre
 ; (ancre + 7), l'axe de ses miroirs, son ombre, ses ancres d'effets et le sol

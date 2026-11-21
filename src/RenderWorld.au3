@@ -324,71 +324,67 @@ Func Render_DrawWorldBackdropToGraphics($hGraphics)
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT], Render_GetSolidBrush($iBackdropColor))
 EndFunc
 
+; Jette les buffers de TOUS les murs troues (registre de disposers, changement
+; de scene, decoration de la maison changee).
 Func Render_DisposeActiveRoomMaskedWallCache()
-    If $g_hMaskedWallCompositeGraphics <> 0 Then
-        _GDIPlus_GraphicsDispose($g_hMaskedWallCompositeGraphics)
-        $g_hMaskedWallCompositeGraphics = 0
-    EndIf
-    If $g_hActiveRoomMaskedWallBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hActiveRoomMaskedWallBitmap)
-        $g_hActiveRoomMaskedWallBitmap = 0
-    EndIf
-    If $g_hMaskedWallWorkGraphics <> 0 Then
-        _GDIPlus_GraphicsDispose($g_hMaskedWallWorkGraphics)
-        $g_hMaskedWallWorkGraphics = 0
-    EndIf
-    If $g_hMaskedWallWorkBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hMaskedWallWorkBitmap)
-        $g_hMaskedWallWorkBitmap = 0
-    EndIf
-    If $g_hMaskedWallMaskGraphics <> 0 Then
-        _GDIPlus_GraphicsDispose($g_hMaskedWallMaskGraphics)
-        $g_hMaskedWallMaskGraphics = 0
-    EndIf
-    If $g_hMaskedWallMaskBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hMaskedWallMaskBitmap)
-        $g_hMaskedWallMaskBitmap = 0
-    EndIf
-    If $g_hMaskedWallSourceBitmap <> 0 Then
-        _GDIPlus_BitmapDispose($g_hMaskedWallSourceBitmap)
-        $g_hMaskedWallSourceBitmap = 0
-    EndIf
-    $g_iMaskedWallBuffersAsset = -1
-    $g_iMaskedWallBuffersWidth = 0
-    $g_iMaskedWallBuffersHeight = 0
-    $g_iActiveRoomMaskedWallClassroom = -1
-    $g_iActiveRoomMaskedWallSceneType = -1
-    $g_iActiveRoomMaskedWallMaskX = -100000
-    $g_iActiveRoomMaskedWallMaskY = -100000
+    For $iSlot = 0 To $MASKED_WALL_SLOT_COUNT - 1
+        Render_DisposeMaskedWallSlot($iSlot)
+    Next
 EndFunc
 
-; Alloue (ou reutilise) les buffers persistants du mur masque pour $iAsset a la
-; taille $iWidth x $iHeight (issue #737). Cuit au passage le mur SOURCE, qui ne
-; depend pas de la position du trou et n'a donc aucune raison d'etre redessine a
-; chaque reconstruction du composite. $iWallWorldX/Y : coin monde du mur, pour
-; la maison dont le mur est un groupe d'assets (issue #1386).
-Func Render_EnsureMaskedWallBuffers($iAsset, $iWidth, $iHeight, $iWallWorldX = 0, $iWallWorldY = 0)
-    If $g_hActiveRoomMaskedWallBitmap <> 0 And $g_iMaskedWallBuffersAsset = $iAsset And _
-            $g_iMaskedWallBuffersWidth = $iWidth And $g_iMaskedWallBuffersHeight = $iHeight Then
+Func Render_DisposeMaskedWallSlot($iSlot)
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_GRAPHICS] <> 0 Then _GDIPlus_GraphicsDispose($g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_GRAPHICS])
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_BITMAP] <> 0 Then _GDIPlus_BitmapDispose($g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_BITMAP])
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_GRAPHICS] <> 0 Then _GDIPlus_GraphicsDispose($g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_GRAPHICS])
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_BITMAP] <> 0 Then _GDIPlus_BitmapDispose($g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_BITMAP])
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_GRAPHICS] <> 0 Then _GDIPlus_GraphicsDispose($g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_GRAPHICS])
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_BITMAP] <> 0 Then _GDIPlus_BitmapDispose($g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_BITMAP])
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_SOURCE_BITMAP] <> 0 Then _GDIPlus_BitmapDispose($g_aMaskedWall[$iSlot][$MASKED_WALL_SOURCE_BITMAP])
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_GRAPHICS] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_BITMAP] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_GRAPHICS] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_BITMAP] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_GRAPHICS] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_BITMAP] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_SOURCE_BITMAP] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_ASSET] = -1
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_WIDTH] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_HEIGHT] = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_CLASSROOM] = -1
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_SCENE_TYPE] = -1
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_X] = -100000
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_Y] = -100000
+EndFunc
+
+; Alloue (ou reutilise) les buffers persistants du mur troue $iSlot pour $iAsset
+; a la taille $iWidth x $iHeight (issue #737). Cuit au passage le mur SOURCE, qui
+; ne depend pas de la position du trou et n'a donc aucune raison d'etre redessine
+; a chaque reconstruction du composite. $iWallWorldX/Y : coin monde du mur, pour
+; les murs de la maison, cuits depuis le monde (groupe d'assets, teinte, issue
+; #1386).
+Func Render_EnsureMaskedWallBuffers($iSlot, $iAsset, $iWidth, $iHeight, $iWallWorldX, $iWallWorldY)
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_BITMAP] <> 0 And $g_aMaskedWall[$iSlot][$MASKED_WALL_ASSET] = $iAsset And _
+            $g_aMaskedWall[$iSlot][$MASKED_WALL_WIDTH] = $iWidth And $g_aMaskedWall[$iSlot][$MASKED_WALL_HEIGHT] = $iHeight Then
         Return True
     EndIf
 
-    Render_DisposeActiveRoomMaskedWallCache()
+    Render_DisposeMaskedWallSlot($iSlot)
 
     ; Mur source : ARGB non premultiplie, comme le buffer de travail (le proc
     ; alpha multiplie le canal alpha, ce qui n'a de sens que non premultiplie).
     Local $hSourceGraphics = 0
-    $g_hMaskedWallSourceBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hSourceGraphics, $GDIP_PXF32ARGB)
-    If $g_hMaskedWallSourceBitmap = 0 Then
+    Local $hSourceBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hSourceGraphics, $GDIP_PXF32ARGB)
+    If $hSourceBitmap = 0 Then
         Return False
     EndIf
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_SOURCE_BITMAP] = $hSourceBitmap
     ; Sous-ensemble de modes (pas de hint de texte) : allocation seule mutualisee.
     _GDIPlus_GraphicsSetInterpolationMode($hSourceGraphics, 5)
     _GDIPlus_GraphicsSetPixelOffsetMode($hSourceGraphics, 2)
     _GDIPlus_GraphicsSetSmoothingMode($hSourceGraphics, 0)
     _GDIPlus_GraphicsClear($hSourceGraphics, 0x00000000)
     If Scene_IsHome() Then
-        Render_DrawHomeSdbWallRoomSourceToGraphics($hSourceGraphics, $iWallWorldX, $iWallWorldY)
+        Render_DrawHomeMaskedWallSourceToGraphics($iSlot, $hSourceGraphics, $iWallWorldX, $iWallWorldY)
     Else
         Render_DrawAssetScreenToGraphics($hSourceGraphics, $iAsset, 0, 0, $WORLD_RENDER_SCALE)
     EndIf
@@ -396,50 +392,59 @@ Func Render_EnsureMaskedWallBuffers($iAsset, $iWidth, $iHeight, $iWallWorldX = 0
 
     ; Travail et masque en ARGB (cibles de LockBits pour le calcul d'alpha),
     ; composite en PARGB (simple cible de dessin).
-    $g_hMaskedWallWorkBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $g_hMaskedWallWorkGraphics, $GDIP_PXF32ARGB)
-    $g_hMaskedWallMaskBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $g_hMaskedWallMaskGraphics, $GDIP_PXF32ARGB)
-    $g_hActiveRoomMaskedWallBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $g_hMaskedWallCompositeGraphics)
+    Local $hWorkGraphics = 0
+    Local $hMaskGraphics = 0
+    Local $hCompositeGraphics = 0
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_BITMAP] = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hWorkGraphics, $GDIP_PXF32ARGB)
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_BITMAP] = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hMaskGraphics, $GDIP_PXF32ARGB)
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_BITMAP] = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hCompositeGraphics)
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_GRAPHICS] = $hWorkGraphics
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_GRAPHICS] = $hMaskGraphics
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_GRAPHICS] = $hCompositeGraphics
 
-    If $g_hMaskedWallWorkGraphics = 0 Or $g_hMaskedWallMaskGraphics = 0 Or $g_hMaskedWallCompositeGraphics = 0 Then
-        Render_DisposeActiveRoomMaskedWallCache()
+    If $hWorkGraphics = 0 Or $hMaskGraphics = 0 Or $hCompositeGraphics = 0 Then
+        Render_DisposeMaskedWallSlot($iSlot)
         Return False
     EndIf
 
     ; NearestNeighbor + SmoothingMode 0 : meme rendu pixel-art que l'ancien
     ; chemin, qui recreait ces contextes avec ces memes reglages.
-    Local $ahGraphics[3] = [$g_hMaskedWallWorkGraphics, $g_hMaskedWallMaskGraphics, $g_hMaskedWallCompositeGraphics]
+    Local $ahGraphics[3] = [$hWorkGraphics, $hMaskGraphics, $hCompositeGraphics]
     For $i = 0 To 2
         _GDIPlus_GraphicsSetInterpolationMode($ahGraphics[$i], 5)
         _GDIPlus_GraphicsSetPixelOffsetMode($ahGraphics[$i], 2)
         _GDIPlus_GraphicsSetSmoothingMode($ahGraphics[$i], 0)
     Next
 
-    $g_iMaskedWallBuffersAsset = $iAsset
-    $g_iMaskedWallBuffersWidth = $iWidth
-    $g_iMaskedWallBuffersHeight = $iHeight
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_ASSET] = $iAsset
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_WIDTH] = $iWidth
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_HEIGHT] = $iHeight
     Return True
 EndFunc
 
-; Multiplie EN PLACE le canal alpha du buffer de travail par le canal $iChannel
-; du masque (issue #737). Meme shellcode que Render_BitmapCreateBitmapWithAlpha,
-; mais sans le BitmapCloneArea de la copie de travail : celle-ci est persistante
-; et vient d'etre reecrite depuis le mur source.
-Func Render_ApplyMaskAlphaInPlace($iWidth, $iHeight, $iChannel)
-    Local $tWorkData = _GDIPlus_BitmapLockBits($g_hMaskedWallWorkBitmap, 0, 0, $iWidth, $iHeight, BitOR($GDIP_ILMREAD, $GDIP_ILMWRITE), $GDIP_PXF32ARGB)
+; Multiplie EN PLACE le canal alpha du buffer de travail du mur $iSlot par le
+; canal $iChannel de son masque (issue #737). Meme shellcode que
+; Render_BitmapCreateBitmapWithAlpha, mais sans le BitmapCloneArea de la copie de
+; travail : celle-ci est persistante et vient d'etre reecrite depuis le mur
+; source.
+Func Render_ApplyMaskAlphaInPlace($iSlot, $iWidth, $iHeight, $iChannel)
+    Local $hWorkBitmap = $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_BITMAP]
+    Local $hMaskBitmap = $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_BITMAP]
+    Local $tWorkData = _GDIPlus_BitmapLockBits($hWorkBitmap, 0, 0, $iWidth, $iHeight, BitOR($GDIP_ILMREAD, $GDIP_ILMWRITE), $GDIP_PXF32ARGB)
     If @error Then
         Return False
     EndIf
-    Local $tMaskData = _GDIPlus_BitmapLockBits($g_hMaskedWallMaskBitmap, 0, 0, $iWidth, $iHeight, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
+    Local $tMaskData = _GDIPlus_BitmapLockBits($hMaskBitmap, 0, 0, $iWidth, $iHeight, $GDIP_ILMREAD, $GDIP_PXF32ARGB)
     If @error Then
-        _GDIPlus_BitmapUnlockBits($g_hMaskedWallWorkBitmap, $tWorkData)
+        _GDIPlus_BitmapUnlockBits($hWorkBitmap, $tWorkData)
         Return False
     EndIf
 
     DllCallAddress("uint", $g_aRoomMaskAlphaProc[0], "ptr", $tWorkData.Scan0, "ptr", $tMaskData.Scan0, _
             "uint", $iWidth * $iHeight, "uint", $iChannel)
 
-    _GDIPlus_BitmapUnlockBits($g_hMaskedWallMaskBitmap, $tMaskData)
-    _GDIPlus_BitmapUnlockBits($g_hMaskedWallWorkBitmap, $tWorkData)
+    _GDIPlus_BitmapUnlockBits($hMaskBitmap, $tMaskData)
+    _GDIPlus_BitmapUnlockBits($hWorkBitmap, $tWorkData)
     Return True
 EndFunc
 
@@ -487,18 +492,22 @@ Func Render_GetTeacherSpriteCenterScreen(ByRef $iCenterX, ByRef $iCenterY)
     $iCenterY = $iDstY + Int($iDstHeight / 2)
 EndFunc
 
-Func Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, ByRef $iAsset, ByRef $iWallWorldX, ByRef $iWallWorldY)
+; Mur troue principal ($MASKED_WALL_SLOT_ROOM) de la scene : asset (cle du
+; cache), coin monde et taille monde.
+Func Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, ByRef $iAsset, ByRef $iWallWorldX, ByRef $iWallWorldY, _
+        ByRef $iWallWorldWidth, ByRef $iWallWorldHeight)
     $iAsset = 0
     $iWallWorldX = 0
     $iWallWorldY = 0
+    $iWallWorldWidth = 0
+    $iWallWorldHeight = 0
 
     ; Maison : murs et sanitaires de la SdB, troues autour de James (issue
     ; #1386). L'asset de base du mur sert de cle ; la boite englobe tout le
-    ; groupe (cf. Render_GetMaskedWallWorldSize).
+    ; groupe.
     If Scene_IsHome() Then
         $iAsset = HomeDeco_GetSdbMurAsset()
-        Local $iWorldWidth = 0, $iWorldHeight = 0
-        Render_GetHomeSdbWallRoomBounds($iWallWorldX, $iWallWorldY, $iWorldWidth, $iWorldHeight)
+        Render_GetHomeSdbWallRoomBounds($iWallWorldX, $iWallWorldY, $iWallWorldWidth, $iWallWorldHeight)
         Return
     EndIf
 
@@ -509,53 +518,51 @@ Func Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRo
         $iAsset = $ASSET_MUR_SALLE_PROF
         $iWallWorldX = $STAFF_ROOM_RENDER_X
         $iWallWorldY = $STAFF_ROOM_RENDER_Y + 49
-        Return
+    Else
+        Switch $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+            Case 0
+                $iAsset = $ASSET_WALL_FRONT
+                $iWallWorldX = $iRoom1X + 6
+                $iWallWorldY = $iRoom1Y + 86
+            Case 1
+                $iAsset = $ASSET_WALL_BOTTOM_3
+                $iWallWorldX = $iRoom3X
+                $iWallWorldY = $iRoom3Y
+            Case 2
+                $iAsset = $ASSET_WALL_FRONT
+                $iWallWorldX = $iRoom3X + 6
+                $iWallWorldY = $iRoom3Y + 86
+        EndSwitch
     EndIf
-
-    Switch $g_tScene[$SCENE_ACTIVE_CLASSROOM]
-        Case 0
-            $iAsset = $ASSET_WALL_FRONT
-            $iWallWorldX = $iRoom1X + 6
-            $iWallWorldY = $iRoom1Y + 86
-        Case 1
-            $iAsset = $ASSET_WALL_BOTTOM_3
-            $iWallWorldX = $iRoom3X
-            $iWallWorldY = $iRoom3Y
-        Case 2
-            $iAsset = $ASSET_WALL_FRONT
-            $iWallWorldX = $iRoom3X + 6
-            $iWallWorldY = $iRoom3Y + 86
-    EndSwitch
+    If $iAsset <> 0 Then
+        $iWallWorldWidth = Render_GetAssetWidth($iAsset)
+        $iWallWorldHeight = Render_GetAssetHeight($iAsset)
+    EndIf
 EndFunc
 
-; Taille monde du mur troue : celle de son asset, ou la boite du groupe murs et
-; sanitaires de la SdB a la maison (issue #1386).
-Func Render_GetMaskedWallWorldSize($iAsset, ByRef $iWorldWidth, ByRef $iWorldHeight)
-    If Scene_IsHome() Then
-        Local $iWorldX = 0, $iWorldY = 0
-        Render_GetHomeSdbWallRoomBounds($iWorldX, $iWorldY, $iWorldWidth, $iWorldHeight)
-        Return
-    EndIf
-    $iWorldWidth = Render_GetAssetWidth($iAsset)
-    $iWorldHeight = Render_GetAssetHeight($iAsset)
-EndFunc
-
+; Composite du mur troue principal de la scene (classe active, salle des profs,
+; murs de la SdB a la maison).
 Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
-    If $g_hRoomMaskImage = 0 Or Not Render_EnsureAlphaProc() Then
-        Return 0
-    EndIf
-
     Local $iAsset = 0
     Local $iWallWorldX = 0
     Local $iWallWorldY = 0
-    Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, $iAsset, $iWallWorldX, $iWallWorldY)
+    Local $iWallWorldWidth = 0
+    Local $iWallWorldHeight = 0
+    Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, $iAsset, $iWallWorldX, $iWallWorldY, _
+            $iWallWorldWidth, $iWallWorldHeight)
+    Return Render_EnsureMaskedWall($MASKED_WALL_SLOT_ROOM, $iAsset, $iWallWorldX, $iWallWorldY, $iWallWorldWidth, $iWallWorldHeight)
+EndFunc
+
+; Composite du mur $iSlot ($iAsset = cle, coin et taille en unites monde) troue
+; autour de James. Rend 0 si indisponible (l'appelant dessine le mur plein).
+Func Render_EnsureMaskedWall($iSlot, $iAsset, $iWallWorldX, $iWallWorldY, $iWallWorldWidth, $iWallWorldHeight)
+    If $g_hRoomMaskImage = 0 Or Not Render_EnsureAlphaProc() Then
+        Return 0
+    EndIf
     If $iAsset = 0 Or $g_aAssets[$iAsset] = 0 Then
         Return 0
     EndIf
 
-    Local $iWallWorldWidth = 0
-    Local $iWallWorldHeight = 0
-    Render_GetMaskedWallWorldSize($iAsset, $iWallWorldWidth, $iWallWorldHeight)
     Local $iWallWidth = Render_ScaledSize($iWallWorldWidth)
     Local $iWallHeight = Render_ScaledSize($iWallWorldHeight)
     If $iWallWidth < 1 Or $iWallHeight < 1 Then
@@ -585,33 +592,36 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
         $iKeyMaskX = -$iKeyMaskWidth
         $iKeyMaskY = -$iKeyMaskHeight
     EndIf
-    If $g_hActiveRoomMaskedWallBitmap <> 0 And _
-            $g_iMaskedWallBuffersAsset = $iAsset And _
-            $g_iMaskedWallBuffersWidth = $iWallWidth And $g_iMaskedWallBuffersHeight = $iWallHeight And _
-            $g_iActiveRoomMaskedWallSceneType = $g_tScene[$SCENE_ACTIVE_TYPE] And _
-            $g_iActiveRoomMaskedWallClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM] And _
-            $g_iActiveRoomMaskedWallMaskX = $iKeyMaskX And _
-            $g_iActiveRoomMaskedWallMaskY = $iKeyMaskY Then
-        Return $g_hActiveRoomMaskedWallBitmap
+    If $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_BITMAP] <> 0 And _
+            $g_aMaskedWall[$iSlot][$MASKED_WALL_ASSET] = $iAsset And _
+            $g_aMaskedWall[$iSlot][$MASKED_WALL_WIDTH] = $iWallWidth And $g_aMaskedWall[$iSlot][$MASKED_WALL_HEIGHT] = $iWallHeight And _
+            $g_aMaskedWall[$iSlot][$MASKED_WALL_SCENE_TYPE] = $g_tScene[$SCENE_ACTIVE_TYPE] And _
+            $g_aMaskedWall[$iSlot][$MASKED_WALL_CLASSROOM] = $g_tScene[$SCENE_ACTIVE_CLASSROOM] And _
+            $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_X] = $iKeyMaskX And _
+            $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_Y] = $iKeyMaskY Then
+        Return $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_BITMAP]
     EndIf
 
     ; Buffers persistants : ne realloue que si le mur change (issue #737).
-    If Not Render_EnsureMaskedWallBuffers($iAsset, $iWallWidth, $iWallHeight, $iWallWorldX, $iWallWorldY) Then
+    If Not Render_EnsureMaskedWallBuffers($iSlot, $iAsset, $iWallWidth, $iWallHeight, $iWallWorldX, $iWallWorldY) Then
         Return 0
     EndIf
+    Local $hWorkGraphics = $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_GRAPHICS]
+    Local $hMaskGraphics = $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_GRAPHICS]
+    Local $hCompositeGraphics = $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_GRAPHICS]
 
     ; Copie de travail = mur source intact. SourceCopy (mode 1) : recopie des
     ; octets sans blend, y compris l'alpha, sur un buffer de meme format.
-    _GDIPlus_GraphicsSetCompositingMode($g_hMaskedWallWorkGraphics, 1)
-    _GDIPlus_GraphicsDrawImage($g_hMaskedWallWorkGraphics, $g_hMaskedWallSourceBitmap, 0, 0)
-    _GDIPlus_GraphicsSetCompositingMode($g_hMaskedWallWorkGraphics, 0)
+    _GDIPlus_GraphicsSetCompositingMode($hWorkGraphics, 1)
+    _GDIPlus_GraphicsDrawImage($hWorkGraphics, $g_aMaskedWall[$iSlot][$MASKED_WALL_SOURCE_BITMAP], 0, 0)
+    _GDIPlus_GraphicsSetCompositingMode($hWorkGraphics, 0)
 
     ; Masque : vert opaque partout (alpha conserve) sauf sous le sprite du trou.
-    _GDIPlus_GraphicsClear($g_hMaskedWallMaskGraphics, 0xFF00FF00)
-    _GDIPlus_GraphicsDrawImageRect($g_hMaskedWallMaskGraphics, $g_hRoomMaskImage, $iKeyMaskX, $iKeyMaskY, $iKeyMaskWidth, $iKeyMaskHeight)
+    _GDIPlus_GraphicsClear($hMaskGraphics, 0xFF00FF00)
+    _GDIPlus_GraphicsDrawImageRect($hMaskGraphics, $g_hRoomMaskImage, $iKeyMaskX, $iKeyMaskY, $iKeyMaskWidth, $iKeyMaskHeight)
 
     ; alpha(travail) *= vert(masque) / 255, en place.
-    If Not Render_ApplyMaskAlphaInPlace($iWallWidth, $iWallHeight, 2) Then
+    If Not Render_ApplyMaskAlphaInPlace($iSlot, $iWallWidth, $iWallHeight, 2) Then
         Return 0
     EndIf
 
@@ -620,15 +630,15 @@ Func Render_EnsureActiveRoomMaskedWall($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y)
     ; ~3x plus lent au DrawImage). Le blit SourceCopy depuis le buffer ARGB fait
     ; la premultiplication, comme le faisait le BitmapCloneArea d'avant, mais
     ; sans reallouer le composite.
-    _GDIPlus_GraphicsSetCompositingMode($g_hMaskedWallCompositeGraphics, 1)
-    _GDIPlus_GraphicsDrawImage($g_hMaskedWallCompositeGraphics, $g_hMaskedWallWorkBitmap, 0, 0)
-    _GDIPlus_GraphicsSetCompositingMode($g_hMaskedWallCompositeGraphics, 0)
+    _GDIPlus_GraphicsSetCompositingMode($hCompositeGraphics, 1)
+    _GDIPlus_GraphicsDrawImage($hCompositeGraphics, $g_aMaskedWall[$iSlot][$MASKED_WALL_WORK_BITMAP], 0, 0)
+    _GDIPlus_GraphicsSetCompositingMode($hCompositeGraphics, 0)
 
-    $g_iActiveRoomMaskedWallSceneType = $g_tScene[$SCENE_ACTIVE_TYPE]
-    $g_iActiveRoomMaskedWallClassroom = $g_tScene[$SCENE_ACTIVE_CLASSROOM]
-    $g_iActiveRoomMaskedWallMaskX = $iKeyMaskX
-    $g_iActiveRoomMaskedWallMaskY = $iKeyMaskY
-    Return $g_hActiveRoomMaskedWallBitmap
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_SCENE_TYPE] = $g_tScene[$SCENE_ACTIVE_TYPE]
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_CLASSROOM] = $g_tScene[$SCENE_ACTIVE_CLASSROOM]
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_X] = $iKeyMaskX
+    $g_aMaskedWall[$iSlot][$MASKED_WALL_MASK_Y] = $iKeyMaskY
+    Return $g_aMaskedWall[$iSlot][$MASKED_WALL_COMPOSITE_BITMAP]
 EndFunc
 
 ; Arrondit une coordonnee ecran sur la grille du pixel-art (1 unite monde =
@@ -1081,7 +1091,10 @@ Func Render_DrawActiveRoomMaskedWallOverlay($hGraphics)
     Local $iAsset = 0
     Local $iWallWorldX = 0
     Local $iWallWorldY = 0
-    Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, $iAsset, $iWallWorldX, $iWallWorldY)
+    Local $iWallWorldWidth = 0
+    Local $iWallWorldHeight = 0
+    Render_GetActiveRoomMaskedWallDefinition($iRoom1X, $iRoom1Y, $iRoom3X, $iRoom3Y, $iAsset, $iWallWorldX, $iWallWorldY, _
+            $iWallWorldWidth, $iWallWorldHeight)
     If $iAsset = 0 Then
         Return
     EndIf
