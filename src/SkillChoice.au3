@@ -1,5 +1,6 @@
 #include-once
 #include "SaveDb.au3"
+#include "PassiveToggleRules.au3"
 
 ; Choix de skill au passage de niveau (issue #240).
 ; Chaque niveau gagné crée une entrée "en attente" avec 3 propositions tirées
@@ -25,7 +26,10 @@ Global Const $SKILL_CHOICE_SEEN_ALPHA = 0.45
 Global Const $SKILL_CHOICE_SCROLL_STEP = 24
 Global Const $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL = 50
 
-Global Enum $SKILL_CHOICE_LEVEL = 0, $SKILL_CHOICE_TYPE, $SKILL_CHOICE_PROPOSALS, $SKILL_CHOICE_CHOSEN, $SKILL_CHOICE_CONSERVED_GRADE, $SKILL_CHOICE_MAX
+; $SKILL_CHOICE_DISABLED : passif obtenu mais désactivé par le joueur depuis « Chez
+; soi » (issue #1392). Il reste possédé mais ne compte plus dans les totaux.
+Global Enum $SKILL_CHOICE_LEVEL = 0, $SKILL_CHOICE_TYPE, $SKILL_CHOICE_PROPOSALS, $SKILL_CHOICE_CHOSEN, $SKILL_CHOICE_CONSERVED_GRADE, _
+        $SKILL_CHOICE_DISABLED, $SKILL_CHOICE_MAX
 Global $g_aSkillChoices[0][$SKILL_CHOICE_MAX]
 ; Propositions d'un choix dont le tirage est a refaire (SkillChoice_RepairRemovedPassives) :
 ; aucun id ne vaut -1, la ligne ne reserve donc aucun passif (SkillChoice_IsSkillReserved).
@@ -53,6 +57,19 @@ Global $g_bPassiveSkillDefsLoaded = False
 ; reconstruit qu'a chaque mutation de $g_aSkillChoices (load, choix, debug F1).
 Global $g_aPassiveTotalsCache[0][2] ; [logic_key, total]
 Global $g_bPassiveTotalsCacheValid = False
+; Signature des passifs désactivés (ids triés par ordre des choix), reconstruite
+; avec le cache des totaux : entre dans la clé de cache de la page « Chez soi ».
+Global $g_sPassiveDisabledSig = ""
+
+; Rendu d'un passif désactivé dans la grille « Chez soi » (issue #1392) : icône
+; désaturée et assombrie, barrée d'un trait rouge façon sens interdit.
+Global Const $SKILL_CHOICE_DISABLED_BRIGHTNESS = 0.55
+Global Const $SKILL_CHOICE_DISABLED_BAR_COLOR = 0xFFE0262C
+Global Const $SKILL_CHOICE_DISABLED_BAR_OUTLINE_COLOR = 0xB0000000
+Global Const $SKILL_CHOICE_DISABLED_BAR_WIDTH = 4
+Global Const $SKILL_CHOICE_DISABLED_BAR_OUTLINE_WIDTH = 7
+Global Const $SKILL_CHOICE_DISABLED_BAR_INSET = 5
+Global $g_hSkillChoiceDisabledAttributes = 0
 
 ; Skills actifs affichés dans "Vos compétences actuelles" : uniquement les
 ; skills débloquables par choix (les skills de départ sont exclus).
@@ -74,7 +91,7 @@ Func SkillChoice_LoadFromDb()
     Local $hQuery = 0
     Local $aRow
     Local $iCount = 0
-    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_type, proposals, chosen_skill_id, conserved_grade FROM teacher_skill_choices WHERE slot = 1 ORDER BY id", $hQuery) <> $SQLITE_OK Then
+    If _SQLite_Query($g_hSaveDb, "SELECT level, skill_type, proposals, chosen_skill_id, conserved_grade, disabled FROM teacher_skill_choices WHERE slot = 1 ORDER BY id", $hQuery) <> $SQLITE_OK Then
         Return
     EndIf
 
@@ -85,6 +102,7 @@ Func SkillChoice_LoadFromDb()
         $g_aSkillChoices[$iCount][$SKILL_CHOICE_PROPOSALS] = String($aRow[2])
         $g_aSkillChoices[$iCount][$SKILL_CHOICE_CHOSEN] = Int(Number($aRow[3]))
         $g_aSkillChoices[$iCount][$SKILL_CHOICE_CONSERVED_GRADE] = Int(Number($aRow[4]))
+        $g_aSkillChoices[$iCount][$SKILL_CHOICE_DISABLED] = Int(Number($aRow[5]))
         $iCount += 1
     WEnd
     _SQLite_QueryFinalize($hQuery)
@@ -101,12 +119,13 @@ Func SkillChoice_SaveToDb()
     Save_BeginTx()
     Save_Exec("DELETE FROM teacher_skill_choices WHERE slot = 1")
     For $i = 0 To UBound($g_aSkillChoices) - 1
-        Save_Exec("INSERT INTO teacher_skill_choices (slot, level, skill_type, proposals, chosen_skill_id, conserved_grade) VALUES (1, " & _
+        Save_Exec("INSERT INTO teacher_skill_choices (slot, level, skill_type, proposals, chosen_skill_id, conserved_grade, disabled) VALUES (1, " & _
                 Int($g_aSkillChoices[$i][$SKILL_CHOICE_LEVEL]) & ", " & _
                 Save_Quote($g_aSkillChoices[$i][$SKILL_CHOICE_TYPE]) & ", " & _
                 Save_Quote($g_aSkillChoices[$i][$SKILL_CHOICE_PROPOSALS]) & ", " & _
                 Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) & ", " & _
-                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE]) & ")")
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CONSERVED_GRADE]) & ", " & _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_DISABLED]) & ")")
     Next
     Save_CommitTx()
 EndFunc
@@ -201,6 +220,7 @@ EndFunc
 ; reveal_students = -1, sont sommees telles quelles).
 Func SkillChoice_RebuildPassiveTotalsCache()
     ReDim $g_aPassiveTotalsCache[0][2]
+    $g_sPassiveDisabledSig = ""
 
     SkillChoice_EnsurePassiveDefs()
     ; Defs indisponibles (DB pas encore prete) : on laisse le cache invalide pour
@@ -216,6 +236,11 @@ Func SkillChoice_RebuildPassiveTotalsCache()
         EndIf
         Local $iChosen = Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN])
         If $iChosen < 0 Then
+            ContinueLoop
+        EndIf
+        ; Passif désactivé par le joueur (issue #1392) : sans effet.
+        If Int($g_aSkillChoices[$i][$SKILL_CHOICE_DISABLED]) <> 0 Then
+            $g_sPassiveDisabledSig &= $iChosen & ","
             ContinueLoop
         EndIf
         Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iChosen)
@@ -270,7 +295,7 @@ Func SkillChoice_HasPassiveUnlimited($sLogicKey)
             ContinueLoop
         EndIf
         Local $iChosen = Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN])
-        If $iChosen < 0 Then
+        If $iChosen < 0 Or Int($g_aSkillChoices[$i][$SKILL_CHOICE_DISABLED]) <> 0 Then
             ContinueLoop
         EndIf
         Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iChosen)
@@ -333,6 +358,83 @@ Func SkillChoice_IsPassiveSkillOwned($iPassiveId)
         EndIf
     Next
     Return False
+EndFunc
+
+; === Activation / désactivation des passifs (issue #1392) ===================
+
+; Le passif obtenu $iPassiveId est-il désactivé par le joueur ?
+Func SkillChoice_IsPassiveDisabled($iPassiveId)
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] = $SKILL_CHOICE_TYPE_PASSIVE And _
+                Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN]) = Int($iPassiveId) Then
+            Return (Int($g_aSkillChoices[$i][$SKILL_CHOICE_DISABLED]) <> 0)
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Signature des passifs désactivés, pour les clés de cache de rendu.
+Func SkillChoice_GetPassiveDisabledSignature()
+    If Not $g_bPassiveTotalsCacheValid Then
+        SkillChoice_RebuildPassiveTotalsCache()
+    EndIf
+    Return $g_sPassiveDisabledSig
+EndFunc
+
+; Bascule le passif obtenu $iPassiveId (clic dans la grille « Chez soi ») avec
+; la règle de chaîne de PassiveToggleRules_GetTargets : désactiver un niveau
+; désactive les niveaux supérieurs, activer un niveau active les inférieurs.
+; Reporte la variation du self-control max, invalide les caches et sauvegarde.
+; Renvoie False si le passif n'est pas possédé.
+Func SkillChoice_TogglePassive($iPassiveId)
+    If Not SkillChoice_IsPassiveSkillOwned($iPassiveId) Then
+        Return False
+    EndIf
+    Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iPassiveId)
+    If $iDefIndex < 0 Then
+        Return False
+    EndIf
+
+    Local $bDisable = Not SkillChoice_IsPassiveDisabled($iPassiveId)
+
+    ; Chaîne : tous les passifs définis de même logic_key.
+    Local $sKey = String($g_aPassiveSkillDefs[$iDefIndex][$PASSIVE_DEF_LOGIC_KEY])
+    Local $aChain[0]
+    For $i = 0 To UBound($g_aPassiveSkillDefs) - 1
+        If String($g_aPassiveSkillDefs[$i][$PASSIVE_DEF_LOGIC_KEY]) = $sKey Then
+            ReDim $aChain[UBound($aChain) + 1]
+            $aChain[UBound($aChain) - 1] = Int($g_aPassiveSkillDefs[$i][$PASSIVE_DEF_ID])
+        EndIf
+    Next
+    Local $aTargets = PassiveToggleRules_GetTargets($aChain, $iPassiveId, $bDisable)
+
+    Local $iOldSelfControlMax = SkillChoice_GetPassiveTotal("self_control_max_add")
+    For $i = 0 To UBound($g_aSkillChoices) - 1
+        If $g_aSkillChoices[$i][$SKILL_CHOICE_TYPE] <> $SKILL_CHOICE_TYPE_PASSIVE Then
+            ContinueLoop
+        EndIf
+        Local $iChosen = Int($g_aSkillChoices[$i][$SKILL_CHOICE_CHOSEN])
+        For $j = 0 To UBound($aTargets) - 1
+            If Int($aTargets[$j]) = $iChosen Then
+                $g_aSkillChoices[$i][$SKILL_CHOICE_DISABLED] = ($bDisable ? 1 : 0)
+                ExitLoop
+            EndIf
+        Next
+    Next
+    SkillChoice_InvalidatePassiveCache()
+
+    Local $iDelta = SkillChoice_GetPassiveTotal("self_control_max_add") - $iOldSelfControlMax
+    If $iDelta <> 0 Then
+        Local $iHp = Int($g_tScene[$SCENE_PROF_HP])
+        Local $iHpMax = Int($g_tScene[$SCENE_PROF_HP_MAX])
+        PassiveToggleRules_ApplySelfControlMaxDelta($iHp, $iHpMax, $iDelta)
+        $g_tScene[$SCENE_PROF_HP] = $iHp
+        $g_tScene[$SCENE_PROF_HP_MAX] = $iHpMax
+    EndIf
+
+    Render_InvalidateHudCache()
+    Save_SaveGame()
+    Return True
 EndFunc
 
 ; Un skill est réservé s'il a déjà été choisi, ou s'il figure dans les
@@ -1142,6 +1244,68 @@ Func SkillChoice_DrawGridSkillIcon($hGraphics, $sType, $iSkillId, $iAsset, $bUnl
         SkillChoice_DrawIconScaled($hGraphics, $iAsset, $iX, $iY, $SKILL_CHOICE_GRID_ICON_SIZE, $SKILL_CHOICE_SEEN_ALPHA)
     Else
         SkillChoice_DrawIconScaled($hGraphics, $ASSET_WWW_ICON_WHAT, $iX, $iY, $SKILL_CHOICE_GRID_ICON_SIZE, $SKILL_CHOICE_SEEN_ALPHA)
+    EndIf
+EndFunc
+
+; Passif obtenu mais désactivé (issue #1392) : icône en niveaux de gris assombrie,
+; barrée d'un trait rouge (haut-gauche vers bas-droite) cerné de sombre.
+Func SkillChoice_DrawDisabledPassiveIcon($hGraphics, $iAsset, $iX, $iY, $iSize)
+    If $iAsset >= 0 And $g_aAssets[$iAsset] <> 0 Then
+        Local $iSrcW = Render_GetAssetWidth($iAsset)
+        Local $iSrcH = Render_GetAssetHeight($iAsset)
+        Local $hAttributes = SkillChoice_GetDisabledAttributes()
+        If $iSrcW > 0 And $iSrcH > 0 And $hAttributes <> 0 Then
+            _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iSrcW, $iSrcH, $iX, $iY, $iSize, $iSize, $hAttributes)
+        Else
+            SkillChoice_DrawIconScaled($hGraphics, $iAsset, $iX, $iY, $iSize, $SKILL_CHOICE_SEEN_ALPHA)
+        EndIf
+    EndIf
+
+    Local $iInset = $SKILL_CHOICE_DISABLED_BAR_INSET
+    Local $iX1 = $iX + $iInset
+    Local $iY1 = $iY + $iInset
+    Local $iX2 = $iX + $iSize - $iInset
+    Local $iY2 = $iY + $iSize - $iInset
+    Local $iOldSmoothing = _GDIPlus_GraphicsGetSmoothingMode($hGraphics)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 4) ; anticrénelage 8x4 (comme Tutorial)
+    Local $hOutline = _GDIPlus_PenCreate($SKILL_CHOICE_DISABLED_BAR_OUTLINE_COLOR, $SKILL_CHOICE_DISABLED_BAR_OUTLINE_WIDTH)
+    _GDIPlus_GraphicsDrawLine($hGraphics, $iX1, $iY1, $iX2, $iY2, $hOutline)
+    _GDIPlus_PenDispose($hOutline)
+    Local $hBar = _GDIPlus_PenCreate($SKILL_CHOICE_DISABLED_BAR_COLOR, $SKILL_CHOICE_DISABLED_BAR_WIDTH)
+    _GDIPlus_GraphicsDrawLine($hGraphics, $iX1, $iY1, $iX2, $iY2, $hBar)
+    _GDIPlus_PenDispose($hBar)
+    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, $iOldSmoothing)
+EndFunc
+
+; Attributs d'image partagés du rendu désactivé (matrice niveaux de gris x
+; luminosité), créés à la demande et libérés par le registre de disposers.
+Func SkillChoice_GetDisabledAttributes()
+    If $g_hSkillChoiceDisabledAttributes <> 0 Then
+        Return $g_hSkillChoiceDisabledAttributes
+    EndIf
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+    ; ColorMatrix 5x5, index 1-based en ligne : sortie R=G=B = luminance x luminosité.
+    Local $fB = $SKILL_CHOICE_DISABLED_BRIGHTNESS
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    For $iCol = 0 To 2
+        DllStructSetData($tMatrix, "m", 0.299 * $fB, 1 + $iCol)
+        DllStructSetData($tMatrix, "m", 0.587 * $fB, 6 + $iCol)
+        DllStructSetData($tMatrix, "m", 0.114 * $fB, 11 + $iCol)
+    Next
+    DllStructSetData($tMatrix, "m", 1, 19)
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
+    $g_hSkillChoiceDisabledAttributes = $hAttributes
+    Render_RegisterDisposer("SkillChoice_DisposeDisabledAttributes")
+    Return $hAttributes
+EndFunc
+
+Func SkillChoice_DisposeDisabledAttributes()
+    If $g_hSkillChoiceDisabledAttributes <> 0 Then
+        _GDIPlus_ImageAttributesDispose($g_hSkillChoiceDisabledAttributes)
+        $g_hSkillChoiceDisabledAttributes = 0
     EndIf
 EndFunc
 

@@ -111,6 +111,7 @@
 #include "test_mission_xp.au3"
 #include "test_mission_courses.au3"
 #include "test_life_bar_rules.au3"
+#include "test_passive_toggle_rules.au3"
 #include "test_seed_db.au3"
 #include "test_save_databases.au3"
 #include "test_save_migrations.au3"
@@ -213,6 +214,7 @@ Test_GfxCompositeRules()
 Test_MissionXp()
 Test_MissionCourses()
 Test_LifeBarRules()
+Test_PassiveToggleRules()
 
 ; Suites adossees a la base seedee.
 Test_SeedDb()
