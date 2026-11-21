@@ -15,8 +15,8 @@
 
 Global Const $HOME_VALEUR_SLOT_COUNT = 9
 ; Coin haut-gauche de chaque cadre, depuis $HOME_RENDER_X / $HOME_RENDER_Y.
-Global Const $HOME_VALEUR_SLOT_X[$HOME_VALEUR_SLOT_COUNT] = [12, 45, 55, 66, 76, 86, 107, 116, 92]
-Global Const $HOME_VALEUR_SLOT_Y[$HOME_VALEUR_SLOT_COUNT] = [16, -2, -7, -13, -16, -14, -2, 0, -3]
+Global Const $HOME_VALEUR_SLOT_X[$HOME_VALEUR_SLOT_COUNT] = [12, 45, 55, 66, 76, 86, 107, 116, 94]
+Global Const $HOME_VALEUR_SLOT_Y[$HOME_VALEUR_SLOT_COUNT] = [16, -2, -7, -13, -16, -14, -2, 0, -6]
 ; Cadres du mur de droite : sprites retournes.
 Global Const $HOME_VALEUR_SLOT_FLIP[$HOME_VALEUR_SLOT_COUNT] = [False, False, False, False, False, True, True, True, True]
 ; Index du slot cache derriere la pile de papier.
