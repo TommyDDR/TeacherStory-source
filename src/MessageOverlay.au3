@@ -11,8 +11,9 @@
 ; Le texte arrive deja en markup couleur ([0xRRGGBB], sauts de ligne) :
 ; HtmlText_ToColorMarkup traduit le HTML des textes de l'original. Sa mise
 ; en page (mesures mot a mot) est calculee une fois par texte, pas par frame.
-; Une icone facultative (issue #1390, cadeau de Noel) suit le dernier mot, centree
-; sur sa ligne ; la ligne s'agrandit si l'icone est plus haute que le texte.
+; Une icone facultative (issue #1390, cadeau de Noel) prend la place du jeton
+; {icon} du texte, ou suit le dernier mot sans jeton ; centree sur sa ligne, qui
+; s'agrandit si l'icone est plus haute que le texte.
 
 Global $g_sMessageOverlayText = ""      ; "" = ferme
 ; Fonction appelee a la fermeture du message affiche ("" : aucune), issue #1319.
@@ -29,6 +30,7 @@ Global Const $MESSAGE_OVERLAY_MAX_W = 300     ; stf.setSize(300, ...)
 Global Const $MESSAGE_OVERLAY_TEXT_SIZE = 14  ; police big 16 de l'original, a notre echelle
 Global Const $MESSAGE_OVERLAY_Y_RATIO = 0.4   ; HEI * 0.4 - hauteur / 2
 Global Const $MESSAGE_OVERLAY_ICON_GAP = 5    ; ecart entre le dernier mot et l'icone
+Global Const $MESSAGE_OVERLAY_ICON_TOKEN = "{icon}" ; place de l'icone dans le texte
 
 ; Mise en page en cache : [n][ligne, x, couleur, texte], largeur et hauteur.
 Global $g_aMessageOverlayItems[0][4]
@@ -136,11 +138,13 @@ Func MessageOverlay_Render($hGfx)
     EndIf
 EndFunc
 
-; Haut du texte d'une ligne : la ligne de l'icone, agrandie, centre son texte, et
-; aucune ligne ne la suit (l'icone vient apres le dernier mot).
+; Haut du texte d'une ligne : la ligne de l'icone, agrandie, centre son texte ;
+; les lignes suivantes descendent de toute la hauteur ajoutee.
 Func MessageOverlay_GetLineY($iLine)
     Local $iY = $iLine * $g_iMessageOverlayLineH
-    If $iLine = $g_iMessageOverlayIconLine Then $iY += Int($g_iMessageOverlayIconExtraH / 2)
+    If $g_iMessageOverlayIconLine < 0 Then Return $iY
+    If $iLine = $g_iMessageOverlayIconLine Then Return $iY + Int($g_iMessageOverlayIconExtraH / 2)
+    If $iLine > $g_iMessageOverlayIconLine Then Return $iY + $g_iMessageOverlayIconExtraH
     Return $iY
 EndFunc
 
@@ -180,6 +184,13 @@ Func MessageOverlay_Layout($hGfx, $iMaxW)
             Local $sWord = $aWords[$w]
             Local $iWordW = 0, $iWordH = 0
             Render_MeasureBigTextWithFont($hGfx, $hFont, $hFmt, $sWord, $iWordW, $iWordH)
+            ; Jeton de l'icone : l'image prend sa place, suivie de ses espaces.
+            If StringStripWS($sWord, 3) = $MESSAGE_OVERLAY_ICON_TOKEN Then
+                Local $iTokenW = 0
+                Render_MeasureBigTextWithFont($hGfx, $hFont, $hFmt, $MESSAGE_OVERLAY_ICON_TOKEN, $iTokenW, $iWordH)
+                $iCurX = MessageOverlay_LayoutIcon($iLine, $iCurX, $iMaxW, 0, $iWordW - $iTokenW)
+                ContinueLoop
+            EndIf
             If StringStripWS($sWord, 8) = "" And $iCurX = 0 Then ContinueLoop
             If $iCurX > 0 And $iCurX + $iWordW > $iMaxW Then
                 $iLine += 1
@@ -197,21 +208,23 @@ Func MessageOverlay_Layout($hGfx, $iMaxW)
         Next
     Next
     If $iCount = 0 Then Return False
-    MessageOverlay_LayoutIcon($iLine, $iCurX, $iMaxW)
+    ; Sans jeton, l'icone suit le dernier mot.
+    If $g_iMessageOverlayIconLine < 0 Then MessageOverlay_LayoutIcon($iLine, $iCurX, $iMaxW, Render_ScaledSize($MESSAGE_OVERLAY_ICON_GAP), 0)
     $g_iMessageOverlayTextH = ($iLine + 1) * $iLineH + $g_iMessageOverlayIconExtraH
     Return True
 EndFunc
 
-; Place l'icone apres le dernier mot (ligne $iLine, abscisse $iCurX), ou au debut
-; d'une nouvelle ligne si elle ne tient pas. Taille native de l'image, sans
-; mise a l'echelle.
-Func MessageOverlay_LayoutIcon(ByRef $iLine, $iCurX, $iMaxW)
-    If $g_hMessageOverlayIcon = 0 Then Return
+; Place l'icone en ligne $iLine, a $iGap de l'abscisse $iCurX, ou au debut d'une
+; nouvelle ligne si elle ne tient pas. Taille native de l'image, sans mise a
+; l'echelle. Une seule icone par message. Renvoie l'abscisse qui suit l'icone et
+; $iAfterW (ses espaces), $iCurX inchange sans icone.
+Func MessageOverlay_LayoutIcon(ByRef $iLine, $iCurX, $iMaxW, $iGap, $iAfterW)
+    If $g_hMessageOverlayIcon = 0 Or $g_iMessageOverlayIconLine >= 0 Then Return $iCurX
     Local $iW = _GDIPlus_ImageGetWidth($g_hMessageOverlayIcon)
     Local $iH = _GDIPlus_ImageGetHeight($g_hMessageOverlayIcon)
-    If $iW <= 0 Or $iH <= 0 Then Return
+    If $iW <= 0 Or $iH <= 0 Then Return $iCurX
 
-    Local $iX = $iCurX + Render_ScaledSize($MESSAGE_OVERLAY_ICON_GAP)
+    Local $iX = $iCurX + $iGap
     If $iCurX > 0 And $iX + $iW > $iMaxW Then
         $iLine += 1
         $iX = 0
@@ -222,4 +235,5 @@ Func MessageOverlay_LayoutIcon(ByRef $iLine, $iCurX, $iMaxW)
     $g_iMessageOverlayIconH = $iH
     If $iH > $g_iMessageOverlayLineH Then $g_iMessageOverlayIconExtraH = $iH - $g_iMessageOverlayLineH
     If $iX + $iW > $g_iMessageOverlayTextW Then $g_iMessageOverlayTextW = $iX + $iW
+    Return $iX + $iW + $iAfterW
 EndFunc
