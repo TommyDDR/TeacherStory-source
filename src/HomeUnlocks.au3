@@ -1,130 +1,122 @@
 #include-once
+#include "HomeCustomRules.au3"
 
-; === Deblocage progressif des recompenses de personnalisation du Home =======
+; === Deblocage progressif de la personnalisation de l'appartement ===========
 ;
-; Par defaut, seule la variante de base (_0) de chaque categorie de deco est
-; disponible. Les variantes et couleurs supplementaires se debloquent selon le
-; nombre TOTAL de missions terminees (lignes 'completed' de la table missions,
-; cf. Save_GetCompletedMissionCount). Cf. issue #301.
+; Donnees : tables de reference home_levels / home_custom / home_custom_frames
+; (cf. Save_EnsureHomeCustom), reprises du XML `_xml_customizer` et du SWF de
+; l'original (issue #1378). Regles : HomeCustomRules.au3.
 ;
-; Chaque entree du tableau ci-dessous correspond a une ligne de la spec :
-;   - un palier = nombre total de missions terminees requis (deja cumule) ;
-;   - jusqu'a deux couples (categorie, variante) deverrouilles ;
-;   - une categorie dont la COULEUR (teinte) devient disponible (-1 si aucune) ;
-;   - la description affichee sur l'ecran « Mission accomplie ! » au franchissement.
+; Le niveau d'appartement de l'original (fourni par le serveur) est derive du
+; nombre TOTAL de missions terminees (Save_GetCompletedMissionCount, spec #301) :
+; aucun etat supplementaire n'est persiste.
 ;
-; Le deblocage est entierement derive du compteur de missions : aucun etat
-; supplementaire n'est persiste (le compteur l'est deja via la table missions).
-; Les variantes d'une meme categorie se debloquant toujours dans l'ordre
-; croissant, l'ensemble debloque d'une categorie est un prefixe 0..k.
+; Les frames disponibles et la couleur par categorie sont mises en cache pour le
+; niveau courant : le menu les interroge a chaque frame (survol, rendu).
 
-Global Enum _
-    $HOMEUNLOCK_THRESHOLD, _
-    $HOMEUNLOCK_CAT1, _
-    $HOMEUNLOCK_VAR1, _
-    $HOMEUNLOCK_CAT2, _
-    $HOMEUNLOCK_VAR2, _
-    $HOMEUNLOCK_COLOR_CAT, _
-    $HOMEUNLOCK_DESC, _
-    $HOMEUNLOCK_FIELD_COUNT
+Global $g_aHomeUnlockLevels[0][$HCR_LEVEL_FIELDS]
+Global $g_aHomeUnlockCustom[0][$HCR_CUSTOM_FIELDS]
+Global $g_aHomeUnlockColorable[0][$HCR_COLORABLE_FIELDS]
 
-; La derniere colonne stocke la CLE L10n du message (resolu au rendu, cf.
-; HomeUnlocks_GetDescriptionsForThreshold). Les cles CustUnlock_* viennent de
-; lang/fr/ui.txt (texte canonique : il corrige au passage quelques coquilles de
-; l'ancien texte en dur). Le palier 48 combine deux deblocages en un message
-; unique sans equivalent CustUnlock_* : cle manuelle CustUnlock_bathWallExt_1.
-Global $g_aHomeUnlocks[28][$HOMEUNLOCK_FIELD_COUNT] = [ _
-    [1,   $HOMEDECO_WC,          1, -1,                  -1, -1,                  "CustUnlock_wc_1"], _
-    [3,   $HOMEDECO_LIT,         1, -1,                  -1, -1,                  "CustUnlock_bed_1"], _
-    [5,   $HOMEDECO_BAIGNOIRE,   1, -1,                  -1, -1,                  "CustUnlock_bath_1"], _
-    [8,   $HOMEDECO_SOL_CHAMBRE, 1, -1,                  -1, $HOMEDECO_SOL_CHAMBRE, "CustUnlock_roomGround_1"], _
-    [11,  $HOMEDECO_MUR_CHAMBRE, 1, -1,                  -1, -1,                  "CustUnlock_roomWall_1"], _
-    [15,  $HOMEDECO_LAVABO,      1, -1,                  -1, -1,                  "CustUnlock_sink_1"], _
-    [19,  -1,                    -1, -1,                 -1, $HOMEDECO_MUR_CHAMBRE, "CustUnlock_roomWall_2"], _
-    [24,  $HOMEDECO_LIT,         2, -1,                  -1, -1,                  "CustUnlock_bed_2"], _
-    [29,  $HOMEDECO_SOL_SDB,     1, -1,                  -1, $HOMEDECO_SOL_SDB,   "CustUnlock_bathGround_1"], _
-    [35,  $HOMEDECO_TABLE_BASSE, 1, -1,                  -1, -1,                  "CustUnlock_smallTable_1"], _
-    [41,  $HOMEDECO_CANAPE,      1, -1,                  -1, -1,                  "CustUnlock_sofa_1"], _
-    [48,  $HOMEDECO_MUR_SDB,     1, $HOMEDECO_MUR_EXT,    1, $HOMEDECO_MUR_SDB,   "CustUnlock_bathWallExt_1"], _
-    [55,  $HOMEDECO_MUR_CHAMBRE, 2, -1,                  -1, -1,                  "CustUnlock_roomWall_3"], _
-    [63,  $HOMEDECO_CANAPE,      2, -1,                  -1, -1,                  "CustUnlock_sofa_2"], _
-    [71,  $HOMEDECO_MUR_CHAMBRE, 3, -1,                  -1, -1,                  "CustUnlock_roomWall_4"], _
-    [80,  $HOMEDECO_BAIGNOIRE,   2, -1,                  -1, -1,                  "CustUnlock_bath_2"], _
-    [89,  $HOMEDECO_LIT,         3, -1,                  -1, -1,                  "CustUnlock_bed_3"], _
-    [99,  $HOMEDECO_MUR_CHAMBRE, 4, -1,                  -1, -1,                  "CustUnlock_roomWall_5"], _
-    [109, $HOMEDECO_SOL_CHAMBRE, 2, $HOMEDECO_SOL_CHAMBRE, 3, -1,                "CustUnlock_roomGround_2"], _
-    [120, $HOMEDECO_TABLE_BASSE, 2, -1,                  -1, -1,                  "CustUnlock_smallTable_2"], _
-    [131, $HOMEDECO_MUR_CHAMBRE, 5, $HOMEDECO_MUR_CHAMBRE, 6, -1,                "CustUnlock_roomWall_6"], _
-    [143, $HOMEDECO_LIT,         4, -1,                  -1, -1,                  "CustUnlock_bed_4"], _
-    [155, $HOMEDECO_CANAPE,      3, $HOMEDECO_CANAPE,    4, -1,                  "CustUnlock_sofa_3"], _
-    [168, $HOMEDECO_TABLE_BASSE, 3, -1,                  -1, -1,                  "CustUnlock_smallTable_3"], _
-    [181, $HOMEDECO_MUR_CHAMBRE, 7, -1,                  -1, -1,                  "CustUnlock_roomWall_7"], _
-    [195, $HOMEDECO_SOL_SDB,     2, -1,                  -1, -1,                  "CustUnlock_bathGround_2"], _
-    [209, $HOMEDECO_LIT,         5, -1,                  -1, -1,                  "CustUnlock_bed_5"], _
-    [224, $HOMEDECO_WC,          2, -1,                  -1, -1,                  "CustUnlock_wc_2"]]
+; Cache du niveau courant : -1 = a recalculer.
+Global $g_iHomeUnlockCacheLevel = -1
+Global $g_aHomeUnlockCacheFrames[$HOMEDECO_COUNT]
+Global $g_abHomeUnlockCacheColors[$HOMEDECO_COUNT]
 
-; True si la variante $iVariant de la categorie $iCategory est debloquee. La
-; variante de base (0) l'est toujours.
-Func HomeUnlocks_IsVariantUnlocked($iCategory, $iVariant)
-    If $iVariant <= 0 Then
-        Return True
+; Chargement des trois tables de reference (au demarrage, cf. main.au3).
+Func HomeUnlocks_LoadDefinitions()
+    ReDim $g_aHomeUnlockLevels[0][$HCR_LEVEL_FIELDS]
+    ReDim $g_aHomeUnlockCustom[0][$HCR_CUSTOM_FIELDS]
+    ReDim $g_aHomeUnlockColorable[0][$HCR_COLORABLE_FIELDS]
+    $g_iHomeUnlockCacheLevel = -1
+    If $g_hSaveDb = 0 Then Return False
+
+    Local $hQuery = 0, $aRow, $iCount = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT niveau, missions FROM home_levels ORDER BY niveau", $hQuery) = $SQLITE_OK Then
+        While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+            ReDim $g_aHomeUnlockLevels[$iCount + 1][$HCR_LEVEL_FIELDS]
+            $g_aHomeUnlockLevels[$iCount][$HCR_LEVEL_NIVEAU] = Int(Number($aRow[0]))
+            $g_aHomeUnlockLevels[$iCount][$HCR_LEVEL_MISSIONS] = Int(Number($aRow[1]))
+            $iCount += 1
+        WEnd
+        _SQLite_QueryFinalize($hQuery)
     EndIf
-    Local $iCount = Save_GetCompletedMissionCount()
-    For $i = 0 To UBound($g_aHomeUnlocks) - 1
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_THRESHOLD]) > $iCount Then
-            ContinueLoop
-        EndIf
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_CAT1]) = $iCategory And Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_VAR1]) = $iVariant Then
-            Return True
-        EndIf
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_CAT2]) = $iCategory And Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_VAR2]) = $iVariant Then
-            Return True
-        EndIf
-    Next
-    Return False
+
+    $iCount = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT niveau, element, frame, couleur, texte FROM home_custom ORDER BY id", $hQuery) = $SQLITE_OK Then
+        While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+            ReDim $g_aHomeUnlockCustom[$iCount + 1][$HCR_CUSTOM_FIELDS]
+            $g_aHomeUnlockCustom[$iCount][$HCR_CUSTOM_NIVEAU] = Int(Number($aRow[0]))
+            $g_aHomeUnlockCustom[$iCount][$HCR_CUSTOM_ELEMENT] = String($aRow[1])
+            $g_aHomeUnlockCustom[$iCount][$HCR_CUSTOM_FRAME] = Int(Number($aRow[2]))
+            $g_aHomeUnlockCustom[$iCount][$HCR_CUSTOM_COLORS] = Int(Number($aRow[3]))
+            $g_aHomeUnlockCustom[$iCount][$HCR_CUSTOM_TEXT] = String($aRow[4])
+            $iCount += 1
+        WEnd
+        _SQLite_QueryFinalize($hQuery)
+    EndIf
+
+    $iCount = 0
+    If _SQLite_Query($g_hSaveDb, "SELECT element, frame FROM home_custom_frames", $hQuery) = $SQLITE_OK Then
+        While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+            ReDim $g_aHomeUnlockColorable[$iCount + 1][$HCR_COLORABLE_FIELDS]
+            $g_aHomeUnlockColorable[$iCount][$HCR_COLORABLE_ELEMENT] = String($aRow[0])
+            $g_aHomeUnlockColorable[$iCount][$HCR_COLORABLE_FRAME] = Int(Number($aRow[1]))
+            $iCount += 1
+        WEnd
+        _SQLite_QueryFinalize($hQuery)
+    EndIf
+
+    HomeDeco_BuildColorableTable($g_aHomeUnlockColorable)
+    Return (UBound($g_aHomeUnlockCustom) > 0)
 EndFunc
 
-; True si la couleur (teinte) de la categorie $iCategory est debloquee.
+; Niveau d'appartement courant (derive des missions terminees).
+Func HomeUnlocks_GetLevel()
+    Return HomeCustomRules_LevelForMissions($g_aHomeUnlockLevels, Save_GetCompletedMissionCount())
+EndFunc
+
+; (Re)calcule le cache si le niveau a change.
+Func HomeUnlocks_EnsureCache()
+    Local $iLevel = HomeUnlocks_GetLevel()
+    If $iLevel = $g_iHomeUnlockCacheLevel Then Return
+    For $i = 0 To $HOMEDECO_COUNT - 1
+        Local $sId = HomeDeco_GetElementId($i)
+        $g_aHomeUnlockCacheFrames[$i] = HomeCustomRules_Frames($g_aHomeUnlockCustom, $sId, $iLevel)
+        $g_abHomeUnlockCacheColors[$i] = HomeCustomRules_AllowColors($g_aHomeUnlockCustom, $sId, $iLevel)
+    Next
+    $g_iHomeUnlockCacheLevel = $iLevel
+EndFunc
+
+; Frames disponibles d'une categorie, dans l'ordre de defilement.
+Func HomeUnlocks_GetFrames($iCategory)
+    Local $aEmpty[0]
+    If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then Return $aEmpty
+    HomeUnlocks_EnsureCache()
+    Return $g_aHomeUnlockCacheFrames[$iCategory]
+EndFunc
+
+; True si la couleur (teinte) de la categorie est debloquee (allowColors).
 Func HomeUnlocks_IsColorUnlocked($iCategory)
-    Local $iCount = Save_GetCompletedMissionCount()
-    For $i = 0 To UBound($g_aHomeUnlocks) - 1
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_THRESHOLD]) > $iCount Then
-            ContinueLoop
-        EndIf
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_COLOR_CAT]) = $iCategory Then
-            Return True
-        EndIf
-    Next
-    Return False
+    If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then Return False
+    HomeUnlocks_EnsureCache()
+    Return $g_abHomeUnlockCacheColors[$iCategory]
 EndFunc
 
-; True si au moins une variante au-dela de la base est debloquee pour cette
-; categorie (sert a griser les lignes du menu sans choix possible).
+; True si la categorie propose plus d'une frame : seule condition de creation de
+; sa ligne dans le menu (allowedFrames.length > 1).
 Func HomeUnlocks_HasUnlockedVariantBeyondBase($iCategory)
-    Local $iCount = Save_GetCompletedMissionCount()
-    For $i = 0 To UBound($g_aHomeUnlocks) - 1
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_THRESHOLD]) > $iCount Then
-            ContinueLoop
-        EndIf
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_CAT1]) = $iCategory And Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_VAR1]) >= 1 Then
-            Return True
-        EndIf
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_CAT2]) = $iCategory And Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_VAR2]) >= 1 Then
-            Return True
-        EndIf
-    Next
-    Return False
+    Return (UBound(HomeUnlocks_GetFrames($iCategory)) > 1)
 EndFunc
 
-; Descriptions (tableau, eventuellement vide) des deblocages dont le palier vaut
-; exactement $iThreshold. Sert au bloc « Niveau de vie augmenté : » du recap.
+; Descriptions (tableau, eventuellement vide) des deblocages des niveaux dont le
+; palier vaut exactement $iThreshold missions. Sert au bloc « Niveau de vie
+; augmente : » du recap.
 Func HomeUnlocks_GetDescriptionsForThreshold($iThreshold)
-    Local $aDescs[0]
-    For $i = 0 To UBound($g_aHomeUnlocks) - 1
-        If Int($g_aHomeUnlocks[$i][$HOMEUNLOCK_THRESHOLD]) = $iThreshold Then
-            ReDim $aDescs[UBound($aDescs) + 1]
-            $aDescs[UBound($aDescs) - 1] = L10n_Get($g_aHomeUnlocks[$i][$HOMEUNLOCK_DESC])
-        EndIf
+    Local $aKeys = HomeCustomRules_TextKeysAtMissions($g_aHomeUnlockLevels, $g_aHomeUnlockCustom, $iThreshold)
+    Local $aDescs[UBound($aKeys)]
+    For $i = 0 To UBound($aKeys) - 1
+        $aDescs[$i] = L10n_Get($aKeys[$i])
     Next
     Return $aDescs
 EndFunc

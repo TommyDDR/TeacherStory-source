@@ -341,9 +341,6 @@ CustUnlock_bed_7=Nouveau lit disponible ! Le lit de Louis XVI en personne. ...Be
 # Ne pas relancer le generateur sans reporter ces cles, sous peine de les perdre.
 # ============================================================================
 
-# --- HomeUnlocks : palier combinant deux deblocages (mur SdB + murs ext.) ---
-CustUnlock_bathWallExt_1=Nouveaux murs disponibles ! Vous pouvez habiller le mur de la salle de bain d'un papier peint (et en changer la couleur), et personnaliser les murs extérieurs.
-
 # --- Invocation assistant : onomatopee de numerotation telephonique (issue #547) ---
 PhoneDialNoise=Bip
 

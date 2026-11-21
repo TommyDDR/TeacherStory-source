@@ -4,8 +4,8 @@
 ;
 ; Bouton "Personnaliser la deco" en haut a gauche de la scene Home. Un clic
 ; ouvre / ferme la liste des elements de deco ; un clic sur un element fait
-; defiler sa variante (cf. HomeDeco_Cycle). Les lignes "> Couleur" sont
-; affichees mais inertes (les couleurs ne sont pas encore implementees).
+; defiler sa frame (cf. HomeDeco_Cycle). Une ligne "> Couleur" ouvre le
+; nuancier de son element.
 
 ; Type de ligne du menu.
 Global Const $HOMEDECO_ROW_HEADER = 0
@@ -18,7 +18,10 @@ Global Const $HOMEDECO_MENU_TEXT_SIZE = 1
 ; Definition des lignes (de haut en bas). La premiere est l'en-tete cliquable
 ; qui ouvre / ferme le reste. On stocke les CLES L10n (pas le texte) : le libelle
 ; affiche est resolu au rendu via HomeDecoMenu_RowLabel (L10n_Init a deja tourne).
-Global $g_aHomeDecoMenuRowKey[16] = [ _
+; Chaque ligne "> Couleur" suit immediatement sa categorie (cf.
+; HomeDecoMenu_GetColorRowCategory) ; canape et murs exterieurs ont la leur
+; depuis l'issue #1378 (colors="true" dans le XML de l'original).
+Global $g_aHomeDecoMenuRowKey[18] = [ _
     "CustomizeHome", _
     "Cust_roomWall", "Color", _
     "Cust_roomGround", "Color", _
@@ -27,12 +30,12 @@ Global $g_aHomeDecoMenuRowKey[16] = [ _
     "Cust_bath", _
     "Cust_sink", _
     "Cust_wc", _
-    "Cust_base", _
+    "Cust_base", "Color", _
     "Cust_smallTable", _
-    "Cust_sofa", _
+    "Cust_sofa", "Color", _
     "Cust_bed"]
 
-Global $g_aHomeDecoMenuRowKind[16] = [ _
+Global $g_aHomeDecoMenuRowKind[18] = [ _
     $HOMEDECO_ROW_HEADER, _
     $HOMEDECO_ROW_CATEGORY, $HOMEDECO_ROW_COLOR, _
     $HOMEDECO_ROW_CATEGORY, $HOMEDECO_ROW_COLOR, _
@@ -41,12 +44,12 @@ Global $g_aHomeDecoMenuRowKind[16] = [ _
     $HOMEDECO_ROW_CATEGORY, _
     $HOMEDECO_ROW_CATEGORY, _
     $HOMEDECO_ROW_CATEGORY, _
+    $HOMEDECO_ROW_CATEGORY, $HOMEDECO_ROW_COLOR, _
     $HOMEDECO_ROW_CATEGORY, _
-    $HOMEDECO_ROW_CATEGORY, _
-    $HOMEDECO_ROW_CATEGORY, _
+    $HOMEDECO_ROW_CATEGORY, $HOMEDECO_ROW_COLOR, _
     $HOMEDECO_ROW_CATEGORY]
 
-Global $g_aHomeDecoMenuRowCat[16] = [ _
+Global $g_aHomeDecoMenuRowCat[18] = [ _
     -1, _
     $HOMEDECO_MUR_CHAMBRE, -1, _
     $HOMEDECO_SOL_CHAMBRE, -1, _
@@ -55,10 +58,23 @@ Global $g_aHomeDecoMenuRowCat[16] = [ _
     $HOMEDECO_BAIGNOIRE, _
     $HOMEDECO_LAVABO, _
     $HOMEDECO_WC, _
-    $HOMEDECO_MUR_EXT, _
+    $HOMEDECO_MUR_EXT, -1, _
     $HOMEDECO_TABLE_BASSE, _
-    $HOMEDECO_CANAPE, _
+    $HOMEDECO_CANAPE, -1, _
     $HOMEDECO_LIT]
+
+; Opacite d'une ligne inactive (HomeCustomizer : `bt.isActive() ? 1 : 0.3`).
+Global Const $HOMEDECO_ROW_INACTIVE_ALPHA = 0.3
+
+; Verrou d'actions (setLockActions de l'original appelle homeCustomizer.lock()) :
+; tout le menu est inerte et a 20 % d'opacite, ouvert ou ferme, tant que les
+; actions sont bloquees (cadre ou dessin affiche, cinematique...).
+Global Const $HOMEDECO_MENU_LOCK_ALPHA = 0.2
+
+Func HomeDecoMenu_IsLocked()
+    Return ActionLock_IsOn()
+EndFunc
+
 
 ; Libelle affiche d'une ligne, localise au moment du rendu. Les lignes "Couleur"
 ; sont prefixees "> " comme dans la maquette d'origine.
@@ -71,6 +87,12 @@ Func HomeDecoMenu_RowLabel($iRow)
 EndFunc
 
 Global $g_bHomeDecoMenuOpen = False
+; Le menu est-il ouvert ? Le chrono et son bouton sont caches tant qu'il l'est
+; (globalTimer.wrapper.visible = !open).
+Func HomeDecoMenu_IsOpen()
+    Return $g_bHomeDecoMenuOpen
+EndFunc
+
 Global $g_iHomeDecoMenuWidth = 0
 Global $g_iHomeDecoMenuRowH = 0
 
@@ -182,12 +204,11 @@ Func HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos)
     Return HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iW, $iH)
 EndFunc
 
-; Une ligne est-elle AFFICHEE dans le menu (cf. issue #303) ? L'en-tete l'est
-; toujours. Une categorie ne s'affiche que si une variante au-dela de la base est
-; debloquee (sinon cachee, au lieu d'etre grisee). Une ligne "> Couleur" s'affiche
-; tant que son parent (la categorie precedente) est affiche ; elle peut rester
-; visible mais grisee/inerte si sa propre teinte n'est pas debloquee
-; (cf. HomeDecoMenu_IsRowEnabled).
+; Une ligne est-elle AFFICHEE dans le menu ? Comme l'original, qui ne cree que
+; les boutons utiles : l'en-tete toujours, une categorie si elle propose plus
+; d'une frame, une ligne "> Couleur" seulement une fois la couleur de son
+; element debloquee (allowColors, issue #1378). Une ligne "> Couleur" affichee
+; peut etre inactive (cf. HomeDecoMenu_IsRowEnabled).
 Func HomeDecoMenu_IsRowVisible($iRow)
     Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
     If $iKind = $HOMEDECO_ROW_HEADER Then
@@ -195,8 +216,7 @@ Func HomeDecoMenu_IsRowVisible($iRow)
     ElseIf $iKind = $HOMEDECO_ROW_CATEGORY Then
         Return HomeUnlocks_HasUnlockedVariantBeyondBase($g_aHomeDecoMenuRowCat[$iRow])
     ElseIf $iKind = $HOMEDECO_ROW_COLOR Then
-        ; Le parent est la categorie qui precede immediatement.
-        Return HomeDecoMenu_IsRowVisible($iRow - 1)
+        Return HomeUnlocks_IsColorUnlocked(HomeDecoMenu_GetColorRowCategory($iRow))
     EndIf
     Return False
 EndFunc
@@ -255,12 +275,14 @@ Func HomeDecoMenu_Render($hGfx)
         $g_sHomeDecoCacheKey = $sKey
     EndIf
 
-    ; Partie depliee : blit du cache a l'opacite du fondu. L'en-tete est ensuite
-    ; redessine opaque par-dessus (bouton toujours visible, jamais en fondu).
-    If $g_fHomeDecoMenuFade >= 0.997 Then
+    ; Partie depliee : blit du cache a l'opacite du fondu (x 0.2 sous verrou).
+    ; L'en-tete est ensuite redessine par-dessus, sans fondu.
+    Local $fLockAlpha = HomeDecoMenu_IsLocked() ? $HOMEDECO_MENU_LOCK_ALPHA : 1.0
+    Local $fBlitAlpha = $g_fHomeDecoMenuFade * $fLockAlpha
+    If $fBlitAlpha >= 0.997 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
-    ElseIf $g_fHomeDecoMenuFade > 0.003 Then
-        Local $hAttr = Render_ApplyFadeImageAttributes($g_fHomeDecoMenuFade)
+    ElseIf $fBlitAlpha > 0.003 Then
+        Local $hAttr = Render_ApplyFadeImageAttributes($fBlitAlpha)
         If $hAttr = 0 Then
             _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
         Else
@@ -269,8 +291,8 @@ Func HomeDecoMenu_Render($hGfx)
         EndIf
     EndIf
 
-    ; En-tete opaque au-dessus du blit (couvre l'en-tete attenue du cache).
-    HomeDecoMenu_DrawRow($hGfx, 0, 0)
+    ; En-tete au-dessus du blit (couvre l'en-tete attenue du cache).
+    HomeDecoMenu_DrawRow($hGfx, 0, 0, $fLockAlpha)
 EndFunc
 
 ; Dessine le contenu (lignes + nuancier) sur le graphique fourni (cache ou direct).
@@ -293,6 +315,10 @@ Func HomeDecoMenu_GetHoveredRow()
     ; Souris dans le repere de la zone de jeu (issue #1127) : le menu est en
     ; haut a droite de la zone de jeu, le bandeau superieur ne doit pas le survoler.
     Local $iMouseX = 0, $iMouseY = 0
+    ; Menu verrouille : aucun survol (mouseEnabled = false).
+    If HomeDecoMenu_IsLocked() Then
+        Return -1
+    EndIf
     If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
         Return -1
     EndIf
@@ -308,9 +334,10 @@ EndFunc
 ; Cle d'invalidation : tout ce qui change l'apparence du menu + nuancier.
 Func HomeDecoMenu_BuildCacheKey()
     ; Le compteur de missions terminees pilote l'etat verrouille/grise des lignes.
-    Local $sKey = "deco|" & ($g_bHomeDecoMenuOpen ? 1 : 0) & "|hr" & HomeDecoMenu_GetHoveredRow() & "|pc" & $g_iHomeDecoPickerCategory & "|mc" & Save_GetCompletedMissionCount()
+    Local $sKey = "deco|" & ($g_bHomeDecoMenuOpen ? 1 : 0) & "|lk" & (HomeDecoMenu_IsLocked() ? 1 : 0) & "|hr" & HomeDecoMenu_GetHoveredRow() & "|pc" & $g_iHomeDecoPickerCategory & "|mc" & Save_GetCompletedMissionCount()
+    ; La frame courante pilote l'etat actif des lignes "> Couleur" (teintable ?).
     For $i = 0 To $HOMEDECO_COUNT - 1
-        $sKey &= "|" & HomeDeco_GetColor($i)
+        $sKey &= "|" & HomeDeco_GetColor($i) & "/" & HomeDeco_GetFrame($i)
     Next
     Local $iHovCol = -1, $iHovRow = -1, $bHovWhite = False
     HomeDecoColorPicker_GetHoveredCell($iHovCol, $iHovRow, $bHovWhite)
@@ -360,11 +387,10 @@ Func HomeDecoMenu_GetColorRowCategory($iRow)
     Return $g_aHomeDecoMenuRowCat[$iRow - 1]
 EndFunc
 
-; Une ligne AFFICHEE est-elle active (cliquable) ? L'en-tete l'est toujours. Une
-; categorie n'est active que si une variante au-dela de la base est debloquee
-; (mais une categorie inactive est desormais cachee, cf. issue #303). Une ligne
-; "> Couleur" n'est active que si la couleur de sa categorie est debloquee : sinon
-; elle reste affichee (tant que son parent l'est) mais grisee et inerte.
+; Une ligne AFFICHEE est-elle active ? L'en-tete l'est toujours, une categorie
+; affichee aussi. Une ligne "> Couleur" ne l'est que si la frame courante de son
+; element est teintable (skinnableCanBeColored, issue #1378) : sinon elle est
+; rendue a 30 % d'opacite et son clic affiche CannotColorizeThis.
 Func HomeDecoMenu_IsRowEnabled($iRow)
     Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
     If $iKind = $HOMEDECO_ROW_HEADER Then
@@ -372,9 +398,17 @@ Func HomeDecoMenu_IsRowEnabled($iRow)
     ElseIf $iKind = $HOMEDECO_ROW_CATEGORY Then
         Return HomeUnlocks_HasUnlockedVariantBeyondBase($g_aHomeDecoMenuRowCat[$iRow])
     ElseIf $iKind = $HOMEDECO_ROW_COLOR Then
-        Return HomeUnlocks_IsColorUnlocked(HomeDecoMenu_GetColorRowCategory($iRow))
+        Local $iCat = HomeDecoMenu_GetColorRowCategory($iRow)
+        Return HomeUnlocks_IsColorUnlocked($iCat) And HomeDeco_IsCurrentFrameColorable($iCat)
     EndIf
     Return False
+EndFunc
+
+; Couleur ARGB dont l'alpha est multiplie par $fAlpha (ligne inactive).
+Func HomeDecoMenu_ScaleAlpha($iArgb, $fAlpha)
+    If $fAlpha >= 1 Then Return $iArgb
+    Local $iA = Int(BitAND(BitShift($iArgb, 24), 0xFF) * $fAlpha + 0.5)
+    Return BitOR(BitShift($iA, -24), BitAND($iArgb, 0xFFFFFF))
 EndFunc
 
 ; Couleur (RGB packe) de la case (colonne, ligne) du nuancier.
@@ -398,7 +432,7 @@ Func HomeDecoColorPicker_GetHoveredCell(ByRef $iCol, ByRef $iRow, ByRef $bWhite)
     $iCol = -1
     $iRow = -1
     $bWhite = False
-    If $g_iHomeDecoPickerCategory < 0 Then
+    If $g_iHomeDecoPickerCategory < 0 Or HomeDecoMenu_IsLocked() Then
         Return
     EndIf
 
@@ -544,15 +578,17 @@ Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
 EndFunc
 
 ; $iPos = position d'affichage (geometrie) ; $iRow = index absolu (contenu/etat).
-Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
+; $fAlphaMul : opacite supplementaire (en-tete sous verrou d'actions).
+Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow, $fAlphaMul = 1.0)
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
     HomeDecoMenu_GetRowRect($iPos, $iX, $iY, $iW, $iH)
     Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
-    ; Ligne verrouillee (deblocage deco) : grisee et inerte.
+    ; Ligne inactive ("> Couleur" sur une frame non teintable) : 30 % d'opacite.
     Local $bEnabled = HomeDecoMenu_IsRowEnabled($iRow)
+    Local $fAlpha = ($bEnabled ? 1.0 : $HOMEDECO_ROW_INACTIVE_ALPHA) * $fAlphaMul
 
     ; Fond noir translucide.
-    Local $hBg = Render_CreateSolidBrush(0xE6101010)
+    Local $hBg = Render_CreateSolidBrush(HomeDecoMenu_ScaleAlpha(0xE6101010, $fAlpha))
     _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hBg)
     _GDIPlus_BrushDispose($hBg)
 
@@ -576,7 +612,7 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
     Local $bClickable = ($iKind = $HOMEDECO_ROW_HEADER Or $iKind = $HOMEDECO_ROW_CATEGORY Or $iKind = $HOMEDECO_ROW_COLOR)
     Local $iMouseX = 0, $iMouseY = 0
     Input_GetGameMousePoint($iMouseX, $iMouseY)
-    If $bClickable And $bEnabled And HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
+    If $bClickable And $bEnabled And Not HomeDecoMenu_IsLocked() And HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
         Local $hHover = Render_CreateSolidBrush(0x33FFFFFF)
         _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hHover)
         _GDIPlus_BrushDispose($hHover)
@@ -589,10 +625,7 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
         $iTextColor = 0xFFBBBBBB
         $iTextX = $iX + Render_ScaledOffset(8)
     EndIf
-    ; Texte grise pour les lignes verrouillees.
-    If Not $bEnabled Then
-        $iTextColor = 0xFF666666
-    EndIf
+    $iTextColor = HomeDecoMenu_ScaleAlpha($iTextColor, $fAlpha)
 
     ; Pastille de la couleur appliquee, a droite des lignes "> Couleur".
     If $iKind = $HOMEDECO_ROW_COLOR Then
@@ -601,7 +634,7 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow)
             Local $iSwatchSize = Render_ScaledOffset(4)
             Local $iSwatchX = $iX + $iW - $iSwatchSize - Render_ScaledOffset(2)
             Local $iSwatchY = $iY + Int(($iH - $iSwatchSize) / 2)
-            Local $hSwatch = Render_CreateSolidBrush(BitOR(0xFF000000, HomeDeco_GetColor($iSwatchCat)))
+            Local $hSwatch = Render_CreateSolidBrush(HomeDecoMenu_ScaleAlpha(BitOR(0xFF000000, HomeDeco_GetColor($iSwatchCat)), $fAlpha))
             _GDIPlus_GraphicsFillRect($hGfx, $iSwatchX, $iSwatchY, $iSwatchSize, $iSwatchSize, $hSwatch)
             _GDIPlus_BrushDispose($hSwatch)
         EndIf
@@ -631,6 +664,10 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
     If $g_iHomeDecoMenuRowH <= 0 Then
         Return False
     EndIf
+    ; Menu verrouille : inerte, le clic passe au travers (mouseEnabled = false).
+    If HomeDecoMenu_IsLocked() Then
+        Return False
+    EndIf
 
     ; Le nuancier (overlay haut de l'ecran) intercepte le clic en priorite.
     If HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY) Then
@@ -644,11 +681,13 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
         If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
             Local $iRow = $aRows[$iPos]
             Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
-            ; Ligne grisee (ex. "> Couleur" dont la teinte n'est pas debloquee) :
-            ; clic consomme (sous le panneau du menu). Sur une "> Couleur" grisee,
-            ; on affiche l'overlay d'erreur (issue #644).
+            ; Ligne inactive ("> Couleur" sur une frame non teintable) : clic
+            ; consomme, error01 + CannotColorizeThis comme l'original (issue
+            ; #644, #1378 ; ErrorOverlay_Show joue error01).
             If Not HomeDecoMenu_IsRowEnabled($iRow) Then
                 If $iKind = $HOMEDECO_ROW_COLOR Then
+                    ; removeColorPicker() precede le test dans l'original.
+                    $g_iHomeDecoPickerCategory = -1
                     ErrorOverlay_Show("CannotColorizeThis")
                 EndIf
                 Return True

@@ -131,10 +131,10 @@ Func Test_L10nUsage()
     _ok($sMissingError = "", "toutes les cles ErrorOverlay_Show existent dans lang\fr" & ($sMissingError = "" ? "" : " (absentes : " & $sMissingError & ")"))
 
     ; --- Cles rangees dans des tables de donnees ----------------------------
-    ; Les libelles de deblocage du Home sont stockes comme cles dans
-    ; $g_aHomeUnlocks (resolus au rendu) : meme exigence.
+    ; Les libelles de deblocage du Home sont stockes comme cles dans la
+    ; reference home_custom (seed SQL, resolus au rendu) : meme exigence.
     Local $aUnlockKeys[0]
-    Local $iUnlockKeys = _Test_CollectKeys($sSource, '"(CustUnlock_[A-Za-z0-9_]+)"', $aUnlockKeys)
+    Local $iUnlockKeys = _Test_CollectKeys($sSource, '[''"](CustUnlock_[A-Za-z0-9_]+)[''"]', $aUnlockKeys)
     _ok($iUnlockKeys >= 20, "cles CustUnlock_* extraites (" & $iUnlockKeys & ")")
     Local $sMissingUnlock = _Test_MissingKeys($aUnlockKeys)
     _ok($sMissingUnlock = "", "toutes les cles CustUnlock_* existent dans lang\fr" & ($sMissingUnlock = "" ? "" : " (absentes : " & $sMissingUnlock & ")"))

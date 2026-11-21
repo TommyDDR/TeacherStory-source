@@ -375,10 +375,10 @@ Func ChezSoi_DrawHomeRoomToGraphics($hGraphics)
 
     ; Base de la pièce.
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOOR_CLOSE_1, $HOME_RENDER_X + 8, $HOME_RENDER_Y + 5)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_SOL_CHAMBRE), $HOME_RENDER_X, $HOME_RENDER_Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_SOL_SDB), $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetMurFondAsset(), $HOME_RENDER_X - 2, $HOME_RENDER_Y - 24)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_SOL_CHAMBRE, HomeDeco_GetAsset($HOMEDECO_SOL_CHAMBRE), $HOME_RENDER_X, $HOME_RENDER_Y)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_SOL_SDB, HomeDeco_GetAsset($HOMEDECO_SOL_SDB), $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetMurFondAsset(), $HOME_RENDER_X - 2, $HOME_RENDER_Y - 24)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_CHAMBRE, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
     ; Tous les cadres, celui cache derriere la pile de papier compris : la pile
     ; reste toujours dessinee par-dessus ici (issue #1373).
     Render_DrawHomeValeurFrameToGraphics($hGraphics, True)
@@ -402,14 +402,14 @@ Func ChezSoi_DrawHomeRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + 61)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 62)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2, $HOME_RENDER_X + 111, $HOME_RENDER_Y + 48)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetSdbMurAsset(), $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetSdbWallpaperAsset(), $HOME_SDB_MUR_RENDER_X + 1, $HOME_SDB_MUR_RENDER_Y + 19)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurAsset(), $HOME_SDB_MUR_RENDER_X, $HOME_SDB_MUR_RENDER_Y)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_SDB, HomeDeco_GetSdbWallpaperAsset(), $HOME_SDB_MUR_RENDER_X + 1, $HOME_SDB_MUR_RENDER_Y + 19)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_WC), $HOME_RENDER_X + 157, $HOME_RENDER_Y + 60)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LAVABO), $HOME_RENDER_X + 36, $HOME_RENDER_Y + 46)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_BAIGNOIRE), $HOME_RENDER_X - 13, $HOME_RENDER_Y + 48)
 
     ; Couche avant.
-    Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
+    HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
 EndFunc
 
 ; === Données de déblocage ===================================================
