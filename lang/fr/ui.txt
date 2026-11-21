@@ -518,6 +518,14 @@ ChezSoi_RareItemsTitle=Objets rares (::owned::/::total::)
 ChezSoi_PassiveEnabledHint=[0x9BE59B]Active : cliquez pour la désactiver.
 ChezSoi_PassiveDisabledHint=[0xFF8A80]Désactivée : cliquez pour la réactiver.
 ChezSoi_CollectionIntro=[0x085663]Confisquez les objets de vos élèves pour compléter votre collection et débloquer vos assistants. **[0xEF6F32]Invitez vos amis [0x085663]pour gagner des objets rares !**
+ChezSoi_ShowMissingItems=Afficher les objets manquants
+ChezSoi_MissingItemTip=[0xFFD35B]???|[0xFFFFFF]Rareté : [0xEF6F32]::rarity::
+ChezSoi_Rarity0=Commun
+ChezSoi_Rarity1=Peu commun
+ChezSoi_Rarity2=Recherché
+ChezSoi_Rarity3=Rare
+ChezSoi_Rarity4=Très rare
+ChezSoi_Rarity5=Légendaire
 
 # --- Grades du professeur ---
 GradeName_1=Stagiaire

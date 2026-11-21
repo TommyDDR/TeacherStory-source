@@ -5,7 +5,9 @@
 ; de la liste des déblocages du joueur sous forme d'onglets :
 ;   - « Objets de collection » : texte d'accroche, cadre jaune des objets rares
 ;                                débloqués (rareté 3+) puis le reste des objets
-;                                débloqués (US #783)
+;                                débloqués (US #783) ; un interrupteur affiche
+;                                aussi les objets manquants en silhouette
+;                                (issue #1394)
 ;   - « Compétences »          : grille des skills actifs + passifs (état possédé)
 ; Accessible via le bandeau supérieur (#247, entrée « Chez soi ») ; retour au jeu
 ; via l'entrée « Jouer ». Aucun input de jeu n'est pris pendant l'écran.
@@ -57,6 +59,20 @@ Global Const $CHEZ_SOI_COLLECTION_INTRO_LINE_H = 18
 Global Const $CHEZ_SOI_COLLECTION_TITLE_FONT = 11
 Global Const $CHEZ_SOI_COLLECTION_TITLE_H = 16
 Global Const $CHEZ_SOI_COLLECTION_TITLE_GAP = 15
+; Interrupteur « Afficher les objets manquants » sous l'accroche (issue #1394) :
+; glissiere pixel art dessinee sur une grille de « gros pixels » de
+; $CHEZ_SOI_TOGGLE_PX px, coins coupes, curseur a gauche (off) ou a droite (on).
+Global Const $CHEZ_SOI_TOGGLE_PX = 2
+Global Const $CHEZ_SOI_TOGGLE_W = 16 * $CHEZ_SOI_TOGGLE_PX
+Global Const $CHEZ_SOI_TOGGLE_H = 8 * $CHEZ_SOI_TOGGLE_PX
+Global Const $CHEZ_SOI_TOGGLE_LABEL_GAP = 8
+Global Const $CHEZ_SOI_TOGGLE_LABEL_FONT = 10
+; Ecart sous la ligne de l'interrupteur, avant les objets.
+Global Const $CHEZ_SOI_TOGGLE_GAP = 10
+; Couleur unie des silhouettes d'objets manquants (gris clair).
+Global Const $CHEZ_SOI_COLLECTION_SILHOUETTE_COLOR = 0xFFCFCFCF
+; Cle app_settings de l'interrupteur (1 = silhouettes affichees).
+Global Const $CHEZ_SOI_SETTING_SHOW_MISSING = "chezsoi_collection_missing"
 
 ; Cle du dernier onglet ouvert dans app_settings (US #783) : l'ecran rouvre sur
 ; l'onglet quitte, et sur « Objets de collection » a la premiere visite.
@@ -79,8 +95,14 @@ Global $g_aChezSoiSkillRects[0][7]
 ; Index dans $g_aChezSoiSkillRects de la competence survolee, ou -1.
 Global $g_iChezSoiHoveredSkill = -1
 ; Hit-rects des objets de collection affiches (US #783), reconstruits a chaque
-; rendu comme ceux de la grille. Colonnes : x, y, w, h, id d'objet.
-Global $g_aChezSoiCollectionRects[0][5]
+; rendu comme ceux de la grille. Colonnes : x, y, w, h, id d'objet, 1 si objet
+; manquant dessine en silhouette (popup « ??? », issue #1394).
+Global $g_aChezSoiCollectionRects[0][6]
+; Silhouettes des objets manquants affichees (interrupteur, issue #1394), et
+; hit-rect (x, y, w, h) de l'interrupteur et de son libelle, pose au rendu de
+; l'onglet collection (largeur 0 sinon).
+Global $g_bChezSoiShowMissing = False
+Global $g_aChezSoiMissingToggleRect[1][4]
 ; Index dans $g_aChezSoiCollectionRects de l'objet survole, ou -1.
 Global $g_iChezSoiHoveredItem = -1
 ; Hauteur memoisee de l'onglet collection : ChezSoi_GetContentBottom est appelee a
@@ -144,12 +166,26 @@ Func ChezSoi_SetTab($iTab)
     Save_SetSetting($CHEZ_SOI_SETTING_TAB, $iTab)
 EndFunc
 
+; Interrupteur des silhouettes (issue #1394) : eteint par defaut, persiste dans
+; app_settings comme l'onglet.
+Func ChezSoi_LoadShowMissing()
+    Return (Save_GetSetting($CHEZ_SOI_SETTING_SHOW_MISSING, "0") == "1")
+EndFunc
+
+Func ChezSoi_ToggleShowMissing()
+    $g_bChezSoiShowMissing = Not $g_bChezSoiShowMissing
+    Save_SetSetting($CHEZ_SOI_SETTING_SHOW_MISSING, ($g_bChezSoiShowMissing ? "1" : "0"))
+    ; La liste change : les hit-rects d'objets seront reposes au prochain rendu.
+    $g_iChezSoiHoveredItem = -1
+EndFunc
+
 Func ChezSoi_Enter()
     If $g_bChezSoiActive Then
         Return
     EndIf
     ChezSoi_BuildHomeBitmap()
     $g_iChezSoiTab = ChezSoi_LoadTab()
+    $g_bChezSoiShowMissing = ChezSoi_LoadShowMissing()
     $g_iChezSoiScrollY = 0
     $g_bChezSoiDebugMode = False
     $g_sChezSoiCacheKey = ""
@@ -581,6 +617,9 @@ Func ChezSoi_Render()
     Local $iContentY = ChezSoi_GetTabContentY($iTabsY)
     Local $iContentH = ChezSoi_GetTabContentHeight($hZoneGfx, $iHomeX, $iContentY, $GAME_VIEW_WIDTH)
     ChezSoi_DrawTabs($hZoneGfx, $iHomeX, $iTabsY, $GAME_VIEW_WIDTH, $iContentH)
+    ; Interrupteur des silhouettes : repose seulement par l'onglet collection.
+    $g_aChezSoiMissingToggleRect[0][2] = 0
+    $g_aChezSoiMissingToggleRect[0][3] = 0
 
     If $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
         ; La grille respecte la marge interieure du bloc ; les objets de collection
@@ -598,6 +637,7 @@ Func ChezSoi_Render()
     ZoomedPage_ScaleRectCols($g_aChezSoiTabRects, 0, 1, 2, 3)
     ZoomedPage_ScaleRectCols($g_aChezSoiSkillRects, 0, 1, 2, 3)
     ZoomedPage_ScaleRectCols($g_aChezSoiCollectionRects, 0, 1, 2, 3)
+    ZoomedPage_ScaleRectCols($g_aChezSoiMissingToggleRect, 0, 1, 2, 3)
 
     ; Les hit-rects (onglets + bandeau) passent en coordonnées écran.
     For $i = 0 To 1
@@ -620,6 +660,8 @@ Func ChezSoi_Render()
     For $i = 0 To UBound($g_aChezSoiCollectionRects) - 1
         $g_aChezSoiCollectionRects[$i][1] = Int($g_aChezSoiCollectionRects[$i][1]) - $g_iChezSoiScrollY
     Next
+    ; Idem pour l'interrupteur des silhouettes (issue #1394).
+    $g_aChezSoiMissingToggleRect[0][1] = Int($g_aChezSoiMissingToggleRect[0][1]) - $g_iChezSoiScrollY
 
     ChezSoi_DrawScrollBar($hDst)
 
@@ -823,7 +865,17 @@ Func ChezSoi_DrawCollectionPopup($hGraphics)
     EndIf
 
     Local $iItemId = Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][4])
-    Local $sText = MissionEnd_BuildItemTipText($iItemId, CollectionItems_GetConfiscationPoints($iItemId))
+    Local $bMissing = (Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][5]) = 1)
+    Local $sText
+    If $bMissing Then
+        ; Silhouette (issue #1394) : nom et description caches, rarete seule.
+        Local $mParams[]
+        $mParams["rarity"] = L10n_Get(CollectionListRules_GetRarityKey( _
+                CollectionItems_GetValueById($iItemId, $COLLECTION_ITEM_DEF_RARITY, 0), $COLLECTION_ITEM_RARITY_MAX))
+        $sText = StringReplace(L10n_Get("ChezSoi_MissingItemTip", $mParams), "|", @LF)
+    Else
+        $sText = MissionEnd_BuildItemTipText($iItemId, CollectionItems_GetConfiscationPoints($iItemId))
+    EndIf
     If $sText = "" Then
         Return
     EndIf
@@ -843,7 +895,7 @@ Func ChezSoi_DrawCollectionPopup($hGraphics)
         Return
     EndIf
 
-    Local $sKey = "item#" & $iItemId & "|" & $iAnchorX & "|" & $iAnchorY
+    Local $sKey = ($bMissing ? "missing#" : "item#") & $iItemId & "|" & $iAnchorX & "|" & $iAnchorY
     If $sKey <> $g_sChezSoiPopupCacheKey Then
         _GDIPlus_GraphicsClear($g_hChezSoiPopupCacheGfx, 0x00000000)
         ChezSoi_RenderItemPopupContent($g_hChezSoiPopupCacheGfx, $iAnchorX, $iAnchorY, $sText)
@@ -936,6 +988,8 @@ Func ChezSoi_BuildCacheKey()
     ; Passifs désactivés : rendu barré dans la grille (issue #1392).
     $sKey &= "|pd" & SkillChoice_GetPassiveDisabledSignature()
     $sKey &= "|cc" & ChezSoi_GetCollectionOwned()
+    ; Silhouettes des objets manquants (issue #1394).
+    $sKey &= "|cm" & Int($g_bChezSoiShowMissing)
     ; Bouton « Grandes vacances » dessine dans la page : son etat survole entre
     ; dans la cle pour reconstruire la page a chaque transition (issue #599).
     $sKey &= "|sbh" & Int($g_iOutUiHoveredSeasonBreak)
@@ -1287,7 +1341,7 @@ EndFunc
 ; === Onglet « Objets de collection » (US #783) ==============================
 
 Func ChezSoi_GetCollectionTabHeight($hGfx, $iX, $iY, $iW)
-    Local $sSig = $iW & "|" & ChezSoi_GetCollectionOwned()
+    Local $sSig = $iW & "|" & ChezSoi_GetCollectionOwned() & "|" & Int($g_bChezSoiShowMissing)
     If $g_iChezSoiCollectionHeightCache >= 0 And $sSig == $g_sChezSoiCollectionHeightSig Then
         Return $g_iChezSoiCollectionHeightCache
     EndIf
@@ -1299,32 +1353,66 @@ Func ChezSoi_GetCollectionTabHeight($hGfx, $iX, $iY, $iW)
 EndFunc
 
 ; Listes des objets debloques, separees par rarete : les rares (3+) vont dans le
-; cadre jaune, les autres (0..2) sous le cadre. Ordre du catalogue.
+; cadre jaune, les autres (0..2) sous le cadre. Ordre du catalogue. Interrupteur
+; allume : les objets manquants y restent a leur place, marques (issue #1394).
+; Listes [n][2] : cf. CollectionListRules.au3.
 Func ChezSoi_BuildCollectionIds(ByRef $aRare, ByRef $aCommon)
-    ReDim $aRare[0]
-    ReDim $aCommon[0]
-    For $i = 0 To UBound($g_aCollectionItemDefs) - 1
-        Local $iItemId = Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_ID])
-        If Not CollectionItems_IsUnlocked($iItemId) Then
-            ContinueLoop
-        EndIf
-        If Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY]) >= $CHEZ_SOI_COLLECTION_RARE_MIN Then
-            ReDim $aRare[UBound($aRare) + 1]
-            $aRare[UBound($aRare) - 1] = $iItemId
-        Else
-            ReDim $aCommon[UBound($aCommon) + 1]
-            $aCommon[UBound($aCommon) - 1] = $iItemId
-        EndIf
+    Local $iCount = UBound($g_aCollectionItemDefs)
+    Local $aIds[$iCount], $aRarities[$iCount]
+    For $i = 0 To $iCount - 1
+        $aIds[$i] = Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_ID])
+        $aRarities[$i] = Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY])
     Next
+    CollectionListRules_Split($aIds, $aRarities, $g_mCollectionItemUnlocked, $g_bChezSoiShowMissing, _
+            $CHEZ_SOI_COLLECTION_RARE_MIN, $aRare, $aCommon)
+EndFunc
+
+; Interrupteur pixel art « Afficher les objets manquants » (issue #1394) : rail
+; a coins coupes (teal allume, gris eteint), curseur blanc borde a droite ou a
+; gauche, libelle a droite. Pose son hit-rect (rail + libelle).
+Func ChezSoi_DrawMissingToggle($hGfx, $iX, $iY)
+    Local $u = $CHEZ_SOI_TOGGLE_PX
+    Local $iW = $CHEZ_SOI_TOGGLE_W
+    Local $iH = $CHEZ_SOI_TOGGLE_H
+    Local $iTrack = ($g_bChezSoiShowMissing ? $COLOR_BRAND_TEAL : $COLOR_BUTTON_DISABLED)
+
+    ; Rail : contour d'un gros pixel, coins coupes, fond plein.
+    RenderOutGameUi_FillRect($hGfx, $iX + $u, $iY, $iW - (2 * $u), $u, $COLOR_BRAND_TEAL_DARK)
+    RenderOutGameUi_FillRect($hGfx, $iX + $u, $iY + $iH - $u, $iW - (2 * $u), $u, $COLOR_BRAND_TEAL_DARK)
+    RenderOutGameUi_FillRect($hGfx, $iX, $iY + $u, $u, $iH - (2 * $u), $COLOR_BRAND_TEAL_DARK)
+    RenderOutGameUi_FillRect($hGfx, $iX + $iW - $u, $iY + $u, $u, $iH - (2 * $u), $COLOR_BRAND_TEAL_DARK)
+    RenderOutGameUi_FillRect($hGfx, $iX + $u, $iY + $u, $iW - (2 * $u), $iH - (2 * $u), $iTrack)
+
+    ; Curseur carre de la hauteur interieure du rail, meme contour a coins coupes.
+    Local $iKnob = $iH - (2 * $u)
+    Local $iKx = ($g_bChezSoiShowMissing ? ($iX + $iW - $u - $iKnob) : ($iX + $u))
+    Local $iKy = $iY + $u
+    RenderOutGameUi_FillRect($hGfx, $iKx + $u, $iKy, $iKnob - (2 * $u), $u, $COLOR_BRAND_TEAL_DARK)
+    RenderOutGameUi_FillRect($hGfx, $iKx + $u, $iKy + $iKnob - $u, $iKnob - (2 * $u), $u, $COLOR_BRAND_TEAL_DARK)
+    RenderOutGameUi_FillRect($hGfx, $iKx, $iKy + $u, $u, $iKnob - (2 * $u), $COLOR_BRAND_TEAL_DARK)
+    RenderOutGameUi_FillRect($hGfx, $iKx + $iKnob - $u, $iKy + $u, $u, $iKnob - (2 * $u), $COLOR_BRAND_TEAL_DARK)
+    RenderOutGameUi_FillRect($hGfx, $iKx + $u, $iKy + $u, $iKnob - (2 * $u), $iKnob - (2 * $u), $COLOR_WHITE)
+
+    Local $sLabel = L10n_Get("ChezSoi_ShowMissingItems")
+    Local $iLabelX = $iX + $iW + $CHEZ_SOI_TOGGLE_LABEL_GAP
+    Local $iLabelW = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, $CHEZ_SOI_TOGGLE_LABEL_FONT, True)
+    RenderOutGameUi_DrawText($hGfx, $sLabel, $iLabelX, $iY, $CHEZ_SOI_TOGGLE_LABEL_FONT, _
+            $COLOR_BRAND_TEAL_DARK, True, $iLabelW + 8, $iH)
+
+    $g_aChezSoiMissingToggleRect[0][0] = $iX
+    $g_aChezSoiMissingToggleRect[0][1] = $iY
+    $g_aChezSoiMissingToggleRect[0][2] = ($iLabelX + $iLabelW) - $iX
+    $g_aChezSoiMissingToggleRect[0][3] = $iH
 EndFunc
 
 ; Mise en page complete de l'onglet (mesure et dessin partagent le meme code, cf.
-; RenderOutGameUi_DrawWrappedRichText) : texte d'accroche, cadre jaune des objets
-; rares debloques, puis le reste des objets debloques. Retourne la hauteur totale.
+; RenderOutGameUi_DrawWrappedRichText) : texte d'accroche, interrupteur des
+; silhouettes (issue #1394), cadre jaune des objets rares, puis le reste des
+; objets. Retourne la hauteur totale.
 ; $bDraw a False ne fait que mesurer (et ne pose aucun hit-rect).
 Func ChezSoi_LayoutCollectionTab($hGfx, $iX, $iY, $iW, $bDraw)
     If $bDraw Then
-        ReDim $g_aChezSoiCollectionRects[0][5]
+        ReDim $g_aChezSoiCollectionRects[0][6]
     EndIf
 
     ; Les objets sont a 15 px des bords de l'onglet, soit 10 px des bords du cadre ;
@@ -1337,7 +1425,12 @@ Func ChezSoi_LayoutCollectionTab($hGfx, $iX, $iY, $iW, $bDraw)
             $CHEZ_SOI_COLLECTION_INTRO_LINE_H, $bDraw)
     Local $iCurY = $iY + $iIntroH + $CHEZ_SOI_COLLECTION_INTRO_GAP
 
-    Local $aRare[0], $aCommon[0]
+    If $bDraw Then
+        ChezSoi_DrawMissingToggle($hGfx, $iItemsX, $iCurY)
+    EndIf
+    $iCurY += $CHEZ_SOI_TOGGLE_H + $CHEZ_SOI_TOGGLE_GAP
+
+    Local $aRare[0][0], $aCommon[0][0]
     ChezSoi_BuildCollectionIds($aRare, $aCommon)
 
     ; Cadre jaune de hauteur dynamique, masque tant qu'aucun objet rare n'est
@@ -1352,7 +1445,12 @@ Func ChezSoi_LayoutCollectionTab($hGfx, $iX, $iY, $iW, $bDraw)
             RenderOutGameUi_FillRect($hGfx, $iX + $CHEZ_SOI_COLLECTION_FRAME_MARGIN, $iCurY, _
                     $iW - (2 * $CHEZ_SOI_COLLECTION_FRAME_MARGIN), $iFrameH, $COLOR_BRAND_YELLOW_PALE)
             Local $mRare[]
-            $mRare["owned"] = UBound($aRare)
+            ; Silhouettes affichees (issue #1394) : seuls les possedes comptent.
+            Local $iRareOwned = 0
+            For $i = 0 To UBound($aRare) - 1
+                If $aRare[$i][$COLLECTION_LIST_COL_MISSING] = 0 Then $iRareOwned += 1
+            Next
+            $mRare["owned"] = $iRareOwned
             $mRare["total"] = CollectionItems_GetCountFromRarity($CHEZ_SOI_COLLECTION_RARE_MIN)
             RenderOutGameUi_DrawText($hGfx, L10n_Get("ChezSoi_RareItemsTitle", $mRare), $iItemsX, $iTitleY, _
                     $CHEZ_SOI_COLLECTION_TITLE_FONT, $COLOR_BRAND_TEAL_DARK, True, $iItemsW, $CHEZ_SOI_COLLECTION_TITLE_H)
@@ -1369,7 +1467,9 @@ EndFunc
 ; taille native, chaque ligne prend la hauteur de son plus grand objet et tous
 ; les objets d'une ligne sont centres verticalement entre eux. Retourne la
 ; hauteur totale (0 si rien a afficher). En mode dessin, empile les hit-rects de
-; survol dans $g_aChezSoiCollectionRects (coordonnees page).
+; survol dans $g_aChezSoiCollectionRects (coordonnees page). $aIds : liste [n][2]
+; (CollectionListRules.au3) ; un objet manquant est dessine en silhouette unie
+; (issue #1394).
 Func ChezSoi_LayoutCollectionRows($hGfx, ByRef $aIds, $iX, $iY, $iW, $bDraw)
     Local $iCount = UBound($aIds)
     If $iCount < 1 Then
@@ -1378,7 +1478,7 @@ Func ChezSoi_LayoutCollectionRows($hGfx, ByRef $aIds, $iX, $iY, $iW, $bDraw)
 
     Local $aImages[$iCount], $aW[$iCount], $aH[$iCount], $aRow[$iCount]
     For $i = 0 To $iCount - 1
-        $aImages[$i] = CollectionItems_GetImageById($aIds[$i])
+        $aImages[$i] = CollectionItems_GetImageById($aIds[$i][$COLLECTION_LIST_COL_ID])
         $aW[$i] = ($aImages[$i] <> 0) ? _GDIPlus_ImageGetWidth($aImages[$i]) : 0
         $aH[$i] = ($aImages[$i] <> 0) ? _GDIPlus_ImageGetHeight($aImages[$i]) : 0
         $aRow[$i] = -1
@@ -1442,14 +1542,21 @@ Func ChezSoi_LayoutCollectionRows($hGfx, ByRef $aIds, $iX, $iY, $iW, $bDraw)
 
         ; Centrage vertical de l'objet dans sa ligne.
         Local $iItemY = $aRowY[$aRow[$i]] + Int(($aRowH[$aRow[$i]] - $aH[$i]) / 2)
-        Render_DrawImageWithAlphaToGraphics($hGfx, $aImages[$i], $iCurX, $iItemY, $aW[$i], $aH[$i])
+        Local $iMissing = Int($aIds[$i][$COLLECTION_LIST_COL_MISSING])
+        If $iMissing = 1 Then
+            Render_DrawImageSilhouetteToGraphics($hGfx, $aImages[$i], $iCurX, $iItemY, $aW[$i], $aH[$i], _
+                    $CHEZ_SOI_COLLECTION_SILHOUETTE_COLOR)
+        Else
+            Render_DrawImageWithAlphaToGraphics($hGfx, $aImages[$i], $iCurX, $iItemY, $aW[$i], $aH[$i])
+        EndIf
 
-        ReDim $g_aChezSoiCollectionRects[$iRectIndex + 1][5]
+        ReDim $g_aChezSoiCollectionRects[$iRectIndex + 1][6]
         $g_aChezSoiCollectionRects[$iRectIndex][0] = $iCurX
         $g_aChezSoiCollectionRects[$iRectIndex][1] = $iItemY
         $g_aChezSoiCollectionRects[$iRectIndex][2] = $aW[$i]
         $g_aChezSoiCollectionRects[$iRectIndex][3] = $aH[$i]
-        $g_aChezSoiCollectionRects[$iRectIndex][4] = Int($aIds[$i])
+        $g_aChezSoiCollectionRects[$iRectIndex][4] = Int($aIds[$i][$COLLECTION_LIST_COL_ID])
+        $g_aChezSoiCollectionRects[$iRectIndex][5] = $iMissing
         $iRectIndex += 1
 
         $iCurX += $aW[$i]
@@ -1522,6 +1629,18 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
             If SkillChoice_TogglePassive(Int($g_aChezSoiSkillRects[$iSkillHit][5])) Then
                 Return True
             EndIf
+        EndIf
+    EndIf
+
+    ; Interrupteur des silhouettes de l'onglet collection (issue #1394).
+    If $g_iChezSoiTab = $CHEZ_SOI_TAB_COLLECTION Then
+        Local $iTx = Int($g_aChezSoiMissingToggleRect[0][0])
+        Local $iTy = Int($g_aChezSoiMissingToggleRect[0][1])
+        Local $iTw = Int($g_aChezSoiMissingToggleRect[0][2])
+        Local $iTh = Int($g_aChezSoiMissingToggleRect[0][3])
+        If $iTw > 0 And $iTh > 0 And HitTest_PointInRect($iMouseX, $iMouseY, $iTx, $iTy, $iTx + $iTw, $iTy + $iTh) Then
+            ChezSoi_ToggleShowMissing()
+            Return True
         EndIf
     EndIf
 
