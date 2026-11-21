@@ -177,13 +177,10 @@ Global Const $SCS_VOL_PHONE_WIND_LONG = 0.3
 Global Const $SCS_PAN_PHONE_WIND_LONG = -0.5
 Global Const $SCS_VOL_PHONE_BLAST = 0.5
 ; _phone() : fx.words(teacher, ["Bip"], 6, 2) et six bip02, le n-ieme a n x
-; Lib.rnd(80, 100) ms. L'original les joue a Lib.rnd(0.05, 0.12), couverts par
-; la musique chez nous : ils passent a 0.2, et la musique est baissee de moitie
-; pendant la composition (issue #1177, choix utilisateur).
+; Lib.rnd(80, 100) ms, chacun a Lib.rnd(0.05, 0.12) ($SFX_VOLUME_RANGE_BIP02,
+; SfxVariants.au3). La musique garde son volume (issue #1356).
 Global Const $SCS_PHONE_BIPS = 6
 Global Const $SCS_PHONE_WORDS_SPEED = 2
-Global Const $SCS_PHONE_BIP_VOLUME = 0.2
-Global Const $SCS_PHONE_DIAL_MUSIC_RATIO = 0.5
 ; Directeur : studentHit01 a 0.7 par eleve ; Duke : powerUp01 a 0.5.
 Global Const $SCS_VOL_DIRECTOR_HIT = 0.7
 Global Const $SCS_VOL_DUKE_POWER = 0.5
@@ -209,15 +206,30 @@ Global Const $SCS_COFFEE_CUP_CURVE = 0.7
 Global Const $SCS_COFFEE_CUP_LAUNCH_DX = 5
 Global Const $SCS_COFFEE_CUP_SPEED = 2.5
 
+; La corbeille : new Iso(1,1), xr = 0.3, yr = 0 (l. 2352), soit (0.8, 0.5) dans
+; le repere de Iso.isoToScreenStatic (x = cx * 14 - cy * 14, y = cx * 7 + cy * 7).
+Global Const $SCS_TRASH_CASE_X = 0.8
+Global Const $SCS_TRASH_CASE_Y = 0.5
+Global Const $SCS_ISO_HALF_W = 14
+Global Const $SCS_ISO_HALF_H = 7
+; trash.pull(-0.02, 0.02); 50; trash.pull(0, 0);
+Global Const $SCS_TRASH_PULL_X = -0.02
+Global Const $SCS_TRASH_PULL_Y = 0.02
+
+; Deplacement de la corbeille, en pixels de l'original (= unites monde), pour un
+; trash.pull(dx, dy). isoToScreenStatic tronque chaque coordonnee (Std.int) : un
+; pull d'une fraction de case decale le meuble d'un pixel entier, ou pas du tout.
+Func SceneScoreRules_TrashPullPx($fDx, $fDy, ByRef $iPxX, ByRef $iPxY)
+    Local $fX = $SCS_TRASH_CASE_X + $fDx, $fY = $SCS_TRASH_CASE_Y + $fDy
+    $iPxX = Int($fX * $SCS_ISO_HALF_W - $fY * $SCS_ISO_HALF_W) _
+            - Int($SCS_TRASH_CASE_X * $SCS_ISO_HALF_W - $SCS_TRASH_CASE_Y * $SCS_ISO_HALF_W)
+    $iPxY = Int($fX * $SCS_ISO_HALF_H + $fY * $SCS_ISO_HALF_H) _
+            - Int($SCS_TRASH_CASE_X * $SCS_ISO_HALF_H + $SCS_TRASH_CASE_Y * $SCS_ISO_HALF_H)
+EndFunc
+
 ; Delai du n-ieme bip (0 = le premier) : n x Lib.rnd(80, 100).
 Func SceneScoreRules_PhoneBipDelayMs($iIndex, $fRnd01)
     Return Int($iIndex * (80 + 20 * $fRnd01))
-EndFunc
-
-; Volume d'un bip (issue #1177 : fixe, au lieu de Lib.rnd(0.05, 0.12)).
-Func SceneScoreRules_PhoneBipVolume($fRnd01 = 0)
-    #forceref $fRnd01
-    Return $SCS_PHONE_BIP_VOLUME
 EndFunc
 
 ; Les repliques d'un appel : str.split("|"), sans les blancs autour.
@@ -242,6 +254,9 @@ Global Const $SCS_SFX_POWER_UP_04 = "assets/sounds/sfx/30__SFX_powerUp04.wav"
 Global Const $SCS_VOL_JINGLE = 0.5
 ; fx.fadeOut(Const.SHADOW_COLOR, 2000); 2000;
 Global Const $SCS_SKIP_FADE_MS = 2000
+; Iso.setVisible : applyVisibility(250), le fondu d'un personnage qui apparait
+; ou disparait (fl_visible).
+Global Const $SCS_VISIBILITY_MS = 250
 
 ;--- Classe et couloir ------------------------------------------------------
 

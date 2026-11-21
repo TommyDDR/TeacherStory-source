@@ -742,7 +742,9 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     ; chaque image apres le statique (issue #1177).
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_SALLE_PROF, $STAFF_ROOM_RENDER_X, $STAFF_ROOM_RENDER_Y)
     Render_DrawStaffRoomDoorToGraphics($hGraphics)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $STAFF_ROOM_RENDER_X + 151, $STAFF_ROOM_RENDER_Y + 23)
+    ; La corbeille tressaille quand le gobelet y tombe (StaffRoom_CbTrashPull).
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CORBEILLE, $STAFF_ROOM_RENDER_X + 151 + $g_iStaffRoomTrashDx, _
+            $STAFF_ROOM_RENDER_Y + 23 + $g_iStaffRoomTrashDy)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL, $STAFF_ROOM_RENDER_X + 158, $STAFF_ROOM_RENDER_Y + 9)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $STAFF_ROOM_RENDER_X + 161, $STAFF_ROOM_RENDER_Y + 18)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DECO_DISTRIBUTEUR, $STAFF_ROOM_RENDER_X + 212, $STAFF_ROOM_RENDER_Y + 37)

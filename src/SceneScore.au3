@@ -219,10 +219,14 @@ Func SceneScore_CbStaffDoor($iOpen = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     TeacherCutscene_SetFlag("staff_room_door_open", Int($iOpen))
 EndFunc
 
-; t.fl_visible = ... : James disparait ou reparait d'un coup. La fin de la
-; cinematique le rend visible (TeacherCutscene_Stop).
+; t.fl_visible = ... : James disparait ou reparait en fondu de 250 ms, comme tout
+; personnage de l'original (Iso.setVisible -> applyVisibility(250)), sans retenir
+; la partition. D'un coup quand la cinematique est soldee ou les animations
+; coupees. La fin de la cinematique le rend visible (TeacherCutscene_Stop).
 Func SceneScore_CbTeacherVisible($iVisible = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    $g_fTeacherCutsceneCharAlpha = (Int($iVisible) <> 0) ? 1.0 : 0.0
+    Local $iMs = $SCS_VISIBILITY_MS
+    If Anim_IsMuted() Or TeacherCutscene_IsSkippingToEnd() Then $iMs = 0
+    TeacherCutscene_StartCharFade((Int($iVisible) <> 0), $iMs)
 EndFunc
 
 ; t.say(tg.groupe()) : une replique tiree au hasard d'un groupe de random.txt.
@@ -471,7 +475,7 @@ EndFunc
 Func SceneScore_CbPhoneBips($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If Anim_IsMuted() Then Return
     For $i = 0 To $SCS_PHONE_BIPS - 1
-        Local $fVolume = SceneScoreRules_PhoneBipVolume(Random())
+        Local $fVolume = SfxVariants_PickVolumeIn($SFX_VOLUME_RANGE_BIP02)
         Local $iDelay = SceneScoreRules_PhoneBipDelayMs($i, Random())
         If $iDelay <= 0 Then
             Sound_PlaySfxEx($SCS_SFX_BIP_02, $fVolume)

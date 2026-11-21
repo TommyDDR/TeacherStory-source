@@ -59,11 +59,10 @@ Func Test_SfxVariants()
     _Test_Section("SfxVariants")
 
     ; --- Familles et fichiers --------------------------------------------------
-    _eq(UBound($SFX_DROP_VARIANTS), 2, "deux variantes de chute")
     _eq(UBound($SFX_HAND_UP_VARIANTS), 3, "trois variantes de main levee")
     _eq(UBound($SFX_TEACHER_HIT_VARIANTS), 2, "deux variantes de coup recu par James")
     _eq(UBound($SFX_STUDENT_HIT_VARIANTS), 3, "trois variantes de coup recu par un eleve")
-    Local $aFamilies[4] = [$SFX_DROP_VARIANTS, $SFX_HAND_UP_VARIANTS, $SFX_TEACHER_HIT_VARIANTS, $SFX_STUDENT_HIT_VARIANTS]
+    Local $aFamilies[3] = [$SFX_HAND_UP_VARIANTS, $SFX_TEACHER_HIT_VARIANTS, $SFX_STUDENT_HIT_VARIANTS]
     For $iFamily = 0 To UBound($aFamilies) - 1
         Local $aVariants = $aFamilies[$iFamily]
         For $i = 0 To UBound($aVariants) - 1
@@ -73,7 +72,6 @@ Func Test_SfxVariants()
     Next
 
     ; --- Tirage ----------------------------------------------------------------
-    _Test_SfxVariantsDraws($SFX_DROP_VARIANTS, "SfxVariants_PickDrop", "chute")
     _Test_SfxVariantsDraws($SFX_HAND_UP_VARIANTS, "SfxVariants_PickHandUp", "main levee")
     _Test_SfxVariantsDraws($SFX_TEACHER_HIT_VARIANTS, "SfxVariants_PickTeacherHit", "James touche")
     _Test_SfxVariantsDraws($SFX_STUDENT_HIT_VARIANTS, "SfxVariants_PickStudentHit", "eleve touche")
@@ -82,7 +80,6 @@ Func Test_SfxVariants()
     _eq(SfxVariants_Pick("pas un tableau"), "", "pas de famille : rien a jouer")
 
     ; --- Noms de famille (issue #1132) -----------------------------------------
-    _Test_SfxVariantsDraws($SFX_DROP_VARIANTS, "_Test_SfxVariantsResolveDrop", "@drop")
     _Test_SfxVariantsDraws($SFX_HAND_UP_VARIANTS, "_Test_SfxVariantsResolveHandUp", "@handUp")
     _Test_SfxVariantsDraws($SFX_TEACHER_HIT_VARIANTS, "_Test_SfxVariantsResolveTeacherHit", "@teacherHit")
     _Test_SfxVariantsDraws($SFX_STUDENT_HIT_VARIANTS, "_Test_SfxVariantsResolveStudentHit", "@studentHit")
@@ -115,7 +112,7 @@ Func Test_SfxVariants()
     Local $sSrcFiles = _Test_SfxVariantsListAu3(@ScriptDir & "\..\src", "")
     _ok(StringInStr($sSrcFiles, "|main.au3|") > 0, "la liste des modules de src est lue")
     Local $aSrcFiles = StringSplit(StringTrimLeft(StringTrimRight($sSrcFiles, 1), 1), "|", 2)
-    Local $sDropHard = "", $sHandUpHard = ""
+    Local $sHandUpHard = ""
     For $i = 0 To UBound($aSrcFiles) - 1
         If $aSrcFiles[$i] = "SfxVariants.au3" Then ContinueLoop
         ; Les partitions de l'original nomment leur son (issue #1134).
@@ -125,17 +122,16 @@ Func Test_SfxVariants()
         ; Skully et Bonaparte : le handUp01 a 0.7 de l'original (#1342).
         If $aSrcFiles[$i] = "DecorFx.au3" Then ContinueLoop
         Local $sSrc = FileRead(@ScriptDir & "\..\src\" & $aSrcFiles[$i])
-        If StringInStr($sSrc, """assets/sounds/sfx/33__SFX_drop01.wav""") Then $sDropHard &= " " & $aSrcFiles[$i]
         If StringInStr($sSrc, """assets/sounds/sfx/47__SFX_handUp01.wav""") Then $sHandUpHard &= " " & $aSrcFiles[$i]
     Next
-    _eq($sDropHard, "", "aucun module ne joue drop01 en dur")
     _eq($sHandUpHard, "", "aucun module ne joue handUp01 en dur")
 
-    ; Les points de jeu de la famille des chutes tirent bien leur son ; Skully
-    ; et Bonaparte jouent le son et le volume de l'original (#1342).
+    ; Les chutes d'objet jouent le drop01 de l'original, sans variante (#1356) ;
+    ; Skully et Bonaparte jouent le son et le volume de l'original (#1342).
+    _eq(SfxVariants_Resolve("@drop"), "", "plus de famille de chutes")
     Local $aSites[4][3] = [ _
-            ["ClassroomObject.au3", "ClassroomObject_Land", "SfxVariants_PickDrop()"], _
-            ["SceneScoreBook.au3", "SceneScoreBook_StaffCoffee", "$SFX_FAMILY_DROP"], _
+            ["ClassroomObject.au3", "ClassroomObject_Land", "$SCS_SFX_DROP_01"], _
+            ["SceneScoreBook.au3", "SceneScoreBook_StaffCoffee", "$SCS_SFX_DROP_01"], _
             ["DecorFx.au3", "DecorFx_TriggerSkullyHop", "$DECORFX_SKULL_HOP_SFX, $DECORFX_SKULL_HOP_VOLUME"], _
             ["DecorFx.au3", "DecorFx_TriggerBonaparteHop", "$DECORFX_SKULL_HOP_SFX, $DECORFX_SKULL_HOP_VOLUME"] _
             ]
@@ -227,10 +223,6 @@ Func Test_SfxVariants()
 EndFunc
 
 ; Fonctions de tirage par nom de famille, pour _Test_SfxVariantsDraws (Call).
-Func _Test_SfxVariantsResolveDrop()
-    Return SfxVariants_Resolve($SFX_FAMILY_DROP)
-EndFunc
-
 Func _Test_SfxVariantsResolveHandUp()
     Return SfxVariants_Resolve($SFX_FAMILY_HAND_UP)
 EndFunc

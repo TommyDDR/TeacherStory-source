@@ -973,6 +973,8 @@ Func StaffRoom_ResetCoffeeState()
     $g_bStaffRoomCoffeeDrunk = False
     $g_hStaffRoomCupTimer = 0
     $g_iStaffRoomCupFlightMs = 0
+    $g_iStaffRoomTrashDx = 0
+    $g_iStaffRoomTrashDy = 0
 EndFunc
 
 Func StaffRoom_StartCoffeeSay()
@@ -1027,6 +1029,20 @@ EndFunc
 ; fx.papers(trash, 3) : les papiers qui volent de la corbeille.
 Func StaffRoom_CbCoffeePapers($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Gfx_PlayAtWorld($TCS_GFX_PAPERS, $STAFF_ROOM_CUP_TARGET_X, $STAFF_ROOM_CUP_TARGET_Y)
+EndFunc
+
+; trash.pull(dx, dy) : la corbeille tressaille. Elle est cuite dans le decor
+; statique, reconstruit quand elle change de place. Animations coupees ou
+; cinematique soldee : elle reste a sa place.
+Func StaffRoom_CbTrashPull($fDx = 0, $fDy = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iDx = 0, $iDy = 0
+    If Not (Anim_IsMuted() Or TeacherCutscene_IsSkippingToEnd()) Then
+        SceneScoreRules_TrashPullPx(Number($fDx), Number($fDy), $iDx, $iDy)
+    EndIf
+    If $iDx = $g_iStaffRoomTrashDx And $iDy = $g_iStaffRoomTrashDy Then Return
+    $g_iStaffRoomTrashDx = $iDx
+    $g_iStaffRoomTrashDy = $iDy
+    If Scene_IsStaffRoom() Then Render_RebuildStaticScene()
 EndFunc
 
 ; Clic sur un objet de decor sans action de gameplay (range-dossiers/casier de la

@@ -449,9 +449,11 @@ EndFunc
 ;     teacher.setAnim(TA_PhoneOff); 500;
 ;
 ; La photo est la carte de l'assistant (AssistantComposit), qui glisse en
-; $ASSIST_SLIDE_DURATION_MS ; l'annonce est son texte « Invocation : ... ! ». Les
-; repliques au-dela de la deuxieme (Tizoc en a trois) suivent, une seconde
-; chacune : l'original ne les lisait pas.
+; $ASSIST_SLIDE_DURATION_MS ; l'annonce est son texte « Invocation : ... ! ».
+; Bug de l'original corrige : il ne lit que call[0] et call[1], alors que l'appel
+; de Tizoc a trois repliques dans ses textes (« Oui, c'est ca, salle 42. » ne
+; s'affichait jamais). Les repliques au-dela de la deuxieme suivent, une seconde
+; chacune.
 Func SceneScoreBook_HelperCall($iRoster, $iArg2 = 0)
     Local $aSteps[0][$SAT_COLS]
     Local $aCall = SceneScoreRules_SplitCall(L10n_Get(AssistantInvocation_GetHelperCallKey(Int($iRoster))))
@@ -461,13 +463,9 @@ Func SceneScoreBook_HelperCall($iRoster, $iArg2 = 0)
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT, $SCS_VOL_PHONE_WIND_SHORT)
     SceneScoreBook_After($aSteps, 700)
     SceneScoreBook_Add($aSteps, $SKS_WORDS, $SKS_WHO_TEACHER, "PhoneDialNoise", $SCS_PHONE_BIPS, $SCS_PHONE_WORDS_SPEED)
-    ; La musique baisse pendant la composition (issue #1177, absent de l'original).
-    SceneScoreBook_After($aSteps, 700)
-    SceneScoreBook_Add($aSteps, $SKS_MUSIC_DUCK, $SCS_PHONE_DIAL_MUSIC_RATIO)
     SceneScoreBook_After($aSteps, 700)
     SceneScoreBook_Call($aSteps, "SceneScore_CbPhoneBips")
     SceneScoreBook_Wait($aSteps, 1600)
-    SceneScoreBook_Add($aSteps, $SKS_MUSIC_RESTORE)
     SceneScoreBook_Call($aSteps, "SceneScore_CbSayText", $aCall[0])
     SceneScoreBook_Wait($aSteps, 1000)
     SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
@@ -1257,8 +1255,8 @@ EndFunc
 ;     fall.stop(); SBANK.drop01().play(); fx.papers(trash, 3);
 ;     trash.pull(-0.02, 0.02); 50; trash.pull(0, 0); 500;
 ;
-; La corbeille, cuite dans le decor, ne bouge pas : son tremblement de 50 ms
-; (0,4 px) n'est pas repris.
+; Le pull de la corbeille la decale d'un pixel vers la gauche pendant 50 ms
+; (SceneScoreRules_TrashPullPx).
 Func SceneScoreBook_StaffCoffee($iArg1 = 0, $iArg2 = 0)
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Add($aSteps, $SKS_FACE, 0)
@@ -1288,10 +1286,12 @@ Func SceneScoreBook_StaffCoffee($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
     SceneScoreBook_Add($aSteps, $SKS_WAIT_UNTIL, "StaffRoom_IsCoffeeCupLanded")
     SceneScoreBook_Add($aSteps, $SKS_SFX_STOP, $SCS_SFX_FALL_01)
-    ; drop01 dans l.original : la famille des chutes (SfxVariants, issue #1130).
-    SceneScoreBook_Sfx($aSteps, $SFX_FAMILY_DROP)
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_DROP_01)
     SceneScoreBook_Call($aSteps, "StaffRoom_CbCoffeePapers")
-    SceneScoreBook_Wait($aSteps, 550)
+    SceneScoreBook_Call($aSteps, "StaffRoom_CbTrashPull", $SCS_TRASH_PULL_X, $SCS_TRASH_PULL_Y)
+    SceneScoreBook_Wait($aSteps, 50)
+    SceneScoreBook_Call($aSteps, "StaffRoom_CbTrashPull", 0, 0)
+    SceneScoreBook_Wait($aSteps, 500)
     Return $aSteps
 EndFunc
 
@@ -1323,8 +1323,8 @@ EndFunc
 ;     SBANK.footstep01().play();
 ;     300 >> SBANK.footstep02().play();
 ;     500 >> SBANK.footstep01().play();
-;     m.setAnim("walk"); m.pull(-0.5,0, 1000); 500;   (ici : 1000, issue #1179)
-;     m.fl_visible = false; 500;                       (ici : le fondu, 250)
+;     m.setAnim("walk"); m.pull(-0.5,0, 1000); 500;
+;     m.fl_visible = false; 500;      (fondu de 250 ms, Iso.setVisible)
 ;     m.destroy();
 ;     gameStarted = true; music.playLoop();
 ;     SBANK.doorClose().play(0.5);
@@ -1366,11 +1366,9 @@ Func SceneScoreBook_MedicVisit($iArg1 = 0, $iArg2 = 0)
     SceneScoreBook_Sfx($aSteps, $MEDIC_SFX_FOOTSTEP_01)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbAnim", $MEDIC_ANIM_WALK)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbPull", -0.5, 0, 1000)
-    ; Ecart volontaire (issue #1179) : elle va jusqu'a la porte avant de
-    ; disparaitre (l'original la cache a mi-chemin, 500 ms apres le depart).
-    SceneScoreBook_Wait($aSteps, 1000)
+    SceneScoreBook_Wait($aSteps, 500)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbHide")
-    SceneScoreBook_Wait($aSteps, 250) ; le fondu ($MEDIC_HIDE_FADE_MS)
+    SceneScoreBook_Wait($aSteps, 500)
     SceneScoreBook_Call($aSteps, "HomeMedic_CbDestroy")
     SceneScoreBook_Call($aSteps, "HomeMedic_CbMusicStart")
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_DOOR_CLOSE, $MEDIC_VOL_DOOR_CLOSE)
