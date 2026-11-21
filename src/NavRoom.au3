@@ -19,9 +19,10 @@
 ; sur le centre de sa case.
 ;
 ; Reperes : une case (le point d'arret, getStandPoint) et, pour les meubles ou
-; James s'installe (canape, chaise de correction, ordinateur, pied du lit), un
-; point monde ou il glisse une fois arrive -- le pull de l'original, regle sur
-; nos poses. Les reperes ou rien ne glisse peuvent garder un point d'ancrage
+; James s'installe (chaise de correction, ordinateur, pied du lit), un point
+; monde ou il glisse une fois arrive -- le pull de l'original, regle sur nos
+; poses. Les canapes n'en ont pas : leurs pull sont joues par la cinematique
+; (issue #1348). Les reperes ou rien ne glisse peuvent garder un point d'ancrage
 ; (bulles et textes poses sur le meuble).
 ;
 ; Deplacement libre (Manager.hx l. 3817) : hors arret maladie, un clic sur le
@@ -87,21 +88,24 @@ Global Enum _
 
 ; Colonnes : case x, case y, point x, point y (relatifs au coin de rendu ; -999
 ; = aucun), glisse vers le point (1) ou simple ancrage (0).
-; Canapes (issue #1175) : le point de l'original -- maison, point d'arret (6, 1)
-; a (0.5, 0.9) puis pull(0.2, -1.2), soit la position (6.2, 0.2) ; salle des
-; profs, point d'arret (1, 7) a (0.8, 0.5), sans pull -- : James s'assoit au
-; milieu du canape au lieu de son bord gauche. Ordinateurs : le clip de James qui
-; tape porte sa chaise ; le point est remonte pour qu'elle tombe sur la chaise de
-; bureau poussee (Room_StartShareChairReturn) au lieu d'apparaitre 6 unites plus
-; bas.
+; Canapes (issue #1348) : aucun point. James s'arrete sur la case du point d'arret
+; -- maison (6, 1) a (0.5, 0.9), salle des profs (1, 7) a (0.8, 0.5) -- et c'est
+; la cinematique qui le fait glisser sur l'assise par les pull de l'original
+; ($TCS_PULL, Room_BuildRestCutscene) : pull(0.2, -1.2) chez soi, soit la position
+; (6.2, 0.2), le milieu du canape ; aucun en salle des profs.
+; Ordinateurs (issue #1348) : le point de la case de la chaise, t.goto(
+; chair.getPoint()) -- maison (4, 1), salle des profs (2, 1), a (0.5, 0.8). James
+; s'y tient debout avant de s'asseoir ; le clip ou il tape, qui porte sa chaise,
+; est remonte au rendu ($SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_*) pour tomber sur
+; la chaise de bureau poussee (Room_StartShareChairReturn).
 Global Const $NAV_ROOM_NO_POINT = -999
 Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         [4, 2, -999, -999, 0], _ ; SPAWN : une case sous la porte (entree)
-        [1, 7, 71, 78, 1], _      ; REST_COUCH : assis sur le canape (le point d'arret)
+        [1, 7, -999, -999, 0], _  ; REST_COUCH : point d'arret du canape (0, 7), ou il s'assoit
         [1, 7, -999, -999, 0], _  ; REST_EXIT : point d'arret du canape (0, 7)
         [2, 5, 100, 81, 1], _     ; CORRECT_CHAIR : assis devant les copies
         [2, 5, -999, -999, 0], _  ; CORRECT_EXIT : gotoXY(2, 5) de la correction
-        [3, 1, 160, 37, 1], _     ; COMPUTER : assis devant l'ordinateur
+        [3, 1, 161, 44, 1], _     ; COMPUTER : la case de la chaise (2, 1)
         [3, 1, -999, -999, 0], _  ; COMPUTER_EXIT : point d'arret de la chaise (2, 1)
         [4, 2, -999, -999, 0], _  ; GO_TO_CLASS : devant la porte
         [4, 1, -999, -999, 0], _  ; GO_TO_CLASS_EXIT : EXIT
@@ -114,9 +118,9 @@ Global $g_aNavStaffSpots[$NAV_STAFF_SPOT_COUNT][5] = [ _
         ]
 Global $g_aNavHomeSpots[$NAV_HOME_SPOT_COUNT][5] = [ _
         [3, 4, -999, -999, 0], _  ; SPAWN : gotoXY(EXIT.x + 2, EXIT.y) de l'entree
-        [5, 1, 119, 26, 1], _    ; COMPUTER : assis devant l'ordinateur
+        [5, 1, 120, 33, 1], _    ; COMPUTER : la case de la chaise (4, 1)
         [5, 1, -999, -999, 0], _  ; COMPUTER_EXIT : point d'arret de la chaise (4, 1)
-        [6, 1, 166, 41, 1], _    ; REST_COUCH : assis sur le canape (6.2, 0.2)
+        [6, 1, -999, -999, 0], _  ; REST_COUCH : point d'arret du canape (5, 0), d'ou il monte
         [6, 1, -999, -999, 0], _  ; REST_EXIT : point d'arret du canape (5, 0)
         [5, 3, 99, 64, 1], _     ; CORRECT_CHAIR : assis au bureau
         [5, 3, -999, -999, 0], _  ; CORRECT_CHAIR_EXIT : gotoXY(5, 3) de la correction

@@ -174,15 +174,16 @@ Func Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair)
     Return (Not $bSharingExperience Or $bReturningChair)
 EndFunc
 
-; $iChairWorldY : coin haut de la chaise (monde) ; sa mi-hauteur sert de seuil
-; quand James en sort (Room_IsTeacherBehindShareChairAt, issue #1179) : assis,
-; ses pieds sont au-dessus ; des qu'il descend, il passe devant (le pied de la
-; chaise etait trop bas, elle le couvrait jusqu'a la fin de la sortie).
+; $iChairWorldY : coin haut de la chaise (monde) ; $SHARE_CHAIR_FRONT_THRESHOLD_DY
+; plus bas, le seuil quand James en sort (Room_IsTeacherBehindShareChairAt, issue
+; #1179) : sur la case de la chaise, ses pieds sont au-dessus ; des qu'il
+; descend, il passe devant (le pied de la chaise etait trop bas, elle le
+; couvrait jusqu'a la fin de la sortie).
 Func Render_ShouldDrawShareExperienceChairInFrontOfTeacher($iSceneType, $bSharingExperience, $bReturningChair, $iChairWorldY)
     If Not Render_IsShareExperienceChairVisible($bSharingExperience, $bReturningChair) Then
         Return False
     EndIf
-    Return Room_IsTeacherBehindShareChairAt($iSceneType, $iChairWorldY + Int(Render_GetAssetHeight($ASSET_CHAISE_PROF) / 2))
+    Return Room_IsTeacherBehindShareChairAt($iSceneType, $iChairWorldY + $SHARE_CHAIR_FRONT_THRESHOLD_DY)
 EndFunc
 
 Func Render_DrawStaffRoomComputerScreenToGraphics($hGraphics, $iWorldX, $iWorldY)

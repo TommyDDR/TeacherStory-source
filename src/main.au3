@@ -725,8 +725,11 @@ Global Const $STAFF_ROOM_PROF_X = $STAFF_ROOM_RENDER_X + 181
 Global Const $STAFF_ROOM_PROF_Y = $STAFF_ROOM_RENDER_Y + 72
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_X = $STAFF_ROOM_RENDER_X + 159
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_BASE_Y = $STAFF_ROOM_RENDER_Y + 28
-Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X = 1
-Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y = 5
+; Clip « ordi » de James, qui porte sa chaise : decale depuis le point de la case
+; de la chaise (repere COMPUTER de NavRoom.au3, issue #1348) pour tomber sur la
+; chaise de bureau poussee.
+Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X = 0
+Global Const $SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y = -2
 ; Gobelet du cafe (salle des profs, issue #1177) : il vise l.ouverture de la
 ; corbeille, dessinee a RENDER + 151,23 (StaffRoom_CbLaunchCoffeeCup).
 Global Const $STAFF_ROOM_CUP_TARGET_X = $STAFF_ROOM_RENDER_X + 155
@@ -753,6 +756,13 @@ Global Enum _
         $SHARE_CHAIR_DRAW_ORDER_NORMAL = 0, _
         $SHARE_CHAIR_DRAW_ORDER_TEACHER_BEHIND
 Global Const $SHARE_CHAIR_ANIM_DURATION_MS = 500
+; Retour de la chaise sous James (chair.pull(0, 0.4, 100); 100;, issue #1348).
+Global Const $SHARE_CHAIR_RETURN_DURATION_MS = 100
+; Sortie de la chaise : James passe devant elle quand ses pieds descendent sous
+; ce seuil, compte depuis le coin haut de la chaise (issues #1179, #1348).
+Global Const $SHARE_CHAIR_FRONT_THRESHOLD_DY = 17
+; Duree du mouvement de chaise en cours.
+Global $g_iShareChairAnimDurationMs = $SHARE_CHAIR_ANIM_DURATION_MS
 Global $g_iShareChairSceneType = -1
 Global $g_iShareChairAnimState = $SHARE_CHAIR_ANIM_NONE
 Global $g_hShareChairAnimTimer = 0

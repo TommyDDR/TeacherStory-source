@@ -1,4 +1,6 @@
 #include-once
+#include "..\src\NavGrid.au3"
+#include "..\src\SkillScoreUnits.au3"
 #include "_assert.au3"
 
 ; Actions hors classe (issue #1343) : « Se detendre », « Corriger des exercices »
@@ -108,6 +110,82 @@ Func Test_OffClassScenes()
     _ok(_Test_OffClassConst($sMain, "TEACHER_SHARE_EXPERIENCE_HOLD_MS", "1800"), "1800 ms devant l'ecran")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\45__SFX_windShort.wav"), "windShort existe")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\41__SFX_keyboard.wav"), "keyboard existe")
+
+    ; --- Retours de jeu (#1348) -------------------------------------------------
+    _Test_Section("Actions hors classe : pull de l'original (#1348)")
+    Local $sCutsceneSrc = FileRead(@ScriptDir & "\..\src\TeacherCutscene.au3")
+    Local $sNav = FileRead(@ScriptDir & "\..\src\NavRoom.au3")
+
+    ; Canape, chez soi : au pied du canape, pull(0, -0.3, 100), pose up, puis
+    ; pull(0.2, -1.2, 300) en s'asseyant.
+    Local $sPull = "$TCS_PULL, $iSceneType, $iCouchNode, "
+    Local $iPullUp = StringInStr($sRest, $sPull & "0, -0.3, 100", 1)
+    Local $iUpPose = _Test_OffClassAfter($sRest, "$TCS_ANIM, $JAMES_ANIM_FRONT_UP, 0, 0, 0, $iUpFlip", $iPullUp)
+    Local $iSitPose = _Test_OffClassAfter($sRest, "$TCS_ANIM, $JAMES_ANIM_FRONT_RELAX, 0, 0, 0, $iSitFlip", $iUpPose)
+    Local $iPullSit = _Test_OffClassAfter($sRest, $sPull & "0.2, -1.2, 300", $iSitPose)
+    _ok($iPullUp > 0 And $iUpPose > 0, "chez soi, James recule d'un tiers de case puis prend la pose up")
+    _ok($iSitPose > 0 And $iPullSit > 0, "puis glisse sur l'assise en s'asseyant")
+    ; Descente : pull pose, pull anime pendant la pose up, retour au point d'arret.
+    Local $iHealAt = _Test_OffClassAfter($sRest, '"Room_RestEffect"', $iPullSit)
+    Local $iDownHome = _Test_OffClassAfter($sRest, $sPull & "-0.5, -0.7, 0", $iHealAt)
+    Local $iDownHome2 = _Test_OffClassAfter($sRest, $sPull & "-0.1, -0.5, 200", $iDownHome)
+    Local $iDownStaff = _Test_OffClassAfter($sRest, $sPull & "-0.5, 0.2, 0", $iHealAt)
+    Local $iDownStaff2 = _Test_OffClassAfter($sRest, $sPull & "-0.1, 0.2, 200", $iDownStaff)
+    Local $iDownUp = _Test_OffClassAfter($sRest, "$TCS_ANIM, $JAMES_ANIM_FRONT_UP, 0, 0, 0, $iUpFlip", $iDownStaff2)
+    Local $iBack = _Test_OffClassAfter($sRest, $sPull & "0, 0, 100", $iDownUp)
+    _ok($iDownHome > 0 And $iDownHome2 > 0, "chez soi, la descente part de pull(-0.5, -0.7) vers pull(-0.1, -0.5, 200)")
+    _ok($iDownStaff > 0 And $iDownStaff2 > 0, "en salle des profs, de pull(-0.5, 0.2) vers pull(-0.1, 0.2, 200)")
+    _ok($iDownUp > 0 And $iBack > 0, "la pose up, puis pull(0, 0, 100) le ramene sur son point d'arret")
+    _ok(_Test_OffClassAfter($sRest, "$TCS_MOVE_NODE", $iHealAt) = 0, "plus de marche pour descendre du canape")
+    ; Directions des poses de face : la feuille est le miroir du clip de l'original.
+    _ok(_Test_OffClassConst($sRoom, "ROOM_FRONT_DIR1_FLIP", "0"), "dir 1 : feuille sans miroir")
+    _ok(_Test_OffClassConst($sRoom, "ROOM_FRONT_DIR2_FLIP", "1"), "dir 2 : feuille retournee")
+    _ok(StringInStr($sRest, "$iUpFlip = ($bHome ? $ROOM_FRONT_DIR2_FLIP : $ROOM_FRONT_DIR1_FLIP)") > 0, _
+            "il monte en dir 2 chez soi, en dir 1 en salle des profs")
+    _ok(StringInStr($sRest, "$iSitFlip = $ROOM_FRONT_DIR1_FLIP") > 0, "assis en dir 1 dans les deux pieces")
+    ; Les canapes n'ont plus de point de glisse : seule la cinematique y mene.
+    _ok(StringRegExp($sNav, '\[1, 7, -999, -999, 0\], _\s*; REST_COUCH') = 1, "canape de la salle des profs : la case seule")
+    _ok(StringRegExp($sNav, '\[6, 1, -999, -999, 0\], _\s*; REST_COUCH') = 1, "canape de la maison : la case seule")
+    ; Geometrie : le point d'arret (6, 1) a (0.5, 0.9) puis pull(0.2, -1.2) tombe au
+    ; milieu du canape de la maison, la ou James s'asseyait deja (166, 41).
+    _ok(_Test_OffClassConst($sNav, "NAV_HOME_FLOOR_X0", "82") And _Test_OffClassConst($sNav, "NAV_HOME_FLOOR_Y0", "-4"), "calage de la grille de la maison")
+    Local $fZeroX = 0, $fZeroY = 0, $fStandX = 0, $fStandY = 0
+    NavGrid_CaseToFeet(0, 0, 0, 0, $fZeroX, $fZeroY)
+    NavGrid_CaseToFeet(6 - 0.5 + 0.5, 1 - 0.5 + 0.9, 82 - $fZeroX, -4 - $fZeroY, $fStandX, $fStandY)
+    _eq(Round($fStandX + SkillScoreUnits_CaseToWorldX(0.2, -1.2)), 166, "assise de la maison : x")
+    _eq(Round($fStandY + SkillScoreUnits_CaseToWorldY(0.2, -1.2)), 41, "assise de la maison : y")
+    _eq(Round($fStandX + SkillScoreUnits_CaseToWorldX(0, -0.3)), 151, "pose up de la maison : x")
+    _eq(Round($fStandY + SkillScoreUnits_CaseToWorldY(0, -0.3)), 46, "pose up de la maison : y")
+
+    ; Le step PULL : il ne retient pas la cinematique, et il est solde a sa cible
+    ; quand elle est coupee, sautee ou arretee.
+    Local $aPullCases = StringRegExp($sCutsceneSrc, '(?m)^\s+Case \$TCS_PULL\s*$', 3)
+    _eq((@error ? 0 : UBound($aPullCases)), 3, "PULL : entree, animations coupees et avance rapide")
+    _ok(StringInStr(_Test_OffClassFuncBody("TeacherCutscene.au3", "TeacherCutscene_Stop"), "TeacherCutscene_FinishPull()") > 0, _
+            "l'arret d'une cinematique solde la glisse en cours")
+    _ok(StringInStr(_Test_OffClassFuncBody("TeacherCutscene.au3", "TeacherCutscene_Update"), "TeacherCutscene_UpdatePull()") > 0, _
+            "la glisse avance a chaque image, quel que soit le step")
+    _ok(StringInStr(_Test_OffClassFuncBody("TeacherCutscene.au3", "TeacherCutscene_UpdatePull"), "SkillScoreUnits_BurnIn(") > 0, _
+            "sur la courbe TBurnIn de l'original")
+
+    ; Ordinateur : debout sur le point de la case de la chaise, la chaise revient en
+    ; 100 ms, et James reste assis pendant le gain d'XP.
+    _ok(StringRegExp($sNav, '\[3, 1, 161, 44, 1\], _\s*; COMPUTER') = 1, "salle des profs : point de la case de la chaise (2, 1)")
+    _ok(StringRegExp($sNav, '\[5, 1, 120, 33, 1\], _\s*; COMPUTER') = 1, "maison : point de la case de la chaise (4, 1)")
+    NavGrid_CaseToFeet(4 - 0.5 + 0.5, 1 - 0.5 + 0.8, 82 - $fZeroX, -4 - $fZeroY, $fStandX, $fStandY)
+    _eq(Round($fStandX), 120, "case de la chaise de la maison : x")
+    _eq(Round($fStandY), 33, "case de la chaise de la maison : y")
+    _ok(_Test_OffClassConst($sMain, "SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_X", "0") _
+            And _Test_OffClassConst($sMain, "SHARE_EXPERIENCE_COMPUTER_ANIM_OFFSET_Y", "-2"), "le clip ordi garde sa place sur la chaise poussee")
+    _ok(_Test_OffClassConst($sMain, "SHARE_CHAIR_RETURN_DURATION_MS", "100"), "la chaise revient sous James en 100 ms")
+    _ok(StringInStr(_Test_OffClassFuncBody("RoomCutscenes.au3", "Room_StartShareChairReturn"), "$g_iShareChairAnimDurationMs = $SHARE_CHAIR_RETURN_DURATION_MS") > 0, _
+            "le retour de la chaise prend sa duree")
+    _ok(StringRegExp($sShare, '"Room_StartShareChairReturn", \$iSceneType, 0, 0, 0\], _\s+\[\$TCS_WAIT, \$SHARE_CHAIR_RETURN_DURATION_MS') = 1, _
+            "James s'assoit des la chaise revenue")
+    Local $iXpCall = StringInStr($sShare, '"Room_ShareExperienceEffect"', 1)
+    Local $iXpWait = _Test_OffClassAfter($sShare, "$TCS_WAIT, $ROOM_SHARE_XP_FEEDBACK_MS", $iXpCall)
+    _ok($iXpWait > 0 And _Test_OffClassAfter($sShare, "$TCS_WAIT, 600", $iXpWait) > 0, "le gain d'XP joue avant les 600 ms de la fin")
+    _ok(_Test_OffClassConst($sRoom, "ROOM_SHARE_XP_FEEDBACK_MS", "1500"), "retour du gain d'XP : 800 + 700 ms")
 
     ; --- Jingle du depart en cours et du lever ------------------------------------
     _ok(_Test_OffClassConst($sRoom, "ROOM_JINGLE_VOLUME", "0\.5"), "jingle a 0.5")
