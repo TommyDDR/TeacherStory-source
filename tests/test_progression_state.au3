@@ -5,7 +5,8 @@
 #include "_db.au3"
 
 ; Tests de la progression du prof (table teacher_progression prechargee, issue
-; #737) : plafond de grade, gain d'XP autorise et normalisation de l'etat.
+; #737) : plafond de grade, gain d'XP autorise, jauge pleine (issue #1365) et
+; normalisation de l'etat.
 ; C'est la logique qui decide si la barre d'XP peut encore monter et si un
 ; passage de grade est du : un plafond mal lu bloque la partie sans message.
 
@@ -54,7 +55,24 @@ Func Test_ProgressionState()
     _ok(Progression_CanTeacherGainExperience(), "grade 1 niveau 11 : gain d'XP possible")
     _Test_SetTeacherState(1, 12, 0)
     _ok(Progression_IsTeacherAtGradeCap(), "grade 1 niveau 12 : au plafond")
-    _ok(Not Progression_CanTeacherGainExperience(), "grade 1 niveau 12 : plus de gain d'XP")
+    ; Niveau maximum (issue #1365) : la jauge se remplit jusqu'au requis (370),
+    ; puis plus rien.
+    _ok(Progression_CanTeacherGainExperience(), "grade 1 niveau 12, jauge vide : gain d'XP possible")
+    _ok(Not Progression_IsTeacherXpBarFull(), "grade 1 niveau 12, 0 XP : jauge pas pleine")
+    _eq(Progression_GetGainableXp(50), 50, "niveau maximum, jauge vide : tout le gain est recu")
+    _Test_SetTeacherState(1, 12, 350)
+    _eq(Progression_GetGainableXp(50), 20, "niveau maximum, 350/370 : seul le reste a remplir est recu")
+    _Test_SetTeacherState(1, 12, 370)
+    _ok(Not Progression_CanTeacherGainExperience(), "grade 1 niveau 12, jauge pleine : plus de gain d'XP")
+    _ok(Progression_IsTeacherXpBarFull(), "grade 1 niveau 12, 370/370 : jauge pleine")
+    _eq(Progression_GetGainableXp(50), 0, "niveau maximum, jauge pleine : rien n'est recu")
+    ; Sous le plafond, l'XP s'accumule au-dela du requis (choix de skill en attente).
+    _Test_SetTeacherState(1, 5, 100)
+    _ok(Progression_IsTeacherXpBarFull(), "niveau 5, 100/88 : jauge pleine (choix en attente)")
+    _eq(Progression_GetGainableXp(50), 50, "sous le plafond, jauge pleine : le gain s'accumule")
+    _eq(Progression_GetGainableXp(0), 0, "gain nul : rien")
+    _Test_SetTeacherState(1, 5, 87)
+    _ok(Not Progression_IsTeacherXpBarFull(), "niveau 5, 87/88 : jauge pas pleine")
     ; Au-dela du plafond (sauvegarde incoherente) : toujours considere au plafond.
     _Test_SetTeacherState(1, 20, 0)
     _ok(Progression_IsTeacherAtGradeCap(), "grade 1 niveau 20 : au-dela du plafond compte comme plafond")
@@ -65,6 +83,7 @@ Func Test_ProgressionState()
     _Test_SetTeacherState(8, 40, 0)
     _ok(Progression_IsTeacherAtGradeCap(), "grade 8 niveau 40 : fin de progression")
     _ok(Not Progression_CanTeacherGainExperience(), "grade 8 niveau 40 : plus de gain d'XP")
+    _ok(Progression_IsTeacherXpBarFull(), "grade 8 niveau 40 (sans requis) : jauge pleine")
 
     ; --- Normalisation de l'etat --------------------------------------------
     ; Valeurs negatives ou nulles ramenees dans le domaine valide.
@@ -74,17 +93,23 @@ Func Test_ProgressionState()
     _eq(Int($g_tScene[$SCENE_PROF_LEVEL]), 1, "Normalize : niveau negatif -> 1")
     _eq(Int($g_tScene[$SCENE_PROF_XP]), 0, "Normalize : xp negative -> 0")
 
-    ; Niveau au-dela du plafond du grade : ramene au plafond, XP soldee.
+    ; Niveau au-dela du plafond du grade : ramene au plafond, XP bornee a la
+    ; jauge pleine du niveau maximum (issue #1365).
     _Test_SetTeacherState(1, 20, 500)
     Progression_NormalizeTeacherState()
     _eq(Int($g_tScene[$SCENE_PROF_LEVEL]), 12, "Normalize : niveau ramene au plafond du grade")
-    _eq(Int($g_tScene[$SCENE_PROF_XP]), 0, "Normalize : XP remise a zero au plafond")
+    _eq(Int($g_tScene[$SCENE_PROF_XP]), 370, "Normalize : XP bornee au requis du niveau maximum")
 
-    ; Exactement au plafond : XP soldee aussi (plus rien a gagner).
+    ; Exactement au plafond : la jauge garde son XP (elle se remplit encore).
     _Test_SetTeacherState(2, 15, 42)
     Progression_NormalizeTeacherState()
     _eq(Int($g_tScene[$SCENE_PROF_LEVEL]), 15, "Normalize : niveau au plafond conserve")
-    _eq(Int($g_tScene[$SCENE_PROF_XP]), 0, "Normalize : XP soldee au plafond exact")
+    _eq(Int($g_tScene[$SCENE_PROF_XP]), 42, "Normalize : XP conservee au plafond, jauge pas pleine")
+
+    ; Dernier niveau sans requis : rien a remplir, XP soldee.
+    _Test_SetTeacherState(8, 40, 42)
+    Progression_NormalizeTeacherState()
+    _eq(Int($g_tScene[$SCENE_PROF_XP]), 0, "Normalize : XP soldee au dernier niveau sans requis")
 
     ; Etat valide sous le plafond : rien ne bouge.
     _Test_SetTeacherState(2, 13, 77)

@@ -971,6 +971,9 @@ Global Const $SEQUENCED_STEP_MS = 250
 Global Const $TEACHER_XP_CHANGE_COLOR = 0xFFEE0E
 Global Const $TEACHER_XP_CHANGE_OUTLINE_COLOR = 0xBC6800
 Global Const $TEACHER_XP_GAIN_SFX = "assets/sounds/sfx/37__SFX_xp.wav"
+; XP vraiment recue au dernier Teacher_AddExperience (bornee au niveau maximum
+; du grade, issue #1365) : le bilan y lit l'XP de mission marquee au classement.
+Global $g_iTeacherLastXpGain = 0
 ; Correction des copies : SFX joue a chaque note qui monte (synchro avec le
 ; prenom) + SFX d'ecriture joue en boucle tant que James corrige.
 Global Const $TEACHER_CORRECT_GRADE_SFX = "assets/sounds/sfx/92__SFX_levelUp.wav"
@@ -2392,6 +2395,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "SpeechBubble.au3"
 #include "HitTest.au3"
 #include "ZoomedPage.au3"
+#include "XpBarFxRules.au3"
 #include "RenderOutGameUi.au3"
 #include "RenderOutGameUiTimeline.au3"
 #include "RenderOutGameUiPopups.au3"
@@ -6502,6 +6506,8 @@ Func Render_Frame()
         ; Ecran statique : home read-only + liste des deblocages (issue #249).
         ; Le bandeau est dessine dans la page defilante par ChezSoi_Render.
         ChezSoi_Render()
+        ; Jauge d'XP pleine animee par-dessus la page en cache (issue #1365).
+        RenderOutGameUi_DrawSidebarXpBarFx($g_tEngine[$ENGINE_LOGICAL_GFX], $g_iChezSoiScrollY)
         ; Popup d'experience au survol, dessinee hors cache par-dessus l'ecran
         ; (le cache plein ecran est re-blitte chaque frame) (issue #383).
         ChezSoi_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -6521,6 +6527,7 @@ Func Render_Frame()
         ; Ecran « Classement » (issue #1264) : meme strategie que Chez soi (page
         ; defilante en cache, bandeau et popups du bloc XP par-dessus).
         RankingScreen_Render()
+        RenderOutGameUi_DrawSidebarXpBarFx($g_tEngine[$ENGINE_LOGICAL_GFX], $g_iRankingScrollY)
         RankingScreen_DrawPopups($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_Present()
         Show_Fps()
@@ -6529,6 +6536,7 @@ Func Render_Frame()
     If ForumScreen_IsActive() Then
         ; Ecran « Forums » (issue #1265) : meme strategie que le classement.
         ForumScreen_Render()
+        RenderOutGameUi_DrawSidebarXpBarFx($g_tEngine[$ENGINE_LOGICAL_GFX], $g_iForumScrollY)
         ForumScreen_DrawPopups($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_Present()
         Show_Fps()
@@ -6551,6 +6559,8 @@ Func Render_Frame()
         ; Ecran statique : pre-compose dans une couche en cache (blit SourceCopy)
         ; au lieu de re-tiler fond/papier et re-creer fonts/brushes a chaque frame.
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_MISSION_END, MissionEnd_BuildCacheKey(), True)
+        ; Jauge d'XP pleine animee par-dessus le calque (issue #1365).
+        MissionEnd_DrawXpBarFx($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Bouton Continuer / Valider hors cache, par-dessus le calque : le survol
         ; change sa couleur sans reconstruire la page (issue #599).
         MissionEnd_DrawContinueButtonOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
@@ -6579,6 +6589,9 @@ Func Render_Frame()
         RenderOutGameUi_Draw(True)
     Else
         RenderOutGameUi_ClearGameViewRect()
+        ; Jauge d'XP pleine : seule animation de l'UI figee, redessinee chaque
+        ; frame par-dessus le buffer garde (issue #1365).
+        RenderOutGameUi_DrawHubXpBarFx($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; UI figee : une popup stabilisee (VISIBLE) est deja dans le buffer, on la
         ; maintient « vue cette frame » pour que PopupAnim_DrawExpiring ne la fasse
         ; pas disparaitre. La zone de jeu (redessinee) ne recouvre pas ces popups

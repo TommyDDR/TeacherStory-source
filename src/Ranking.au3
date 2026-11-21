@@ -45,8 +45,17 @@ Global $g_bRankingRewardMessageShown = False
 Global Const $RANKING_REWARD_SFX = "assets/sounds/sfx/85__SFX_grabItem.wav"
 ; Records relus a l'ouverture de l'ecran : cle -> valeur.
 Global $g_mRankingRecords[]
+; XP de mission vraiment recue par James (bornee au niveau maximum du grade,
+; issue #1365), posee par le bilan au credit, lue puis remise a -1 a la
+; validation. -1 : inconnue (partie rechargee entre les deux).
+Global $g_iRankingJamesCreditedXp = -1
 
 ;--- Donnees -----------------------------------------------------------------
+
+; XP de mission que James vient de recevoir (bilan, au credit de la recompense).
+Func Ranking_SetJamesCreditedXp($iXp)
+    $g_iRankingJamesCreditedXp = Int($iXp)
+EndFunc
 
 ; Reference `ranking_teachers` (Game_Init). Les scores sont remis a zero : ceux
 ; de la sauvegarde arrivent par Ranking_Load.
@@ -236,7 +245,9 @@ Func Ranking_OnMissionValidated()
     ; Place de James avant la mission, pour le forum (issue #1265).
     Local $iPlaceBefore = Ranking_GetJamesPlace()
     Local $iRefXp = Int($g_tMission[$MISSION_XP_REWARD])
-    $g_aRankingTeachers[0][$RANKING_T_LAST_GAIN] = Int(Mission_GetCurrentXpReward())
+    $g_aRankingTeachers[0][$RANKING_T_LAST_GAIN] = RankingRules_GetJamesGain(Mission_GetCurrentXpReward(), _
+            $g_iRankingJamesCreditedXp, Progression_IsTeacherAtGradeCap() And Progression_IsTeacherXpBarFull())
+    $g_iRankingJamesCreditedXp = -1
     For $i = 1 To UBound($g_aRankingTeachers) - 1
         Local $iLo, $iHi
         RankingRules_GetFactorRange($g_aRankingTeachers[$i][$RANKING_T_MIN], $g_aRankingTeachers[$i][$RANKING_T_MAX_FACTOR], _
