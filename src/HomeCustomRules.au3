@@ -29,15 +29,21 @@ Func HomeCustomRules_LevelForMissions(ByRef $aLevels, $iMissions)
     Return $iLevel
 EndFunc
 
-; Niveau dont le palier vaut EXACTEMENT $iMissions (0 si aucun) : sert au bloc
-; « Niveau de vie augmente » du recap de fin de mission.
-Func HomeCustomRules_LevelReachedAt(ByRef $aLevels, $iMissions)
+; Cles des textes de tous les niveaux dont le palier vaut EXACTEMENT $iMissions,
+; par niveau croissant (vide si aucun). Plusieurs niveaux peuvent partager un
+; palier (13 et 14 a 48 missions) : leurs textes s'affichent ensemble dans le
+; bloc « Niveau de vie augmente » du recap de fin de mission.
+Func HomeCustomRules_TextKeysAtMissions(ByRef $aLevels, ByRef $aCustom, $iMissions)
+    Local $aKeys[0]
     For $i = 0 To UBound($aLevels) - 1
-        If Int($aLevels[$i][$HCR_LEVEL_MISSIONS]) = $iMissions And Int($aLevels[$i][$HCR_LEVEL_NIVEAU]) > 1 Then
-            Return Int($aLevels[$i][$HCR_LEVEL_NIVEAU])
-        EndIf
+        If Int($aLevels[$i][$HCR_LEVEL_MISSIONS]) <> $iMissions Or Int($aLevels[$i][$HCR_LEVEL_NIVEAU]) <= 1 Then ContinueLoop
+        Local $aLevelKeys = HomeCustomRules_TextKeys($aCustom, Int($aLevels[$i][$HCR_LEVEL_NIVEAU]))
+        For $k = 0 To UBound($aLevelKeys) - 1
+            ReDim $aKeys[UBound($aKeys) + 1]
+            $aKeys[UBound($aKeys) - 1] = $aLevelKeys[$k]
+        Next
     Next
-    Return 0
+    Return $aKeys
 EndFunc
 
 ; Frames disponibles d'un element au niveau $iLevel, dans l'ordre du XML

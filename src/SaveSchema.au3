@@ -646,8 +646,9 @@ EndFunc
 ; (`_xml_customizer`) et le SWF :
 ;   - home_levels : niveau d'appartement -> missions terminees cumulees requises.
 ;     Le niveau de l'original venait du serveur (`cinit._home._l`) ; il est
-;     remplace par les paliers de missions de la spec #301, un palier par niveau
-;     (increments 1, 2, 2, 3, 3, 4, 4...).
+;     remplace par les paliers de missions releves dans le jeu original (spec
+;     #301). Les niveaux 13 (mur SdB) et 14 (murs exterieurs) y tombent au meme
+;     palier de 48 missions.
 ;   - home_custom : une ligne <l> du XML. Frame 0 = pas de frame (jamais le cas
 ;     ici) ; couleur = attribut colors ; texte = cle L10n du message de deblocage
 ;     ('' au niveau 1). L'ordre des id est celui du XML : il fixe l'ordre de
@@ -684,23 +685,23 @@ Func Save_EnsureHomeCustom()
         "INSERT INTO home_levels (niveau, missions) VALUES (11, 35);", _
         "INSERT INTO home_levels (niveau, missions) VALUES (12, 41);", _
         "INSERT INTO home_levels (niveau, missions) VALUES (13, 48);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (14, 55);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (15, 63);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (16, 71);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (17, 80);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (18, 89);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (19, 99);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (20, 109);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (21, 120);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (22, 131);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (23, 143);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (24, 155);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (25, 168);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (26, 181);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (27, 195);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (28, 209);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (29, 224);", _
-        "INSERT INTO home_levels (niveau, missions) VALUES (30, 239);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (14, 48);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (15, 55);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (16, 63);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (17, 71);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (18, 80);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (19, 89);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (20, 99);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (21, 109);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (22, 120);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (23, 131);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (24, 143);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (25, 155);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (26, 168);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (27, 181);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (28, 195);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (29, 209);", _
+        "INSERT INTO home_levels (niveau, missions) VALUES (30, 224);", _
         "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (1, 1, 'roomWall', 1, 0, '');", _
         "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (2, 1, 'roomGround', 1, 0, '');", _
         "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (3, 1, 'bathGround', 1, 0, '');", _

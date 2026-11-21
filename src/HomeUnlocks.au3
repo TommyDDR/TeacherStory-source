@@ -109,15 +109,12 @@ Func HomeUnlocks_HasUnlockedVariantBeyondBase($iCategory)
     Return (UBound(HomeUnlocks_GetFrames($iCategory)) > 1)
 EndFunc
 
-; Descriptions (tableau, eventuellement vide) des deblocages du niveau dont le
+; Descriptions (tableau, eventuellement vide) des deblocages des niveaux dont le
 ; palier vaut exactement $iThreshold missions. Sert au bloc « Niveau de vie
 ; augmente : » du recap.
 Func HomeUnlocks_GetDescriptionsForThreshold($iThreshold)
-    Local $aDescs[0]
-    Local $iLevel = HomeCustomRules_LevelReachedAt($g_aHomeUnlockLevels, $iThreshold)
-    If $iLevel <= 0 Then Return $aDescs
-    Local $aKeys = HomeCustomRules_TextKeys($g_aHomeUnlockCustom, $iLevel)
-    ReDim $aDescs[UBound($aKeys)]
+    Local $aKeys = HomeCustomRules_TextKeysAtMissions($g_aHomeUnlockLevels, $g_aHomeUnlockCustom, $iThreshold)
+    Local $aDescs[UBound($aKeys)]
     For $i = 0 To UBound($aKeys) - 1
         $aDescs[$i] = L10n_Get($aKeys[$i])
     Next

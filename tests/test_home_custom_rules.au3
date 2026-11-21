@@ -7,9 +7,8 @@
 ;
 ; Contrat teste, sur les tables de reference seedees :
 ;
-;   1. LES PALIERS : un niveau d'appartement par palier de missions (spec #301,
-;      increments 1, 2, 2, 3, 3...), murs SdB (13) et murs exterieurs (14)
-;      separes.
+;   1. LES PALIERS : missions par niveau relevees dans le jeu original (spec
+;      #301) ; murs SdB (13) et murs exterieurs (14) au meme palier de 48.
 ;   2. LES FRAMES : chaque element ne propose que les frames du XML, dans son
 ;      ordre, au niveau qui les donne (mur chambre 1-7 puis 9, jamais 8 ; sol
 ;      chambre 1-3 ; canape 1-4).
@@ -19,7 +18,8 @@
 ;   5. LE DEFILEMENT ET LA TEINTE : frame suivante avec retour au debut, frame
 ;      hors liste ramenee a la premiere ; couleur memorisee non appliquee sur
 ;      une frame non teintable.
-;   6. LES TEXTES : les deux paliers 13 et 14 ont chacun leur message.
+;   6. LES TEXTES : un texte par niveau ; a 48 missions, ceux des niveaux 13
+;      et 14 s'affichent ensemble.
 
 Func Test_HomeCustomRules()
     _Test_Section("Personnalisation de l'appartement (#1378)")
@@ -34,13 +34,14 @@ Func Test_HomeCustomRules()
     _eq(HomeCustomRules_LevelForMissions($aLevels, 0), 1, "aucune mission : niveau 1")
     _eq(HomeCustomRules_LevelForMissions($aLevels, 1), 2, "1 mission : niveau 2")
     _eq(HomeCustomRules_LevelForMissions($aLevels, 47), 12, "47 missions : niveau 12")
-    _eq(HomeCustomRules_LevelForMissions($aLevels, 48), 13, "48 missions : niveau 13 (mur SdB)")
-    _eq(HomeCustomRules_LevelForMissions($aLevels, 55), 14, "55 missions : niveau 14 (murs exterieurs)")
-    _eq(HomeCustomRules_LevelForMissions($aLevels, 239), 30, "239 missions : niveau 30")
+    _eq(HomeCustomRules_LevelForMissions($aLevels, 48), 14, "48 missions : niveaux 13 et 14 (mur SdB, murs exterieurs)")
+    _eq(HomeCustomRules_LevelForMissions($aLevels, 55), 15, "55 missions : niveau 15")
+    _eq(HomeCustomRules_LevelForMissions($aLevels, 223), 29, "223 missions : niveau 29")
+    _eq(HomeCustomRules_LevelForMissions($aLevels, 224), 30, "224 missions : niveau 30")
     _eq(HomeCustomRules_LevelForMissions($aLevels, 9999), 30, "au-dela : niveau 30")
-    _eq(HomeCustomRules_LevelReachedAt($aLevels, 55), 14, "palier exact 55 : niveau 14")
-    _eq(HomeCustomRules_LevelReachedAt($aLevels, 54), 0, "54 n'est pas un palier")
-    _eq(HomeCustomRules_LevelReachedAt($aLevels, 0), 0, "le niveau 1 n'annonce rien")
+    _eq(_Test_HomeCustom_Join(_Test_HomeCustom_Thresholds($aLevels)), _
+            "0,1,3,5,8,11,15,19,24,29,35,41,48,48,55,63,71,80,89,99,109,120,131,143,155,168,181,195,209,224", _
+            "paliers releves dans le jeu original")
 
     ; --- 2. Frames ----------------------------------------------------------
     _eq(_Test_HomeCustom_Frames($aCustom, "roomWall", 1), "1", "mur chambre niveau 1 : frame 1")
@@ -94,6 +95,11 @@ Func Test_HomeCustomRules()
     _eq(_Test_HomeCustom_Join(HomeCustomRules_TextKeys($aCustom, 13)), "CustUnlock_bathWall_1", "niveau 13 : texte du mur SdB")
     _eq(_Test_HomeCustom_Join(HomeCustomRules_TextKeys($aCustom, 14)), "CustUnlock_base_1", "niveau 14 : texte des murs exterieurs")
     _eq(_Test_HomeCustom_Join(HomeCustomRules_TextKeys($aCustom, 1)), "", "niveau 1 : aucun texte")
+    _eq(_Test_HomeCustom_Join(HomeCustomRules_TextKeysAtMissions($aLevels, $aCustom, 48)), "CustUnlock_bathWall_1,CustUnlock_base_1", _
+            "48 missions : textes des niveaux 13 et 14 ensemble")
+    _eq(_Test_HomeCustom_Join(HomeCustomRules_TextKeysAtMissions($aLevels, $aCustom, 55)), "CustUnlock_roomWall_3", "55 missions : papier peint fleurs")
+    _eq(_Test_HomeCustom_Join(HomeCustomRules_TextKeysAtMissions($aLevels, $aCustom, 54)), "", "54 n'est pas un palier")
+    _eq(_Test_HomeCustom_Join(HomeCustomRules_TextKeysAtMissions($aLevels, $aCustom, 0)), "", "le niveau 1 n'annonce rien")
     Local $iLevelsWithText = 0
     For $iLevel = 2 To 30
         If UBound(HomeCustomRules_TextKeys($aCustom, $iLevel)) = 1 Then $iLevelsWithText += 1
@@ -111,6 +117,14 @@ Func _Test_HomeCustom_Query($sSql, $iCols)
         For $c = 0 To $iCols - 1
             $aOut[$i - 1][$c] = $aRes[$i][$c]
         Next
+    Next
+    Return $aOut
+EndFunc
+
+Func _Test_HomeCustom_Thresholds(ByRef $aLevels)
+    Local $aOut[UBound($aLevels)]
+    For $i = 0 To UBound($aLevels) - 1
+        $aOut[$i] = $aLevels[$i][$HCR_LEVEL_MISSIONS]
     Next
     Return $aOut
 EndFunc
