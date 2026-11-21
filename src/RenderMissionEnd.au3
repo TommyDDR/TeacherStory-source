@@ -6,6 +6,17 @@ Global Const $MISSION_END_TEXT_COLOR = $COLOR_BRAND_TEAL
 ; libelle ; hauteur = texte size 12 gras (~18px) + marge interieure 10px x2.
 Global Const $MISSION_END_BUTTON_H = 38
 Global Const $MISSION_END_COL_GAP = 16
+; Bas du recap (issue #1388) : ecart entre les blocs empiles au-dessus du bouton
+; (encart du cadeau de Noel, « Niveau de vie augmente ») et ce qui les surmonte.
+Global Const $MISSION_END_RECAP_STACK_GAP = 16
+; Encart « cadeau de Noel » du recap (issue #1388, d'apres une capture de
+; l'original) : marges interieures, titre, icone a gauche du texte.
+Global Const $MISSION_END_XMAS_CARD_MARGIN = 16
+Global Const $MISSION_END_XMAS_CARD_TITLE_SIZE = 13
+Global Const $MISSION_END_XMAS_CARD_TITLE_GAP = 8
+Global Const $MISSION_END_XMAS_CARD_BODY_SIZE = 11
+Global Const $MISSION_END_XMAS_CARD_ICON_SIZE = 32
+Global Const $MISSION_END_XMAS_CARD_ICON_GAP = 10
 ; Largeur de la colonne de gauche du bilan (bilan du cours + personnage). La
 ; colonne de droite reprend $OUT_UI_MID_RIGHT_W ; celle du milieu s'adapte pour
 ; garder $MISSION_END_COL_GAP de marge de chaque cote (issue #589).
@@ -914,7 +925,8 @@ Func MissionEnd_DrawRecap($hGraphics)
             $iContentTop, 16, $OUT_UI_TEXT_BLUE_COLOR, True, $iTitleW + 8, 24)
 
     Local $iColTop = $iContentTop + 44
-    Local $iContentBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H - 16
+    Local $iButtonY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
+    Local $iContentBottom = $iButtonY - 16
 
     ; Deux blocs rapproches du centre : on centre l'ensemble (recompenses + gap +
     ; resultats) dans la largeur du papier au lieu de coller aux bords.
@@ -927,21 +939,34 @@ Func MissionEnd_DrawRecap($hGraphics)
     Local $iLeftX = $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iTotalW) / 2)
     Local $iRightX = $iLeftX + $iRewardsW + $iGap
 
+    ; Bas du recap, empile au-dessus du bouton « Continuer » (issue #1388) :
+    ; l'encart du cadeau de Noel colle au bouton, le bloc « Niveau de vie
+    ; augmente » juste au-dessus. Les resultats de la classe s'arretent sous le
+    ; plus haut des deux ; la colonne des recompenses n'est pas touchee.
+    Local $iStackBottom = $iButtonY - 12
+    Local $iGiftTop = MissionEnd_DrawRecapXmasGift($hGraphics, $iLeftX, $iStackBottom, $iTotalW)
+    If $iGiftTop < $iStackBottom Then
+        $iStackBottom = $iGiftTop - $MISSION_END_RECAP_STACK_GAP
+        $iContentBottom = $iStackBottom
+    EndIf
+    Local $iUnlocksTop = MissionEnd_DrawRecapUnlocks($hGraphics, $iStackBottom)
+    If $iUnlocksTop < $iStackBottom Then $iContentBottom = $iUnlocksTop - $MISSION_END_RECAP_STACK_GAP
+
     MissionEnd_DrawRecapRewards($hGraphics, $iLeftX, $iColTop, $iRewardsW)
     RenderOutGameUi_DrawClassResultsBox($hGraphics, $iRightX, $iColTop, $iResultsW, $iContentBottom - $iColTop, L10n_Get("MissionEnd_ClassResults"), False)
-
-    MissionEnd_DrawRecapUnlocks($hGraphics)
 EndFunc
 
-; Bloc « Niveau de vie augmenté : » centre en bas du recap, juste au-dessus du
-; bouton « Continuer ». Liste la/les description(s) des recompenses de deco
-; debloquees par cette mission. Au moment du recap la mission n'est pas encore
-; cloturee (cf. Mission_ValidateAndGoHome) : le palier franchi vaut donc le
-; nombre de missions terminees + 1. Rien n'est dessine si aucun deblocage.
-Func MissionEnd_DrawRecapUnlocks($hGraphics)
+; Bloc « Niveau de vie augmenté : » centre en bas du recap, son bas a $iBottomY
+; (au-dessus du bouton « Continuer » et de l'encart du cadeau de Noel). Liste
+; la/les description(s) des recompenses de deco debloquees par cette mission. Au
+; moment du recap la mission n'est pas encore cloturee (cf.
+; Mission_ValidateAndGoHome) : le palier franchi vaut donc le nombre de missions
+; terminees + 1. Rien n'est dessine si aucun deblocage. Renvoie le haut du bloc
+; ($iBottomY s'il n'y en a pas).
+Func MissionEnd_DrawRecapUnlocks($hGraphics, $iBottomY)
     Local $aDescs = HomeUnlocks_GetDescriptionsForThreshold(Save_GetCompletedMissionCount() + 1)
     If UBound($aDescs) < 1 Then
-        Return
+        Return $iBottomY
     EndIf
 
     Local $sBody = ""
@@ -963,11 +988,11 @@ Func MissionEnd_DrawRecapUnlocks($hGraphics)
     Local $iGap = 4
     Local $iBodyH = MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sBody, $iBlockW, 11, True)
 
-    Local $iButtonY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
-    Local $iBlockY = $iButtonY - 12 - ($iTitleH + $iGap + $iBodyH)
+    Local $iBlockY = $iBottomY - ($iTitleH + $iGap + $iBodyH)
 
     MissionEnd_DrawCenteredWrappedText($hGraphics, $sTitle, $iBlockX, $iBlockY, $iBlockW, 12, $OUT_UI_TEXT_BLUE_COLOR, True)
     MissionEnd_DrawCenteredWrappedText($hGraphics, $sBody, $iBlockX, $iBlockY + $iTitleH + $iGap, $iBlockW, 11, 0xFF7AA7B0, True)
+    Return $iBlockY
 EndFunc
 
 ; Texte centre horizontalement et renvoye a la ligne dans une largeur donnee.
@@ -1079,24 +1104,58 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
                 $bReached ? $MISSION_END_TEXT_COLOR : $COLOR_BONUS_FAILED, True, $iW, 18)
         $iBonusBoxY += $iBoxH + 40
     Next
-
-    ; Cadeau de Noel rapporte par la mission (issue #1271), sous les objectifs.
-    MissionEnd_DrawRecapXmasGift($hGraphics, $iX, $iBonusBoxY, $iW)
 EndFunc
 
-; Ligne « +1 cadeau de Noel » du recap, icone du bouton « Ouvrir un cadeau » a
-; gauche. Rien si la mission n'en rapporte pas (hors de Noel).
-Func MissionEnd_DrawRecapXmasGift($hGraphics, $iX, $iY, $iW)
-    Local $iGifts = XmasGift_GetMissionReward()
-    If $iGifts <= 0 Then Return
-    Local $iIconSize = 20
-    Local $iTextX = $iX
-    If $g_aAssets[$ASSET_HUD_ACTION_GIFT] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ACTION_GIFT], $iX, $iY, $iIconSize, $iIconSize)
-        $iTextX += $iIconSize + 6
+; Encart « cadeau de Noel » du recap (issue #1271, presentation de l'original
+; #1388) : carte blanche a ombre portee, sur la largeur des deux colonnes, son
+; bas a $iBottomY. Titre centre (orange, gras), puis l'icone du bouton « Ouvrir
+; un cadeau » a gauche du texte renvoye a la ligne. Rien si la mission n'en
+; rapporte pas (hors de Noel). Renvoie le haut de l'encart ($iBottomY sinon).
+Func MissionEnd_DrawRecapXmasGift($hGraphics, $iX, $iBottomY, $iW)
+    If XmasGift_GetMissionReward() <= 0 Then Return $iBottomY
+
+    Local $iMargin = $MISSION_END_XMAS_CARD_MARGIN
+    Local $iContentW = $iW - ($iMargin * 2)
+    Local $iIconSize = $MISSION_END_XMAS_CARD_ICON_SIZE
+    Local $bIcon = ($g_aAssets[$ASSET_HUD_ACTION_GIFT] <> 0)
+    Local $iBodyX = $iX + $iMargin
+    If $bIcon Then $iBodyX += $iIconSize + $MISSION_END_XMAS_CARD_ICON_GAP
+    Local $iBodyW = $iX + $iW - $iMargin - $iBodyX
+
+    Local $sTitle = L10n_Get("MissionEnd_XmasGiftTitle")
+    Local $sBody = L10n_Get("MissionEnd_XmasGiftBody")
+    Local $iTitleH = MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sTitle, $iContentW, $MISSION_END_XMAS_CARD_TITLE_SIZE, True)
+    Local $iBodyH = MissionEnd_MeasureWrappedTextHeight($hGraphics, $sBody, $iBodyW, $MISSION_END_XMAS_CARD_BODY_SIZE, False)
+    Local $iRowH = $iBodyH
+    If $bIcon And $iIconSize > $iRowH Then $iRowH = $iIconSize
+
+    Local $iCardH = $iMargin + $iTitleH + $MISSION_END_XMAS_CARD_TITLE_GAP + $iRowH + $iMargin
+    Local $iCardY = $iBottomY - $iCardH
+    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iCardY, $iW, $iCardH, $COLOR_WHITE)
+
+    Local $iY = $iCardY + $iMargin
+    MissionEnd_DrawCenteredWrappedText($hGraphics, $sTitle, $iX + $iMargin, $iY, $iContentW, _
+            $MISSION_END_XMAS_CARD_TITLE_SIZE, $MISSION_END_TITLE_COLOR, True)
+    $iY += $iTitleH + $MISSION_END_XMAS_CARD_TITLE_GAP
+
+    ; Icone et texte centres verticalement l'un sur l'autre dans la rangee.
+    If $bIcon Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_HUD_ACTION_GIFT], _
+                $iX + $iMargin, $iY + Int(($iRowH - $iIconSize) / 2), $iIconSize, $iIconSize)
     EndIf
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_XmasGift", __L10n_P("n", $iGifts)), _
-            $iTextX, $iY + 1, 12, $MISSION_END_TEXT_COLOR, True, $iW - ($iTextX - $iX), 18)
+    RenderOutGameUi_DrawText($hGraphics, $sBody, $iBodyX, $iY + Int(($iRowH - $iBodyH) / 2), _
+            $MISSION_END_XMAS_CARD_BODY_SIZE, $MISSION_END_TEXT_COLOR, False, $iBodyW, $iBodyH + 4)
+    Return $iCardY
+EndFunc
+
+; Hauteur d'un texte aligne a gauche (format partage) renvoye a la ligne dans $iW.
+Func MissionEnd_MeasureWrappedTextHeight($hGraphics, $sText, $iW, $iSize, $bBold = False)
+    If $g_hFontFamily = 0 Or $sText = "" Then Return 0
+    Local $hFont = Render_GetStyledFont($iSize, ($bBold ? 1 : 0))
+    If $hFont = 0 Then Return 0
+    Local $fW = 0, $fH = 0
+    If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, $iW, 1000, $fW, $fH) Then Return 0
+    Return Int($fH + 0.5)
 EndFunc
 
 ; Image de l'objet gagne par l'objectif bonus $iSlot, centree verticalement sur
