@@ -36,6 +36,9 @@ Global Const $CELEB_FIREWORK_TOP_Y = 20
 Global Const $CELEB_FIREWORK_BOTTOM_RATIO = 0.45
 ; James : clip joue en boucle au centre du cercle.
 Global Const $CELEB_JAMES_CLIP = $JAMES_ANIM_FRONT_GOOD
+; Milieu du corps de James au-dessus de ses pieds (unites monde) : c'est lui que
+; la camera de la fete centre.
+Global Const $CELEB_JAMES_BODY_MID_Y = 18
 ; Textes de la page, colonne de gauche.
 Global Const $CELEB_TITLE_SIZE = 18
 Global Const $CELEB_TEXT_SIZE = 11
@@ -360,17 +363,13 @@ Func Celebration_BuildLayers()
     $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = $GAME_VIEW_HEIGHT
     $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] = Int(($g_tEngine[$ENGINE_HUD_TOP] + 20) / $WORLD_RENDER_SCALE)
 
-    ; Camera : cadrage « repos » de la salle (cf. Camera_Update), sans le HUD.
-    Local $iMaxCameraX = $g_tCamera[$CAMERA_WORLD_WIDTH] - Int($GAME_VIEW_WIDTH / $WORLD_RENDER_SCALE)
-    Local $iMaxCameraY = $g_tCamera[$CAMERA_WORLD_HEIGHT] - $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT]
-    If $iMaxCameraX < 0 Then $iMaxCameraX = 0
-    If $iMaxCameraY < 0 Then $iMaxCameraY = 0
-    Local $iCamX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($GAME_VIEW_WIDTH / $WORLD_RENDER_SCALE) / 2) + 12
-    Local $iCamY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
+    ; Camera propre a la fete : James (le milieu de son corps, au-dessus de ses
+    ; pieds) au centre de toute la vue, qui n'a pas de HUD en bas. Le cadrage
+    ; « repos » de la classe (Camera_Update) le laissait trop haut.
+    Local $iCamX = Int($g_fCelebrationCenterX - (($GAME_VIEW_WIDTH / $WORLD_RENDER_SCALE) / 2))
+    Local $iCamY = Int($g_fCelebrationCenterY - $CELEB_JAMES_BODY_MID_Y - (($GAME_VIEW_HEIGHT / $WORLD_RENDER_SCALE) / 2))
     If $iCamX < 0 Then $iCamX = 0
-    If $iCamX > $iMaxCameraX Then $iCamX = $iMaxCameraX
     If $iCamY < 0 Then $iCamY = 0
-    If $iCamY > $iMaxCameraY Then $iCamY = $iMaxCameraY
     $g_tCamera[$CAMERA_X] = $iCamX
     $g_tCamera[$CAMERA_Y] = $iCamY
     $g_tCamera[$CAMERA_TARGET_X] = $iCamX
