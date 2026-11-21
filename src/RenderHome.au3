@@ -20,7 +20,7 @@ Global Const $HOME_CAND_DECOR_IDX = $HT_COL_USER0 + 3
 Global Const $HOME_CAND_COLS = $HT_COL_USER0 + 4
 ; Trophee de la fete (issue #1367) : son coin, depuis celui de la table basse.
 ; Son pied (bas-centre) se pose au milieu du plateau.
-Global Const $HOME_TROPHY_OFFSET_X = 6
+Global Const $HOME_TROPHY_OFFSET_X = 0
 Global Const $HOME_TROPHY_OFFSET_Y = -4
 ; Glow bleu de survol du trophee : le meme bleu que l'objet lance en classe,
 ; 1 px monde autour du sprite, construit a la demande.

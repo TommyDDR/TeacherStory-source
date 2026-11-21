@@ -4,7 +4,7 @@
 ; Fete de toutes les competences : regles pures (issue #1367)
 ; ----------------------------------------------------------------------------
 ; Quand James possede toutes les competences deblocables, une fete se joue dans
-; une salle de classe videe de ses tables : les PNJ en cercle autour de lui le
+; une salle de classe dont les tables sont poussees au fond : les PNJ en cercle autour de lui le
 ; felicitent chacun leur tour, des feux d'artifice eclatent au-dessus. Ce module
 ; ne dessine rien : liste des PNJ, cercle, calendrier des repliques, sauts et
 ; duree (tests\test_celebration_rules.au3). Le rendu : Celebration.au3.

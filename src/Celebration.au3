@@ -9,8 +9,9 @@
 ; basse de la maison, ou en dev avec la touche « $ ».
 ;
 ; Ecran plein ecran, comme les grandes vacances : la page du hub autour, et dans
-; la zone de jeu une salle de classe sans tables ni chaises, James au centre, les
-; PNJ en cercle qui le felicitent chacun leur tour, des feux d'artifice au-dessus,
+; la zone de jeu une salle de classe dont les tables et les chaises ont ete
+; poussees en tas contre le mur du fond (issue #1375), James au centre, les PNJ
+; en cercle qui le felicitent chacun leur tour, des feux d'artifice au-dessus,
 ; sur la musique de la maison.
 ; Aucune simulation ne tourne pendant la fete (Game_Update s'arrete avant).
 ;
@@ -42,6 +43,22 @@ Global Const $CELEB_JAMES_BODY_MID_Y = 18
 ; Textes de la page, colonne de gauche.
 Global Const $CELEB_TITLE_SIZE = 18
 Global Const $CELEB_TEXT_SIZE = 11
+; Mobilier pousse au fond de la classe pour faire de la place (issue #1375) :
+; [type, x, y], coin haut-gauche de l'image en unites monde depuis le coin de la
+; salle, dans l'ordre de dessin (du fond vers l'avant). Places calees sur la
+; grille des tables (rangee 3, contre le mur du fond, sous le planisphere) puis
+; decalees a la main pour faire un tas : deux tables avec une troisieme posee
+; dessus et deux chaises sur elle, une pile de trois chaises, trois tables avec
+; des chaises posees dessus, deux chaises empilees au bout.
+Global Const $CELEB_PUSHED_TABLE = 0
+Global Const $CELEB_PUSHED_CHAIR = 1
+Global Const $CELEB_PUSHED_FURNITURE[16][3] = [ _
+        [$CELEB_PUSHED_TABLE, 182, 31], [$CELEB_PUSHED_TABLE, 196, 38], [$CELEB_PUSHED_TABLE, 189, 25], _
+        [$CELEB_PUSHED_CHAIR, 196, 16], [$CELEB_PUSHED_CHAIR, 196, 11], _
+        [$CELEB_PUSHED_CHAIR, 230, 45], [$CELEB_PUSHED_CHAIR, 230, 40], [$CELEB_PUSHED_CHAIR, 230, 35], _
+        [$CELEB_PUSHED_TABLE, 246, 63], [$CELEB_PUSHED_TABLE, 260, 70], [$CELEB_PUSHED_TABLE, 273, 79], _
+        [$CELEB_PUSHED_CHAIR, 252, 54], [$CELEB_PUSHED_CHAIR, 266, 61], [$CELEB_PUSHED_CHAIR, 266, 56], _
+        [$CELEB_PUSHED_CHAIR, 289, 83], [$CELEB_PUSHED_CHAIR, 289, 78]]
 
 Global $g_bCelebrationActive = False
 Global $g_bCelebrationSeen = False
@@ -56,7 +73,7 @@ Global $g_fCelebrationCenterY = 0
 Global $g_aCelebrationLines[0]
 Global $g_aCelebrationStamps[0]
 Global $g_fCelebrationNextFireworkMs = 0
-; Calques : page autour (plein ecran), salle sans tables, salles de devant,
+; Calques : page autour (plein ecran), salle et mobilier pousse, salles de devant,
 ; et la vue composee a chaque image.
 Global $g_hCelebrationChromeBmp = 0
 Global $g_hCelebrationBgBmp = 0
@@ -331,7 +348,7 @@ EndFunc
 
 ;--- Calques -----------------------------------------------------------------
 
-; Cuit la page autour, la salle sans tables et les salles de devant, et pose la
+; Cuit la page autour, la salle et son mobilier pousse, les salles de devant, et pose la
 ; camera de la fete. Contexte de scene bascule sur l'ecole le temps du dessin,
 ; puis rendu a l'identique (patron de ChezSoi_BuildHomeBitmap).
 Func Celebration_BuildLayers()
@@ -387,11 +404,13 @@ Func Celebration_BuildLayers()
         Render_ConfigurePixelArtGraphics($hBgGfx, False)
         $g_tEngine[$ENGINE_LOGICAL_GFX] = $hBgGfx
         ; Mur avant de la salle saute (il cacherait le cercle), comme a la cuisson
-        ; du decor statique ; les tables et chaises ne sont pas dans le plan.
+        ; du decor statique ; les tables et chaises ne sont pas dans le plan : seul
+        ; le tas pousse au fond est cuit, derriere le cercle.
         $g_bRenderSkipActiveMaskedWall = True
         _GDIPlus_GraphicsClear($hBgGfx, $BG_COLOR)
         Render_DrawWorldBackdropToGraphics($hBgGfx)
         Render_DrawRoomsToGraphics($hBgGfx, False, $CELEB_CLASSROOM + 1, $ROOMS_SPLIT_ALL)
+        Celebration_DrawPushedFurniture($hBgGfx)
         _GDIPlus_GraphicsDispose($hBgGfx)
     EndIf
     Local $hFgGfx = 0
@@ -427,6 +446,21 @@ Func Celebration_BuildLayers()
     $g_hCelebrationViewGfx = $hViewGfx
     Render_ConfigurePixelArtGraphics($hViewGfx, False)
     Render_RegisterDisposer("Celebration_DisposeLayers")
+EndFunc
+
+; Tables et chaises poussees au fond de la classe (issue #1375), dans le calque
+; de la salle. Contexte de scene sur la salle de la fete : la table est celle de
+; cette salle.
+Func Celebration_DrawPushedFurniture($hGfx)
+    Local $iRoomX = $g_tScene[$SCENE_ACTIVE_ROOM_X]
+    Local $iRoomY = $g_tScene[$SCENE_ACTIVE_ROOM_Y]
+    Local $iTableAsset = Render_GetClassroomTableAsset()
+    For $i = 0 To UBound($CELEB_PUSHED_FURNITURE) - 1
+        Local $iAsset = $ASSET_CHAIR_FLIP
+        If $CELEB_PUSHED_FURNITURE[$i][0] = $CELEB_PUSHED_TABLE Then $iAsset = $iTableAsset
+        Render_DrawAssetWorldToGraphics($hGfx, $iAsset, $iRoomX + $CELEB_PUSHED_FURNITURE[$i][1], _
+                $iRoomY + $CELEB_PUSHED_FURNITURE[$i][2])
+    Next
 EndFunc
 
 ; Page autour de la vue : fond, feuille, cadre de la zone de jeu, et les textes
