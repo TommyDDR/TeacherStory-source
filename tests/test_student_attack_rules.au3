@@ -58,6 +58,12 @@ Func Test_StudentAttackRules()
     ; --- Objet de « Passe un truc » (St 4855) ---------------------------------
     ; Poids : regle commune des objets de collection (test_collection_item_weights).
     _eq($SAR_OBJECT_MIN_RARITY & ".." & $SAR_OBJECT_MAX_RARITY, "0..3", "raretes passees : 0 a 3")
+    ; Objet attrape au vol (issue #1357).
+    _ok(StudentAttackRules_IsPassCaught(True, 0), "attrape au vol : tirage le plus bas")
+    _ok(StudentAttackRules_IsPassCaught(True, $SAR_PASS_CATCH_PERCENT - 1), "attrape au vol : juste sous la chance")
+    _ok(Not StudentAttackRules_IsPassCaught(True, $SAR_PASS_CATCH_PERCENT), "rate : tirage egal a la chance")
+    _ok(Not StudentAttackRules_IsPassCaught(True, 99), "rate : tirage le plus haut")
+    _ok(Not StudentAttackRules_IsPassCaught(False, 0), "une cible inactive n'attrape jamais l'objet")
     _eq($g_aSarDropSpots[0][0] & "," & $g_aSarDropSpots[0][1], "-1,1", "point de chute : d'abord en bas a gauche")
     _eq($g_aSarDropSpots[$SAR_DROP_SPOT_COUNT - 1][0] & "," & $g_aSarDropSpots[$SAR_DROP_SPOT_COUNT - 1][1], "0,0", _
             "point de chute : la case de la cible en dernier")

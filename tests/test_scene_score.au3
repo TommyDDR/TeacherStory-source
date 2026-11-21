@@ -492,6 +492,20 @@ Func Test_SceneScore()
     _ok($iThrowLaunch > StringInStr($sThrow, "$SCS_SFX_WIND_SHORT"), "puis le vent et le lancer")
     _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_TryThrow"), "$CLASS_OBJECT_STATE_ARMED") > 0, _
             "l'objet attend _launch() avant de voler")
+    ; Attrape au vol (essai #1357) : ni mine surprise ni « Oops! » pour le lanceur.
+    Local $iThrowIfMissed = StringInStr($sThrow, "If Not $bCaught Then")
+    _ok($iThrowIfMissed > $iThrowJump And StringInStr($sThrow, '"S_Oops"') > $iThrowIfMissed _
+            And StringInStr($sThrow, "$SKS_SA_SURPRISE") > $iThrowIfMissed, "attrape au vol : le lanceur saute seulement")
+    Local $sCatch = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_PassObjectCatch")
+    Local $iCatchFx = StringInStr($sCatch, "$TCS_GFX_SURPRISE")
+    Local $iCatchHappy = StringInStr($sCatch, "$SKS_SA_HAPPY")
+    Local $iCatchJump = StringInStr($sCatch, "$SKS_JUMP")
+    Local $iCatchAfter = StringInStr($sCatch, "SceneScoreBook_After($aSteps, 600)")
+    _ok($iCatchFx > 0 And $iCatchHappy > $iCatchFx And $iCatchJump > $iCatchHappy And $iCatchAfter > $iCatchJump _
+            And StringInStr($sCatch, "$SKS_SPOSE_CLEAR") > $iCatchAfter, "attrape au vol : surprise, sourire, saut, pose 600 ms plus tard")
+    Local $sCaught = _Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_Catch")
+    _ok(StringInStr($sCaught, "$SCS_SFX_DROP_01") > 0 And StringInStr($sCaught, "CollectionItems_Unlock") = 0, _
+            "attrape au vol : drop01, objet perdu sans deblocage")
     ; Eleves, livreur : fondus de 250 ms.
     Local $sWalk = _Test_ScsReadSrc("StudentWalk.au3")
     _ok(StringRegExp($sWalk, '(?m)^Global Const \$STUDENT_EXIT_FADE_MS = 250\b') _
