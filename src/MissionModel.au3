@@ -844,15 +844,25 @@ EndFunc
 ; incremente qu'a la sortie de l'ecole. Pendant le bilan, en classe, le cours
 ; qui vient de se terminer n'est donc pas encore compte : on l'ajoute. Une fois
 ; en pause (validation depuis le hub), il l'est deja.
+; Pendant Noel, la recompense est majoree de 20 % avant la moitie des heures sup
+; (issue #1390, Mission_GetBoostedXpReward).
 Func Mission_GetCurrentXpReward()
+    Local $iXp = Mission_GetBoostedXpReward($g_tMission[$MISSION_XP_REWARD])
     Local $iCoursesTaken = Int($g_tMission[$MISSION_COURSES_ELAPSED])
     If Scene_IsSchool() Then
         $iCoursesTaken += 1
     EndIf
     If $iCoursesTaken > Int($g_tMission[$MISSION_MAX_ROUNDS]) Then
-        Return MissionXp_GetOvertimeReward($g_tMission[$MISSION_XP_REWARD])
+        Return MissionXp_GetOvertimeReward($iXp)
     EndIf
-    Return Int($g_tMission[$MISSION_XP_REWARD])
+    Return $iXp
+EndFunc
+
+; XP de fin de mission affichee et creditee pour une recompense d'offre : le
+; bonus de Noel (issue #1390) s'applique a la lecture, pas a la generation de
+; l'offre, pour qu'une offre tiree avant Noel en profite aussi (et inversement).
+Func Mission_GetBoostedXpReward($iXpReward)
+    Return Xmas_BoostGain(Int($iXpReward))
 EndFunc
 
 Func Mission_GetDifficulty()

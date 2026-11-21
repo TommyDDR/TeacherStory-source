@@ -112,6 +112,9 @@
 ; changement d'assistants (#1198). Sans dependance au jeu
 ; (tests/test_budget_rules.au3).
 #include "BudgetRules.au3"
+; Bonus de 20 % des gains pendant Noel (#1390). Sans dependance au jeu
+; (tests/test_xmas_boost_rules.au3).
+#include "XmasBoostRules.au3"
 ; Nouveau tirage des assistants proposes (#1198). Sans dependance au jeu
 ; (tests/test_helper_offer_rules.au3).
 #include "HelperOfferRules.au3"

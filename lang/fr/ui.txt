@@ -577,7 +577,12 @@ LockedSlotTip=Action supplémentaire|Vous débloquez cet emplacement d'action su
 # Encart du recap (issue #1388) : titre et texte absents des sources (page du serveur), traduits de la version anglaise
 MissionEnd_XmasGiftTitle=Chouette, un cadeau de Noël !
 MissionEnd_XmasGiftBody=L'Éducation nationale vous a envoyé un cadeau de Noël ! Vous devriez sans doute l'ouvrir en salle des profs ou chez vous.
-XmasGift_Opened=Vous ouvrez un cadeau de Noël et vous y trouvez : **::name::** !
+# Ouverture (issue #1390) : categorie tiree, puis lot ; l'icone du lot suit le texte
+XmasGift_Opened=Vous ouvrez votre cadeau...<br/>... et vous avez obtenu ::kind:: : **::name::** !
+XmasGift_KindXp=de l'expérience
+XmasGift_KindItem=un objet
+XmasGift_KindCollection=un objet de collection
+XmasGift_XpName=::xp:: XP
 # --- Chapeaux de Noel : etoile des sapins (issue #1268) ---
 XmasStar=Cadeau :)
 XmasHat_Unlocked=Un cadeau était caché dans l'étoile du sapin : **un nouveau chapeau** ! Touche **C** pour changer de chapeau.

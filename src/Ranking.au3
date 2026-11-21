@@ -244,7 +244,9 @@ Func Ranking_OnMissionValidated()
     ; --- Professeur du mois ---
     ; Place de James avant la mission, pour le forum (issue #1265).
     Local $iPlaceBefore = Ranking_GetJamesPlace()
-    Local $iRefXp = Int($g_tMission[$MISSION_XP_REWARD])
+    ; Recompense de reference avec le bonus de Noel (#1390), comme celle de James :
+    ; le bonus ne change pas l'ecart au classement.
+    Local $iRefXp = Mission_GetBoostedXpReward($g_tMission[$MISSION_XP_REWARD])
     $g_aRankingTeachers[0][$RANKING_T_LAST_GAIN] = RankingRules_GetJamesGain(Mission_GetCurrentXpReward(), _
             $g_iRankingJamesCreditedXp, Progression_IsTeacherAtGradeCap())
     $g_iRankingJamesCreditedXp = -1
@@ -450,7 +452,8 @@ Func __Ranking_ShowMonthMessage()
     If $iPlace = 1 Then
         Local $iReward = $g_iRankingPendingReward
         If $iReward <= 0 Then $iReward = RankingRules_GetMonthReward(Progression_GetEffectiveGrade())
-        $sHtml = L10n_Get("Ranking_MonthWon", __L10n_P("budget", $iReward))
+        ; Prime affichee = prime creditee a la fermeture (bonus de Noel, #1390).
+        $sHtml = L10n_Get("Ranking_MonthWon", __L10n_P("budget", Budget_GetEarnedAmount($iReward)))
     Else
         Local $mParams[]
         $mParams["name"] = Ranking_GetTeacherName($aOrder[0])

@@ -216,7 +216,7 @@ Func MissionEnd_TriggerObjectiveValidatedFromHub()
     $g_iMissionEndCause = $MISSION_END_CAUSE_VICTORY_TIMEOUT
     $g_iMissionEndDefeatedCount = Mission_GetDefeatedStudentCount()
     $g_iMissionEndRemainingTurns = Mission_GetRemainingRounds()
-    $g_iMissionEndBudgetGain = $g_iMissionEndDefeatedCount * 3
+    $g_iMissionEndBudgetGain = Budget_GetEarnedAmount($g_iMissionEndDefeatedCount * 3)
     $g_iMissionEndPerfectXpBonus = 0
     $g_iMissionEndPerfectCoinBonus = 0
 
@@ -254,10 +254,10 @@ Func MissionEnd_RestoreFromState()
     $g_iMissionEndCause = $iCause
     $g_iMissionEndDefeatedCount = Mission_GetDefeatedStudentCount()
     $g_iMissionEndRemainingTurns = Mission_GetRemainingRounds()
-    $g_iMissionEndBudgetGain = $g_iMissionEndDefeatedCount * 3
+    $g_iMissionEndBudgetGain = Budget_GetEarnedAmount($g_iMissionEndDefeatedCount * 3)
     If $iCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
         $g_iMissionEndPerfectXpBonus = $g_iMissionEndRemainingTurns
-        $g_iMissionEndPerfectCoinBonus = $g_iMissionEndRemainingTurns * 5
+        $g_iMissionEndPerfectCoinBonus = Budget_GetEarnedAmount($g_iMissionEndRemainingTurns * 5)
     Else
         $g_iMissionEndPerfectXpBonus = 0
         $g_iMissionEndPerfectCoinBonus = 0
@@ -326,13 +326,12 @@ Func MissionEnd_ApplyRewards($iCause)
     Local $iDefeated = Mission_GetDefeatedStudentCount()
     Local $iRemaining = Mission_GetRemainingRounds()
 
-    $g_iMissionEndBudgetGain = $iDefeated * 3
-    Budget_Earn($g_iMissionEndBudgetGain)
+    ; Montants affiches = montants credites (bonus de Noel compris, #1390).
+    $g_iMissionEndBudgetGain = Budget_Earn($iDefeated * 3)
 
     If $iCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
         $g_iMissionEndPerfectXpBonus = $iRemaining
-        $g_iMissionEndPerfectCoinBonus = $iRemaining * 5
-        Budget_Earn($g_iMissionEndPerfectCoinBonus)
+        $g_iMissionEndPerfectCoinBonus = Budget_Earn($iRemaining * 5)
         Teacher_AddExperience($iRemaining, False)
     Else
         $g_iMissionEndPerfectXpBonus = 0

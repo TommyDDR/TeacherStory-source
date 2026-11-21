@@ -830,17 +830,6 @@ Func Save_PersistItemPickup()
             ", unlocked_assistants = " & Save_Quote(AssistantUnlock_SerializeUnlocked()) & " WHERE slot = 1")
 EndFunc
 
-; Cadeau de Noel ouvert (issue #1271) : stock et points d'assistant gagnes,
-; persistes tout de suite comme un objet ramasse (Save_PersistItemPickup).
-Func Save_PersistXmasGifts()
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-    Save_Exec("UPDATE teacher SET xmas_gifts = " & Int(XmasGift_GetStock()) & _
-            ", points = " & Int(AssistantUnlock_GetPoints()) & _
-            ", unlocked_assistants = " & Save_Quote(AssistantUnlock_SerializeUnlocked()) & " WHERE slot = 1")
-EndFunc
-
 Func Save_PersistMissionEndCause()
     If $g_hSaveDb = 0 Then
         Return

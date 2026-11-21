@@ -470,7 +470,7 @@ Func RenderOutGameUi_BuildCheapKey()
     Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom & "p" & ZoomedPage_GetZoom() & _
             "|m:" & Int($g_tMission[$MISSION_STATUS]) & "," & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & _
             "," & Int($g_tMission[$MISSION_CURRENT_ROUND]) & "," & Int($g_tMission[$MISSION_MAX_ROUNDS]) & _
-            "," & Int($g_tMission[$MISSION_XP_REWARD]) & "," & Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]) & _
+            "," & Mission_GetBoostedXpReward($g_tMission[$MISSION_XP_REWARD]) & "," & Int($g_tMission[$MISSION_OBJECTIVE_MIN_GRADE]) & _
             "," & Int($g_tMission[$MISSION_OBJECTIVE_REQUIRED_STUDENT_COUNT]) & _
             "," & String($g_tMission[$MISSION_CLASS_LEVEL]) & String($g_tMission[$MISSION_CLASS_LETTER]) & _
             "," & Int($g_tMission[$MISSION_COURSE_TYPE]) & "," & Int($g_tMission[$MISSION_DIFFICULTY]) & _
@@ -1681,7 +1681,7 @@ EndFunc
 ; Popup de recompense de la mission en cours, ancree sur l'encadre de l'ecran $iSlot.
 Func RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $iSlot)
     RenderOutGameUi_DrawRewardPopup($hGraphics, $g_aOutUiMissionBoxRewardRects, $iSlot, _
-            Int($g_tMission[$MISSION_XP_REWARD]), Mission_GetTotalCoursesPlayed(), "mission_box_reward")
+            Mission_GetBoostedXpReward($g_tMission[$MISSION_XP_REWARD]), Mission_GetTotalCoursesPlayed(), "mission_box_reward")
 EndFunc
 
 ; Survol du texte de l'objectif de l'encadre de mission de l'ecran $iSlot (rect
