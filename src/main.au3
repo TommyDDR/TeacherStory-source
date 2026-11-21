@@ -6590,8 +6590,10 @@ Func Render_Frame()
     Else
         RenderOutGameUi_ClearGameViewRect()
         ; Jauge d'XP pleine : seule animation de l'UI figee, redessinee chaque
-        ; frame par-dessus le buffer garde (issue #1365).
-        RenderOutGameUi_DrawHubXpBarFx($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; frame par-dessus le buffer garde (issue #1365). Sauf sous l'infobulle
+        ; du bouton « Grandes vacances », qui la recouvre : elle reste figee le
+        ; temps du survol plutot que d'effacer l'infobulle.
+        If Not $g_iOutUiHoveredSeasonBreak Then RenderOutGameUi_DrawHubXpBarFx($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; UI figee : une popup stabilisee (VISIBLE) est deja dans le buffer, on la
         ; maintient « vue cette frame » pour que PopupAnim_DrawExpiring ne la fasse
         ; pas disparaitre. La zone de jeu (redessinee) ne recouvre pas ces popups
