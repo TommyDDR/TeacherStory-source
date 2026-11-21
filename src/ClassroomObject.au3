@@ -6,7 +6,9 @@
 ; Attaque d'eleve 56 (logic_key "attack_pass_object") : le lanceur dit « Oops! »
 ; et envoie un objet en parabole vers sa cible, tiree au choix de l'attaque (une
 ; fois sur trois un eleve actif quelconque, sinon le plus proche ; issue #1214).
-; L'objet atterrit sur la premiere case libre autour de la cible (L_LaunchItem de
+; Essai #1357 : la cible peut l'attraper au vol (StudentAttackRules_IsPassCaught) ;
+; l'objet vise alors sa tete et disparait a l'arrivee (ClassroomObject_Catch).
+; Sinon l'objet atterrit sur la premiere case libre autour de la cible (L_LaunchItem de
 ; l'original), y reste fige sur la derniere frame de son animation et emet des
 ; particules. L'objet de collection est tire AU LANCER (St, methode 4855).
 ;
@@ -40,6 +42,10 @@ Global Const $CLASS_OBJECT_IN_CASE_YR = 0.3
 Global Const $CLASS_OBJECT_CENTER_ABOVE_FEET = 2
 Global Const $CLASS_OBJECT_CENTER_IN_FRAME_X = 3
 Global Const $CLASS_OBJECT_CENTER_IN_FRAME_Y = 3
+; Tete de l'eleve visee par un lancer attrape au vol (ts.getHead(), puis
+; setTarget(x, y - 1)) : meme point que Student_GetHeadScreenPoint, en monde.
+Global Const $CLASS_OBJECT_CATCH_HEAD_X = 7
+Global Const $CLASS_OBJECT_CATCH_HEAD_Y = 0
 
 Global Enum _
         $CLASS_OBJECT_STATE_NONE = 0, _
@@ -68,6 +74,9 @@ Global $g_iClassObjectCellX = -1
 Global $g_iClassObjectCellY = -1
 ; Objet de collection passe, tire au lancer (-1 : aucun).
 Global $g_iClassObjectItemId = -1
+; La cible attrape l'objet au vol (essai #1357) : il vise sa tete et disparait a
+; l'arrivee au lieu de se poser au sol. Tire au lancer.
+Global $g_bClassObjectCaught = False
 
 ; Vol : depart / arrivee en coordonnees MONDE (coin haut-gauche du sprite).
 Global $g_iClassObjectStartX = 0
@@ -107,6 +116,7 @@ Func ClassroomObject_Reset()
     $g_iClassObjectCellX = -1
     $g_iClassObjectCellY = -1
     $g_iClassObjectItemId = -1
+    $g_bClassObjectCaught = False
     $g_fClassObjectFlightMs = 0
     $g_iClassObjectFrame = 0
     $g_fClassObjectFrameMs = 0
@@ -179,6 +189,12 @@ Func ClassroomObject_TryThrow($iAttacker, $iTarget)
     $g_iClassObjectCellY = $iCellY
     $g_iClassObjectItemId = $iItemId
     ClassroomObject_RefreshWorldPosition(True)
+    ; Attrape au vol (essai #1357) : l'objet vise la tete de la cible, pas le sol.
+    $g_bClassObjectCaught = StudentAttackRules_IsPassCaught(StudentAttacks_IsActive($iTarget, True), Random(0, 99, 1))
+    If $g_bClassObjectCaught Then
+        $g_iClassObjectEndX = Int($g_aStudents[$iTarget][$STUDENT_WORLD_X]) + $CLASS_OBJECT_CATCH_HEAD_X - $CLASS_OBJECT_CENTER_IN_FRAME_X
+        $g_iClassObjectEndY = Int($g_aStudents[$iTarget][$STUDENT_WORLD_Y]) + $CLASS_OBJECT_CATCH_HEAD_Y - $CLASS_OBJECT_CENTER_IN_FRAME_Y
+    EndIf
     $g_iClassObjectStartX = Int($g_aStudents[$iAttacker][$STUDENT_WORLD_X]) + $CLASS_OBJECT_THROW_OFFSET_X
     $g_iClassObjectStartY = Int($g_aStudents[$iAttacker][$STUDENT_WORLD_Y]) + $CLASS_OBJECT_THROW_OFFSET_Y
     $g_iClassObjectWorldX = $g_iClassObjectStartX
@@ -193,9 +209,10 @@ Func ClassroomObject_TryThrow($iAttacker, $iTarget)
     ; L_LaunchItem de l'original (issue #1138) : 500 ms apres l'annonce de
     ; l'attaque, le lanceur saute, prend une mine surprise, lache « Oops! », et
     ; le vent part avec l'objet (ClassroomObject_CbLaunch, issue #1355).
+    ; Attrape au vol : ni mine surprise ni « Oops! ».
     ; Partition parallele des retours de jeu : elle ne retient rien.
     $g_iClassObjectExprThrower = $iAttacker
-    GameFeedback_StartParallel(SceneScoreBook_PassObjectThrow(), $iAttacker)
+    GameFeedback_StartParallel(SceneScoreBook_PassObjectThrow($g_bClassObjectCaught), $iAttacker)
     Return True
 EndFunc
 
@@ -269,6 +286,10 @@ Func ClassroomObject_UpdateFlight()
 EndFunc
 
 Func ClassroomObject_Land()
+    If $g_bClassObjectCaught Then
+        ClassroomObject_Catch()
+        Return
+    EndIf
     $g_iClassObjectWorldX = $g_iClassObjectEndX
     $g_iClassObjectWorldY = $g_iClassObjectEndY
     ; Au sol, l'affichage est fige sur la derniere frame de l'animation.
@@ -285,6 +306,23 @@ Func ClassroomObject_Land()
         GameFeedback_StartParallel(SceneScoreBook_PassObjectLand($g_iClassObjectExprThrower), $g_iClassObjectTargetStudent)
     EndIf
     $g_iClassObjectExprThrower = -1
+EndFunc
+
+; Arrivee d'un objet attrape au vol (branche « success » de L_LaunchItem, essai
+; #1357) : obj.destroy(), drop01 comme a l'atterrissage, puis la cible est
+; surprise, sourit et saute. L'objet est perdu : ni deblocage, ni points, rien a
+; ramasser ; l'action reste consommee pour le cours.
+Func ClassroomObject_Catch()
+    Local $iTarget = $g_iClassObjectTargetStudent
+    Local $iThrower = $g_iClassObjectExprThrower
+    $g_iClassObjectExprThrower = -1
+    ClassroomObject_Reset()
+    Sound_PlaySfx($SCS_SFX_DROP_01)
+    If $iTarget >= 0 And $iTarget < UBound($g_aStudents) Then
+        GameFeedback_StartParallel(SceneScoreBook_PassObjectCatch($iThrower), $iTarget)
+    ElseIf $iThrower >= 0 Then
+        Student_ClearExpression($iThrower)
+    EndIf
 EndFunc
 
 ; Les deux eleves reprennent leur apparence par defaut des que l'eventail de la
@@ -350,12 +388,14 @@ EndFunc
 ; cours (-1 = aucun) | points rapportes.
 ; La POSITION MONDE n'est pas stockee : seule la case l'est, et la position est
 ; recalculee au chargement. Un objet EN VOL est sauvegarde comme deja pose sur sa
-; case d'arrivee : la parabole n'a pas de sens a la reprise.
+; case d'arrivee : la parabole n'a pas de sens a la reprise. S'il doit etre
+; attrape au vol (essai #1357), il est sauvegarde comme absent.
 ; L'objet confisque voyage ici (et non dans une colonne dediee) : c'est un etat
 ; du cours en cours, au meme titre que l'action deja jouee (US #781).
 
 Func ClassroomObject_Serialize()
-    Local $bOnGround = ((ClassroomObject_IsActive() And $g_iClassObjectItemId >= 0) ? 1 : 0)
+    ; Un objet attrape au vol ne touchera jamais le sol : rien a reprendre.
+    Local $bOnGround = ((ClassroomObject_IsActive() And $g_iClassObjectItemId >= 0 And Not $g_bClassObjectCaught) ? 1 : 0)
 
     Return Int($g_bClassObjectAttackUsedThisCourse <> 0) & "|" & $bOnGround & "|" & _
             Int($g_iClassObjectCellX) & "|" & Int($g_iClassObjectCellY) & "|" & _

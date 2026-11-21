@@ -969,16 +969,19 @@ EndFunc
 ; Le lancer est arme par l'attaque d'eleve qui l'a decide, juste apres son
 ; annonce (doStudentAction : « Passe un truc » n'a que l'annonce, bytecode
 ; SAction.70 -> cas vide) : les 500 ms partent de l'annonce, puis _launch()
-; fait partir l'objet (issue #1355). L'objet finit toujours au sol chez nous
-; (le lancer « rate »).
-Func SceneScoreBook_PassObjectThrow()
+; fait partir l'objet (issue #1355). $bCaught : la cible l'attrape au vol
+; (branche « success », jamais jouee par l'original, essai #1357) : le lanceur
+; saute seulement, sans mine surprise ni « Oops! ».
+Func SceneScoreBook_PassObjectThrow($bCaught = False)
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Wait($aSteps, 500)
     SceneScoreBook_Add($aSteps, $SKS_JUMP, $SKS_WHO_EACH, 2)
-    SceneScoreBook_After($aSteps, 100)
-    SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_SURPRISE)
-    SceneScoreBook_After($aSteps, 500)
-    SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_EACH, "S_Oops", $PAL_SOURCE, 0)
+    If Not $bCaught Then
+        SceneScoreBook_After($aSteps, 100)
+        SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_SURPRISE)
+        SceneScoreBook_After($aSteps, 500)
+        SceneScoreBook_Add($aSteps, $SKS_WORD, $SKS_WHO_EACH, "S_Oops", $PAL_SOURCE, 0)
+    EndIf
     SceneScoreBook_Sfx($aSteps, $SCS_SFX_WIND_SHORT, $SCS_VOL_PASS_WIND)
     SceneScoreBook_Call($aSteps, "ClassroomObject_CbLaunch")
     Return $aSteps
@@ -992,6 +995,22 @@ Func SceneScoreBook_PassObjectLand($iThrower)
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_SURPRISE)
     SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SURPRISE, $SKS_WHO_EACH, "", $PAL_SOURCE)
+    SceneScoreBook_After($aSteps, 600)
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
+    If Int($iThrower) >= 0 Then SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, Int($iThrower))
+    Return $aSteps
+EndFunc
+
+; ... ou la cible l'attrape au vol (branche « success » de L_LaunchItem, essai
+; #1357 ; drop01 joue a l'impact comme dans l'original) :
+;
+;     fx.surprise(ts); ts.setAnim(SA_Happy); ts.jump(2); 600 >> ts.setAnim();
+;     from.setAnim();
+Func SceneScoreBook_PassObjectCatch($iThrower)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FX, $TCS_GFX_SURPRISE, $SKS_WHO_EACH, "", $PAL_SOURCE)
+    SceneScoreBook_Add($aSteps, $SKS_SPOSE, $SKS_WHO_EACH, $SKS_SA_HAPPY)
+    SceneScoreBook_Add($aSteps, $SKS_JUMP, $SKS_WHO_EACH, 2)
     SceneScoreBook_After($aSteps, 600)
     SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
     If Int($iThrower) >= 0 Then SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, Int($iThrower))

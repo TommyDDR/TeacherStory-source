@@ -82,6 +82,19 @@ Global Const $SAR_OBJECT_MAX_RARITY = 3
 Global Const $SAR_DROP_SPOT_COUNT = 6
 Global $g_aSarDropSpots[$SAR_DROP_SPOT_COUNT][2] = [[-1, 1], [1, 1], [0, -1], [-1, -1], [1, -1], [0, 0]]
 
+; Objet attrape au vol (essai, issue #1357). Le client de l'original sait jouer
+; la branche « success » de L_LaunchItem, mais son Solver ne la declenche jamais
+; (toujours rate) : la chance ci-dessous est un ajout, en pourcentage. A 0 :
+; mise en scene gardee mais desactivee, comme l'original (toujours rate).
+Global Const $SAR_PASS_CATCH_PERCENT = 0
+
+; Vrai quand la cible attrape l'objet au vol. $iRoll est un tirage de 0 a 99 ;
+; une cible inactive (endormie, KO, tetanisee...) ne l'attrape jamais.
+Func StudentAttackRules_IsPassCaught($bTargetActive, $iRoll)
+    If Not $bTargetActive Then Return False
+    Return (Int($iRoll) < $SAR_PASS_CATCH_PERCENT)
+EndFunc
+
 ;--- Tirages ----------------------------------------------------------------------
 
 ; Retire des elements tires au hasard jusqu'a n'en garder que $iCount (Aura de
