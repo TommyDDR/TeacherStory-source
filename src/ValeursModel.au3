@@ -19,6 +19,9 @@ Global $g_aValeurIdToIndex[0]
 ; Numero special de la valeur "du present" (James Norray) : cas particulier de
 ; toutes les regles d'affichage.
 Global Const $VALEUR_PRESENT_ID = 8
+; Numero de la valeur "de l'eternel" (issue #1373) : le tableau cache derriere
+; la pile de papier, hors numerotation des valeurs du passe.
+Global Const $VALEUR_ETERNAL_ID = 9
 
 Func Valeurs_LoadDefinitions()
     ReDim $g_aValeurDefs[0][$VALEUR_DEF_MAX]
@@ -69,7 +72,7 @@ Func Valeurs_GetFieldById($iId, $iField)
     Return $g_aValeurDefs[$iIndex][$iField]
 EndFunc
 
-; Asset du tableau pour l'id donne (1..8). 0 si hors borne.
+; Asset du tableau pour l'id donne (1..9). 0 si hors borne.
 Func Valeurs_GetAssetById($iId)
     $iId = Int($iId)
     Switch $iId
@@ -89,15 +92,21 @@ Func Valeurs_GetAssetById($iId)
             Return $ASSET_HOME_TABLEAU_7
         Case 8
             Return $ASSET_HOME_TABLEAU_8
+        Case 9
+            Return $ASSET_HOME_TABLEAU_9
     EndSwitch
     Return 0
 EndFunc
 
 ; Premiere ligne de la popup. Les valeurs "du passe" sont numerotees a rebours :
 ; le tableau 1 (le plus ancien debloque) est la "Septieme valeur", ... le tableau
-; 7 la "Premiere". Le tableau 8 est un cas particulier ("valeur du present").
+; 7 la "Premiere". Le tableau 8 est un cas particulier ("valeur du present"),
+; le tableau 9 aussi ("valeur de l'eternel", issue #1373).
 Func Valeurs_BuildHeaderLine($iId)
     $iId = Int($iId)
+    If $iId = $VALEUR_ETERNAL_ID Then
+        Return L10n_Get("Valeur_HeaderEternal")
+    EndIf
     If $iId = $VALEUR_PRESENT_ID Then
         Return L10n_Get("Valeur_HeaderPresent")
     EndIf
@@ -124,9 +133,15 @@ Func Valeurs_MetierWithArticle($sMetier)
     Return "le " & $sMetier
 EndFunc
 
-; Ligne "Représentée par ...". Cas particulier pour la valeur du present.
+; Ligne "Représentée par ...". Cas particuliers pour la valeur du present et
+; celle de l'eternel (sans metier, issue #1373).
 Func Valeurs_BuildRepresenteeLine($iId)
     $iId = Int($iId)
+    If $iId = $VALEUR_ETERNAL_ID Then
+        Local $mEternal[]
+        $mEternal["who"] = Valeurs_GetFieldById($iId, $VALEUR_DEF_NOM)
+        Return L10n_Get("Valeur_RepresenteeEternal", $mEternal)
+    EndIf
     If $iId = $VALEUR_PRESENT_ID Then
         Return L10n_Get("Valeur_RepresenteePresent")
     EndIf

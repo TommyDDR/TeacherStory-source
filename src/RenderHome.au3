@@ -12,7 +12,7 @@
 ;  fin de fichier.
 ; =====================================================================
 Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER, $HOME_HIT_LIGHT_SWITCH, $HOME_HIT_XMAS_STAR, _
-        $HOME_HIT_TROPHY
+        $HOME_HIT_TROPHY, $HOME_HIT_PAPER_PILE
 Global Const $HOME_CAND_ASSET = $HT_COL_USER0
 Global Const $HOME_CAND_WX = $HT_COL_USER0 + 1
 Global Const $HOME_CAND_WY = $HT_COL_USER0 + 2
@@ -27,6 +27,15 @@ Global Const $HOME_TROPHY_OFFSET_Y = -4
 Global Const $HOME_TROPHY_HOVER_GLOW_RGB = $CLASS_OBJECT_HOVER_GLOW_COLOR_RGB
 Global Const $HOME_TROPHY_HOVER_GLOW_RADIUS = 1
 Global $g_hHomeTrophyHoverGlow = 0
+; Pile de papier au pied du mur des cadres (issue #1373) : elle cache le
+; dernier cadre "valeur". Un clic la renverse (papiers qui volent) ; elle
+; revient a chaque passage en classe, jamais sauvegardee (relance = pile).
+Global Const $HOME_PAPER_PILE_OFFSET_X = 88
+Global Const $HOME_PAPER_PILE_OFFSET_Y = -5
+; Point d'eclatement des papiers : le haut de la pile.
+Global Const $HOME_PAPER_PILE_FX_DX = 7
+Global Const $HOME_PAPER_PILE_FX_DY = 2
+Global $g_bHomePaperPileGone = False
 
 ; Cache de survol : mis a jour une fois par frame (Scene_UpdateHomeHover),
 ; dans le hover block. -1 = rien sous le curseur.
@@ -83,10 +92,42 @@ Func Render_DrawHomeToGraphics($hGraphics)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_CHAMBRE, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
     Render_DrawHomeValeurFrameToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_CHEVET, $HOME_RENDER_X + 65, $HOME_RENDER_Y - 6)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y + -5)
+    If HomePaperPile_IsPresent() Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + $HOME_PAPER_PILE_OFFSET_X, $HOME_RENDER_Y + $HOME_PAPER_PILE_OFFSET_Y)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
 
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
+EndFunc
+
+; Pile de papier du mur des cadres (issue #1373) : encore debout ?
+Func HomePaperPile_IsPresent()
+    Return Not $g_bHomePaperPileGone
+EndFunc
+
+; Clic sur la pile : elle disparait (decor statique reconstruit) et des papiers
+; volent, comme le gobelet qui tombe dans la corbeille de la salle des profs
+; (StaffRoom_CbCoffeePapers). Le dernier cadre apparait derriere.
+Func HomePaperPile_Knock()
+    If $g_bHomePaperPileGone Then Return False
+    $g_bHomePaperPileGone = True
+    Gfx_PlayAtWorld($TCS_GFX_PAPERS, $HOME_RENDER_X + $HOME_PAPER_PILE_OFFSET_X + $HOME_PAPER_PILE_FX_DX, _
+            $HOME_RENDER_Y + $HOME_PAPER_PILE_OFFSET_Y + $HOME_PAPER_PILE_FX_DY)
+    If Scene_IsHome() Then Render_RebuildStaticScene()
+    Return True
+EndFunc
+
+; La pile revient (passage en classe, cf. Scene_SetActiveScene).
+Func HomePaperPile_Reset()
+    $g_bHomePaperPileGone = False
+EndFunc
+
+; Point sur la pile (pixel opaque) ? Elle passe devant le dernier cadre et
+; masque les cadres voisins qu'elle chevauche.
+Func HomePaperPile_IsPointOver($iMouseX, $iMouseY)
+    If Not HomePaperPile_IsPresent() Then Return False
+    Return Render_IsPointOverWorldAssetOpaque($ASSET_PAPER_2_FLIP, $HOME_RENDER_X + $HOME_PAPER_PILE_OFFSET_X, _
+            $HOME_RENDER_Y + $HOME_PAPER_PILE_OFFSET_Y, $iMouseX, $iMouseY)
 EndFunc
 
 ; $bHover : scene maison, le survol du trophee y pose son glow bleu. Chez soi
@@ -120,42 +161,39 @@ Func Render_DisposeHomeTrophyHoverGlow()
     $g_hHomeTrophyHoverGlow = 0
 EndFunc
 
-; Cadre decoratif "valeur_empty" accroche sur le mur du fond, a gauche de la porte
-; (issue #397). Helper commun a la scene home (Render_DrawHomeToGraphics) et a la
-; vue read-only "Chez soi" (ChezSoi_DrawHomeRoomToGraphics) : un seul endroit a
-; ajuster pour la position. A appeler juste apres le dessin du mur du fond.
-; Position de depart "hauteur du regard" ; a affiner manuellement.
-Func Render_DrawHomeValeurFrameToGraphics($hGraphics)
+; Cadres "valeur" accroches sur le mur du fond (issue #397). Helper commun a la
+; scene home (Render_DrawHomeToGraphics) et a la vue read-only "Chez soi"
+; (ChezSoi_DrawHomeRoomToGraphics) : un seul endroit a ajuster pour la position.
+; A appeler juste apres le dessin du mur du fond. Emplacements et regles dans
+; HomeValeurRules.au3.
+; $bChezSoi : la vue « Chez soi » dessine aussi le cadre cache derriere la pile
+; de papier (pile par-dessus), la chambre seulement une fois la pile partie.
+Func Render_DrawHomeValeurFrameToGraphics($hGraphics, $bChezSoi = False)
     ; Deblocage des tableaux (issue #399) : chaque cadre "valeur" est debloque par
     ; un grade obtenu au-dela du grade 1. Grade 1 -> aucun tableau, grade 3 -> les
     ; 2 premiers, etc. (nb de tableaux = grade - 1). Les emplacements encore
     ; verrouilles gardent le cadre vide "valeur_empty". L'image valeur represente
-    ; un tableau. Pas de borne haute : si on ajoute des grades, il suffira d'ajouter
-    ; des emplacements ici (la boucle ne parcourt que les slots declares).
-    Local Const $iValeurSlots = 8
-    Local $aValeurX[$iValeurSlots] = [12, 45, 55, 66, 76, 86, 107, 116]
-    Local $aValeurY[$iValeurSlots] = [16, -2, -7, -13, -16, -14, -2, 0]
-    Local $aValeurFlip[$iValeurSlots] = [False, False, False, False, False, True, True, True]
+    ; un tableau.
+    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
+    Local $bPileGone = Not HomePaperPile_IsPresent()
 
-    Local $iUnlocked = Int($g_tScene[$SCENE_PROF_GRADE]) - 1
-    If $iUnlocked < 0 Then $iUnlocked = 0
-
-    For $i = 0 To $iValeurSlots - 1
+    For $i = 0 To $HOME_VALEUR_SLOT_COUNT - 1
+        If Not HomeValeurRules_IsSlotShown($i, $bPileGone, $bChezSoi) Then ContinueLoop
         Local $iAsset
-        If $i < $iUnlocked Then
-            If $aValeurFlip[$i] Then
+        If HomeValeurRules_IsSlotUnlocked($i, $iGrade) Then
+            If $HOME_VALEUR_SLOT_FLIP[$i] Then
                 $iAsset = $ASSET_HOME_VALEUR_FLIP
             Else
                 $iAsset = $ASSET_HOME_VALEUR
             EndIf
         Else
-            If $aValeurFlip[$i] Then
+            If $HOME_VALEUR_SLOT_FLIP[$i] Then
                 $iAsset = $ASSET_HOME_VALEUR_EMPTY_FLIP
             Else
                 $iAsset = $ASSET_HOME_VALEUR_EMPTY
             EndIf
         EndIf
-        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $HOME_RENDER_X + $aValeurX[$i], $HOME_RENDER_Y + $aValeurY[$i])
+        Render_DrawAssetWorldToGraphics($hGraphics, $iAsset, $HOME_RENDER_X + $HOME_VALEUR_SLOT_X[$i], $HOME_RENDER_Y + $HOME_VALEUR_SLOT_Y[$i])
     Next
 EndFunc
 
@@ -397,7 +435,7 @@ Func Render_IsTeacherInFrontOfHomeObstacle($iLeftX, $iLeftY, $iRightX, $iRightY)
             $iLeftX, $iLeftY, $iRightX, $iRightY) >= 0)
 EndFunc
 
-; Cadre "valeur" sous le curseur en home. Renvoie l'id du tableau (1..8) pour un
+; Cadre "valeur" sous le curseur en home. Renvoie l'id du tableau (1..9) pour un
 ; cadre debloque, $VALEUR_HOVER_EMPTY (0) pour un cadre vide ("Marque sur le mur",
 ; issue #541), ou $VALEUR_HOVER_NONE (-1) si aucun. La geometrie et la regle de
 ; deblocage sont alignees sur Render_DrawHomeValeurFrameToGraphics : le slot i
@@ -406,30 +444,32 @@ EndFunc
 ; (popup nom pour les debloques issue #431, "Marque sur le mur" pour les vides #541).
 ; Priorite aux cadres debloques : ils renvoient leur id immediatement, un cadre vide
 ; n'est retenu que si aucun cadre debloque n'est sous le curseur.
+; La pile de papier (issue #1373) passe devant : sur elle, aucun cadre (ni
+; infobulle), et le cadre qu'elle cache n'existe qu'une fois la pile partie.
 Func Scene_GetHomeValeurIdAt($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
         Return $VALEUR_HOVER_NONE
     EndIf
+    If HomePaperPile_IsPointOver($iMouseX, $iMouseY) Then
+        Return $VALEUR_HOVER_NONE
+    EndIf
 
-    Local Const $iValeurSlots = 8
-    Local $aValeurX[$iValeurSlots] = [12, 45, 55, 66, 76, 86, 107, 116]
-    Local $aValeurY[$iValeurSlots] = [16, -2, -7, -13, -16, -14, -2, 0]
-
-    Local $iUnlocked = Int($g_tScene[$SCENE_PROF_GRADE]) - 1
-    If $iUnlocked < 0 Then $iUnlocked = 0
+    Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
+    Local $bPileGone = Not HomePaperPile_IsPresent()
 
     Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_HOME_VALEUR))
     Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_HOME_VALEUR))
 
     Local $iEmptyHit = $VALEUR_HOVER_NONE
-    For $i = 0 To $iValeurSlots - 1
-        Local $iScreenX = Render_WorldToScreenX($HOME_RENDER_X + $aValeurX[$i])
-        Local $iScreenY = Render_WorldToScreenY($HOME_RENDER_Y + $aValeurY[$i])
+    For $i = 0 To $HOME_VALEUR_SLOT_COUNT - 1
+        If Not HomeValeurRules_IsSlotShown($i, $bPileGone) Then ContinueLoop
+        Local $iScreenX = Render_WorldToScreenX($HOME_RENDER_X + $HOME_VALEUR_SLOT_X[$i])
+        Local $iScreenY = Render_WorldToScreenY($HOME_RENDER_Y + $HOME_VALEUR_SLOT_Y[$i])
         If $iMouseX < $iScreenX Or $iMouseX > $iScreenX + $iWidth Or _
                 $iMouseY < $iScreenY Or $iMouseY > $iScreenY + $iHeight Then
             ContinueLoop
         EndIf
-        If $i < $iUnlocked Then
+        If HomeValeurRules_IsSlotUnlocked($i, $iGrade) Then
             Return $i + 1
         EndIf
         $iEmptyHit = $VALEUR_HOVER_EMPTY
@@ -526,12 +566,18 @@ EndFunc
 ; Construit la liste des candidats interactifs de la chambre, arriere->avant.
 Func Scene_BuildHomeHitCandidates()
     Local $aItems = Scene_BuildHomeDecorItems()
-    Local $aCand[12][$HOME_CAND_COLS]
+    Local $aCand[13][$HOME_CAND_COLS]
     Local $iRow = 0
 
     ; Interrupteur (issue #1177) : sur le mur, derriere tout le mobilier.
     __HomeAddSwitchCand($aCand, $iRow)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 2) ; table de chevet
+    ; Pile de papier du mur des cadres (issue #1373), dessinee entre la table de
+    ; chevet et le lit. Sans nom de decor : aucune infobulle.
+    If HomePaperPile_IsPresent() Then
+        __HomeAddHitCand($aCand, $iRow, $HOME_HIT_PAPER_PILE, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + $HOME_PAPER_PILE_OFFSET_X, _
+                $HOME_RENDER_Y + $HOME_PAPER_PILE_OFFSET_Y, True)
+    EndIf
     __HomeAddDecorCand($aCand, $iRow, $aItems, 1) ; lit
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COUCH, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, True) ; canape (repos)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 0) ; table basse (devant le canape)
@@ -626,6 +672,8 @@ Func Scene_HandleHomeClick($iMouseX, $iMouseY)
         Case $HOME_HIT_TROPHY
             ; Rejoue la fete (issue #1367), retour a la maison a sa fin.
             Return Celebration_Start()
+        Case $HOME_HIT_PAPER_PILE
+            Return HomePaperPile_Knock()
         Case $HOME_HIT_DECOR
             If $iDecorIndex < 0 Then
                 Return False

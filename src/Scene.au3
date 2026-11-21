@@ -363,6 +363,10 @@ Func Scene_SetActiveScene($iSceneType)
     If $iSceneType <> $SCENE_TYPE_SCHOOL Then
         $g_tScene[$SCENE_PROF_GLOW_ACTIVE] = False
     EndIf
+    ; Pile de papier de la chambre (issue #1373) : renversee, elle revient au
+    ; prochain retour chez soi apres un passage en classe (pas apres les ecrans
+    ; hors jeu, qui ne changent pas de scene).
+    If $iSceneType = $SCENE_TYPE_SCHOOL Then HomePaperPile_Reset()
     $g_bReplayTextPending = False ; pas de "Rejouez !" en attente d'une scene a l'autre (#463)
     $g_hReplayTextTimer = 0
     $g_tScene[$SCENE_PROF_AUTO_TARGET_X] = 0

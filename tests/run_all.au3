@@ -115,6 +115,7 @@
 #include "test_items_packs.au3"
 #include "test_progression_state.au3"
 #include "test_valeurs_hats.au3"
+#include "test_home_valeur_rules.au3"
 #include "test_debug_attack_picker.au3"
 
 ; SQLite demarre une fois (les tests DB ouvrent une base temporaire partagee).
@@ -218,6 +219,7 @@ Test_SaveMigrations()
 Test_ItemsPacks()
 Test_ProgressionState()
 Test_ValeursHats()
+Test_HomeValeurRules()
 Test_DebugAttackPicker()
 Test_XmasGiftRules()
 Test_XmasHats()

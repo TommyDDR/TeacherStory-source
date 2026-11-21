@@ -1527,6 +1527,7 @@ Global Enum _
     $ASSET_HOME_TABLEAU_6, _
     $ASSET_HOME_TABLEAU_7, _
     $ASSET_HOME_TABLEAU_8, _
+    $ASSET_HOME_TABLEAU_9, _
     $ASSET_MAX
 
 
@@ -2107,7 +2108,7 @@ Global $g_bMouseInGameView = False
 Global $g_iRestRoomHoveredActionSkillId = -1
 ; Id du tableau "valeur" survole en home : pilote la popup ancree sur la souris.
 ;   -1 = rien survole ; 0 = cadre vide survole ("Marque sur le mur", issue #541) ;
-;   1..8 = cadre debloque (nom de la valeur, issue #431).
+;   1..9 = cadre debloque (nom de la valeur, issue #431).
 Global Const $VALEUR_HOVER_NONE = -1
 Global Const $VALEUR_HOVER_EMPTY = 0
 Global $g_iHomeHoveredValeurId = $VALEUR_HOVER_NONE
@@ -2352,6 +2353,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "CollectionItemsDb.au3"
 #include "ValeursModel.au3"
 #include "ValeursDb.au3"
+#include "HomeValeurRules.au3"
 #include "HatsModel.au3"
 #include "AssistantsDb.au3"
 #include "AssistantUnlock.au3"
@@ -3248,6 +3250,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HOME_TABLEAU_6] = Render_LoadImage("assets/images/home/tableaux/06_naruhatl_12000984.jpg")
     $g_aAssets[$ASSET_HOME_TABLEAU_7] = Render_LoadImage("assets/images/home/tableaux/07_noruk_65M81651.jpg")
     $g_aAssets[$ASSET_HOME_TABLEAU_8] = Render_LoadImage("assets/images/home/tableaux/08_norray_1997657844.jpg")
+    $g_aAssets[$ASSET_HOME_TABLEAU_9] = Render_LoadImage("assets/images/home/tableaux/09_seleste.png")
 
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_0] = Render_LoadImage("assets/images/home/appart-baignoire0.png")
     $g_aAssets[$ASSET_HOME_APPART_BAIGNOIRE_1] = Render_LoadImage("assets/images/home/appart-baignoire1.png")

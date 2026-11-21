@@ -379,9 +379,11 @@ Func ChezSoi_DrawHomeRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_SOL_SDB), $HOME_RENDER_X - 26, $HOME_RENDER_Y + 54)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetMurFondAsset(), $HOME_RENDER_X - 2, $HOME_RENDER_Y - 24)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_MUR_CHAMBRE), $HOME_RENDER_X + 2, $HOME_RENDER_Y - 20)
-    Render_DrawHomeValeurFrameToGraphics($hGraphics)
+    ; Tous les cadres, celui cache derriere la pile de papier compris : la pile
+    ; reste toujours dessinee par-dessus ici (issue #1373).
+    Render_DrawHomeValeurFrameToGraphics($hGraphics, True)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TABLE_CHEVET, $HOME_RENDER_X + 65, $HOME_RENDER_Y - 6)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + 88, $HOME_RENDER_Y - 5)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_2_FLIP, $HOME_RENDER_X + $HOME_PAPER_PILE_OFFSET_X, $HOME_RENDER_Y + $HOME_PAPER_PILE_OFFSET_Y)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_ORDI, $HOME_RENDER_X + 119, $HOME_RENDER_Y + 8)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
 
