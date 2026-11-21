@@ -2295,10 +2295,27 @@ Global $g_iActiveRoomMaskedWallSceneType = -1
 Global $g_iActiveRoomMaskedWallMaskX = -100000
 Global $g_iActiveRoomMaskedWallMaskY = -100000
 
+; Repere logique de l'eleve, en unites monde depuis son ancre : son centre
+; (ancre + 7), l'axe de ses miroirs, son ombre, ses ancres d'effets et le sol
+; de sa chaise en derivent. Ce n'est PAS la boite des bitmaps cuits de la pose
+; assise : cf. $STUDENT_SEATED_BOX_* ci-dessous.
 Global Const $STUDENT_COMPOSITE_LEFT = -4
 Global Const $STUDENT_COMPOSITE_TOP = -6
 Global Const $STUDENT_COMPOSITE_WIDTH = 23
 Global Const $STUDENT_COMPOSITE_HEIGHT = 27
+; Boite des composites de la pose assise (haut et bas, issue #1302), en unites
+; monde depuis l'ancre : taille des bitmaps cuits, position de leur blit,
+; source des contours de glow et bornes du composite de groupe de table.
+; Elargie a gauche par rapport au repere logique : tete tournee a droite (tour
+; de tete, regard au repos), les cheveux en miroir de certaines coiffures
+; depassaient de 1 a 4 px et etaient rognes. Mesuree sur tous les looks (deux
+; sexes, toutes les coiffures, tetes, bras, KO, les deux regards) : le dessin
+; tient dans x -8..18, y -6..19. Le repere logique, lui, ne bouge pas : centre,
+; miroirs et ancres restent ou ils etaient.
+Global Const $STUDENT_SEATED_BOX_LEFT = -8
+Global Const $STUDENT_SEATED_BOX_TOP = -6
+Global Const $STUDENT_SEATED_BOX_WIDTH = 27
+Global Const $STUDENT_SEATED_BOX_HEIGHT = 27
 ; Offsets de l'ombre generique d'un eleve marcheur (issue #690), par rapport au
 ; centre bas de son composite (centre = ancre + 7, sol = ancre + 21).
 Global Const $STUDENT_OMBRE_OFFSET_X = 0
