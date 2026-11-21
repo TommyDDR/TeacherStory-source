@@ -48,7 +48,8 @@ Func BuyPopup_OpenKind($iKind, $iArg = -1)
     $g_iBuyPopupKind = $iKind
     $g_iBuyPopupArg = $iArg
     $g_iBuyPopupHoverRow = -1
-    Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
+    ; query() : SBANK.bip01().play(0.5) a l'ouverture (issue #1342).
+    Sound_PlayUiBip()
     ; Tutoriel (issue #1204) : query() vide la file des bulles.
     Tutorial_FlushQueue()
     Return True
@@ -259,6 +260,10 @@ Func BuyPopup_HandleClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
+    ; Ligne choisie : « SBANK.actionSend().play(0.5); overrideCB(i); » (query,
+    ; Manager.hx l. 3633), avant le son d'envoi de l'action elle-meme.
+    ActionLock_PlayQueryChoiceSfx()
+
     If $g_iBuyPopupKind = $BUY_POPUP_KIND_ITEM Then
         Return BuyPopup_ConfirmItem($iRow)
     EndIf
@@ -300,8 +305,9 @@ Func BuyPopup_ConfirmItem($iRow)
         ErrorOverlay_Show("_Err_NotEnoughMoney")
         Return True
     EndIf
-    ; Achat valide : l'action part (sendAction(TAction.Buy), issue #1291).
-    ActionLock_NotifyActionSent()
+    ; Achat valide : l'action part, avec son son d'envoi (sendAction(TAction.Buy),
+    ; issues #1291 et #1342).
+    ActionLock_OnActionSent()
     If Not Livreur_TryStart($iItemIndex, $iQty, BuyPopup_GetItemId()) Then
         Scene_SetProfItemCount($iItemIndex, Scene_GetProfItemCount($iItemIndex) + $iQty)
         Sound_PlaySfx("assets/sounds/sfx/85__SFX_grabItem.wav")

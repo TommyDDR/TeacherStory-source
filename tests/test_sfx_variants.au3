@@ -122,6 +122,8 @@ Func Test_SfxVariants()
         If $aSrcFiles[$i] = "SkillScoreBook.au3" Then ContinueLoop
         ; Comme les scenes hors skills : l'appel d'un assistant joue handUp01 (#1138).
         If $aSrcFiles[$i] = "SceneScoreRules.au3" Then ContinueLoop
+        ; Skully et Bonaparte : le handUp01 a 0.7 de l'original (#1342).
+        If $aSrcFiles[$i] = "DecorFx.au3" Then ContinueLoop
         Local $sSrc = FileRead(@ScriptDir & "\..\src\" & $aSrcFiles[$i])
         If StringInStr($sSrc, """assets/sounds/sfx/33__SFX_drop01.wav""") Then $sDropHard &= " " & $aSrcFiles[$i]
         If StringInStr($sSrc, """assets/sounds/sfx/47__SFX_handUp01.wav""") Then $sHandUpHard &= " " & $aSrcFiles[$i]
@@ -129,12 +131,13 @@ Func Test_SfxVariants()
     _eq($sDropHard, "", "aucun module ne joue drop01 en dur")
     _eq($sHandUpHard, "", "aucun module ne joue handUp01 en dur")
 
-    ; Les quatre points de jeu des deux familles tirent bien leur son.
+    ; Les points de jeu de la famille des chutes tirent bien leur son ; Skully
+    ; et Bonaparte jouent le son et le volume de l'original (#1342).
     Local $aSites[4][3] = [ _
             ["ClassroomObject.au3", "ClassroomObject_Land", "SfxVariants_PickDrop()"], _
             ["SceneScoreBook.au3", "SceneScoreBook_StaffCoffee", "$SFX_FAMILY_DROP"], _
-            ["DecorFx.au3", "DecorFx_TriggerSkullyHop", "SfxVariants_PickHandUp()"], _
-            ["DecorFx.au3", "DecorFx_TriggerBonaparteHop", "SfxVariants_PickHandUp()"] _
+            ["DecorFx.au3", "DecorFx_TriggerSkullyHop", "$DECORFX_SKULL_HOP_SFX, $DECORFX_SKULL_HOP_VOLUME"], _
+            ["DecorFx.au3", "DecorFx_TriggerBonaparteHop", "$DECORFX_SKULL_HOP_SFX, $DECORFX_SKULL_HOP_VOLUME"] _
             ]
     For $i = 0 To UBound($aSites) - 1
         Local $sBody = _Test_SfxVariantsFuncBody($aSites[$i][0], $aSites[$i][1])
@@ -171,6 +174,56 @@ Func Test_SfxVariants()
             "la boisson n'a plus de son de soin a part")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\69__SFX_heal01.wav"), "heal01 existe")
     _ok(FileExists(@ScriptDir & "\..\assets\sounds\sfx\104__SFX_heal02.wav"), "heal02 existe")
+
+    ; --- Volumes de l'original hors partitions (#1342) --------------------------
+    ; Ces sons ne sortent jamais a plein volume dans l'original : aucun module ne
+    ; les passe a Sound_PlaySfx, qui joue a 1.
+    Local $sFullVolume = ""
+    For $i = 0 To UBound($aSrcFiles) - 1
+        Local $sVolSrc = FileRead(@ScriptDir & "\..\src\" & $aSrcFiles[$i])
+        If StringRegExp($sVolSrc, 'Sound_PlaySfx\("[^"]*__SFX_(bip01|doorClose|doorCreek|shuffleEnd|moto|criterium)\.wav"\)') Then
+            $sFullVolume &= " " & $aSrcFiles[$i]
+        EndIf
+    Next
+    _eq($sFullVolume, "", "aucun son toujours attenue dans l'original n'est joue a plein volume")
+
+    Local $sActionLock = FileRead(@ScriptDir & "\..\src\ActionLock.au3")
+    _ok(StringRegExp($sActionLock, '(?m)^Global Const \$ACTION_LOCK_SEND_VOLUME = 0\.4\s*$') = 1, "sendAction joue actionSend a 0.4")
+    _ok(StringRegExp($sActionLock, '(?m)^Global Const \$ACTION_LOCK_QUERY_CHOICE_VOLUME = 0\.5\s*$') = 1, "query joue actionSend a 0.5")
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("ActionLock.au3", "ActionLock_OnActionSent"), _
+            "Sound_PlaySfxEx($ACTION_LOCK_SEND_SFX, $ACTION_LOCK_SEND_VOLUME)") > 0, "l'envoi d'action joue a son volume")
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("BuyPopup.au3", "BuyPopup_HandleClick"), "ActionLock_PlayQueryChoiceSfx()") > 0, _
+            "une ligne choisie dans la popup d'achat joue le son de query")
+
+    _ok(StringRegExp(FileRead(@ScriptDir & "\..\src\SoundSystem.au3"), '(?m)^Global Const \$SOUND_UI_BIP_VOLUME = 0\.5\s*$') = 1, _
+            "le bip de l'interface joue a 0.5")
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("BuyPopup.au3", "BuyPopup_OpenKind"), "Sound_PlayUiBip()") > 0, _
+            "la popup d'achat s'ouvre sur le bip de query")
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("RaiseHand.au3", "RaiseHand_CbReopenChoice"), "Sound_PlayUiBip()") > 0, _
+            "la popup de reponses s'ouvre sur le bip de query")
+    ; Un seul bip par clic sur un personnage de la salle des profs : au clic, pas
+    ; quand il prend la parole.
+    Local $aSpeakers[3] = ["Einstein", "Peggy", "Eddy"]
+    For $i = 0 To UBound($aSpeakers) - 1
+        _ok(StringInStr(_Test_SfxVariantsFuncBody("RoomCutscenes.au3", "StaffRoom_Start" & $aSpeakers[$i] & "Say"), "Sound_PlayUiBip()") > 0, _
+                "le clic sur " & $aSpeakers[$i] & " joue le bip")
+        _ok(StringInStr(_Test_SfxVariantsFuncBody("RoomCutscenes.au3", "StaffRoom_" & $aSpeakers[$i] & "Speak"), "Sound_Play") = 0, _
+                $aSpeakers[$i] & " parle sans second bip")
+    Next
+
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("TeacherCutscene.au3", "TeacherCutscene_PlayDoorSfx"), _
+            "Sound_PlaySfxEx($SCHOOL_DOOR_CLOSE_SFX, $SCS_VOL_DOOR_CLOSE)") > 0, "la porte se ferme a 0.5")
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("Moto.au3", "Moto_OnSpawn"), "$STREET_MOTO_VOLUME, $STREET_MOTO_PAN") > 0, _
+            "la moto joue a son volume et a son panoramique")
+    Local $sRoulette = FileRead(@ScriptDir & "\..\src\SkillRoulette.au3")
+    _ok(StringRegExp($sRoulette, '(?m)^Global Const \$SKILL_ROULETTE_LOOP_VOLUME_PER_REEL = 0\.1\s*$') = 1, "shuffleLoop a 0.1 par roue")
+    _ok(StringRegExp($sRoulette, '(?m)^Global Const \$SKILL_ROULETTE_STOP_VOLUME = 0\.4\s*$') = 1, "shuffleEnd a 0.4")
+    _ok(StringInStr($sRoulette, "Sound_PlaySfx($SKILL_ROULETTE_SFX_STOP)") = 0, "aucun arret de roue a plein volume")
+
+    _Test_SfxVariantsVolumes($SFX_VOLUME_RANGE_CRITERIUM, "criterium")
+    _Test_SfxVariantsVolumes($SFX_PAN_RANGE_CRITERIUM, "panoramique du criterium")
+    _ok(StringInStr(_Test_SfxVariantsFuncBody("StudentStateFx.au3", "StateFx_UpdateCriteriumNoise"), _
+            "SfxVariants_PickVolumeIn($SFX_VOLUME_RANGE_CRITERIUM)") > 0, "le criterium tire son volume")
 EndFunc
 
 ; Fonctions de tirage par nom de famille, pour _Test_SfxVariantsDraws (Call).

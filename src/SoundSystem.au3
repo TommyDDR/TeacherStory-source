@@ -632,6 +632,17 @@ Func Sound_PlaySfx($sRelPath)
     Sound_PlaySfxEx($sRelPath)
 EndFunc
 
+; Bip de l'interface (issue #1342). L'original le joue a 0.5 partout : au clic
+; sur un objet ou un personnage vers lequel James se rend (gotoAndDo, Manager.hx
+; l. 4133), au clic sur un decor qu'il commente (setAmbiantDesc, Iso.hx l. 229)
+; et a l'ouverture d'une popup de choix (query, l. 3523).
+Global Const $SOUND_UI_BIP_SFX = "assets/sounds/sfx/96__SFX_bip01.wav"
+Global Const $SOUND_UI_BIP_VOLUME = 0.5
+
+Func Sound_PlayUiBip()
+    Sound_PlaySfxEx($SOUND_UI_BIP_SFX, $SOUND_UI_BIP_VOLUME)
+EndFunc
+
 ; Joue un effet avec un volume PROPRE ($fVolume 0..1, multiplie par le volume
 ; SFX du joueur) et un panoramique ($fPan -1 gauche .. +1 droite) -- le
 ; « play(0.3, -0.5) » de l'original (issue #1132). $sRelPath peut nommer une
@@ -1053,16 +1064,19 @@ EndFunc
 ; En DirectSound la boucle est NATIVE (DSBPLAY_LOOPING) : le peripherique
 ; reboucle tout seul, il n'y a plus rien a relancer ni a sonder par frame. En
 ; repli MCI, la relance est faite par Sound_Update a la fin de chaque passe.
-Func Sound_PlaySfxLoop($sRelPath)
+; $fVolume (0..1) : volume propre de la boucle, multiplie par le volume SFX du
+; joueur (issue #1342).
+Func Sound_PlaySfxLoop($sRelPath, $fVolume = 1)
     If Not $g_bSoundInitialized Then Return
     ; Idem Sound_PlaySfx : pas de SFX en boucle non plus hors ecran de jeu (issue #339).
     If Game_IsMusicBlocked() Then Return
 
     Sound_StopSfxLoop() ; un seul SFX en boucle a la fois, sur l'un ou l'autre chemin
+    Local $fGain = SfxSched_ClampGain($fVolume)
 
     If _Sound_UseDirectSound() Then
         Local $sFullPath = Game_ProjectPath($sRelPath)
-        Local $iVoice = DSfx_Play($sFullPath, $g_iSoundSfxVolume, True, 1)
+        Local $iVoice = DSfx_Play($sFullPath, $g_iSoundSfxVolume, True, 1, $fGain)
         If $iVoice >= 0 Then
             $g_iDSfxLoopVoice = $iVoice
             $g_sDSfxLoopPath = $sFullPath
@@ -1074,7 +1088,11 @@ Func Sound_PlaySfxLoop($sRelPath)
     Local $sAlias = _Sound_GetSfxAlias($sRelPath)
     If $sAlias = "" Then Return
     $g_sSoundLoopSfxAlias = $sAlias
-    _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
+    If $fGain >= 1 Then
+        _Sound_ApplyMciVolume($sAlias, $g_iSoundSfxVolume)
+    Else
+        _Sound_ApplyMciVolumeExact($sAlias, $g_iSoundSfxVolume * $fGain)
+    EndIf
     _Sound_Mci("play " & $sAlias & " from 0")
     $g_hSoundLoopSfxTimer = TimerInit()
 EndFunc

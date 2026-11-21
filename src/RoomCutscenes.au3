@@ -891,7 +891,7 @@ Func StaffRoom_StartCoffeeSay()
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
     ; Bip de retour au clic sur la machine a cafe, item interactif (issue #603).
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    Sound_PlayUiBip()
     TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
     Return True
 EndFunc
@@ -955,7 +955,7 @@ Func Room_StartDecorSay($sSayKey, $iMs = 0, $mParams = Default)
     If $iMs <= 0 Then $iMs = TeacherCutscene_SayDurationMs($sLine)
 
     ; Bip de retour au clic sur un item interactif ou James commente (issue #603).
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    Sound_PlayUiBip()
     TeacherCutscene_ShowSayBubble($sLine, $iMs)
     Return True
 EndFunc
@@ -976,7 +976,7 @@ Func StaffRoom_StartRankingBoardWalk()
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     ; Bip de retour au clic sur un item interactif (issue #603).
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    Sound_PlayUiBip()
     TeacherCutscene_Start($aSteps)
     Return True
 EndFunc
@@ -997,7 +997,7 @@ Func StaffRoom_StartEinsteinSay()
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     ; Bip de retour au clic sur un item interactif (issue #603).
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    Sound_PlayUiBip()
     TeacherCutscene_Start($aSteps)
     Return True
 EndFunc
@@ -1019,7 +1019,6 @@ Func StaffRoom_EinsteinSpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_sStaffRoomEinsteinSayText = $sLine
     $g_hStaffRoomEinsteinSayTimer = TimerInit()
     $g_iStaffRoomEinsteinSayMs = BubbleRules_AmbiantMs($sLine)
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 
     ; James lui a parle : Einstein s'endort pour le reste de la scene (la bulle de
     ; sommeil apparait des la fin de la replique, cf. StaffRoom_IsEinsteinBubbleVisible).
@@ -1041,7 +1040,7 @@ Func StaffRoom_StartPeggySay()
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     ; Bip de retour au clic sur un item interactif (issue #603).
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    Sound_PlayUiBip()
     TeacherCutscene_Start($aSteps)
     Return True
 EndFunc
@@ -1071,7 +1070,6 @@ Func StaffRoom_PeggySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_sStaffRoomPeggySayText = $sLine
     $g_hStaffRoomPeggySayTimer = TimerInit()
     $g_iStaffRoomPeggySayMs = BubbleRules_AmbiantMs($sLine)
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 
 ; --- Eddy en salle des profs (issue #696) -------------------------------------
@@ -1089,7 +1087,7 @@ Func StaffRoom_StartEddySay()
             [$TCS_END, 0, 0, 0, 0, 0] _
             ]
     ; Bip de retour au clic sur un item interactif (issue #603).
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    Sound_PlayUiBip()
     TeacherCutscene_Start($aSteps)
     Return True
 EndFunc
@@ -1120,7 +1118,6 @@ Func StaffRoom_EddySpeak($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_sStaffRoomEddySayText = $sLine
     $g_hStaffRoomEddySayTimer = TimerInit()
     $g_iStaffRoomEddySayMs = BubbleRules_AmbiantMs($sLine)
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
 EndFunc
 
 ; Appel telephonique a l'invocation d'un assistant (issue #547) : la mise en

@@ -852,7 +852,7 @@ Func RaiseHand_CbOpenChoice($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     If UBound($g_aRaiseHandChoices) = 0 Then Return
     $g_bRaiseHandChoiceOpen = True
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    Sound_PlayUiBip()
     RaiseHand_OnChoiceOpened()
 EndFunc
 
@@ -872,7 +872,7 @@ Func RaiseHand_CbReopenChoice($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_iRaiseHandChoiceHover = -1
     If UBound($g_aRaiseHandChoices) = 0 Then Return
     $g_bRaiseHandChoiceOpen = True
-    Sound_PlaySfx("assets/sounds/sfx/96__SFX_bip01.wav")
+    Sound_PlayUiBip()
     RaiseHand_OnChoiceOpened()
 EndFunc
 
