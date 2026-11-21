@@ -1018,13 +1018,13 @@ Func Render_RebuildTableGroupComposite($iTableIndex, $iTableAsset, $iStudentInde
     EndIf
 
     If $iStudentIndex >= 0 Then
-        ; Boite du composite eleve, elargie de la plus grande marge de glow.
+        ; Boite des composites assis (issue #1302), elargie de la plus grande marge de glow.
         Local $iStudentRelX = (Int($g_aStudents[$iStudentIndex][$STUDENT_WORLD_X]) - $iTableX) * $iScale
         Local $iStudentRelY = (Int($g_aStudents[$iStudentIndex][$STUDENT_WORLD_Y]) - $iTableY) * $iScale
-        Local $iCompX = $iStudentRelX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT)
-        Local $iCompY = $iStudentRelY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
-        Local $iCompW = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
-        Local $iCompH = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+        Local $iCompX = $iStudentRelX + Render_ScaledOffset($STUDENT_SEATED_BOX_LEFT)
+        Local $iCompY = $iStudentRelY + Render_ScaledOffset($STUDENT_SEATED_BOX_TOP)
+        Local $iCompW = Render_ScaledSize($STUDENT_SEATED_BOX_WIDTH)
+        Local $iCompH = Render_ScaledSize($STUDENT_SEATED_BOX_HEIGHT)
         Local $iGlowSrcW = $g_iStudentGlowBitmapW
         If $g_iStudentActiveGlowBitmapW > $iGlowSrcW Then $iGlowSrcW = $g_iStudentActiveGlowBitmapW
         If $g_iStudentSelectableGlowBitmapW > $iGlowSrcW Then $iGlowSrcW = $g_iStudentSelectableGlowBitmapW
@@ -1495,10 +1495,10 @@ Func Render_DrawStudentGlow($iIndex, $iX, $iY)
         Return
     EndIf
 
-    Local $iCompositeDstX = $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT)
-    Local $iCompositeDstY = $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP)
-    Local $iCompositeDstWidth = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
-    Local $iCompositeDstHeight = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+    Local $iCompositeDstX = $iX + Render_ScaledOffset($STUDENT_SEATED_BOX_LEFT)
+    Local $iCompositeDstY = $iY + Render_ScaledOffset($STUDENT_SEATED_BOX_TOP)
+    Local $iCompositeDstWidth = Render_ScaledSize($STUDENT_SEATED_BOX_WIDTH)
+    Local $iCompositeDstHeight = Render_ScaledSize($STUDENT_SEATED_BOX_HEIGHT)
     Local $iGlowDstWidth = Render_ScaledSize($iGlowWidth)
     Local $iGlowDstHeight = Render_ScaledSize($iGlowHeight)
     Local $iGlowDstX = $iCompositeDstX - Int(($iGlowDstWidth - $iCompositeDstWidth) / 2)
@@ -1545,10 +1545,10 @@ Func Render_DrawStudentLower($iIndex, $iX, $iY, $bDefeated)
         If $hAttributes <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], 0, 0, _
                     $g_aStudentCompositeLowerWidth[$iIndex], $g_aStudentCompositeLowerHeight[$iIndex], _
-                    $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), _
+                    $iX + Render_ScaledOffset($STUDENT_SEATED_BOX_LEFT), $iY + Render_ScaledOffset($STUDENT_SEATED_BOX_TOP), _
                     $g_aStudentCompositeLowerWidth[$iIndex], $g_aStudentCompositeLowerHeight[$iIndex], $hAttributes)
         Else
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), $g_aStudentCompositeLowerWidth[$iIndex], $g_aStudentCompositeLowerHeight[$iIndex])
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeLower[$iIndex], $iX + Render_ScaledOffset($STUDENT_SEATED_BOX_LEFT), $iY + Render_ScaledOffset($STUDENT_SEATED_BOX_TOP), $g_aStudentCompositeLowerWidth[$iIndex], $g_aStudentCompositeLowerHeight[$iIndex])
         EndIf
     Else
         Student_DrawCompositeLowerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)
@@ -1596,10 +1596,10 @@ Func Render_DrawStudentUpperSprite($iIndex, $iX, $iY, $bDefeated)
         If $hAttributes <> 0 Then
             _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], 0, 0, _
                     $g_aStudentCompositeUpperWidth[$iIndex], $g_aStudentCompositeUpperHeight[$iIndex], _
-                    $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), _
+                    $iX + Render_ScaledOffset($STUDENT_SEATED_BOX_LEFT), $iY + Render_ScaledOffset($STUDENT_SEATED_BOX_TOP), _
                     $g_aStudentCompositeUpperWidth[$iIndex], $g_aStudentCompositeUpperHeight[$iIndex], $hAttributes)
         Else
-            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], $iX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT), $iY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP), $g_aStudentCompositeUpperWidth[$iIndex], $g_aStudentCompositeUpperHeight[$iIndex])
+            _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aStudentCompositeUpper[$iIndex], $iX + Render_ScaledOffset($STUDENT_SEATED_BOX_LEFT), $iY + Render_ScaledOffset($STUDENT_SEATED_BOX_TOP), $g_aStudentCompositeUpperWidth[$iIndex], $g_aStudentCompositeUpperHeight[$iIndex])
         EndIf
     Else
         Student_DrawCompositeUpperToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX], $iIndex, $iX, $iY)

@@ -343,10 +343,10 @@ Func Student_RebuildCompositeCache()
         $g_aStudentAttackGlowBitmap[$i] = 0
         $g_aStudentGlowStale[$i] = 0
         $g_aStudentGlowActive[$i] = False
-        $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
-        $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
-        $g_aStudentCompositeUpperWidth[$i] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
-        $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+        $g_aStudentCompositeLowerWidth[$i] = Render_ScaledSize($STUDENT_SEATED_BOX_WIDTH)
+        $g_aStudentCompositeLowerHeight[$i] = Render_ScaledSize($STUDENT_SEATED_BOX_HEIGHT)
+        $g_aStudentCompositeUpperWidth[$i] = Render_ScaledSize($STUDENT_SEATED_BOX_WIDTH)
+        $g_aStudentCompositeUpperHeight[$i] = Render_ScaledSize($STUDENT_SEATED_BOX_HEIGHT)
         $g_aStudentCompositeMouth[$i] = Student_GetCurrentMouthId($i)
         $g_aStudentCompositeArms[$i] = Student_GetCurrentArmsIndex($i)
         $g_aStudentCompositeEyes[$i] = Student_GetCurrentEyesId($i)
@@ -374,8 +374,8 @@ Func Student_RebuildCompositeCache()
 EndFunc
 
 Func Student_CreateGlowSourceBitmap($iIndex)
-    Local $iWidth = $STUDENT_COMPOSITE_WIDTH
-    Local $iHeight = $STUDENT_COMPOSITE_HEIGHT
+    Local $iWidth = $STUDENT_SEATED_BOX_WIDTH
+    Local $iHeight = $STUDENT_SEATED_BOX_HEIGHT
     Local $hGraphics = 0
     Local $hBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGraphics)
     If $hBitmap = 0 Then
@@ -387,14 +387,14 @@ Func Student_CreateGlowSourceBitmap($iIndex)
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aStudentCompositeLower[$iIndex], 0, 0, _GDIPlus_ImageGetWidth($g_aStudentCompositeLower[$iIndex]), _
                 _GDIPlus_ImageGetHeight($g_aStudentCompositeLower[$iIndex]), 0, 0, $iWidth, $iHeight)
     Else
-        Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, -$STUDENT_COMPOSITE_LEFT, -$STUDENT_COMPOSITE_TOP)
+        Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, -$STUDENT_SEATED_BOX_LEFT, -$STUDENT_SEATED_BOX_TOP)
     EndIf
 
     If $g_aStudentCompositeUpper[$iIndex] <> 0 Then
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aStudentCompositeUpper[$iIndex], 0, 0, _GDIPlus_ImageGetWidth($g_aStudentCompositeUpper[$iIndex]), _
                 _GDIPlus_ImageGetHeight($g_aStudentCompositeUpper[$iIndex]), 0, 0, $iWidth, $iHeight)
     Else
-        Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, -$STUDENT_COMPOSITE_LEFT, -$STUDENT_COMPOSITE_TOP)
+        Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, -$STUDENT_SEATED_BOX_LEFT, -$STUDENT_SEATED_BOX_TOP)
     EndIf
 
     _GDIPlus_GraphicsDispose($hGraphics)
@@ -583,13 +583,13 @@ EndFunc
 
 Func Student_CreateCompositeLowerBitmap($iIndex)
     Local $hGraphics = 0
-    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $hGraphics)
+    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_SEATED_BOX_WIDTH), Render_ScaledSize($STUDENT_SEATED_BOX_HEIGHT), $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
     Render_ConfigurePixelArtGraphics($hGraphics)
 
-    Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
+    Student_DrawCompositeLowerToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_SEATED_BOX_LEFT), Render_ScaledOffset(-$STUDENT_SEATED_BOX_TOP))
 
     _GDIPlus_GraphicsDispose($hGraphics)
     Return $hBitmap
@@ -597,13 +597,13 @@ EndFunc
 
 Func Student_CreateCompositeUpperBitmap($iIndex)
     Local $hGraphics = 0
-    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_COMPOSITE_WIDTH), Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT), $hGraphics)
+    Local $hBitmap = Render_CreateOffscreenBitmap(Render_ScaledSize($STUDENT_SEATED_BOX_WIDTH), Render_ScaledSize($STUDENT_SEATED_BOX_HEIGHT), $hGraphics)
     If $hBitmap = 0 Then
         Return 0
     EndIf
     Render_ConfigurePixelArtGraphics($hGraphics)
 
-    Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_COMPOSITE_LEFT), Render_ScaledOffset(-$STUDENT_COMPOSITE_TOP))
+    Student_DrawCompositeUpperToGraphics($hGraphics, $iIndex, Render_ScaledOffset(-$STUDENT_SEATED_BOX_LEFT), Render_ScaledOffset(-$STUDENT_SEATED_BOX_TOP))
 
     _GDIPlus_GraphicsDispose($hGraphics)
     Return $hBitmap
@@ -1209,8 +1209,8 @@ Func Student_EnsureCompositeLower($iIndex)
         _GDIPlus_BitmapDispose($g_aStudentCompositeLower[$iIndex])
     EndIf
     $g_aStudentCompositeLower[$iIndex] = $hBitmap
-    $g_aStudentCompositeLowerWidth[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
-    $g_aStudentCompositeLowerHeight[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+    $g_aStudentCompositeLowerWidth[$iIndex] = Render_ScaledSize($STUDENT_SEATED_BOX_WIDTH)
+    $g_aStudentCompositeLowerHeight[$iIndex] = Render_ScaledSize($STUDENT_SEATED_BOX_HEIGHT)
     $g_aStudentCompositeLowerKo[$iIndex] = $bKo
 
     ; L'adresse du bitmap change : le composite de groupe de table qui le
@@ -1288,8 +1288,8 @@ Func Student_EnsureCompositeUpper($iIndex)
         _GDIPlus_BitmapDispose($g_aStudentCompositeUpper[$iIndex])
     EndIf
     $g_aStudentCompositeUpper[$iIndex] = $hBitmap
-    $g_aStudentCompositeUpperWidth[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_WIDTH)
-    $g_aStudentCompositeUpperHeight[$iIndex] = Render_ScaledSize($STUDENT_COMPOSITE_HEIGHT)
+    $g_aStudentCompositeUpperWidth[$iIndex] = Render_ScaledSize($STUDENT_SEATED_BOX_WIDTH)
+    $g_aStudentCompositeUpperHeight[$iIndex] = Render_ScaledSize($STUDENT_SEATED_BOX_HEIGHT)
     $g_aStudentCompositeMouth[$iIndex] = $iMouthId
     $g_aStudentCompositeArms[$iIndex] = $iArmsIndex
     $g_aStudentCompositeEyes[$iIndex] = $iEyesId
