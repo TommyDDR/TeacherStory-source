@@ -180,6 +180,12 @@ Func Progression_IsTeacherXpBarFull()
     Return (Int($g_tScene[$SCENE_PROF_XP]) >= $iRequired)
 EndFunc
 
+; Jauge affichee pleine, avec son animation (issue #1365) : jauge pleine, ou
+; niveau maximum du grade, ou elle reste toujours pleine quelle que soit l'XP.
+Func Progression_IsTeacherXpBarShownFull()
+    Return Progression_IsTeacherAtGradeCap() Or Progression_IsTeacherXpBarFull()
+EndFunc
+
 ; Au niveau maximum du grade, l'XP ne depasse jamais le requis du niveau
 ; (jauge pleine) : l'excedent d'un passage de niveau ou d'une sauvegarde est
 ; perdu.

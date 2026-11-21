@@ -1237,15 +1237,17 @@ EndFunc
 
 Func RenderOutGameUi_DrawXpBar($hGraphics, $iX, $iY, $iW, $iH)
     Local $iRequired = Progression_GetXpRequiredForLevel(Int($g_tScene[$SCENE_PROF_LEVEL]))
+    ; Niveau maximum du grade : jauge toujours pleine (issue #1365).
+    Local $bShownFull = Progression_IsTeacherXpBarShownFull()
     Local $fRatio = 1
-    If $iRequired > 0 Then
+    If Not $bShownFull And $iRequired > 0 Then
         $fRatio = $g_tScene[$SCENE_PROF_XP] / $iRequired
     EndIf
-    ; Jauge pleine (passage de niveau en attente ou niveau maximum rempli) :
-    ; remplissage et bord en fondu entre leurs deux etats (issue #1365).
+    ; Jauge pleine (passage de niveau en attente ou niveau maximum) : remplissage
+    ; et bord en fondu entre leurs deux etats (issue #1365).
     Local $iBorderColor = $COLOR_XP_BAR_BORDER
     Local $iFillColor = $COLOR_XP_BAR_FILL
-    If Progression_IsTeacherXpBarFull() Then
+    If $bShownFull Then
         Local $fBlend = RenderOutGameUi_GetXpBarFxBlend()
         $iBorderColor = XpBarFxRules_LerpArgb($COLOR_XP_BAR_FULL_BORDER, $COLOR_XP_BAR_FULL_ALT_BORDER, $fBlend)
         $iFillColor = XpBarFxRules_LerpArgb($COLOR_XP_BAR_FILL, $COLOR_XP_BAR_FULL_ALT_FILL, $fBlend)
@@ -1297,7 +1299,7 @@ EndFunc
 ; la fenetre (ZoomedPage), dessine en x1 puis etire sans lissage comme elle.
 ; Jauge pas pleine : rien a faire, le calque est a jour.
 Func RenderOutGameUi_DrawXpBarFx($hGraphics, $iTopX, $iTopY, $iTopW, $iScrollY = 0, $bZoomed = False)
-    If $hGraphics = 0 Or Not Progression_IsTeacherXpBarFull() Then
+    If $hGraphics = 0 Or Not Progression_IsTeacherXpBarShownFull() Then
         Return
     EndIf
 
