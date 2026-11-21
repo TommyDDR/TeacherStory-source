@@ -36,6 +36,9 @@ Global Const $BEST_CELL_ANIM_Y = 121
 Global Const $BEST_REPLAY_PAUSE_MS = 800
 ; Clin d'oeil des PNJ qui en ont un : toutes les 3 s.
 Global Const $BEST_BLINK_PERIOD_MS = 3000
+; Premiere ligne visible de l'image de face de chaque feuille d'assistant
+; (BestiaryScreen_DrawAssistantBust), lue une fois.
+Global $g_mBestiaryBustTopRow[]
 ; Saut de Bonaparte et Skully : un par seconde.
 Global Const $BEST_HOP_PERIOD_MS = 1000
 ; Saut du skateur : 1 px toutes les 500 ms.
@@ -567,21 +570,43 @@ Func BestiaryScreen_DrawAssistant($hGfx, $sKey, $sAnim, $fMs, $fFx, $fFy)
     AssistVisual_DrawSpriteAt($hGfx, $hSheet, $fFx - 7, $fFy - 21, 0, $iLine, $iFrame, False, 1.0, 0, 0)
 EndFunc
 
-; Personnage $sKey du bestiaire (assistant de cours, « AssistPeggy »...) fige sur
-; la premiere image de face, pieds en ($iFeetX, $iFeetY) dans le repere de
-; $hGfx. Sert de portrait dans le classement (issue #1319). Renvoie False si la
-; cle n'est pas un assistant.
-Func BestiaryScreen_DrawAssistantStill($hGfx, $sKey, $iFeetX, $iFeetY)
-    If __BestiaryScreen_AssistRoster($sKey) < 0 Then Return False
-    Local $fFx = 0, $fFy = 0
-    __BestiaryScreen_ScreenToWorld(__BestiaryScreen_Even($iFeetX), __BestiaryScreen_Even($iFeetY), $fFx, $fFy)
-    ; Le repere de $hGfx (page defilante) n'est pas l'ecran : pas de tri de
-    ; visibilite cale sur la camera.
-    Local $bSkipCulling = $g_bRenderSkipWorldCulling
-    $g_bRenderSkipWorldCulling = True
-    BestiaryScreen_DrawAssistant($hGfx, $sKey, "Stand", 0, $fFx, $fFy)
-    $g_bRenderSkipWorldCulling = $bSkipCulling
+; Buste de l'assistant $sKey (« AssistPeggy »...) dans la case carree
+; ($iBoxX, $iBoxY, $iBoxSize) de la page : sa feuille du jeu, pose de face, image
+; fixe, coupee a la tete et au haut du torse (BestiaryRules_BustRect) et agrandie
+; au pixel pres. Portraits du classement et du forum (issue #1361). False si la
+; cle n'est pas un assistant ou si sa feuille manque.
+Func BestiaryScreen_DrawAssistantBust($hGfx, $sKey, $iBoxX, $iBoxY, $iBoxSize)
+    Local $iRoster = __BestiaryScreen_AssistRoster($sKey)
+    If $iRoster < 0 Then Return False
+    Local $hSheet = AssistantComposit_GetSheet($iRoster)
+    If $hSheet = 0 Then Return False
+    Local $iFrameX = 0
+    Local $iFrameY = $ASSIST_VISUAL_LINE_FACE * $ASSIST_VISUAL_FRAME_H
+    ; Premiere ligne visible de l'image, lue une fois par feuille.
+    Local $sCacheKey = String($iRoster) & "|" & String($hSheet)
+    If Not MapExists($g_mBestiaryBustTopRow, $sCacheKey) Then
+        $g_mBestiaryBustTopRow[$sCacheKey] = __BestiaryScreen_SheetFirstOpaqueRow($hSheet, $iFrameX, $iFrameY)
+    EndIf
+    Local $iSrcX = 0, $iSrcY = 0, $iSrcSize = 0
+    BestiaryRules_BustRect(Int($g_mBestiaryBustTopRow[$sCacheKey]), $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H, _
+            $iSrcX, $iSrcY, $iSrcSize)
+    Local $iMode = _GDIPlus_GraphicsGetInterpolationMode($hGfx)
+    _GDIPlus_GraphicsSetInterpolationMode($hGfx, 5) ; NearestNeighbor (pixel art)
+    _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hSheet, $iFrameX + $iSrcX, $iFrameY + $iSrcY, $iSrcSize, $iSrcSize, _
+            $iBoxX, $iBoxY, $iBoxSize, $iBoxSize)
+    _GDIPlus_GraphicsSetInterpolationMode($hGfx, $iMode)
     Return True
+EndFunc
+
+; Premiere ligne visible de l'image ($iFrameX, $iFrameY) de la feuille.
+Func __BestiaryScreen_SheetFirstOpaqueRow($hSheet, $iFrameX, $iFrameY)
+    Local $aAlpha[$ASSIST_VISUAL_FRAME_H][$ASSIST_VISUAL_FRAME_W]
+    For $y = 0 To $ASSIST_VISUAL_FRAME_H - 1
+        For $x = 0 To $ASSIST_VISUAL_FRAME_W - 1
+            $aAlpha[$y][$x] = BitAND(BitShift(_GDIPlus_BitmapGetPixel($hSheet, $iFrameX + $x, $iFrameY + $y), 24), 0xFF)
+        Next
+    Next
+    Return BestiaryRules_FirstOpaqueRow($aAlpha, $ASSIST_VISUAL_FRAME_W, $ASSIST_VISUAL_FRAME_H)
 EndFunc
 
 Func __BestiaryScreen_AssistRoster($sKey)

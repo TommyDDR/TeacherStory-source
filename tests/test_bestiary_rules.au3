@@ -135,4 +135,27 @@ Func Test_BestiaryRules()
             StringInStr($sCache, "Student_DrawLookBodyToGraphics($hGraphics, Student_GetSkinRgb($iIndex)") > 0, _
             "la classe dessine ses eleves par les couches d'un look")
     _ok(StringInStr($sScreen, "Student_DrawLookHeadToGraphics(") > 0, "l'editeur dessine par les memes couches")
+
+    ; --- Buste des assistants (classement, forum, issue #1361) -----------------
+    _Test_Section("Buste des assistants (#1361)")
+    Local $aAlpha[5][3] = [[0, 0, 0], [0, 0, 0], [0, 255, 0], [255, 255, 255], [0, 0, 0]]
+    _eq(BestiaryRules_FirstOpaqueRow($aAlpha, 3, 5), 2, "premiere ligne visible")
+    Local $aEmpty[2][2] = [[0, 0], [0, 0]]
+    _eq(BestiaryRules_FirstOpaqueRow($aEmpty, 2, 2), -1, "image vide")
+    Local $iBx = 0, $iBy = 0, $iBs = 0
+    BestiaryRules_BustRect(4, 26, 37, $iBx, $iBy, $iBs)
+    _eq($iBs, 20, "carre de 20 px de la feuille (x 2 = 40 px)")
+    _eq($iBx, 3, "centre en largeur dans l'image de 26 px")
+    _eq($iBy, 3, "un pixel au-dessus de la tete")
+    BestiaryRules_BustRect(0, 26, 37, $iBx, $iBy, $iBs)
+    _eq($iBy, 0, "tete collee au bord : pas au-dessus de l'image")
+    BestiaryRules_BustRect(30, 26, 37, $iBx, $iBy, $iBs)
+    _eq($iBy, 17, "jamais sous le bas de l'image")
+    BestiaryRules_BustRect(-1, 26, 37, $iBx, $iBy, $iBs)
+    _eq($iBy, 0, "image vide : le haut")
+    Local $sRankingScreen = FileRead(@ScriptDir & "\..\src\RankingScreen.au3")
+    Local $sForumScreen = FileRead(@ScriptDir & "\..\src\ForumScreen.au3")
+    _ok(StringInStr($sRankingScreen, "BestiaryScreen_DrawAssistantBust(") > 0, "le classement dessine le buste des assistants")
+    _ok(StringInStr($sForumScreen, "BestiaryScreen_DrawAssistantBust(") > 0, "le forum dessine le buste des assistants")
+    _ok(StringInStr($sScreen, "BestiaryScreen_DrawAssistantStill") = 0, "plus d'assistant en pied dans les portraits")
 EndFunc
