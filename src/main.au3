@@ -5668,11 +5668,22 @@ Func Input_HandleMouse()
             Return
         EndIf
 
-        ; Fete de toutes les competences (issue #1367) : un clic la coupe.
+        ; Fete de toutes les competences (issue #1367) : un clic la coupe. Le
+        ; bandeau principal reste actif (issue #1384) : un clic sur l'une de ses
+        ; icones termine la fete (sans delai de garde, navigation voulue) puis
+        ; ouvre la page demandee ; la fete n'est jamais reprise au retour.
         If Celebration_IsActive() Then
             Input_ResetSceneHover()
             $g_bMouseInGameView = False
-            If $bLeftPressed Then Celebration_HandleClick()
+            RenderOutGameUi_UpdateTopBarHover($iUiMouseX, $iUiMouseY)
+            If $bLeftPressed Then
+                If RenderOutGameUi_GetTopBarIconAt($iUiMouseX, $iUiMouseY) >= 0 Then
+                    Celebration_Stop()
+                    RenderOutGameUi_HandleTopBarClick($iUiMouseX, $iUiMouseY)
+                Else
+                    Celebration_HandleClick()
+                EndIf
+            EndIf
             $bEnterDown = $bEnterNow
             Return
         EndIf
@@ -6549,9 +6560,11 @@ Func Render_Frame()
         RenderOutGameUi_RequestRedraw()
     EndIf
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_LAYOUT)
-    ; Fete de toutes les competences (issue #1367) : par-dessus tout ecran.
+    ; Fete de toutes les competences (issue #1367) : par-dessus tout ecran, avec
+    ; le bandeau principal en overlay (issue #1384). Ecran non defilant : offset 0.
     If Celebration_IsActive() Then
         Celebration_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+        RenderOutGameUi_DrawTopBar($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_Present()
         Show_Fps()
         Return

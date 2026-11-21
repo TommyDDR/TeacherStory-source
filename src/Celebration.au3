@@ -13,6 +13,9 @@
 ; poussees en tas contre le mur du fond (issue #1375), James au centre, les PNJ
 ; en cercle qui le felicitent chacun leur tour, des feux d'artifice au-dessus,
 ; sur la musique de la maison.
+; Le bandeau principal est dessine par-dessus (issue #1384) : changer de page par
+; lui termine la fete (Celebration_Stop, suite du choix de skill comprise), et le
+; retour par « Jouer » ramene en jeu, hors de la fete.
 ; Aucune simulation ne tourne pendant la fete (Game_Update s'arrete avant).
 ;
 ; La salle est cuite une fois a l'ouverture, en basculant le contexte de scene
