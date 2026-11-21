@@ -230,20 +230,28 @@ EndFunc
 
 ; Direction de l'original (0..3, Teacher.setDir) vers la vue et le miroir du jeu.
 ; L'original montre le clip de DOS pour 0 et 3, de FACE pour 1 et 2, et retourne le
-; sprite pour 0 et 1. La feuille du jeu est calee sur l'ancienne (#1141) : sans
-; miroir, le dos regarde en haut a droite (dir 0) et la face en bas a gauche (dir 2).
+; sprite (scaleX = -1) pour 0 et 1. James y regarde vers +x en dir 1 (en bas a
+; droite), +y en dir 2 (en bas a gauche), -x en dir 3 (en haut a gauche) et -y en
+; dir 0 (en haut a droite) : Iso.getStandDir, Fx.getDirs.
+;
+; La feuille du jeu est le MIROIR du clip de l'original, de face comme de dos
+; (tools/james_sheet/report.txt : « Calage FRONT_STAND ... miroir=True », « Calage
+; BACK_STAND ... miroir=True ») : sans miroir elle montre ce que l'original
+; affiche retourne, donc dir 0 et dir 1 ; retournee, dir 3 et dir 2 (issue #1350).
 ;   dir 0 : dos, sans miroir      dir 3 : dos, miroir
-;   dir 2 : face, sans miroir     dir 1 : face, miroir
+;   dir 1 : face, sans miroir     dir 2 : face, miroir
+; C'est aussi le sens de la marche (NavClass_TeacherUpdate, Iso.updateDir) : un
+; pas vers la droite de l'ecran -- +x ou -y -- se fait sans miroir.
 Func SkillScoreUnits_DirIsBack($iDir)
     Return ($iDir = 0 Or $iDir = 3)
 EndFunc
 
 Func SkillScoreUnits_DirIsFlipped($iDir)
-    Return ($iDir = 3 Or $iDir = 1)
+    Return ($iDir = 2 Or $iDir = 3)
 EndFunc
 
 ; L'inverse : la direction de l'original que montre James dans le jeu.
 Func SkillScoreUnits_DirFromView($bBack, $bFlip)
     If $bBack Then Return ($bFlip ? 3 : 0)
-    Return ($bFlip ? 1 : 2)
+    Return ($bFlip ? 2 : 1)
 EndFunc

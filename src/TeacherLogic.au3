@@ -578,9 +578,10 @@ Func Teacher_Update()
     EndIf
 
     If $g_tScene[$SCENE_PROF_RESTING] Then
+        ; Assis sur un canape : setDir(1) de l'original (Room_BuildRestCutscene).
         $iNextAnim = $JAMES_ANIM_FRONT_RELAX
         $g_tScene[$SCENE_PROF_FACING_BACK] = False
-        $g_tScene[$SCENE_PROF_FLIP_X] = True
+        $g_tScene[$SCENE_PROF_FLIP_X] = SkillScoreUnits_DirIsFlipped(1)
     EndIf
 
     ; Chez soi, apres une action, James est en pyjama : la pose immobile bascule

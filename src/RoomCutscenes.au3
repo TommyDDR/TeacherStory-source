@@ -250,12 +250,10 @@ EndFunc
 ; s'asseyant (dir 1). Les pull sont des $TCS_PULL, comptes depuis le point d'arret
 ; du canape ; pull(0, 0) l'y ramene, il n'y a plus de marche de retour.
 ;
-; Direction des poses de FACE. La feuille de James est le miroir du clip de
-; l'original (tools/james_sheet/report.txt : « Calage FRONT_STAND ... miroir=True
-; ») : sans miroir elle montre ce que l'original affiche avec scaleX = -1, soit
-; dir 1 ; dir 2 est la feuille retournee. Recoupe par L_TeacherHeal (l. 5027) :
-; assis en dir 1, le corps de James est 15 px a GAUCHE de son point (dx = -15),
-; comme la pose « relax » de la feuille sans miroir.
+; Direction des poses : SkillScoreUnits_DirIsFlipped (issue #1350). Sans miroir,
+; la feuille montre dir 1 ; dir 2 est la feuille retournee. Recoupe par
+; L_TeacherHeal (l. 5027) : assis en dir 1, le corps de James est 15 px a GAUCHE
+; de son point (dx = -15), comme la pose « relax » de la feuille sans miroir.
 ;
 ; prof_resting est arme tant que James est assis (pose RELAX, HUD bloque, soin
 ; decale sur son corps) et desarme AVANT qu'il se releve : sinon
@@ -266,16 +264,13 @@ Global Const $ROOM_REST_SFX_SIT = "assets/sounds/sfx/64__SFX_teacherHit01.wav"
 Global Const $ROOM_REST_SIT_VOLUME = 0.3
 ; Duree du retour de soin de l'original (L_TeacherHeal l. 5026 : 500 puis 500).
 Global Const $ROOM_REST_HEAL_MS = 1000
-; Miroir de la feuille pour une pose de face : dir 1 et dir 2 de l'original.
-Global Const $ROOM_FRONT_DIR1_FLIP = 0
-Global Const $ROOM_FRONT_DIR2_FLIP = 1
 
 Func Room_BuildRestCutscene($iSceneType = 0, $iCouchNode = 0, $iArg3 = 0, $iArg4 = 0)
     Local $bHome = (Int($iSceneType) = $SCENE_TYPE_HOME)
     ; La montee et la descente : setDir(2) chez soi, setDir(1) en salle des profs.
-    Local $iUpFlip = ($bHome ? $ROOM_FRONT_DIR2_FLIP : $ROOM_FRONT_DIR1_FLIP)
+    Local $iUpFlip = (SkillScoreUnits_DirIsFlipped($bHome ? 2 : 1) ? 1 : 0)
     ; Assis : setDir(1) dans les deux pieces.
-    Local $iSitFlip = $ROOM_FRONT_DIR1_FLIP
+    Local $iSitFlip = (SkillScoreUnits_DirIsFlipped(1) ? 1 : 0)
     Local $aSteps[36][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $iSceneType, $iCouchNode)
