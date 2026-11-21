@@ -1385,7 +1385,9 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
         Case $TCS_SOUND
             ; Pilotage du son depuis une cinematique. Instantane (retombe sur
             ; Case Else dans TickStep). col 1 = action ($TCS_SOUND_*),
-            ; col 2 = chemin relatif du SFX (pour l'action SFX uniquement).
+            ; col 2 = chemin relatif du SFX (pour l'action SFX uniquement),
+            ; col 3 = son volume, le « play(0.3) » de l'original (0 = plein volume,
+            ; issue #1343), col 4 = son retard en ms (le « N >> »).
             Local $iSoundAction = Int($g_aTeacherCutsceneSteps[$iIdx][1])
             Switch $iSoundAction
                 Case $TCS_SOUND_MUSIC_PAUSE
@@ -1394,7 +1396,11 @@ Func TeacherCutscene_EnterStep($iIdx, $iType)
                     Sound_ResumeMusic()
                 Case Else ; $TCS_SOUND_SFX
                     Local $sSfxPath = String($g_aTeacherCutsceneSteps[$iIdx][2])
-                    If $sSfxPath <> "" Then Sound_PlaySfx($sSfxPath)
+                    Local $fSfxVolume = Number($g_aTeacherCutsceneSteps[$iIdx][3])
+                    If $fSfxVolume <= 0 Then $fSfxVolume = 1
+                    If $sSfxPath <> "" Then
+                        Sound_PlaySfxAfter($sSfxPath, Int($g_aTeacherCutsceneSteps[$iIdx][4]), $fSfxVolume)
+                    EndIf
             EndSwitch
     EndSwitch
 EndFunc

@@ -510,9 +510,10 @@ Func Render_DrawTeacher()
     ; 3 phases de la cinematique (intro / boucle / outro) et l'ombre revient des
     ; qu'il repart vers la sortie.
     ; Alite ou couche, pas d'ombre non plus (t.setShadow(false) de l'original,
-    ; issues #1151, #1099).
+    ; issues #1151, #1099), ni assis sur un canape (Teacher_IsShadowHidden,
+    ; issue #1343).
     If $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_CORRECT And $g_tScene[$SCENE_PROF_ANIM] <> $JAMES_ANIM_FRONT_BED _
-            And Not Teacher_IsDrawnSickInBed() Then
+            And Not Teacher_IsDrawnSickInBed() And Not Teacher_IsShadowHidden() Then
         Render_DrawCharacterShadow($g_tEngine[$ENGINE_LOGICAL_GFX], _
                 $iScreenX + Render_ScaledOffset($JAMES_OMBRE_OFFSET_X), _
                 $iScreenY + Render_ScaledOffset($JAMES_OMBRE_OFFSET_Y), $fAlpha)

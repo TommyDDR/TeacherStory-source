@@ -613,16 +613,23 @@ Global Const $STUDENT_TAP_TEXT_RISE_PX = 10
 Global Const $STUDENT_TAP_TEXT_LIFE_MS = 1250
 ; Cinematique "correction des copies" : prenoms "Prenom +0.5" flottants au-
 ; dessus de James, apparition sequentielle (reutilise le systeme de tap texts).
-; Police plus grosse que le tap text, et couleurs (texte + contour) selon le
-; genre de l'eleve.
+; Police plus grosse que le tap text. Le texte prend la couleur de parole de
+; l'eleve (pop(teacher, ..., s.speechColor), Manager.hx l. 5113, issue #1343 :
+; $BUBBLE_SPEECH_BOY_RGB / $BUBBLE_SPEECH_GIRL_RGB), le contour suit le genre.
 Global Const $TEACHER_CORRECT_NAME_FONT_SIZE = 2
-Global Const $TEACHER_CORRECT_NAME_STAGGER_MS = 1000  ; 1 prenom par seconde
-Global Const $TEACHER_CORRECT_NAME_BOY_COLOR = 0xDFF4FF
+; L_ExtraReward : un eleve toutes les 900 ms (levelUp, 400 ms, write, 500 ms).
+Global Const $TEACHER_CORRECT_NAME_STAGGER_MS = 900
+; Le bruit d'ecriture de chaque eleve part 400 ms apres son prenom.
+Global Const $TEACHER_CORRECT_WRITE_DELAY_MS = 400
+; SBANK.levelUp().play(0.5) a chaque prenom.
+Global Const $TEACHER_CORRECT_GRADE_VOLUME = 0.5
 Global Const $TEACHER_CORRECT_NAME_BOY_OUTLINE = 0x697985
-Global Const $TEACHER_CORRECT_NAME_GIRL_COLOR = 0xEFDEEF
 Global Const $TEACHER_CORRECT_NAME_GIRL_OUTLINE = 0x7A6A7F
+; Canape (TAction.Rest l. 6388, TAction.Coffee l. 6419) : James reste assis
+; 1000 ms avant le soin.
 Global Const $TEACHER_REST_DURATION_MS = 1000
-Global Const $TEACHER_SHARE_EXPERIENCE_HOLD_MS = 3000
+; Partager son experience (l. 6492) : 1800 ms devant l'ecran apres la frappe.
+Global Const $TEACHER_SHARE_EXPERIENCE_HOLD_MS = 1800
 Global Const $TEACHER_SHARE_EXPERIENCE_GAIN = 4
 Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_MS = 350
 Global Const $TEACHER_GO_TO_CLASS_HUD_EXIT_Y = 40
@@ -970,7 +977,7 @@ Global Const $TEACHER_XP_GAIN_SFX = "assets/sounds/sfx/37__SFX_xp.wav"
 ; Correction des copies : SFX joue a chaque note qui monte (synchro avec le
 ; prenom) + SFX d'ecriture joue en boucle tant que James corrige.
 Global Const $TEACHER_CORRECT_GRADE_SFX = "assets/sounds/sfx/92__SFX_levelUp.wav"
-Global Const $TEACHER_CORRECT_WRITE_SFX_LOOP = "assets/sounds/sfx/40__SFX_write.wav"
+Global Const $TEACHER_CORRECT_WRITE_SFX = "assets/sounds/sfx/40__SFX_write.wav"
 ; SFX de porte (TeacherCutscene_PlayDoorSfx) et jingle « Enseignez ! » de
 ; l'arrivee en cours (School_ArrivalPlayFightJingle). Nommes ici pour etre
 ; pre-ouverts au demarrage avec le reste des SFX de la cinematique d'arrivee

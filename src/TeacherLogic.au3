@@ -196,7 +196,9 @@ EndFunc
 
 ; Cinematique "correction des copies" : seme un "Prenom +0.5" flottant par
 ; eleve recompense (ceux de $g_aStudentsBeatenLastCourse), au-dessus de la tete
-; de James, en apparition sequentielle. Couleurs texte + contour selon le genre.
+; de James, en apparition sequentielle. Texte dans la couleur de parole de
+; l'eleve (pop(teacher, s.data.firstname+" +"+noteDiv(n.r), s.speechColor, false),
+; Manager.hx l. 5113, issue #1343), contour selon le genre.
 Func Teacher_SpawnCorrectCopiesNames()
     Local $iCount = UBound($g_aStudentsBeatenLastCourse)
     If $iCount = 0 Then
@@ -217,10 +219,10 @@ Func Teacher_SpawnCorrectCopiesNames()
             ContinueLoop
         EndIf
 
-        Local $iRgb = $TEACHER_CORRECT_NAME_BOY_COLOR
+        Local $iRgb = $BUBBLE_SPEECH_BOY_RGB
         Local $iOutline = $TEACHER_CORRECT_NAME_BOY_OUTLINE
         If Int($g_aStudents[$iStudent][$STUDENT_SEX]) = $STUDENT_SEX_FEMALE Then
-            $iRgb = $TEACHER_CORRECT_NAME_GIRL_COLOR
+            $iRgb = $BUBBLE_SPEECH_GIRL_RGB
             $iOutline = $TEACHER_CORRECT_NAME_GIRL_OUTLINE
         EndIf
 
@@ -233,8 +235,7 @@ EndFunc
 
 ; Prepare la montee sequentielle des notes (correction des copies) : une note par
 ; eleve recompense, appliquee avec le meme stagger que les prenoms flottants pour
-; rester synchronisee. Demarre aussi le SFX d'ecriture en boucle (coupe en fin de
-; correction par Room_OnCorrectEnd).
+; rester synchronisee (L_ExtraReward, Manager.hx l. 5108, issue #1343).
 Func Teacher_StartCorrectCopiesGrades()
     ReDim $g_aCorrectCopiesGradeQueue[0][2]
 
@@ -252,14 +253,11 @@ Func Teacher_StartCorrectCopiesGrades()
         $g_aCorrectCopiesGradeQueue[$iBase][1] = ($iShown * $TEACHER_CORRECT_NAME_STAGGER_MS) / 1000
         $iShown += 1
     Next
-
-    If UBound($g_aCorrectCopiesGradeQueue) > 0 Then
-        Sound_PlaySfxLoop($TEACHER_CORRECT_WRITE_SFX_LOOP)
-    EndIf
 EndFunc
 
 ; Applique chaque bonus de note quand son delai est ecoule (= apparition du prenom
-; correspondant), et joue le SFX levelUp a ce moment-la.
+; correspondant), avec les sons de l'original pour chaque eleve :
+;     SBANK.levelUp().play(0.5); 400; SBANK.write().play( Lib.rnd(0.1, 0.4) ); 500;
 Func Teacher_UpdateCorrectCopiesGrades()
     Local $iCount = UBound($g_aCorrectCopiesGradeQueue)
     If $iCount = 0 Then
@@ -272,7 +270,9 @@ Func Teacher_UpdateCorrectCopiesGrades()
         $g_aCorrectCopiesGradeQueue[$i][1] -= $fDeltaSeconds
         If $g_aCorrectCopiesGradeQueue[$i][1] <= 0 Then
             Student_ApplyGradeDelta(Int($g_aCorrectCopiesGradeQueue[$i][0]), $GRADE_BONUS_PER_CORRECTED_COPY)
-            Sound_PlaySfx($TEACHER_CORRECT_GRADE_SFX)
+            Sound_PlaySfxEx($TEACHER_CORRECT_GRADE_SFX, $TEACHER_CORRECT_GRADE_VOLUME)
+            Sound_PlaySfxAfter($TEACHER_CORRECT_WRITE_SFX, $TEACHER_CORRECT_WRITE_DELAY_MS, _
+                    SfxVariants_PickVolumeIn($SFX_VOLUME_RANGE_WRITE))
         Else
             If $iWrite <> $i Then
                 $g_aCorrectCopiesGradeQueue[$iWrite][0] = $g_aCorrectCopiesGradeQueue[$i][0]
@@ -947,9 +947,23 @@ Func Teacher_IsAtSchoolBackboard()
     Return NavClass_IsTeacherAtSpot($NAV_SPOT_BOARD)
 EndFunc
 
+; Ombre de James coupee par une mise en scene : le t.setShadow(false) de
+; l'original pendant qu'il est assis sur un canape (issue #1343). Rendue a la fin
+; de toute animation speciale.
+Global $g_bTeacherShadowHidden = False
+
+Func Teacher_SetShadowHidden($bHidden)
+    $g_bTeacherShadowHidden = ($bHidden ? True : False)
+EndFunc
+
+Func Teacher_IsShadowHidden()
+    Return $g_bTeacherShadowHidden
+EndFunc
+
 Func Teacher_StopSpecialAnimation()
     $g_iTeacherSpecialAnim = $TEACHER_SPECIAL_ANIM_NONE
     $g_bCorrectCopiesOverTable = False
+    $g_bTeacherShadowHidden = False
     $g_hTeacherSpecialAnimTimer = 0
     $g_iTeacherSpecialTargetStudent = -1
     $g_bTeacherSpecialImpactTriggered = False
