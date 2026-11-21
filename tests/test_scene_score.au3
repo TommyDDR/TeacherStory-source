@@ -259,15 +259,29 @@ Func Test_SceneScore()
             "la corbeille est dessinee a sa place du moment")
     _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_Land"), "Sound_PlaySfx($SCS_SFX_DROP_01)") > 0, _
             "l'objet passe tombe sur drop01")
-    ; Infirmiere : trois pas vers la porte (ses 1000 ms de marche), puis le fondu.
-    ; Ecart au source assume, sur observation de l'original (#1179, #1356).
+    ; Infirmiere : elle marche 500 ms, s'efface, et disparait 500 ms plus tard.
     Local $sMedic = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_MedicVisit")
     Local $iMedicWalk = StringInStr($sMedic, '"HomeMedic_CbPull", -0.5, 0, 1000')
     Local $iMedicHide = StringInStr($sMedic, '"HomeMedic_CbHide"')
     Local $iMedicGone = StringInStr($sMedic, '"HomeMedic_CbDestroy"')
     _ok($iMedicWalk > 0 And $iMedicHide > $iMedicWalk And $iMedicGone > $iMedicHide, "infirmiere : part, s'efface, disparait")
     _eq(_Test_ScsNumbers(StringMid($sMedic, $iMedicWalk, $iMedicGone - $iMedicWalk), "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), _
-            "1000 250 ", "infirmiere : elle marche 1000 ms avant de s'effacer en 250 ms")
+            "500 500 ", "infirmiere : effacee 500 ms apres son depart, detruite 500 ms plus tard")
+    ; Sa visite dure plus que l'ancien garde-fou fixe de 20 s, qui la rangeait 100 ms
+    ; apres son premier pas : le garde-fou d'un morceau suit sa duree.
+    Local $aMedicWaits = StringSplit(StringStripWS(_Test_ScsNumbers($sMedic, "SceneScoreBook_Wait\(\$aSteps, (\d+)\)"), 3), " ", 2)
+    Local $iMedicMs = 0
+    For $i = 0 To UBound($aMedicWaits) - 1
+        $iMedicMs += Int($aMedicWaits[$i])
+    Next
+    _eq($iMedicMs, 20900, "la visite de l'infirmiere dure 20,9 s")
+    Local $sPartStart = _Test_ScsFuncBody("SceneScore.au3", "SceneScore_StartPart")
+    _ok(StringInStr($sPartStart, "SceneScore_PartPlannedMs($aSteps) + $SCS_PART_TIMEOUT_MS") > 0, _
+            "garde-fou d'un morceau : sa duree prevue plus la marge")
+    _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_AddPart"), '"SceneScore_IsPartDone", 0)') > 0, _
+            "... et plus de delai fixe sur son attente")
+    _ok(StringInStr(_Test_ScsFuncBody("SceneScore.au3", "SceneScore_IsPartDone"), "$g_iSceneScorePartGuardMs") > 0, _
+            "... applique par SceneScore_IsPartDone")
     ; setDir sans changer de vue : le clip de la pose ne repart pas (coup de fil).
     Local $sFace = _Test_ScsFuncBody("SkillScore.au3", "SkillScore_Face")
     Local $iFaceGuard = StringInStr($sFace, "If SkillScore_IsPoseClipPlaying(")
