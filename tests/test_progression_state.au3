@@ -58,7 +58,8 @@ Func Test_ProgressionState()
     ; Niveau maximum (issue #1365) : la jauge se remplit jusqu'au requis (370),
     ; puis plus rien.
     _ok(Progression_CanTeacherGainExperience(), "grade 1 niveau 12, jauge vide : gain d'XP possible")
-    _ok(Not Progression_IsTeacherXpBarFull(), "grade 1 niveau 12, 0 XP : jauge pas pleine")
+    _ok(Not Progression_IsTeacherXpBarFull(), "grade 1 niveau 12, 0 XP : XP pas pleine")
+    _ok(Progression_IsTeacherXpBarShownFull(), "grade 1 niveau 12, 0 XP : jauge affichee pleine")
     _eq(Progression_GetGainableXp(50), 50, "niveau maximum, jauge vide : tout le gain est recu")
     _Test_SetTeacherState(1, 12, 350)
     _eq(Progression_GetGainableXp(50), 20, "niveau maximum, 350/370 : seul le reste a remplir est recu")
@@ -73,6 +74,7 @@ Func Test_ProgressionState()
     _eq(Progression_GetGainableXp(0), 0, "gain nul : rien")
     _Test_SetTeacherState(1, 5, 87)
     _ok(Not Progression_IsTeacherXpBarFull(), "niveau 5, 87/88 : jauge pas pleine")
+    _ok(Not Progression_IsTeacherXpBarShownFull(), "niveau 5, 87/88 : jauge affichee pas pleine")
     ; Au-dela du plafond (sauvegarde incoherente) : toujours considere au plafond.
     _Test_SetTeacherState(1, 20, 0)
     _ok(Progression_IsTeacherAtGradeCap(), "grade 1 niveau 20 : au-dela du plafond compte comme plafond")
