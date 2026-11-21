@@ -781,8 +781,8 @@ Func SceneScoreBook_NewbieGift($iGift = 0, $iArg2 = 0)
     SceneScoreBook_Add($aSteps, $SKS_SSAY, $SKS_WHO_TARGET, "GiveGift", 1)
     SceneScoreBook_Wait($aSteps, $SCS_NEWBIE_WELCOME_MS)
     SceneScoreBook_Call($aSteps, "BonusStudent_CbStudentSayClear")
-    SceneScoreBook_Add($aSteps, $SKS_EVENT, Items_GetPopupNameByHudIndex(Int($iGift)), 0, 1, $SCS_GIFT_EVENT_RGB)
-    SceneScoreBook_Add($aSteps, $SKS_BLINK, $SKS_WHO_TEACHER, $SCS_GIFT_BLINK_RGB, $SCS_GIFT_BLINK_COUNT, $SCS_GIFT_BLINK_MS)
+    SceneScoreBook_Add($aSteps, $SKS_EVENT, Items_GetPopupNameByHudIndex(Int($iGift)), 0, 1, $SCS_ITEM_EVENT_RGB)
+    SceneScoreBook_Add($aSteps, $SKS_BLINK, $SKS_WHO_TEACHER, $SCS_ITEM_BLINK_RGB, $SCS_ITEM_BLINK_COUNT, $SCS_ITEM_BLINK_MS)
     SceneScoreBook_Call($aSteps, "BonusStudent_CbGiftShown")
     SceneScoreBook_Wait($aSteps, 500)
     SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
@@ -1017,6 +1017,45 @@ Func SceneScoreBook_StudentGrabItem()
     SceneScoreBook_Wait($aSteps, 300)
     SceneScoreBook_Add($aSteps, $SKS_SPOSE_CLEAR, $SKS_WHO_EACH)
     SceneScoreBook_Call($aSteps, "SceneScore_CbStudentSeatBack")
+    Return $aSteps
+EndFunc
+
+; James ramasse l'objet (TAction.Grab, l. 6319), une fois sur sa case :
+;
+;     t.goto(obj.getPoint(), 1.5); end;
+;     t.setDir(1); 200;
+;     t.setAnim(TA_PickUp); 200;
+;     obj.destroy();
+;     SBANK.grabItem().play();
+;     t.event(obj.getObjectName(), 0x3D2C5C);
+;     fx.blink(t, 0xFFD900, 4, 1000);
+;     1000;
+;     t.setAnim(); 100;
+;     t.setDir(2); 1000;
+;     t.say(tg.m_pickUpObject());
+;     1000;
+;
+; $iItemId : l'objet de collection ramasse. Le son, la bulle de son nom et le
+; clignotement partent a l'instant ou l'objet quitte le sol, James baisse : le
+; clip « ramasse » en est a sa troisieme case. Il est coupe 1200 ms apres son
+; depart, avant sa fin.
+Func SceneScoreBook_TeacherGrab($iItemId = -1, $iArg2 = 0)
+    Local $aSteps[0][$SAT_COLS]
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 1)
+    SceneScoreBook_Wait($aSteps, 200)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_TA_PICK_UP)
+    SceneScoreBook_Wait($aSteps, 200)
+    SceneScoreBook_Call($aSteps, "ClassroomObject_CbGrab")
+    SceneScoreBook_Sfx($aSteps, $SCS_SFX_GRAB_ITEM)
+    SceneScoreBook_Add($aSteps, $SKS_EVENT, CollectionItems_GetNameById(Int($iItemId)), 0, 1, $SCS_ITEM_EVENT_RGB)
+    SceneScoreBook_Add($aSteps, $SKS_BLINK, $SKS_WHO_TEACHER, $SCS_ITEM_BLINK_RGB, $SCS_ITEM_BLINK_COUNT, $SCS_ITEM_BLINK_MS)
+    SceneScoreBook_Wait($aSteps, 1000)
+    SceneScoreBook_Add($aSteps, $SKS_POSE, $SKS_POSE_STAND)
+    SceneScoreBook_Wait($aSteps, 100)
+    SceneScoreBook_Add($aSteps, $SKS_FACE, 2)
+    SceneScoreBook_Wait($aSteps, 1000)
+    SceneScoreBook_Call($aSteps, "SceneScore_CbSayRandom", "m_pickUpObject")
+    SceneScoreBook_Wait($aSteps, 1000)
     Return $aSteps
 EndFunc
 

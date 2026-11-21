@@ -273,11 +273,15 @@ Global Const $SCS_NEWBIE_ANNOUNCE_MS = 1600
 ; Accueil : teacher.say(T_WelcomeNewStudent) ; 1500 ; ... ; studentHit01 (0.5).
 Global Const $SCS_NEWBIE_WELCOME_MS = 1500
 Global Const $SCS_VOL_NEWBIE_HIT = 0.5
-; Cadeau : t.event(nom de l'objet, 0x3D2C5C) ; fx.blink(t, 0xFFD900, 4, 1000).
-Global Const $SCS_GIFT_EVENT_RGB = 0x3D2C5C
-Global Const $SCS_GIFT_BLINK_RGB = 0xFFD900
-Global Const $SCS_GIFT_BLINK_COUNT = 4
-Global Const $SCS_GIFT_BLINK_MS = 1000
+; Objet obtenu par James, le cadeau de l'eleve recu (l. 5765) comme l'objet
+; ramasse (TAction.Grab, l. 6332) : t.event(nom de l'objet, 0x3D2C5C) ;
+; fx.blink(t, 0xFFD900, 4, 1000).
+Global Const $SCS_ITEM_EVENT_RGB = 0x3D2C5C
+Global Const $SCS_ITEM_BLINK_RGB = 0xFFD900
+Global Const $SCS_ITEM_BLINK_COUNT = 4
+Global Const $SCS_ITEM_BLINK_MS = 1000
+; TAction.Grab : SBANK.grabItem().play().
+Global Const $SCS_SFX_GRAB_ITEM = "assets/sounds/sfx/85__SFX_grabItem.wav"
 
 ; La part de glisse d'une table a $fMs (tw TBurnIn de Iso.pull, comme
 ; SkillScoreUnits_BurnIn : 1 - (1 - t)^3) : 0 au depart, 1 a l'arrivee.

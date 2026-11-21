@@ -184,6 +184,48 @@ Func Test_SceneScore()
             "SceneScoreBook_PassObjectThrow(") > 0, "le lanceur d'objet joue L_LaunchItem")
     _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_OnTurnAdvance"), _
             "SceneScoreBook_StudentGrabItem(") > 0, "l'eleve ramasse l'objet comme L_GrabItem")
+
+    ; --- James ramasse l'objet (TAction.Grab, issue #1352) ----------------------
+    ; t.event(nom, 0x3D2C5C) ; fx.blink(t, 0xFFD900, 4, 1000) ; SBANK.grabItem().
+    _eq(Hex($SCS_ITEM_EVENT_RGB, 6), "3D2C5C", "bulle de l'objet obtenu sur fond 0x3D2C5C")
+    _eq(Hex($SCS_ITEM_BLINK_RGB, 6), "FFD900", "James clignote en 0xFFD900")
+    _eq($SCS_ITEM_BLINK_COUNT, 4, "... quatre pulsations")
+    _eq($SCS_ITEM_BLINK_MS, 1000, "... sur 1000 ms")
+    _ok(StringInStr($SCS_SFX_GRAB_ITEM, "grabItem") > 0, "le son du ramassage est grabItem")
+    Local $sGrab = _Test_ScsFuncBody("SceneScoreBook.au3", "SceneScoreBook_TeacherGrab")
+    Local $iGrabPose = StringInStr($sGrab, "$SKS_TA_PICK_UP")
+    Local $iGrabDestroy = StringInStr($sGrab, '"ClassroomObject_CbGrab"')
+    Local $iGrabSfx = StringInStr($sGrab, "$SCS_SFX_GRAB_ITEM")
+    Local $iGrabEvent = StringInStr($sGrab, "$SKS_EVENT")
+    Local $iGrabBlink = StringInStr($sGrab, "$SKS_BLINK")
+    _ok($iGrabPose > 0 And $iGrabDestroy > $iGrabPose, "l'objet quitte le sol apres le debut du geste")
+    _eq(StringRegExpReplace(StringMid($sGrab, $iGrabPose, $iGrabDestroy - $iGrabPose), _
+            "(?s).*SceneScoreBook_Wait\(\$aSteps, (\d+)\).*", "$1"), "200", "... 200 ms apres, James baisse")
+    _ok($iGrabSfx > $iGrabDestroy And $iGrabEvent > $iGrabSfx And $iGrabBlink > $iGrabEvent, _
+            "le son, la bulle et le clignotement suivent la disparition de l'objet")
+    _ok(StringInStr(StringMid($sGrab, $iGrabDestroy, $iGrabBlink - $iGrabDestroy), "SceneScoreBook_Wait(") = 0, _
+            "... dans le meme instant (aucune attente entre eux)")
+    ; 200 ; 200 ; 1000 ; 100 ; 1000 ; 1000 : les attentes de l'original, dans l'ordre.
+    Local $aGrabWaits = StringRegExp($sGrab, "SceneScoreBook_Wait\(\$aSteps, (\d+)\)", 3)
+    Local $sGrabWaits = ""
+    If IsArray($aGrabWaits) Then
+        For $i = 0 To UBound($aGrabWaits) - 1
+            $sGrabWaits &= $aGrabWaits[$i] & " "
+        Next
+    EndIf
+    _eq($sGrabWaits, "200 200 1000 100 1000 1000 ", "le ramassage suit les attentes de TAction.Grab")
+    _ok(StringInStr($sGrab, "$SKS_TA_POCKET") = 0, "pas de geste de poche au ramassage")
+    _ok(StringInStr($sGrab, '"m_pickUpObject"') > $iGrabBlink, "James commente apres coup (m_pickUpObject)")
+    Local $sGrabScene = _Test_ScsFuncBody("SceneScore.au3", "SceneScore_BuildTeacherGrab")
+    Local $iGrabWalk = StringInStr($sGrabScene, "$SMR_TEACHER_GRAB_MUL")
+    Local $iGrabPart = StringInStr($sGrabScene, '"SceneScoreBook_TeacherGrab"')
+    _ok($iGrabWalk > 0 And $iGrabPart > $iGrabWalk, "James rejoint l'objet a x 1.5, puis le ramasse comme TAction.Grab")
+    _ok(StringInStr($sGrabScene, "$NAV_SPOT_BOARD") > $iGrabPart, "... et regagne le tableau")
+    Local $sGrabStart = _Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_StartPickup")
+    _ok(StringInStr($sGrabStart, "SceneScore_BuildTeacherGrab(") > 0, "le clic sur l'objet lance cette scene")
+    _ok(StringInStr(_Test_ScsReadSrc("ClassroomObject.au3"), "$TCS_SOUND") = 0, "le ramassage n'a plus son step de son maison")
+    _ok(StringInStr(_Test_ScsFuncBody("ClassroomObject.au3", "ClassroomObject_OnPickupCutsceneEnd"), "SceneScore_End()") > 0, _
+            "le ramassage range sa scene")
     _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "Home_BuildPyjamaTransitionCutscene"), _
             '"SceneScoreBook_Pyjama"') > 0, "le pyjama suit setPyjama")
     _ok(StringInStr(_Test_ScsFuncBody("RoomCutscenes.au3", "SickLeave_BuildVoluntaryFadeOutCutscene"), _
