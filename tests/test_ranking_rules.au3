@@ -38,6 +38,14 @@ Func Test_RankingRules()
     _eq($iLo & "-" & $iHi, "130-130", "jeune ambitieuse : tenue au plafond")
 
     _eq(RankingRules_ComputeGain(100, 40, 160, 0, 100, 0, 0), 40, "tirage au plus bas : borne basse")
+
+    ; Gain de James (issue #1365) : l'XP de mission, bornee a celle vraiment
+    ; recue ; jauge pleine au niveau maximum, plus de points.
+    _eq(RankingRules_GetJamesGain(70, 70, False), 70, "James : XP de mission entierement recue")
+    _eq(RankingRules_GetJamesGain(70, 20, True), 20, "James : jauge remplie en route, seul le recu compte")
+    _eq(RankingRules_GetJamesGain(70, 0, True), 0, "James : jauge deja pleine au niveau maximum, 0 point")
+    _eq(RankingRules_GetJamesGain(70, -1, True), 0, "James : recu inconnu, jauge pleine au niveau maximum, 0 point")
+    _eq(RankingRules_GetJamesGain(70, -1, False), 70, "James : recu inconnu, jauge pas pleine, XP de mission")
     _eq(RankingRules_ComputeGain(100, 40, 160, 0, 100, 0.9999, 0), 160, "tirage au plus haut : borne haute incluse")
     _eq(RankingRules_ComputeGain(80, 90, 110, 0, 100, 0.5, 0), 80, "facteur 100 % : l'XP de la mission")
     _eq(RankingRules_ComputeGain(70, 30, 90, 10, 200, 0, 9), 42, "jackpot sous son pourcentage : facteur double")

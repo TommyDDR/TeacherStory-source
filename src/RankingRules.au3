@@ -79,6 +79,24 @@ Func RankingRules_GetFactorRange($iMin, $iMax, $iTrend, $iFloor, $iCeil, $iPerio
     EndIf
 EndFunc
 
+; Gain de James pour une mission validee : l'XP qu'elle lui rapporte
+; ($iMissionXp), bornee a celle qu'il a vraiment recue ($iCreditedXp, -1 si
+; inconnue) : au niveau maximum du grade, la jauge pleine ne recoit plus rien et
+; James ne marque plus de points, comme dans l'original (« Une fois votre jauge
+; d'experience pleine, [...] vous ne gagnerez plus de points pour le classement »,
+; issue #1365). XP recue inconnue (partie rechargee entre le credit et la
+; validation) : 0 si la jauge est pleine au niveau maximum, sinon l'XP de mission.
+Func RankingRules_GetJamesGain($iMissionXp, $iCreditedXp, $bXpBarFullAtCap)
+    Local $iGain = Int($iMissionXp)
+    If Int($iCreditedXp) >= 0 Then
+        If Int($iCreditedXp) < $iGain Then $iGain = Int($iCreditedXp)
+    ElseIf $bXpBarFullAtCap Then
+        $iGain = 0
+    EndIf
+    If $iGain < 0 Then Return 0
+    Return $iGain
+EndFunc
+
 ; Gain d'un collegue pour une mission d'XP pleine $iRefXp. $fRoll dans [0, 1)
 ; tire le facteur entre $iLo et $iHi (inclus) ; $iJackpotRoll dans [0, 100)
 ; declenche le jackpot s'il est sous $iJackpotPct. Arrondi a l'entier le plus

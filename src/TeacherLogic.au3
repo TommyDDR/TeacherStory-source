@@ -321,11 +321,11 @@ EndFunc
 ; l'appelant (Student_HandleDefeat) joue lui-meme son retour de jeu, venu de
 ; l'eleve vaincu (GameFeedback_PlayXp).
 Func Teacher_AddExperience($iXpDelta, $bTrackInClass = True, $bSuppressAnimation = False)
+    ; Au niveau maximum du grade, seul le reste a remplir de la jauge est recu
+    ; (issue #1365) ; jauge pleine, plus rien.
+    $iXpDelta = Progression_GetGainableXp($iXpDelta)
+    $g_iTeacherLastXpGain = $iXpDelta
     If $iXpDelta <= 0 Then
-        Return False
-    EndIf
-
-    If Not Progression_CanTeacherGainExperience() Then
         Return False
     EndIf
 
@@ -358,7 +358,9 @@ EndFunc
 ; — sans choix possible, la barre resterait pleine à l'infini.
 Func Teacher_RefreshPendingLevelUp()
     While Not SkillChoice_HasPending()
-        If Not Progression_CanTeacherGainExperience() Then
+        ; Niveau maximum du grade : jamais de niveau suivant, la jauge reste
+        ; pleine jusqu'aux grandes vacances (issue #1365).
+        If Progression_IsTeacherAtGradeCap() Then
             Return
         EndIf
 
@@ -381,10 +383,8 @@ Func Teacher_RefreshPendingLevelUp()
         $g_tScene[$SCENE_PROF_XP] -= $iXpRequired
         $g_tScene[$SCENE_PROF_LEVEL] += 1
         Forum_OnLevelReached($g_tScene[$SCENE_PROF_LEVEL])
-        If Progression_IsTeacherAtGradeCap() Then
-            $g_tScene[$SCENE_PROF_XP] = 0
-            Return
-        EndIf
+        ; Niveau maximum atteint : l'excedent remplit sa jauge, sans la depasser.
+        Progression_ClampXpAtGradeCap()
     WEnd
 EndFunc
 
@@ -403,8 +403,10 @@ Func Teacher_ValidateLevelUp()
     ; Niveau gagne : evenement du forum de l'ecole (issue #1265).
     Forum_OnLevelReached($g_tScene[$SCENE_PROF_LEVEL])
 
+    ; Niveau maximum atteint : l'excedent remplit sa jauge, sans la depasser
+    ; (issue #1365, l'original laisse la jauge se remplir au niveau maximum).
     If Progression_IsTeacherAtGradeCap() Then
-        $g_tScene[$SCENE_PROF_XP] = 0
+        Progression_ClampXpAtGradeCap()
         Return
     EndIf
 
