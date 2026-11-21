@@ -47,9 +47,10 @@ Global $g_aHomeDecoBaseAsset[$HOMEDECO_COUNT] = [ _
     $ASSET_HOME_LIT_0, _
     $ASSET_HOME_SDB_MUR_EXT_0]
 
-; Nombre de frames du clip de l'original par categorie (sprites du SWF). Les
-; frames que le XML ne donne jamais (mur chambre 8, sol chambre 4) restent
-; dessinables mais ne sont jamais proposees.
+; Nombre de frames du clip de l'original par categorie (sprites du SWF). La
+; frame 8 du mur chambre, que le XML ne donne jamais, reste dessinable mais
+; n'est jamais proposee ; la frame 4 du sol chambre (parquet fonce) l'est,
+; par ecart voulu (cf. Save_EnsureHomeCustom).
 ;  - Mur SdB : papier peint de la SdB, TOUJOURS affiche en overlay (frame 1 =
 ;    WALLPAPER_ALT_1, frame 2 = WALLPAPER_ALT_2).
 ;  - Murs exterieurs : pilote (meme frame) le fond de mur appart (MUR_FOND), le

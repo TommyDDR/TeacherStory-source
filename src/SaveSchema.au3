@@ -655,6 +655,9 @@ EndFunc
 ;     defilement des frames (getAvailableValues).
 ;   - home_custom_frames : frames teintables (le clip de la frame porte un
 ;     `_colorize`, skinnableCanBeColored). Toute frame absente est non teintable.
+;   - Ecart voulu : le parquet fonce (sol chambre frame 4), present dans le clip
+;     mais jamais donne par le XML, est debloque avec le parquet clair (niveau
+;     21, ligne 42 sans texte propre).
 Func Save_EnsureHomeCustom()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS home_levels (" & _
             "niveau INTEGER PRIMARY KEY, " & _
@@ -671,7 +674,7 @@ Func Save_EnsureHomeCustom()
             "frame INTEGER NOT NULL, " & _
             "PRIMARY KEY (element, frame))")
 
-    Local $aSql[85] = [ _
+    Local $aSql[86] = [ _
         "INSERT INTO home_levels (niveau, missions) VALUES (1, 0);", _
         "INSERT INTO home_levels (niveau, missions) VALUES (2, 1);", _
         "INSERT INTO home_levels (niveau, missions) VALUES (3, 3);", _
@@ -743,6 +746,7 @@ Func Save_EnsureHomeCustom()
         "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (39, 28, 'bathGround', 3, 0, 'CustUnlock_bathGround_2');", _
         "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (40, 29, 'bed', 6, 0, 'CustUnlock_bed_5');", _
         "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (41, 30, 'wc', 3, 0, 'CustUnlock_wc_2');", _
+        "INSERT INTO home_custom (id, niveau, element, frame, couleur, texte) VALUES (42, 21, 'roomGround', 4, 0, '');", _
         "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 3);", _
         "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 4);", _
         "INSERT INTO home_custom_frames (element, frame) VALUES ('roomWall', 5);", _
