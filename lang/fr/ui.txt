@@ -514,6 +514,9 @@ ChezSoi_AssistantsTitle=Assistants
 ChezSoi_HatsTitle=Chapeaux
 # Intro de l'onglet « Objets de collection » (US #783) : markup couleur + gras (**).
 ChezSoi_RareItemsTitle=Objets rares (::owned::/::total::)
+# Ligne ajoutée à la popup d'un passif obtenu : état et action du clic (issue #1392).
+ChezSoi_PassiveEnabledHint=[0x9BE59B]Active : cliquez pour la désactiver.
+ChezSoi_PassiveDisabledHint=[0xFF8A80]Désactivée : cliquez pour la réactiver.
 ChezSoi_CollectionIntro=[0x085663]Confisquez les objets de vos élèves pour compléter votre collection et débloquer vos assistants. **[0xEF6F32]Invitez vos amis [0x085663]pour gagner des objets rares !**
 
 # --- Grades du professeur ---

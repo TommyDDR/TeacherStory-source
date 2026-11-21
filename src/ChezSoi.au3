@@ -685,6 +685,23 @@ Func ChezSoi_UpdateSkillHover($iMouseX, $iMouseY)
     Next
 EndFunc
 
+; Index dans $g_aChezSoiSkillRects de l'icone sous le point (coords ecran), ou -1.
+Func ChezSoi_GetSkillRectAt($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aChezSoiSkillRects) - 1
+        Local $iSx = Int($g_aChezSoiSkillRects[$i][0])
+        Local $iSy = Int($g_aChezSoiSkillRects[$i][1])
+        Local $iSw = Int($g_aChezSoiSkillRects[$i][2])
+        Local $iSh = Int($g_aChezSoiSkillRects[$i][3])
+        If $iSw <= 0 Or $iSh <= 0 Then
+            ContinueLoop
+        EndIf
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iSx, $iSy, $iSx + $iSw, $iSy + $iSh) Then
+            Return $i
+        EndIf
+    Next
+    Return -1
+EndFunc
+
 ; Recupere nom + description d'une competence (active ou passive), meme source de
 ; donnees que SkillChoice_DrawRow.
 Func ChezSoi_GetSkillNameDesc($sType, $iSkillId, ByRef $sName, ByRef $sDesc)
@@ -724,6 +741,12 @@ Func ChezSoi_DrawSkillPopup($hGraphics)
     If $sName = "" And $sDesc = "" Then
         Return
     EndIf
+    ; Passif obtenu, hors debug : etat et action du clic (issue #1392).
+    Local $sToggle = ""
+    If $sType = $SKILL_CHOICE_TYPE_PASSIVE And Not $g_bChezSoiDebugMode And SkillChoice_IsPassiveSkillOwned($iSkillId) Then
+        $sToggle = SkillChoice_IsPassiveDisabled($iSkillId) ? L10n_Get("ChezSoi_PassiveDisabledHint") : L10n_Get("ChezSoi_PassiveEnabledHint")
+        $sDesc &= @LF & $sToggle
+    EndIf
 
     Local $iSx = Int($g_aChezSoiSkillRects[$g_iChezSoiHoveredSkill][0])
     Local $iSy = Int($g_aChezSoiSkillRects[$g_iChezSoiHoveredSkill][1])
@@ -742,7 +765,7 @@ Func ChezSoi_DrawSkillPopup($hGraphics)
 
     ; Cle = competence + ancrage (le defilement deplace l'icone). Tant qu'elle est
     ; stable, on re-blitte l'overlay sans rejouer le rendu texte de la popup.
-    Local $sKey = $sType & "#" & $iSkillId & "|" & $iAnchorX & "|" & $iAnchorY
+    Local $sKey = $sType & "#" & $iSkillId & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $sToggle
     If $sKey <> $g_sChezSoiPopupCacheKey Then
         _GDIPlus_GraphicsClear($g_hChezSoiPopupCacheGfx, 0x00000000)
         ChezSoi_RenderSkillPopupContent($g_hChezSoiPopupCacheGfx, $iAnchorX, $iAnchorY, $sName, $sDesc)
@@ -910,6 +933,8 @@ Func ChezSoi_BuildCacheKey()
     $sKey &= "|sb" & Int(RenderOutGameUi_GetSeasonBreakOffset()) & Int(Progression_IsEndless())
     $sKey &= "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     $sKey &= "|co" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal()
+    ; Passifs désactivés : rendu barré dans la grille (issue #1392).
+    $sKey &= "|pd" & SkillChoice_GetPassiveDisabledSignature()
     $sKey &= "|cc" & ChezSoi_GetCollectionOwned()
     ; Bouton « Grandes vacances » dessine dans la page : son etat survole entre
     ; dans la cle pour reconstruire la page a chaque transition (issue #599).
@@ -1237,7 +1262,12 @@ Func ChezSoi_DrawCompetenceGrid($hGfx, $iX, $iY, $iW)
             Local $iPassiveId = Int($g_aPassiveSkillDefs[$i - $iActiveCount][$PASSIVE_DEF_ID])
             $bOwned = SkillChoice_IsPassiveSkillOwned($iPassiveId)
             $bSeen = $bDebug Or SkillChoice_HasSkillBeenSeen($SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId)
-            SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, $bOwned, $iIconX, $iIconY, $bSeen)
+            If $bOwned And SkillChoice_IsPassiveDisabled($iPassiveId) Then
+                ; Passif désactivé par le joueur (issue #1392).
+                SkillChoice_DrawDisabledPassiveIcon($hGfx, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, $iIconX, $iIconY, $SKILL_CHOICE_GRID_ICON_SIZE)
+            Else
+                SkillChoice_DrawGridSkillIcon($hGfx, $SKILL_CHOICE_TYPE_PASSIVE, $iPassiveId, $ASSET_SKILL_PASSIVE_0 + $iPassiveId, $bOwned, $iIconX, $iIconY, $bSeen)
+            EndIf
             $sSkillType = $SKILL_CHOICE_TYPE_PASSIVE
             $iSkillIdRect = $iPassiveId
         EndIf
@@ -1483,6 +1513,16 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
                 Return True
             EndIf
         Next
+    EndIf
+
+    ; Hors debug : clic sur un passif obtenu = activation / désactivation (issue #1392).
+    If Not $g_bChezSoiDebugMode And $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
+        Local $iSkillHit = ChezSoi_GetSkillRectAt($iMouseX, $iMouseY)
+        If $iSkillHit >= 0 And $g_aChezSoiSkillRects[$iSkillHit][4] = $SKILL_CHOICE_TYPE_PASSIVE Then
+            If SkillChoice_TogglePassive(Int($g_aChezSoiSkillRects[$iSkillHit][5])) Then
+                Return True
+            EndIf
+        EndIf
     EndIf
 
     For $i = 0 To 1

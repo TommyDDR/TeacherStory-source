@@ -129,6 +129,7 @@ Func Save_EnsureSchema()
             "proposals TEXT NOT NULL, " & _
             "chosen_skill_id INTEGER NOT NULL DEFAULT -1, " & _
             "conserved_grade INTEGER NOT NULL DEFAULT 0, " & _
+            "disabled INTEGER NOT NULL DEFAULT 0, " & _
             "FOREIGN KEY(slot) REFERENCES teacher(slot))")
 
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.missions (" & _
