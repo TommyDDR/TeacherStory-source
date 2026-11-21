@@ -1423,6 +1423,7 @@ Global Enum _
     $ASSET_HOME_TABLE_BASSE_2, _
     $ASSET_HOME_TABLE_BASSE_3, _
     $ASSET_HOME_TABLE_CHEVET, _
+    $ASSET_HOME_TROPHY, _
     $ASSET_ASSIST_DWAYNE, _
     $ASSET_ASSIST_EDDY, _
     $ASSET_ASSIST_MUZOT, _
@@ -2557,6 +2558,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Bestiaire du forum (issue #1266) : apres tous les modules dont il dessine les
 ; personnages (il lit leurs constantes).
 #include "BestiaryScreen.au3"
+; Fete de toutes les competences (issue #1367) : dessine ses PNJ par le bestiaire.
+#include "Celebration.au3"
 ; Coupure des animations, touche A (US #1075) : en dernier, il pilote les mises
 ; en scene de tous les modules ci-dessus.
 #include "AnimToggle.au3"
@@ -3295,6 +3298,8 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HOME_TABLE_BASSE_2] = Render_LoadImage("assets/images/home/table-basse2.png")
     $g_aAssets[$ASSET_HOME_TABLE_BASSE_3] = Render_LoadImage("assets/images/home/table-basse3.png")
     $g_aAssets[$ASSET_HOME_TABLE_CHEVET] = Render_LoadImage("assets/images/home/table-chevet.png")
+    ; Trophee de la fete (issue #1367), pose sur la table basse.
+    $g_aAssets[$ASSET_HOME_TROPHY] = Render_LoadImage("assets/images/home/trophée.png")
     $g_aAssets[$ASSET_ASSIST_DWAYNE] = Render_LoadImage("assets/images/assistants/assist_dwayne.png")
     $g_aAssets[$ASSET_ASSIST_EDDY] = Render_LoadImage("assets/images/assistants/assist_eddy.png")
     $g_aAssets[$ASSET_ASSIST_MUZOT] = Render_LoadImage("assets/images/assistants/assist_muzot.png")
@@ -5179,6 +5184,12 @@ Func Input_Handle()
     If BugReportUi_HandleKeyboard() Then
         Return
     EndIf
+    ; Fete de toutes les competences (issue #1367) : modale, seul le clic qui la
+    ; coupe est lu (Input_HandleMouse).
+    If Celebration_IsActive() Then
+        Input_HandleMouse()
+        Return
+    EndIf
     ; Release (#1090) : aucun outil de developpement au clavier -- editeurs,
     ; selecteur d'attaque et raccourcis de debug. Ce qui ne s'ouvre que par F1
     ; (main debug, slot du selecteur, clics debug du panneau eleve, mode debug
@@ -5271,6 +5282,7 @@ Func Input_HandleDevKeyboard()
     Static $bGDown = False
     Static $bADown = False
     Static $bNDown = False
+    Static $bDollarDown = False
     Static $hTempMoveTimer = 0
     Static $hTempMoveHoldTimer = 0
 
@@ -5436,6 +5448,13 @@ Func Input_HandleDevKeyboard()
     If $bNNow And Not $bNDown Then
         Xmas_ToggleDebug()
     EndIf
+    ; $ (VK_OEM_1 du clavier AZERTY) = lance la fete de toutes les competences
+    ; (issue #1367).
+    Local $bDollarNow = Input_IsKeyDown(0xBA)
+    If $bDollarNow And Not $bDollarDown Then
+        Celebration_Start()
+    EndIf
+    $bDollarDown = $bDollarNow
 
     If $bCtrlNow Then
         Local $bCameraChanged = false
@@ -5639,6 +5658,15 @@ Func Input_HandleMouse()
             Input_ResetSceneHover()
             $g_bMouseInGameView = False
             If $bLeftPressed Then Tutorial_HandleClick()
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
+
+        ; Fete de toutes les competences (issue #1367) : un clic la coupe.
+        If Celebration_IsActive() Then
+            Input_ResetSceneHover()
+            $g_bMouseInGameView = False
+            If $bLeftPressed Then Celebration_HandleClick()
             $bEnterDown = $bEnterNow
             Return
         EndIf
@@ -5859,7 +5887,9 @@ Func Input_HandleMouse()
         ; plafond de grade, hors choix de mission. Un clic ouvre l'ecran Grandes
         ; vacances (retour vers le jeu).
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsSeasonBreakRectHovered($iUiMouseX, $iUiMouseY) Then
-            GrandesVacances_Enter(False)
+            ; Grise une fois toutes les competences possedees (issue #1367) : le
+            ; clic est absorbe sans rien ouvrir.
+            If RenderOutGameUi_IsSeasonBreakEnabled() Then GrandesVacances_Enter(False)
             $bEnterDown = $bEnterNow
             Return
         EndIf
@@ -6133,7 +6163,13 @@ Func Game_Update()
     ; coutent qu'un test profiler eteint. Decoupe dans l'ordre des appels.
     If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_SOUND)
     HomeMedic_SyncMusic()
-    Sound_UpdateSceneMusic(Game_IsMusicBlocked())
+    ; Fete de toutes les competences (issue #1367) : musique de la maison, quelle
+    ; que soit la scene sous elle.
+    If Celebration_IsActive() Then
+        Sound_PlayMusic($SCENE_TYPE_HOME)
+    Else
+        Sound_UpdateSceneMusic(Game_IsMusicBlocked())
+    EndIf
     Sound_Update()
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_SOUND)
 
@@ -6155,6 +6191,12 @@ Func Game_Update()
     ; « Grandes vacances » (issue #391), statique tant qu'il est affiche, et pour
     ; les ecrans « Classement » (issue #1264) et « Forums » (issue #1265).
     If ChezSoi_IsActive() Or GrandesVacances_IsActive() Or RankingScreen_IsActive() Or ForumScreen_IsActive() Then
+        Return
+    EndIf
+    ; Fete de toutes les competences (issue #1367) : seuls ses feux d'artifice
+    ; et sa fin avancent.
+    If Celebration_IsActive() Then
+        Celebration_Update()
         Return
     EndIf
 
@@ -6488,10 +6530,17 @@ Func Render_Frame()
     ; l'UI hors-jeu sans toucher sa cle de cache : on l'invalide tant qu'ils sont
     ; affiches pour forcer un redraw complet au retour dans la scene (sinon seule
     ; la zone de jeu est redessinee et l'overlay reste visible) (issue #347).
-    If ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Or GrandesVacances_IsActive() Or RankingScreen_IsActive() Or ForumScreen_IsActive() Then
+    If ChezSoi_IsActive() Or SkillChoice_IsActive() Or MissionEnd_IsActive() Or GrandesVacances_IsActive() Or RankingScreen_IsActive() Or ForumScreen_IsActive() Or Celebration_IsActive() Then
         RenderOutGameUi_RequestRedraw()
     EndIf
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_LAYOUT)
+    ; Fete de toutes les competences (issue #1367) : par-dessus tout ecran.
+    If Celebration_IsActive() Then
+        Celebration_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+        Render_Present()
+        Show_Fps()
+        Return
+    EndIf
     If GrandesVacances_IsActive() Then
         ; Ecran statique : deux panneaux papier en cache plein ecran (issue #391).
         ; Le bandeau superieur est dessine a part comme pour Chez soi / le bilan.

@@ -34,7 +34,7 @@
 ; ============================================================================
 
 ; Fonctions de soumission, appelees dans cet ordre a chaque frame.
-Global Const $g_aSpeechBubbleSubmitters[10] = [ _
+Global Const $g_aSpeechBubbleSubmitters[11] = [ _
         "TeacherCutscene_SubmitSayBubble", _
         "StudentAttacks_SubmitPopupBubble", _
         "StudentSay_SubmitBubbles", _
@@ -44,7 +44,8 @@ Global Const $g_aSpeechBubbleSubmitters[10] = [ _
         "HomeMedic_SubmitSayBubble", _
         "StaffRoom_SubmitEinsteinSayBubble", _
         "StaffRoom_SubmitPeggySayBubble", _
-        "StaffRoom_SubmitEddySayBubble"]
+        "StaffRoom_SubmitEddySayBubble", _
+        "Celebration_SubmitBubbles"]
 
 ; Marge autour de la bulle dans son bitmap : la place des halos.
 Global Const $SPEECH_BUBBLE_MARGIN = 3

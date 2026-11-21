@@ -20,8 +20,8 @@ Global Const $GV_TITLE_COLOR = $COLOR_BRAND_ORANGE
 Global Const $GV_TEXT_COLOR = $COLOR_BRAND_TEAL
 Global Const $GV_PANEL_BORDER_COLOR = $COLOR_BRAND_TEAL_MUTED
 ; Boutons actifs : style « fin » commun (RenderOutGameUi_DrawButtonRect, issue #599).
-Global Const $GV_BTN_DISABLED_BG = 0xFFB9C7C9
-Global Const $GV_BTN_DISABLED_TEXT = 0xFF7E9395
+Global Const $GV_BTN_DISABLED_BG = $COLOR_BTN_DISABLED_BG
+Global Const $GV_BTN_DISABLED_TEXT = $COLOR_BTN_DISABLED_TEXT
 Global Const $GV_YELLOW_BG = 0xFFFCF3B5
 Global Const $GV_YELLOW_BORDER = 0xFFE3C95A
 

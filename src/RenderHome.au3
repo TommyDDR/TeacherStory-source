@@ -11,12 +11,22 @@
 ;  Declarations en tete (visibles du hover block main.au3) ; fonctions en
 ;  fin de fichier.
 ; =====================================================================
-Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER, $HOME_HIT_LIGHT_SWITCH, $HOME_HIT_XMAS_STAR
+Global Enum $HOME_HIT_DECOR, $HOME_HIT_COUCH, $HOME_HIT_COPIES, $HOME_HIT_COMPUTER, $HOME_HIT_LIGHT_SWITCH, $HOME_HIT_XMAS_STAR, _
+        $HOME_HIT_TROPHY
 Global Const $HOME_CAND_ASSET = $HT_COL_USER0
 Global Const $HOME_CAND_WX = $HT_COL_USER0 + 1
 Global Const $HOME_CAND_WY = $HT_COL_USER0 + 2
 Global Const $HOME_CAND_DECOR_IDX = $HT_COL_USER0 + 3
 Global Const $HOME_CAND_COLS = $HT_COL_USER0 + 4
+; Trophee de la fete (issue #1367) : son coin, depuis celui de la table basse.
+; Son pied (bas-centre) se pose au milieu du plateau.
+Global Const $HOME_TROPHY_OFFSET_X = 6
+Global Const $HOME_TROPHY_OFFSET_Y = -4
+; Glow bleu de survol du trophee : le meme bleu que l'objet lance en classe,
+; 1 px monde autour du sprite, construit a la demande.
+Global Const $HOME_TROPHY_HOVER_GLOW_RGB = $CLASS_OBJECT_HOVER_GLOW_COLOR_RGB
+Global Const $HOME_TROPHY_HOVER_GLOW_RADIUS = 1
+Global $g_hHomeTrophyHoverGlow = 0
 
 ; Cache de survol : mis a jour une fois par frame (Scene_UpdateHomeHover),
 ; dans le hover block. -1 = rien sous le curseur.
@@ -49,7 +59,7 @@ Func Render_DrawHomeInteractiveGlows($hGraphics)
         HomeDeco_DrawAsset($hGraphics, $HOMEDECO_CANAPE, $ASSET_HOME_CANAP_SUPER, $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21)
     EndIf
     If Not Render_ShouldDrawHomeCoffeeTableInFrontOfTeacher() Then
-        Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics, True)
     EndIf
     If Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) And Not $bSharingExperience Then
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, 80, _
@@ -79,8 +89,35 @@ Func Render_DrawHomeToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_LIT), $HOME_RENDER_X + 41, $HOME_RENDER_Y - 7)
 EndFunc
 
-Func Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+; $bHover : scene maison, le survol du trophee y pose son glow bleu. Chez soi
+; (vue figee) le dessine sans.
+Func Render_DrawHomeCoffeeTableToGraphics($hGraphics, $bHover = False)
     Render_DrawAssetWorldToGraphics($hGraphics, HomeDeco_GetAsset($HOMEDECO_TABLE_BASSE), $HOME_TABLE_BASSE_RENDER_X, $HOME_TABLE_BASSE_RENDER_Y)
+    ; Trophee pose sur la table une fois la fete vue (issue #1367).
+    If Celebration_IsUnlocked() Then
+        Local $iTrophyX = $HOME_TABLE_BASSE_RENDER_X + $HOME_TROPHY_OFFSET_X
+        Local $iTrophyY = $HOME_TABLE_BASSE_RENDER_Y + $HOME_TROPHY_OFFSET_Y
+        If $bHover And $g_iHomeHoverKind = $HOME_HIT_TROPHY Then
+            Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetHomeTrophyHoverGlow(), $ASSET_HOME_TROPHY, $iTrophyX, $iTrophyY)
+        EndIf
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_HOME_TROPHY, $iTrophyX, $iTrophyY)
+    EndIf
+EndFunc
+
+Func Render_GetHomeTrophyHoverGlow()
+    If $g_hHomeTrophyHoverGlow = 0 Then
+        Local $aKernel = Render_BuildGlowKernelOffsets($HOME_TROPHY_HOVER_GLOW_RADIUS, $HOME_TROPHY_HOVER_GLOW_RGB, True)
+        $g_hHomeTrophyHoverGlow = Render_CreateWorldGlowBitmapForAsset($ASSET_HOME_TROPHY, $aKernel)
+        If $g_hHomeTrophyHoverGlow <> 0 Then Render_RegisterDisposer("Render_DisposeHomeTrophyHoverGlow")
+    EndIf
+    Return $g_hHomeTrophyHoverGlow
+EndFunc
+
+Func Render_DisposeHomeTrophyHoverGlow()
+    If $g_hHomeTrophyHoverGlow = 0 Then Return
+    ; Glow passe par le cache des copies fondues (issue #1077).
+    Render_DisposeGlowBitmap($g_hHomeTrophyHoverGlow)
+    $g_hHomeTrophyHoverGlow = 0
 EndFunc
 
 ; Cadre decoratif "valeur_empty" accroche sur le mur du fond, a gauche de la porte
@@ -279,7 +316,7 @@ Func Render_DrawHomeFrontLayerToGraphics($hGraphics)
     Local $iChairWorldY = $HOME_SHARE_EXPERIENCE_CHAIR_BASE_Y
     Render_GetHomeShareExperienceChairWorldPosition($iChairWorldX, $iChairWorldY, $bReturningChair)
     If $bDrawCoffeeTableInFrontOfTeacher Then
-        Render_DrawHomeCoffeeTableToGraphics($hGraphics)
+        Render_DrawHomeCoffeeTableToGraphics($hGraphics, True)
     EndIf
     Render_DrawHomeSdbWallLayerToGraphics($hGraphics, True)
     HomeDeco_DrawAsset($hGraphics, $HOMEDECO_MUR_EXT, HomeDeco_GetSdbMurExtAsset(), $HOME_SDB_MUR_EXT_RENDER_X, $HOME_SDB_MUR_EXT_RENDER_Y)
@@ -489,7 +526,7 @@ EndFunc
 ; Construit la liste des candidats interactifs de la chambre, arriere->avant.
 Func Scene_BuildHomeHitCandidates()
     Local $aItems = Scene_BuildHomeDecorItems()
-    Local $aCand[11][$HOME_CAND_COLS]
+    Local $aCand[12][$HOME_CAND_COLS]
     Local $iRow = 0
 
     ; Interrupteur (issue #1177) : sur le mur, derriere tout le mobilier.
@@ -498,6 +535,11 @@ Func Scene_BuildHomeHitCandidates()
     __HomeAddDecorCand($aCand, $iRow, $aItems, 1) ; lit
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COUCH, HomeDeco_GetCanapeAsset(), $HOME_RENDER_X + 137, $HOME_RENDER_Y + 21, True) ; canape (repos)
     __HomeAddDecorCand($aCand, $iRow, $aItems, 0) ; table basse (devant le canape)
+    ; Trophee pose dessus (issue #1367) : rejoue la fete. Pas en arret maladie.
+    If Celebration_IsUnlocked() And Not HomeMedic_IsSickAtHome() Then
+        __HomeAddHitCand($aCand, $iRow, $HOME_HIT_TROPHY, $ASSET_HOME_TROPHY, $HOME_TABLE_BASSE_RENDER_X + $HOME_TROPHY_OFFSET_X, _
+                $HOME_TABLE_BASSE_RENDER_Y + $HOME_TROPHY_OFFSET_Y, True)
+    EndIf
     __HomeAddHitCand($aCand, $iRow, $HOME_HIT_COMPUTER, $ASSET_HOME_ORDI, $HOME_RENDER_X + 124, $HOME_RENDER_Y + 8, False) ; ordinateur (partage)
     ; Copies : seulement pendant une mission active (indispo dans le hub
     ; post-mission). Candidat sur les COPIES elles-memes (paper_2, 111,48) et non
@@ -551,6 +593,7 @@ EndFunc
 Func Scene_GetHomeDecorHoverNameResolved()
     If $g_iHomeHoverKind = $HOME_HIT_LIGHT_SWITCH Then Return "LightSwitch"
     If $g_iHomeHoverKind = $HOME_HIT_XMAS_STAR Then Return "XmasStar"
+    If $g_iHomeHoverKind = $HOME_HIT_TROPHY Then Return "Trophy"
     If $g_iHomeHoverKind <> $HOME_HIT_DECOR Or $g_iHomeHoverDecorIndex < 0 Then
         Return ""
     EndIf
@@ -580,6 +623,9 @@ Func Scene_HandleHomeClick($iMouseX, $iMouseY)
             Return HomeLight_StartSwitch()
         Case $HOME_HIT_XMAS_STAR
             Return XmasHats_HandleStarClick($XMAS_HAT_PLACE_HOME)
+        Case $HOME_HIT_TROPHY
+            ; Rejoue la fete (issue #1367), retour a la maison a sa fin.
+            Return Celebration_Start()
         Case $HOME_HIT_DECOR
             If $iDecorIndex < 0 Then
                 Return False

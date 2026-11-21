@@ -8,6 +8,10 @@ Global Const $PROGRESSION_XP_MAX = -1
 ; passe comme s'il rejouait ce grade en boucle : icone, nom, prime du professeur
 ; du mois (issue #1365).
 Global Const $PROGRESSION_LOOP_GRADE = 9
+; Toutes les competences possedees (issue #1367) : plus de niveau maximum de
+; grade, James monte de niveau a l'infini. Pose par SkillChoice (qui seul sait ce
+; que James possede) a chaque changement de ses competences.
+Global $g_bProgressionEndless = False
 
 ; Table teacher_progression prechargee en memoire (issue #737). C'etait le
 ; DERNIER modele a interroger SQLite a la LECTURE : tous les autres
@@ -86,7 +90,24 @@ Func Progression_FindIndexByLevel($iLevel)
     Return -1
 EndFunc
 
+Func Progression_SetEndless($bEndless)
+    $g_bProgressionEndless = ($bEndless = True)
+EndFunc
+
+Func Progression_IsEndless()
+    Return $g_bProgressionEndless
+EndFunc
+
+; XP requise de chaque niveau au-dela du dernier de la table, en progression
+; infinie (issue #1367) : celle du niveau qui precede le dernier (3771).
+Func Progression_GetEndlessXpRequired()
+    Return Progression_GetXpRequiredForLevel(Progression_GetHighestLevel() - 1)
+EndFunc
+
 Func Progression_GetXpRequiredForLevel($iLevel)
+    If $g_bProgressionEndless And Int($iLevel) >= Progression_GetHighestLevel() And Progression_GetHighestLevel() > 1 Then
+        Return Progression_GetEndlessXpRequired()
+    EndIf
     Local $iIndex = Progression_FindIndexByLevel($iLevel)
     If $iIndex < 0 Then
         Return $PROGRESSION_XP_MAX
@@ -143,6 +164,8 @@ Func Progression_GetEffectiveGrade()
 EndFunc
 
 Func Progression_IsTeacherAtGradeCap()
+    ; Progression infinie : plus de niveau maximum (issue #1367).
+    If $g_bProgressionEndless Then Return False
     Local $iGrade = Int($g_tScene[$SCENE_PROF_GRADE])
     If $iGrade < 1 Then $iGrade = 1
 
@@ -209,6 +232,8 @@ Func Progression_NormalizeTeacherState()
         $g_tScene[$SCENE_PROF_XP] = 0
     EndIf
 
+    ; Progression infinie (issue #1367) : un niveau au-dela du maximum est permis.
+    If $g_bProgressionEndless Then Return
     Local $iMaxLevel = Progression_GetMaxLevelForGrade(Int($g_tScene[$SCENE_PROF_GRADE]))
     If Int($g_tScene[$SCENE_PROF_LEVEL]) >= $iMaxLevel Then
         $g_tScene[$SCENE_PROF_LEVEL] = $iMaxLevel
