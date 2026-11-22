@@ -1112,7 +1112,9 @@ Global Enum _
     $ASSET_DOOR_CLOSE_2_FLIP, _
     $ASSET_DOOR_OPEN_2, _
     $ASSET_DOOR_OPEN_2_FLIP, _
-    $ASSET_GOOD_MORNING, _
+    $ASSET_GOOD_MORNING_FR, _
+    $ASSET_GOOD_MORNING_EN, _
+    $ASSET_GOOD_MORNING_ES, _
     $ASSET_WALL_FRONT, _
     $ASSET_DESK, _
     $ASSET_DESK_FLIP, _
@@ -3202,7 +3204,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_SECRETARIAT] = Render_LoadImage("assets/images/other_rooms/secretariat2.png")
     $g_aAssets[$ASSET_WALL_STREET_2] = Render_LoadImage("assets/images/exterieur/wall_street2.png")
     $g_aAssets[$ASSET_WALL_STREET_3] = Render_LoadImage("assets/images/exterieur/wall_street3.png")
-    $g_aAssets[$ASSET_RECRE] = Render_LoadImage("assets/images/other_rooms/récré.png")
+    $g_aAssets[$ASSET_RECRE] = Render_LoadImage("assets/images/other_rooms/recre.png")
     $g_aAssets[$ASSET_WALL_CLASSROOM_0] = Render_LoadImage("assets/images/classroom/mur-salle-0.png")
     $g_aAssets[$ASSET_WALL_CLASSROOM_2] = Render_LoadImage("assets/images/classroom/mur-salle-2.png")
     $g_aAssets[$ASSET_WALLPART_0] = Render_LoadImage("assets/images/classroom/wall_door/mursolo.png")
@@ -3229,8 +3231,11 @@ Func Render_LoadAssets()
     ; (issue #652) : seule image du jeu choisie selon la langue active. Depuis la
     ; vendorisation du moteur de particules (US #787) elle vit dans le dossier de
     ; sprites partage avec lui ($CFG_SPRITE_DIR), qui sert la meme banniere a son
-    ; effet « hello ».
-    $g_aAssets[$ASSET_GOOD_MORNING] = Render_LoadImage("assets/images/gfx/bonjour-" & StringUpper(L10n_Locale()) & ".png")
+    ; effet « hello ». Les trois langues sont chargees : la banniere est choisie
+    ; au rendu (GoodMorningSplash_GetAsset), la langue changeant a chaud (#1423).
+    $g_aAssets[$ASSET_GOOD_MORNING_FR] = Render_LoadImage("assets/images/gfx/bonjour-FR.png")
+    $g_aAssets[$ASSET_GOOD_MORNING_EN] = Render_LoadImage("assets/images/gfx/bonjour-EN.png")
+    $g_aAssets[$ASSET_GOOD_MORNING_ES] = Render_LoadImage("assets/images/gfx/bonjour-ES.png")
     $g_aAssets[$ASSET_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/salle-prof2.png")
     $g_aAssets[$ASSET_MUR_SALLE_PROF] = Render_LoadImage("assets/images/teachers_room/murs-prof2.png")
     $g_aAssets[$ASSET_EARTH] = Render_LoadImage("assets/images/teachers_room/earth.png")
@@ -3240,8 +3245,8 @@ Func Render_LoadAssets()
         $g_aAssets[$ASSET_DOSSIER_METAL_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_DOSSIER_METAL], Render_GetAssetWidth($ASSET_DOSSIER_METAL), Render_GetAssetHeight($ASSET_DOSSIER_METAL))
     EndIf
     $g_aAssets[$ASSET_CHAISE_PROF] = Render_LoadImage("assets/images/teachers_room/chaise_prof.png")
-    $g_aAssets[$ASSET_MACHINE_CAFE] = Render_LoadImage("assets/images/teachers_room/machine-a-café.png")
-    $g_aAssets[$ASSET_TABLE_REU] = Render_LoadImage("assets/images/teachers_room/table-réu2.png")
+    $g_aAssets[$ASSET_MACHINE_CAFE] = Render_LoadImage("assets/images/teachers_room/machine-a-cafe.png")
+    $g_aAssets[$ASSET_TABLE_REU] = Render_LoadImage("assets/images/teachers_room/table-reu2.png")
     $g_aAssets[$ASSET_BN] = Render_LoadImage("assets/images/teachers_room/BN.png")
     $g_aAssets[$ASSET_CHAISE_METAL] = Render_LoadImage("assets/images/teachers_room/chaiseb1.png")
     If $g_aAssets[$ASSET_CHAISE_METAL] <> 0 Then
@@ -3325,7 +3330,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HOME_TABLE_BASSE_3] = Render_LoadImage("assets/images/home/table-basse3.png")
     $g_aAssets[$ASSET_HOME_TABLE_CHEVET] = Render_LoadImage("assets/images/home/table-chevet.png")
     ; Trophee de la fete (issue #1367), pose sur la table basse.
-    $g_aAssets[$ASSET_HOME_TROPHY] = Render_LoadImage("assets/images/home/trophée.png")
+    $g_aAssets[$ASSET_HOME_TROPHY] = Render_LoadImage("assets/images/home/trophee.png")
     $g_aAssets[$ASSET_ASSIST_DWAYNE] = Render_LoadImage("assets/images/assistants/assist_dwayne.png")
     $g_aAssets[$ASSET_ASSIST_EDDY] = Render_LoadImage("assets/images/assistants/assist_eddy.png")
     $g_aAssets[$ASSET_ASSIST_MUZOT] = Render_LoadImage("assets/images/assistants/assist_muzot.png")
@@ -3393,7 +3398,7 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_EXTINCTEUR] = Render_LoadImage("assets/images/classroom/extincteur.png")
     $g_aAssets[$ASSET_BECANE] = Render_LoadImage("assets/images/moto/becane.png")
     $g_aAssets[$ASSET_BECANE_MUR] = Render_LoadImage("assets/images/moto/becane-mur.png")
-    $g_aAssets[$ASSET_TABLEAU_LIEGE] = Render_LoadImage("assets/images/classroom/tableau-liège.png")
+    $g_aAssets[$ASSET_TABLEAU_LIEGE] = Render_LoadImage("assets/images/classroom/tableau-liege.png")
     If $g_aAssets[$ASSET_TABLEAU_LIEGE] <> 0 Then
         $g_aAssets[$ASSET_TABLEAU_LIEGE_FLIP] = Render_CreateMirroredSpriteSheet($g_aAssets[$ASSET_TABLEAU_LIEGE], Render_GetAssetWidth($ASSET_TABLEAU_LIEGE), Render_GetAssetHeight($ASSET_TABLEAU_LIEGE))
     EndIf
