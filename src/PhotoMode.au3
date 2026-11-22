@@ -31,8 +31,12 @@
 ; (frame 3).
 Global Const $PHOTO_HOME_CANAPE_FRAME = 3
 Global Const $PHOTO_HOME_TABLE_BASSE_FRAME = 3
-; Salle d'histoire-geo : salle 1 (Mission_GetCourseClassroomIndex).
-Global Const $PHOTO_CLASSROOM_INDEX = 0
+; Salles des photos (Mission_GetCourseClassroomIndex) : histoire-geo (salle 1)
+; pour le tableau, sciences (salle 3) pour le scooter. Le trajet du scooter part
+; de la salle active (StreetActor_GetLineOrigin) : depuis la salle 3, il passe
+; devant l'abri de bus.
+Global Const $PHOTO_CLASSROOM_BOARD = 0
+Global Const $PHOTO_CLASSROOM_SCOOTER = 2
 ; Cinematiques du mode photo, reconnues a leur callback.
 Global Const $PHOTO_CUTSCENE_CALLBACK = "PhotoMode_OnCutsceneEnd"
 
@@ -95,7 +99,7 @@ Func PhotoMode_Stage($iScene)
             $g_hPhotoModeSettleTimer = TimerInit()
         Case $PHOTO_SCENE_CLASS_BOARD
             PhotoMode_EnterScene($SCENE_TYPE_SCHOOL)
-            PhotoMode_EnterClassroom()
+            PhotoMode_EnterClassroom($PHOTO_CLASSROOM_BOARD)
             ; Au tableau, James ecrit (Teacher_StopSpecialAnimation), tourne a
             ; gauche : la feuille le montre tourne a droite, on la retourne.
             PhotoMode_PlaceTeacher(NavClass_SpotFeetX($NAV_SPOT_BOARD), NavClass_SpotFeetY($NAV_SPOT_BOARD), True)
@@ -109,7 +113,7 @@ Func PhotoMode_Stage($iScene)
             $g_hPhotoModeSettleTimer = TimerInit()
         Case $PHOTO_SCENE_SCOOTER
             PhotoMode_EnterScene($SCENE_TYPE_SCHOOL)
-            PhotoMode_EnterClassroom()
+            PhotoMode_EnterClassroom($PHOTO_CLASSROOM_SCOOTER)
             PhotoMode_StartScooterCutscene()
     EndSwitch
     ; Canape, table basse et trophee : lus au dessin du decor.
@@ -147,10 +151,10 @@ Func PhotoMode_EnterScene($iSceneType)
     Room_ResetCutsceneCamera()
 EndFunc
 
-; Salle d'histoire-geo.
-Func PhotoMode_EnterClassroom()
-    If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = $PHOTO_CLASSROOM_INDEX Then Return
-    Scene_SetActiveClassroom($PHOTO_CLASSROOM_INDEX)
+; Salle de cours de la photo.
+Func PhotoMode_EnterClassroom($iClassroom)
+    If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = $iClassroom Then Return
+    Scene_SetActiveClassroom($iClassroom)
     NavClass_Invalidate()
 EndFunc
 
