@@ -311,8 +311,6 @@ Func Scene_SetActiveScene($iSceneType)
     Log_Info("Scene : " & Scene_GetLogName($iPreviousSceneType) & " -> " & Scene_GetLogName($iSceneType))
     Room_ResetCutsceneCamera()
     $g_bSchoolIntroDoorOpen = False
-    $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
-    $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     $g_tEngine[$ENGINE_HOVER_STUDENT] = -1
     $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
     ; Carte et detail d'eleve : pas de fondu d'une scene a l'autre (issue #1315).
@@ -555,8 +553,6 @@ Func Scene_ApplyClassroomCoordinates(ByRef $tState, $iClassroomIndex)
 EndFunc
 
 Func Scene_SetActiveClassroom($iClassroomIndex)
-    $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
-    $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
     Student_ClearActiveGlowSelection()
     Scene_ResetForeignAssistant()
     Scene_ApplySchoolLayout($g_tScene, $iClassroomIndex)

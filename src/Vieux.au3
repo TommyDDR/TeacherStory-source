@@ -98,11 +98,6 @@ Func Vieux_OnSpawn()
     $g_hVieuxBodyTimer = TimerInit()
 EndFunc
 
-; Force un passage immediat (touche X), si aucun vieux n'est deja en cours.
-Func Vieux_TriggerManualPass()
-    StreetActor_TriggerManualPass($STREET_ACTOR_VIEUX, "Vieux_OnSpawn")
-EndFunc
-
 ; ============================================================================
 ; Update (appele chaque frame en scene ecole, cf. Game_Update)
 ; ============================================================================

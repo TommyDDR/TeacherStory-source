@@ -126,11 +126,6 @@ Func Voleur_OnSpawn()
     $g_hVoleurHeadTimer = TimerInit()
 EndFunc
 
-; Force un passage immediat (touche V), si aucun voleur n'est deja en cours.
-Func Voleur_TriggerManualPass()
-    StreetActor_TriggerManualPass($STREET_ACTOR_VOLEUR, "Voleur_OnSpawn")
-EndFunc
-
 ; ============================================================================
 ; Update (appele chaque frame en scene ecole, cf. Game_Update)
 ; ============================================================================

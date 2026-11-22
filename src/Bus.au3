@@ -18,7 +18,6 @@
 ; que la moto ait fini son passage. Notre rue est plus longue que le trajet de
 ; l'original (9 cases) : les freins se calent sur la distance qui reste jusqu'a
 ; l'arret, et l'arret dure ce que l'original laissait avant son depart a 5 s.
-; Touche B : passage immediat.
 ; ============================================================================
 
 ; --- Phases de l'automate ---
@@ -98,14 +97,6 @@ Func Bus_IsRunning()
             Return True
     EndSwitch
     Return False
-EndFunc
-
-; Force un passage immediat (touche B), si aucun bus n'est deja en mouvement.
-Func Bus_TriggerManualPass()
-    If Bus_IsRunning() Then
-        Return
-    EndIf
-    Bus_StartPass()
 EndFunc
 
 Func Bus_StartPass()

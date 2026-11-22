@@ -77,11 +77,6 @@ Func Skater_OnSpawn()
     Skater_ArmNextHop()
 EndFunc
 
-; Force un passage immediat (touche K), si aucun skateboarder n'est deja en cours.
-Func Skater_TriggerManualPass()
-    StreetActor_TriggerManualPass($STREET_ACTOR_SKATER, "Skater_OnSpawn")
-EndFunc
-
 ; ============================================================================
 ; Update (appele chaque frame en scene ecole, cf. Game_Update)
 ; ============================================================================
