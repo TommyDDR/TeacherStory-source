@@ -4555,7 +4555,29 @@ Func Render_PushOuterGlowPixel(ByRef $aExterior, ByRef $aBlocked, ByRef $aStack,
 EndFunc
 
 Func Render_CreateHudGrayscaleBitmap($iAsset)
-    Local $hSourceBitmap = Render_CreateHudScaledAssetBitmap($iAsset)
+    Return Render_CreateGrayscaleFromBitmap(Render_CreateHudScaledAssetBitmap($iAsset))
+EndFunc
+
+; Version grise d'un asset a sa taille de dessin (Render_GetAssetWidth/Height),
+; sans le recadrage carre des icones du HUD : pour une image non carree
+; (cochon du bandeau, issue #1447). Bitmap PARGB a disposer par l'appelant.
+Func Render_CreateGrayscaleAssetBitmap($iAsset)
+    If $iAsset < 0 Or $iAsset >= UBound($g_aAssets) Then Return 0
+    If $g_aAssets[$iAsset] = 0 Then Return 0
+    Local $iWidth = Render_GetAssetWidth($iAsset)
+    Local $iHeight = Render_GetAssetHeight($iAsset)
+    Local $hGraphics = 0
+    Local $hBitmap = Render_CreateOffscreenBitmap($iWidth, $iHeight, $hGraphics)
+    If $hBitmap = 0 Then Return 0
+    _GDIPlus_GraphicsClear($hGraphics, 0x00000000)
+    _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$iAsset], 0, 0, $iWidth, $iHeight)
+    _GDIPlus_GraphicsDispose($hGraphics)
+    Return Render_CreateGrayscaleFromBitmap($hBitmap)
+EndFunc
+
+; Convertit en niveaux de gris (alpha conserve) un bitmap source, qui est
+; consomme (dispose ici). Renvoie un bitmap PARGB, ou 0 en cas d'echec.
+Func Render_CreateGrayscaleFromBitmap($hSourceBitmap)
     If $hSourceBitmap = 0 Then
         Return 0
     EndIf

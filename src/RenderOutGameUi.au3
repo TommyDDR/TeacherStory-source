@@ -341,6 +341,8 @@ Global $g_iOutUiTopBarHoverIcon = -1
 ; en coordonnees ecran, pose a chaque dessin du bandeau comme ceux des icones.
 Global $g_iOutUiTopBarHoverBudget = 0
 Global $g_aOutUiTopBarBudgetRect[4] = [0, 0, 0, 0]
+; Cochon desature affiche au survol (issue #1447), cache paresseux.
+Global $g_hOutUiTopBarPigGray = 0
 ; Hit-rects des 4 icones du bandeau (x, y, w, h), recalcules a chaque dessin
 ; car la position du groupe centre depend de la largeur du montant de budget.
 Global $g_aOutUiTopBarIconRects[$OUT_UI_TOPBAR_ICON_COUNT][4]
