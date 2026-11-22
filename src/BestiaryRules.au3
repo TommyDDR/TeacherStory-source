@@ -19,7 +19,7 @@
 ;--- Catalogue des PNJ --------------------------------------------------------
 ; [cle, animations]. Nom affiche = cle i18n "Bestiary_Npc_<cle>", animation =
 ; "Bestiary_Anim_<id>". James n'a pas de liste : ses animations sont les clips de
-; sa feuille (JamesClipsData.au3), nommes par leur libelle du .fla.
+; sa feuille (JamesClipsData.au3), nommes par "Bestiary_JamesAnim_<clip>".
 Global Enum $BEST_NPC_KEY = 0, $BEST_NPC_ANIMS, $BEST_NPC_COLS
 Global Const $BEST_NPC_JAMES = "James"
 Global Const $BEST_NPCS[24][$BEST_NPC_COLS] = [ _
@@ -72,7 +72,7 @@ Func BestiaryRules_NpcAnimCount($iNpc)
 EndFunc
 
 ; Identifiant de l'animation $iAnim d'un PNJ ("" pour James : ses clips n'en ont
-; pas, cf. BestiaryRules_NpcAnimName).
+; pas, cf. BestiaryRules_NpcAnimKey).
 Func BestiaryRules_NpcAnimId($iNpc, $iAnim)
     If BestiaryRules_IsJames($iNpc) Then Return ""
     If $iNpc < 0 Or $iNpc >= UBound($BEST_NPCS) Then Return ""
@@ -81,8 +81,15 @@ Func BestiaryRules_NpcAnimId($iNpc, $iAnim)
     Return $aIds[$iAnim]
 EndFunc
 
-; Cle i18n du nom de l'animation ("" pour James).
+; Cle i18n du nom de l'animation. James : "Bestiary_JamesAnim_<constante du clip>"
+; (FRONT_STAND, BACK_CROISE, GAME_BUY_COFFEE...), sa feuille n'ayant que les
+; libelles techniques du .fla.
 Func BestiaryRules_NpcAnimKey($iNpc, $iAnim)
+    If BestiaryRules_IsJames($iNpc) Then
+        Local $sClip = JamesClip_GetConstName($iAnim)
+        If $sClip = "" Then Return ""
+        Return "Bestiary_JamesAnim_" & $sClip
+    EndIf
     Local $sId = BestiaryRules_NpcAnimId($iNpc, $iAnim)
     If $sId = "" Then Return ""
     Return "Bestiary_Anim_" & $sId

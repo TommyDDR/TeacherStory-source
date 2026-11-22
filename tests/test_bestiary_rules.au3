@@ -36,7 +36,6 @@ Func Test_BestiaryRules()
         $mSeen[$sKey] = 1
         If BestiaryRules_NpcAnimCount($i) < 1 Then $bAnims = False
         If Not L10n_Has(BestiaryRules_NpcNameKey($i)) Then $sMissing &= " " & BestiaryRules_NpcNameKey($i)
-        If BestiaryRules_IsJames($i) Then ContinueLoop
         For $a = 0 To BestiaryRules_NpcAnimCount($i) - 1
             If Not L10n_Has(BestiaryRules_NpcAnimKey($i, $a)) Then $sMissing &= " " & BestiaryRules_NpcAnimKey($i, $a)
         Next
@@ -46,7 +45,7 @@ Func Test_BestiaryRules()
     _ok(MapExists($mSeen, "James") And MapExists($mSeen, "Bonaparte") And MapExists($mSeen, "Skully"), "James, Bonaparte et Skully sont au bestiaire")
     _ok(Not MapExists($mSeen, "Moto") And Not MapExists($mSeen, "Bus"), "ni la moto ni le bus")
     _eq(BestiaryRules_NpcAnimCount(0), $JAMES_CLIP_COUNT, "James : une animation par clip")
-    _eq(BestiaryRules_NpcAnimKey(0, 0), "", "James : animations nommees par leur libelle du .fla")
+    _eq(BestiaryRules_NpcAnimKey(0, $JAMES_ANIM_BACK_CROISE), "Bestiary_JamesAnim_BACK_CROISE", "James : animations nommees par la constante du clip")
     _eq(BestiaryRules_NpcAnimCount(-1), 0, "PNJ hors catalogue : aucune animation")
     _eq(BestiaryRules_NpcAnimId(1, 2), "Sleep", "Einstein : troisieme animation")
     _eq($sMissing, "", "cles i18n des PNJ et de leurs animations")
