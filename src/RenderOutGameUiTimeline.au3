@@ -272,11 +272,9 @@ Func RenderOutGameUi_GetTimelineCellAt($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
-; Case survolee qui affiche une popup : toute case sauf la case active.
+; Case survolee : toutes ont une popup, la case active comprise.
 Func RenderOutGameUi_GetHoveredTimelineCell($iMouseX, $iMouseY)
-    Local $iCell = RenderOutGameUi_GetTimelineCellAt($iMouseX, $iMouseY)
-    If $iCell = RenderOutGameUi_GetActiveTimelineCell() Then Return -1
-    Return $iCell
+    Return RenderOutGameUi_GetTimelineCellAt($iMouseX, $iMouseY)
 EndFunc
 
 ; Rectangle ecran de la partie visible d'une case (zoom de la zone compris).
@@ -300,17 +298,26 @@ Func RenderOutGameUi_GetTimelineCellScreenRect($iCell, ByRef $iX, ByRef $iY, ByR
 EndFunc
 
 ; Texte de la popup d'une case, resolu au rendu (changement de langue a chaud).
-; Cours : la matiere de la mission, en jaune orange, et « Cours parfait ! » en
-; blanc si tous les eleves y ont ete battus. Pause : le lieu en titre
-; jaune orange (salle des profs a midi, maison le soir, arret maladie sur
-; sa case), puis « Un peu de repos. » en blanc.
+; Titre en jaune orange : la matiere de la mission pour un cours, le lieu pour
+; une pause (salle des profs a midi, maison le soir, arret maladie sur sa
+; case). Dessous, en blanc : « Vous etes ici » (italique, cf.
+; RenderOutGameUi_DrawTimelinePopup) sur la case active, sinon « Cours
+; parfait ! » pour un cours ou tous les eleves ont ete battus et « Un peu de
+; repos. » pour une pause.
 Func RenderOutGameUi_GetTimelineCellPopupText($iCell)
-    If Mod($iCell, 2) = 0 Then
-        Local $sCourse = "[0xFFC400]" & Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
-        ; Cours fini avec tous les eleves battus : « Cours parfait ! » dessous.
-        If Mission_IsPerfectCourseCell($iCell) Then $sCourse &= @LF & "[0xFFFFFF]" & L10n_Get("MissionEnd_PerfectTitle")
-        Return $sCourse
+    Local $sTitle = "[0xFFC400]" & RenderOutGameUi_GetTimelineCellPopupTitle($iCell)
+    If $iCell = RenderOutGameUi_GetActiveTimelineCell() Then
+        Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_TimelineHerePopup")
     EndIf
+    If Mod($iCell, 2) = 0 Then
+        If Mission_IsPerfectCourseCell($iCell) Then Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("MissionEnd_PerfectTitle")
+        Return $sTitle
+    EndIf
+    Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_TimelineRestPopup")
+EndFunc
+
+Func RenderOutGameUi_GetTimelineCellPopupTitle($iCell)
+    If Mod($iCell, 2) = 0 Then Return Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
     Local $sTitle
     If Mission_IsSickLeaveRestCell($iCell) Then
         $sTitle = L10n_Get("OutUi_SickLeave")
@@ -319,15 +326,15 @@ Func RenderOutGameUi_GetTimelineCellPopupText($iCell)
     Else
         $sTitle = L10n_Get("OutUi_TimelineEveningPopup")
     EndIf
-    Return "[0xFFC400]" & $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_TimelineRestPopup")
+    Return $sTitle
 EndFunc
 
 ; Popup au survol d'une case, au-dessus de son centre visible, dans le style de
-; la popup d'experience. Rien sur la case active.
+; la popup d'experience. Sur la case active, la 2e ligne est en italique.
 Func RenderOutGameUi_DrawTimelinePopup($hGraphics)
     Local $iCell = $g_iOutUiHoveredTimelineCell
     If $iCell < 0 Or Not Mission_HasActive() Or Mission_ShouldChooseOffer() Then Return
-    If $iCell = RenderOutGameUi_GetActiveTimelineCell() Then Return
+    Local $bActive = ($iCell = RenderOutGameUi_GetActiveTimelineCell())
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
     If Not RenderOutGameUi_GetTimelineCellScreenRect($iCell, $iX, $iY, $iW, $iH) Then Return
 
@@ -335,10 +342,9 @@ Func RenderOutGameUi_DrawTimelinePopup($hGraphics)
     Local $iAnchorY = $iY
     Local $sText = RenderOutGameUi_GetTimelineCellPopupText($iCell)
     ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
-    Local $sKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
+    Local $sKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY & "|" & Int($bActive)
     If PopupAnim_ReuseLayer($hGraphics, "timeline", $sKey, False) Then Return
     Local $hLayer = PopupAnim_BeginLayer($hGraphics, "timeline")
-    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText, _
-            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, True)
+    Render_DrawCenteredHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText, ($bActive ? 1 : -1))
     PopupAnim_EndLayer($hGraphics, "timeline", False, $sKey)
 EndFunc

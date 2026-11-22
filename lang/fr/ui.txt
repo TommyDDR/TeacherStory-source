@@ -463,6 +463,7 @@ OutUi_TimelineEvening=Soir
 OutUi_TimelineNoonPopup=Salle des profs
 OutUi_TimelineEveningPopup=À la maison
 OutUi_TimelineRestPopup=Un peu de repos.
+OutUi_TimelineHerePopup=Vous êtes ici
 OutUi_BudgetPopupTitle=Votre budget !
 OutUi_BudgetPopupBody=Cette version n'est pas en pay2win !
 OutUi_ChooseClass=Choisissez une **nouvelle classe** à sauver dès que vous êtes prêt à retourner en cours !

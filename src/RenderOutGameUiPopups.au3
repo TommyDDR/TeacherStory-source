@@ -570,7 +570,8 @@ Func Render_ParseColorMarkup($sContent, $iDefaultColor)
 EndFunc
 
 ; Largeur visuelle d'un segment selon le chemin de police de la popup style XP.
-Func Render_MeasureSimplePopupSegmentWidth($hGraphics, $sText, $bUseSmallFont)
+; $vStyle : style de la police normale (True = gras, ou style GDI+ entier).
+Func Render_MeasureSimplePopupSegmentWidth($hGraphics, $sText, $bUseSmallFont, $vStyle = True)
     If $sText = "" Then Return 0
     ; Token icone ({life}, {life2}, {boredom}, {xp}) : largeur de l'icone, pas du texte.
     Local $iTokIconW = Render_GetInlineTokenIconWidth($sText)
@@ -578,7 +579,7 @@ Func Render_MeasureSimplePopupSegmentWidth($hGraphics, $sText, $bUseSmallFont)
     If $bUseSmallFont Then
         Return SkillsUi_MeasureSmallTextWidth($hGraphics, $sText, $FONT_SMALL)
     EndIf
-    Return RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, 8, True)
+    Return RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, 8, $vStyle)
 EndFunc
 
 ; Re-decoupe des segments de markup couleur pour isoler chaque token icone
@@ -718,7 +719,7 @@ EndFunc
 ; $iPointerSide : $POPUP_POINTER_VERTICAL (au-dessus / en dessous de l'ancre) ou
 ; pointeur lateral ; $iLateralPointerFromBottom : en lateral, ecart entre le
 ; pointeur et le bas de la popup (-1 = popup centree sur l'ancre).
-Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = $COLOR_WHITE, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0, $iPointerSide = $POPUP_POINTER_VERTICAL, $iLateralPointerFromBottom = -1, $iLateralTallTextH = 0)
+Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iBgColor = $COLOR_POPUP_BG, $bUseSmallFont = False, $iBorderColor = $COLOR_POPUP_BORDER, $bBorderOnEdge = False, $iTextColor = $COLOR_WHITE, $iPadding = $POPUP_CONTENT_PADDING, $iBelowExtraOffsetY = 0, $iMaxWidth = 220, $bCenterLines = False, $iBlockGap = 0, $iPointerSide = $POPUP_POINTER_VERTICAL, $iLateralPointerFromBottom = -1, $iLateralTallTextH = 0, $iItalicBlock = -1)
     ; Le contenu arrive en markup couleur ([0xRRGGBB] + sauts de ligne). On le
     ; decoupe en segments puis on mesure / dessine ligne par ligne. Toutes les
     ; lignes partagent une meme hauteur (police identique) pour rester alignees.
@@ -727,6 +728,9 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
     ; $iBlockGap ajoute des px entre les blocs du contenu (lignes separees par un
     ; saut de ligne dans $sContent), sans espacer les lignes d'un meme bloc nees
     ; de l'enroulement.
+    ; $iItalicBlock >= 0 : ce bloc (index de ligne de $sContent) passe en gras
+    ; italique, police normale seulement (« Vous etes ici » de la timeline, #1431).
+    Local $iItalicStyle = 3
     Local $aSegs = Render_ParseColorMarkup($sContent, $iTextColor)
     ; Isole les tokens icone ({life}, {life2}, {boredom}, {xp}) en segments atomiques :
     ; ils sont ensuite mesures / dessines comme des icones inline. Sans effet sur
@@ -768,7 +772,8 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
     Next
     For $i = 0 To $iSegCount - 1
         Local $iLineIdx = Int($aSegs[$i][0])
-        $aLineW[$iLineIdx] += Render_MeasureSimplePopupSegmentWidth($hGraphics, $aSegs[$i][2], $bUseSmallFont)
+        $aLineW[$iLineIdx] += Render_MeasureSimplePopupSegmentWidth($hGraphics, $aSegs[$i][2], $bUseSmallFont, _
+                (Int($aSegs[$i][3]) = $iItalicBlock ? $iItalicStyle : True))
         $aLineBlock[$iLineIdx] = Int($aSegs[$i][3])
     Next
 
@@ -825,7 +830,8 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
             Local $sSeg = $aSegs[$i][2]
             If $sSeg = "" Then ContinueLoop
             Local $iSegColor = $aSegs[$i][1]
-            Local $iSegW = Render_MeasureSimplePopupSegmentWidth($hGraphics, $sSeg, $bUseSmallFont)
+            Local $vSegStyle = (Int($aSegs[$i][3]) = $iItalicBlock ? $iItalicStyle : True)
+            Local $iSegW = Render_MeasureSimplePopupSegmentWidth($hGraphics, $sSeg, $bUseSmallFont, $vSegStyle)
             ; Token icone : dessine l'icone (centree verticalement) au lieu du texte.
             ; Hauteur propre au token : {xp} fait 12 px, la planche {life} 11 px.
             Local $iTokIconW = Render_GetInlineTokenIconWidth($sSeg)
@@ -837,11 +843,19 @@ Func Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $s
             If $bUseSmallFont Then
                 Render_DrawSmallTextOnGraphics($hGraphics, $sSeg, $iCursorX - $SMALL_TEXT_PADDING_X, $iLineTop - $SMALL_TEXT_PADDING_Y, $FONT_SMALL, $iSegColor, $iSegW + (2 * $SMALL_TEXT_PADDING_X), $iLineH + (2 * $SMALL_TEXT_PADDING_Y))
             Else
-                RenderOutGameUi_DrawText($hGraphics, $sSeg, $iCursorX, $iLineTop, 8, $iSegColor, True, $iSegW + 2, $iLineH)
+                RenderOutGameUi_DrawText($hGraphics, $sSeg, $iCursorX, $iLineTop, 8, $iSegColor, $vSegStyle, $iSegW + 2, $iLineH)
             EndIf
             $iCursorX += $iSegW
         Next
     Next
+EndFunc
+
+; Popup du style « Votre experience » (lignes centrees, pointe verticale), avec
+; un bloc optionnel en italique ($iItalicBlock, -1 = aucun ; issue #1431).
+Func Render_DrawCenteredHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, $iItalicBlock = -1)
+    Render_DrawSimpleHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sContent, _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, True, _
+            0, $POPUP_POINTER_VERTICAL, -1, 0, $iItalicBlock)
 EndFunc
 
 Func Render_DrawHelperPopupMeasureTextHeight($hGraphics, $sText, $iSize, $iLayoutWidth)
