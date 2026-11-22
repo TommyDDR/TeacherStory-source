@@ -5046,6 +5046,9 @@ EndFunc
 ; objet de decor devant (ex. casier sur le canape) gagne le survol. Ces deux
 ; regles sont desormais portees par l'ordre de la liste de candidats.
 Func Render_DrawSelectableWorldGlowToGraphics($hGraphics, $iAsset, $iWorldX, $iWorldY, $iPhaseDivisorMs, $bHovered)
+    ; Mode photo (issue #1413) : pas de glow des meubles d'action (canape,
+    ; ordinateur, copies) sur les photos.
+    If PhotoMode_IsActive() Then Return
     If $bHovered Then
         Render_DrawWorldGlowBitmapToGraphics($hGraphics, Render_GetSelectedWorldGlowAsset($iAsset), $iAsset, $iWorldX, $iWorldY, 1.0)
         Return

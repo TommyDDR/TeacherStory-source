@@ -250,7 +250,7 @@ EndFunc
 ; Bureau et son bazar.
 Func Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 56)
 EndFunc
 
 ; Papiers du bureau : les deux piles du decor posees a cote du bureau, puis les

@@ -1230,7 +1230,9 @@ EndFunc
 
 Func Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoomX, $iRoomY, $bPerFrame = False)
     Render_DrawDecorGroupAsset($hGraphics, $ASSET_DESK, $iRoomX + 106, $iRoomY + 103, $bPerFrame)
-    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 110, $iRoomY + 101, $bPerFrame)
+    ; Fournitures : fournitures-prof.png de l'original, papiers glisses sous la
+    ; mallette compris (issue #1413).
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 112, $iRoomY + 104, $bPerFrame)
     Render_DrawDecorGroupAsset($hGraphics, $ASSET_CORBEILLE, $iRoomX + 128, $iRoomY + 117, $bPerFrame)
 EndFunc
 
