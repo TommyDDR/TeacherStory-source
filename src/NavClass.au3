@@ -569,6 +569,13 @@ Func NavClass_TeacherOnArrive()
         EndIf
         Return
     EndIf
+    ; Au tableau, James ecrit tourne vers la gauche : setDir(2) de
+    ; Teacher.onArrive (waitingAt(Const.BOARD)), quel que soit son dernier pas.
+    If NavClass_IsTeacherAtSpot($NAV_SPOT_BOARD) Then
+        $g_tScene[$SCENE_PROF_FACING_BACK] = False
+        $g_tScene[$SCENE_PROF_FLIP_X] = SkillScoreUnits_DirIsFlipped(2)
+        Return
+    EndIf
     Local $iSx = 0, $iSy = 0
     For $i = 0 To UBound($g_aStudents) - 1
         If Not $g_aStudents[$i][$STUDENT_SEATED] Then ContinueLoop

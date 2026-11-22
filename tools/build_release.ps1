@@ -305,6 +305,20 @@ if ($LASTEXITCODE -ne 0) {
     Fail 'assets\ contient des fichiers jamais charges par le jeu (liste ci-dessus).'
 }
 
+# tar.exe ecrit les noms du zip dans la page de code OEM, sans le drapeau UTF-8 :
+# un nom accentue n'est plus retrouve apres extraction et le jeu ne charge pas
+# le fichier (issue #1423). Tout chemin copie dans le paquet doit etre en ASCII.
+Step 'Noms de fichiers ASCII'
+$nonAscii = @(foreach ($dir in @('assets', 'lang')) {
+    $root = Join-Path $RepoRoot $dir
+    Get-ChildItem -LiteralPath $root -Recurse |
+        Where-Object { $_.FullName.Substring($RepoRoot.Length + 1) -match '[^\x20-\x7E]' } |
+        ForEach-Object { $_.FullName.Substring($RepoRoot.Length + 1) }
+})
+if ($nonAscii.Count -gt 0) {
+    Fail ("noms hors ASCII, a renommer : " + ($nonAscii -join ', '))
+}
+
 if (Test-Path $WorkDir) {
     Remove-DirWithRetry $WorkDir
 }
