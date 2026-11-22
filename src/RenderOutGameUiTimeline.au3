@@ -243,3 +243,187 @@ Func RenderOutGameUi_DrawTimelineNav($hGraphics, $iX, $iY, $bRight, $bEnabled)
         _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_WWW_TIMELINE_NAV], $iSrcX, 0, $iNavFrameW, $iNavFrameH, $iX, $iY, $iNavFrameW, $iNavFrameH)
     EndIf
 EndFunc
+
+; --- Popup au survol d'une case (issue #1431) ---------------------------------
+
+; Index de la case de la timeline sous le curseur (coordonnees ecran), -1 hors
+; des cases (fleches comprises) ou sans mission active. Meme geometrie que le
+; dessin : zoom de la zone ramene en x1, defilement, cases du calendrier qui
+; prolongent une mission courte jusqu'au bord droit.
+Func RenderOutGameUi_GetTimelineCellAt($iMouseX, $iMouseY)
+    If Not Mission_HasActive() Or Mission_ShouldChooseOffer() Then Return -1
+    $iMouseX = WindowLayoutRules_ZoneToBase($iMouseX, $OUT_UI_TIMELINE_X, $g_iOutUiZoom)
+    $iMouseY = WindowLayoutRules_ZoneToBase($iMouseY, $OUT_UI_TIMELINE_Y, $g_iOutUiZoom)
+    If $iMouseY < $OUT_UI_TIMELINE_Y Or $iMouseY >= ($OUT_UI_TIMELINE_Y + $OUT_UI_TIMELINE_H) Then Return -1
+    Local $iInnerX = RenderOutGameUi_GetTimelineInnerX()
+    If $iMouseX < $iInnerX Or $iMouseX >= ($iInnerX + RenderOutGameUi_GetTimelineInnerW()) Then Return -1
+
+    Local $iRelX = $iMouseX - $iInnerX + RenderOutGameUi_GetTimelineScrollPx()
+    Local $iAbsX = 0
+    Local $i = 0
+    While True
+        Local $iCellW = RenderOutGameUi_GetTimelineCellWidth($i)
+        ; Garde-fou : sans sprite de case (largeur nulle), aucune case.
+        If $iCellW <= 0 Then Return -1
+        If $iRelX < $iAbsX + $iCellW Then Return $i
+        $iAbsX += $iCellW
+        $i += 1
+    WEnd
+    Return -1
+EndFunc
+
+; Case survolee : toutes ont une popup, la case active comprise.
+Func RenderOutGameUi_GetHoveredTimelineCell($iMouseX, $iMouseY)
+    Return RenderOutGameUi_GetTimelineCellAt($iMouseX, $iMouseY)
+EndFunc
+
+; Rectangle ecran de la partie visible d'une case (zoom de la zone compris).
+; Renvoie False si la case est hors champ.
+Func RenderOutGameUi_GetTimelineCellScreenRect($iCell, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    Local $iCellW = RenderOutGameUi_GetTimelineCellWidth($iCell)
+    If $iCellW <= 0 Then Return False
+    Local $iInnerX = RenderOutGameUi_GetTimelineInnerX()
+    Local $iInnerR = $iInnerX + RenderOutGameUi_GetTimelineInnerW()
+    Local $iLeft = $iInnerX + RenderOutGameUi_GetTimelineCellAbsX($iCell) - RenderOutGameUi_GetTimelineScrollPx()
+    Local $iRight = $iLeft + $iCellW
+    If $iLeft < $iInnerX Then $iLeft = $iInnerX
+    If $iRight > $iInnerR Then $iRight = $iInnerR
+    If $iRight <= $iLeft Then Return False
+    Local $iZoom = $g_iOutUiZoom
+    $iX = WindowLayoutRules_BaseToZone($iLeft, $OUT_UI_TIMELINE_X, $iZoom)
+    $iY = WindowLayoutRules_BaseToZone($OUT_UI_TIMELINE_Y, $OUT_UI_TIMELINE_Y, $iZoom)
+    $iW = ($iRight - $iLeft) * ($iZoom > 1 ? $iZoom : 1)
+    $iH = $OUT_UI_TIMELINE_H * ($iZoom > 1 ? $iZoom : 1)
+    Return True
+EndFunc
+
+; Texte de la popup d'une case, resolu au rendu (changement de langue a chaud).
+; Titre en jaune orange : la matiere de la mission pour un cours, le lieu pour
+; une pause (salle des profs a midi, maison le soir, arret maladie sur sa
+; case). Dessous, en blanc : « Vous etes ici » (italique, cf.
+; RenderOutGameUi_DrawTimelinePopup) sur la case active, sinon « Cours
+; parfait ! » pour un cours ou tous les eleves ont ete battus et « Un peu de
+; repos. » pour une pause.
+Func RenderOutGameUi_GetTimelineCellPopupText($iCell)
+    Local $sTitle = "[0xFFC400]" & RenderOutGameUi_GetTimelineCellPopupTitle($iCell)
+    If $iCell = RenderOutGameUi_GetActiveTimelineCell() Then
+        Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_TimelineHerePopup")
+    EndIf
+    If Mod($iCell, 2) = 0 Then
+        If Mission_IsPerfectCourseCell($iCell) Then Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("MissionEnd_PerfectTitle")
+        Return $sTitle
+    EndIf
+    Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_TimelineRestPopup")
+EndFunc
+
+Func RenderOutGameUi_GetTimelineCellPopupTitle($iCell)
+    If Mod($iCell, 2) = 0 Then Return Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
+    Local $sTitle
+    If Mission_IsSickLeaveRestCell($iCell) Then
+        $sTitle = L10n_Get("OutUi_SickLeave")
+    ElseIf Mod($iCell, 4) = 1 Then
+        $sTitle = L10n_Get("OutUi_TimelineNoonPopup")
+    Else
+        $sTitle = L10n_Get("OutUi_TimelineEveningPopup")
+    EndIf
+    Return $sTitle
+EndFunc
+
+; Popup au survol d'une case, au-dessus de son centre visible, dans le style de
+; la popup d'experience. Sur la case active, la 2e ligne est en italique.
+Func RenderOutGameUi_DrawTimelinePopup($hGraphics)
+    Local $iCell = $g_iOutUiHoveredTimelineCell
+    If $iCell < 0 Or Not Mission_HasActive() Or Mission_ShouldChooseOffer() Then Return
+    Local $bActive = ($iCell = RenderOutGameUi_GetActiveTimelineCell())
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RenderOutGameUi_GetTimelineCellScreenRect($iCell, $iX, $iY, $iW, $iH) Then Return
+
+    Local $iAnchorX = $iX + Int($iW / 2)
+    Local $iAnchorY = $iY
+    Local $sText = RenderOutGameUi_GetTimelineCellPopupText($iCell)
+    ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
+    Local $sKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY & "|" & Int($bActive)
+    If PopupAnim_ReuseLayer($hGraphics, "timeline", $sKey, False) Then Return
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "timeline")
+    Render_DrawCenteredHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText, ($bActive ? 1 : -1))
+    PopupAnim_EndLayer($hGraphics, "timeline", False, $sKey)
+EndFunc
+
+; --- Popup au survol de la limite d'objectif (issue #1431) --------------------
+
+; Rectangle (coords x1) du marqueur de limite d'objectif, rogne a la zone des
+; cases comme son dessin. False s'il est hors champ ou sans image.
+Func RenderOutGameUi_GetTimelineLimitBaseRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    If Not Mission_HasActive() Or Mission_ShouldChooseOffer() Then Return False
+    If $g_aAssets[$ASSET_WWW_TIMELINE_END_BONUS] = 0 Then Return False
+    Local $iMarkW = Render_GetAssetWidth($ASSET_WWW_TIMELINE_END_BONUS)
+    Local $iMarkH = Render_GetAssetHeight($ASSET_WWW_TIMELINE_END_BONUS)
+    If $iMarkW <= 0 Or $iMarkH <= 0 Then Return False
+    Local $iInnerX = RenderOutGameUi_GetTimelineInnerX()
+    Local $iInnerR = $iInnerX + RenderOutGameUi_GetTimelineInnerW()
+    Local $iLeft = $iInnerX + RenderOutGameUi_GetTimelineEndBonusBoundaryAbsX() - RenderOutGameUi_GetTimelineScrollPx() - Int($iMarkW / 2)
+    Local $iRight = $iLeft + $iMarkW
+    If $iLeft < $iInnerX Then $iLeft = $iInnerX
+    If $iRight > $iInnerR Then $iRight = $iInnerR
+    If $iRight <= $iLeft Then Return False
+    $iX = $iLeft
+    $iY = $OUT_UI_TIMELINE_Y + Int(($OUT_UI_TIMELINE_H - $iMarkH) / 2)
+    $iW = $iRight - $iLeft
+    $iH = $iMarkH
+    Return True
+EndFunc
+
+; Meme rectangle en coords ecran (zoom de la zone compris).
+Func RenderOutGameUi_GetTimelineLimitScreenRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    If Not RenderOutGameUi_GetTimelineLimitBaseRect($iX, $iY, $iW, $iH) Then Return False
+    Local $iZoom = ($g_iOutUiZoom > 1 ? $g_iOutUiZoom : 1)
+    $iX = WindowLayoutRules_BaseToZone($iX, $OUT_UI_TIMELINE_X, $iZoom)
+    $iY = WindowLayoutRules_BaseToZone($iY, $OUT_UI_TIMELINE_Y, $iZoom)
+    $iW *= $iZoom
+    $iH *= $iZoom
+    Return True
+EndFunc
+
+Func RenderOutGameUi_IsTimelineLimitAt($iMouseX, $iMouseY)
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RenderOutGameUi_GetTimelineLimitScreenRect($iX, $iY, $iW, $iH) Then Return False
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH)
+EndFunc
+
+; Cours restants avant la limite d'objectif, celui en cours compris.
+Func RenderOutGameUi_GetTimelineRemainingCourses()
+    Local $iRemaining = Mission_GetTotalCoursesPlayed() - Int($g_tMission[$MISSION_COURSES_ELAPSED])
+    If $iRemaining < 0 Then $iRemaining = 0
+    Return $iRemaining
+EndFunc
+
+; Limite d'objectif depassee : la case active est au-dela du marqueur, donc un
+; cours joue apres le dernier. La pause qui suit le dernier cours (case juste
+; avant le marqueur) reste dans les temps.
+Func RenderOutGameUi_IsTimelineLimitPassed()
+    Return RenderOutGameUi_GetActiveTimelineCell() >= Mission_GetTotalCoursesPlayed() * 2
+EndFunc
+
+; « Limite d'objectif » en jaune orange, puis en blanc « Il vous reste X
+; cours. », ou « Bonus perdu » une fois la limite depassee.
+Func RenderOutGameUi_DrawTimelineLimitPopup($hGraphics)
+    If Not $g_iOutUiHoveredTimelineLimit Then Return
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RenderOutGameUi_GetTimelineLimitScreenRect($iX, $iY, $iW, $iH) Then Return
+    Local $iAnchorX = $iX + Int($iW / 2)
+    Local $iAnchorY = $iY
+    Local $sBody
+    If RenderOutGameUi_IsTimelineLimitPassed() Then
+        $sBody = L10n_Get("OutUi_TimelineLimitPopupLost")
+    Else
+        Local $iRemaining = RenderOutGameUi_GetTimelineRemainingCourses()
+        $sBody = L10n_Get(($iRemaining = 1 ? "OutUi_TimelineLimitPopupSingular" : "OutUi_TimelineLimitPopupPlural"), __L10n_P("n", $iRemaining))
+    EndIf
+    Local $sText = "[0xFFC400]" & L10n_Get("OutUi_TimelineLimitPopupTitle") & @LF & "[0xFFFFFF]" & $sBody
+    ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
+    Local $sKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "timeline_limit", $sKey, False) Then Return
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "timeline_limit")
+    Render_DrawCenteredHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText)
+    PopupAnim_EndLayer($hGraphics, "timeline_limit", False, $sKey)
+EndFunc

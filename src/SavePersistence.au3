@@ -398,7 +398,7 @@ Func Save_LoadActiveMission()
 
     Local $hQuery = 0
     Local $aRow
-    Local $sSql = "SELECT id, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed, defeated_course_cells, consumed_sick_leave_cells, sick_leave_trigger_cells FROM missions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
+    Local $sSql = "SELECT id, class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed, defeated_course_cells, consumed_sick_leave_cells, sick_leave_trigger_cells, perfect_course_cells FROM missions WHERE status = 'active' ORDER BY id DESC LIMIT 1"
     If _SQLite_Query($g_hSaveDb, $sSql, $hQuery) <> $SQLITE_OK Then
         Return False
     EndIf
@@ -422,6 +422,7 @@ Func Save_LoadActiveMission()
     Save_ParseFlexibleIntList($aRow[10], $g_aMissionDefeatedCourseCells, 0)
     Save_ParseFlexibleIntList($aRow[11], $g_aMissionConsumedSickLeaveCells, 0)
     Save_ParseFlexibleIntList($aRow[12], $g_aMissionSickLeaveTriggerCells, 0)
+    Save_ParseFlexibleIntList($aRow[13], $g_aMissionPerfectCourseCells, 0)
     $g_tScene[$SCENE_CLASS_DIFFICULTY] = Mission_GetDifficulty()
 
     Save_LoadMissionObjective(Int($g_tMission[$MISSION_ID]))
@@ -629,13 +630,14 @@ Func Save_SaveMissionState()
     Local $sDefeatedCells = Save_JoinIntList($g_aMissionDefeatedCourseCells)
     Local $sConsumedSickLeaveCells = Save_JoinIntList($g_aMissionConsumedSickLeaveCells)
     Local $sSickLeaveTriggerCells = Save_JoinIntList($g_aMissionSickLeaveTriggerCells)
+    Local $sPerfectCells = Save_JoinIntList($g_aMissionPerfectCourseCells)
     Local $iMissionId = Int($g_tMission[$MISSION_ID])
     Save_BeginTx()
     If $iMissionId <= 0 Or Not Save_MissionExists($iMissionId) Then
-        Save_Exec("INSERT INTO missions (class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed, defeated_course_cells, consumed_sick_leave_cells, sick_leave_trigger_cells) VALUES (" & _
+        Save_Exec("INSERT INTO missions (class_level, class_letter, course_type, xp_reward, max_rounds, difficulty, status, current_round, courses_elapsed, defeated_course_cells, consumed_sick_leave_cells, sick_leave_trigger_cells, perfect_course_cells) VALUES (" & _
                 Save_Quote($g_tMission[$MISSION_CLASS_LEVEL]) & ", " & Save_Quote($g_tMission[$MISSION_CLASS_LETTER]) & ", " & Int($g_tMission[$MISSION_COURSE_TYPE]) & ", " & _
                 Int($g_tMission[$MISSION_XP_REWARD]) & ", " & Int($g_tMission[$MISSION_MAX_ROUNDS]) & ", " & Int(Mission_GetDifficulty()) & ", " & _
-                Save_Quote($g_tMission[$MISSION_STATUS]) & ", " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & ", " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & ", " & Save_Quote($sDefeatedCells) & ", " & Save_Quote($sConsumedSickLeaveCells) & ", " & Save_Quote($sSickLeaveTriggerCells) & ")")
+                Save_Quote($g_tMission[$MISSION_STATUS]) & ", " & Int($g_tMission[$MISSION_CURRENT_ROUND]) & ", " & Int($g_tMission[$MISSION_COURSES_ELAPSED]) & ", " & Save_Quote($sDefeatedCells) & ", " & Save_Quote($sConsumedSickLeaveCells) & ", " & Save_Quote($sSickLeaveTriggerCells) & ", " & Save_Quote($sPerfectCells) & ")")
         $iMissionId = Save_GetLastInsertId()
         $g_tMission[$MISSION_ID] = $iMissionId
     Else
@@ -651,6 +653,7 @@ Func Save_SaveMissionState()
                 ", defeated_course_cells = " & Save_Quote($sDefeatedCells) & _
                 ", consumed_sick_leave_cells = " & Save_Quote($sConsumedSickLeaveCells) & _
                 ", sick_leave_trigger_cells = " & Save_Quote($sSickLeaveTriggerCells) & _
+                ", perfect_course_cells = " & Save_Quote($sPerfectCells) & _
                 " WHERE id = " & Int($iMissionId))
     EndIf
 
@@ -788,6 +791,7 @@ Func Save_PersistMissionEndCause()
                 ", defeated_course_cells = " & Save_Quote(Save_JoinIntList($g_aMissionDefeatedCourseCells)) & _
                 ", consumed_sick_leave_cells = " & Save_Quote(Save_JoinIntList($g_aMissionConsumedSickLeaveCells)) & _
                 ", sick_leave_trigger_cells = " & Save_Quote(Save_JoinIntList($g_aMissionSickLeaveTriggerCells)) & _
+                ", perfect_course_cells = " & Save_Quote(Save_JoinIntList($g_aMissionPerfectCourseCells)) & _
                 " WHERE id = " & Int($iMissionId))
     EndIf
     Save_CommitTx()

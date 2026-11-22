@@ -26,6 +26,38 @@ EndFunc
 ; Met a jour l'icone du bandeau survolee. Appele globalement (tous ecrans).
 Func RenderOutGameUi_UpdateTopBarHover($iMouseX, $iMouseY)
     $g_iOutUiTopBarHoverIcon = RenderOutGameUi_GetTopBarIconAt($iMouseX, $iMouseY)
+    $g_iOutUiTopBarHoverBudget = RenderOutGameUi_IsTopBarBudgetHovered($iMouseX, $iMouseY) ? 1 : 0
+EndFunc
+
+; Survol du cochon du budget (issue #1431), sur le hit-rect du dernier dessin.
+Func RenderOutGameUi_IsTopBarBudgetHovered($iMouseX, $iMouseY)
+    Local $iW = Int($g_aOutUiTopBarBudgetRect[2])
+    Local $iH = Int($g_aOutUiTopBarBudgetRect[3])
+    If $iW <= 0 Or $iH <= 0 Then Return False
+    Local $iX = Int($g_aOutUiTopBarBudgetRect[0])
+    Local $iY = Int($g_aOutUiTopBarBudgetRect[1])
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH)
+EndFunc
+
+; Popup au survol du cochon (issue #1431), dans le style de la popup
+; d'experience : « Votre budget ! » en blanc puis le texte en jaune orange.
+; Posee sur le cochon, le haut de la popup 3 px au-dessus du sien, pointe en
+; bas : l'ancre (bout de la pointe) se deduit de la hauteur de la popup, deux
+; lignes de texte et ses marges (cf. Render_DrawSimpleHelperPopupToGraphics).
+Func RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iAnchorX, $iPigTopY)
+    If Not $g_iOutUiTopBarHoverBudget Then Return
+    Local $sText = "[0xFFFFFF]" & L10n_Get("OutUi_BudgetPopupTitle") & @LF & "[0xFFC400]" & L10n_Get("OutUi_BudgetPopupBody")
+    Local $iLineH = RenderOutGameUi_MeasureTextHeight($hGraphics, "Ag", 8, True)
+    If $iLineH < 1 Then $iLineH = 12
+    Local $iPopupH = (2 * $iLineH) + (2 * $POPUP_CONTENT_PADDING)
+    Local $iAnchorY = ($iPigTopY - 3) + $iPopupH + $POPUP_POINTER_H
+    ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
+    Local $sKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "budget", $sKey, False) Then Return
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "budget")
+    Render_DrawSimpleHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText, _
+            $COLOR_POPUP_BG, False, $COLOR_POPUP_BORDER, False, $COLOR_WHITE, $POPUP_CONTENT_PADDING, 0, 220, True)
+    PopupAnim_EndLayer($hGraphics, "budget", False, $sKey)
 EndFunc
 
 ; Gere un clic sur le bandeau. Retourne True si le clic est consomme.
@@ -166,6 +198,14 @@ Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
     Local $iBudgetBlockY = $iCenterY + Int($iPigH / 2) + 2
     RenderOutGameUi_DrawText($hGraphics, $sAmount, $iBudgetBlockX, $iBudgetBlockY, 12, $COLOR_BRAND_ORANGE, True, $iAmountW + 6, 18)
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iBudgetBlockX + $iAmountW + $iCoinGap, $iBudgetBlockY + Int((16 - $iCoinH) / 2), 1)
+    ; Hit-rect du cochon en coords ecran, comme ceux des icones (issue #1431).
+    $g_aOutUiTopBarBudgetRect[0] = $iPigX
+    $g_aOutUiTopBarBudgetRect[1] = $iCenterY - Int($iPigH / 2) + $iOffsetY
+    $g_aOutUiTopBarBudgetRect[2] = $iPigW
+    $g_aOutUiTopBarBudgetRect[3] = $iPigH
 
     If $iOffsetY <> 0 Then _GDIPlus_GraphicsTranslateTransform($hGraphics, 0, -$iOffsetY)
+
+    ; Popup du cochon, hors de la translation : coords ecran.
+    RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iPigX + Int($iPigW / 2), $g_aOutUiTopBarBudgetRect[1])
 EndFunc

@@ -401,6 +401,15 @@ Func __PadTargets_AddLeftPanel()
     PadTargets_AddRect1D("panel.zoom", $g_aWindowZoomHit)
     PadTargets_AddRows("panel.language.", $g_aLanguageSelectorHit)
     PadTargets_AddRect1D("panel.bug", $g_aOutUiReportBugHit)
+    ; Infobulles du cochon et des cases de la timeline (issue #1431).
+    PadTargets_AddRect1D("topbar.budget", $g_aOutUiTopBarBudgetRect)
+    If Mission_HasActive() Then
+        Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+        For $i = 0 To RenderOutGameUi_GetTimelineTotalCells() - 1
+            If RenderOutGameUi_GetTimelineCellScreenRect($i, $iX, $iY, $iW, $iH) Then PadTargets_Add("timeline." & $i, $iX, $iY, $iW, $iH)
+        Next
+        If RenderOutGameUi_GetTimelineLimitScreenRect($iX, $iY, $iW, $iH) Then PadTargets_Add("timeline.limit", $iX, $iY, $iW, $iH)
+    EndIf
 EndFunc
 
 ; Slots du HUD : main d'actions, « Plus de choix », objets et rangee basse.
