@@ -50,6 +50,11 @@ Func PadTargets_Build()
             ErrorOverlay_IsOpen() Or MessageOverlay_IsOpen() Or PetUnlockOverlay_IsOpen() Or DebugAttackPicker_IsOpen() Then
         Return
     EndIf
+    If ControlsHelp_IsOpen() Then
+        PadTargets_SetScreen("controlshelp")
+        __PadTargets_AddControlsHelp()
+        Return
+    EndIf
     If HelpTutoPopup_IsOpen() Then
         PadTargets_SetScreen("helptuto")
         __PadTargets_AddHelpTutoPopup()
@@ -240,6 +245,15 @@ Func __PadTargets_AddHelpTutoPopup()
     $g_sPadTargetsDefaultPrefix = "helptuto.no"
     PadTargets_AddGame("helptuto.yes", $aYes[0], $aYes[1], $aYes[2], $aYes[3])
     PadTargets_AddGame("helptuto.no", $aNo[0], $aNo[1], $aNo[2], $aNo[3])
+EndFunc
+
+; Boutons de la fenetre des commandes du bouton Aide (zone de jeu, issue #1439).
+Func __PadTargets_AddControlsHelp()
+    Local $iPanelX, $iPanelY, $iPanelW, $iPanelH, $aReplay[4], $aClose[4]
+    If Not ControlsHelp_ComputeLayout($g_tEngine[$ENGINE_LOGICAL_GFX], $iPanelX, $iPanelY, $iPanelW, $iPanelH, $aReplay, $aClose) Then Return
+    $g_sPadTargetsDefaultPrefix = "controlshelp.close"
+    PadTargets_AddGame("controlshelp.replay", $aReplay[0], $aReplay[1], $aReplay[2], $aReplay[3])
+    PadTargets_AddGame("controlshelp.close", $aClose[0], $aClose[1], $aClose[2], $aClose[3])
 EndFunc
 
 ; Lignes de la reponse a une main levee (zone de jeu).

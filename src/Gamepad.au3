@@ -39,6 +39,9 @@ Global $g_hGamepadWinmmDll = -1
 Global $g_iGamepadSource = $GAMEPAD_SOURCE_NONE
 Global $g_iGamepadIndex = -1
 Global $g_iGamepadFamily = $PAD_FAMILY_NONE
+; Identifiant produit (PID) de la manette HID retenue, 0 en XInput ou sans
+; manette : distingue la DualSense de la DualShock 4 (icones de l'aide, #1439).
+Global $g_iGamepadProductId = 0
 ; [X, Y, Z, R] x [min, max] (joyGetDevCaps).
 Global $g_aGamepadAxisRange[4][2] = [[0, 65535], [0, 65535], [0, 65535], [0, 65535]]
 Global $g_hGamepadScanTimer = 0
@@ -83,6 +86,7 @@ Func Gamepad_Poll()
         $g_iGamepadSource = $GAMEPAD_SOURCE_NONE
         $g_iGamepadIndex = -1
         $g_iGamepadFamily = $PAD_FAMILY_NONE
+        $g_iGamepadProductId = 0
         $g_hGamepadScanTimer = TimerInit()
         Gamepad_ClearState()
         Return False
@@ -96,6 +100,10 @@ EndFunc
 
 Func Gamepad_GetFamily()
     Return $g_iGamepadFamily
+EndFunc
+
+Func Gamepad_GetProductId()
+    Return $g_iGamepadProductId
 EndFunc
 
 ; Bouton abstrait maintenu.
@@ -138,6 +146,7 @@ Func Gamepad_Scan()
                 $g_iGamepadSource = $GAMEPAD_SOURCE_XINPUT
                 $g_iGamepadIndex = $i
                 $g_iGamepadFamily = $PAD_FAMILY_XINPUT
+                $g_iGamepadProductId = 0
                 Log_Info("Manette XInput connectee (port " & $i & ")")
                 Return True
             EndIf
@@ -153,6 +162,7 @@ Func Gamepad_Scan()
             Local $iFamily = Gamepad_ReadWinmmCaps($i)
             If $iFamily = $PAD_FAMILY_NONE Or $iFamily = $PAD_FAMILY_XINPUT Then ContinueLoop
             $g_iGamepadFamily = $iFamily
+            $g_iGamepadProductId = DllStructGetData($g_tGamepadJoyCaps, "pid")
             If Gamepad_ReadWinmm($i) Then
                 $g_iGamepadSource = $GAMEPAD_SOURCE_WINMM
                 $g_iGamepadIndex = $i
@@ -161,6 +171,7 @@ Func Gamepad_Scan()
             EndIf
         Next
         $g_iGamepadFamily = $PAD_FAMILY_NONE
+        $g_iGamepadProductId = 0
     EndIf
     Return False
 EndFunc
