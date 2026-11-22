@@ -550,8 +550,8 @@ Func Tutorial_ResolveAnchor($hGfx, ByRef $iShape, ByRef $fX, ByRef $fY, ByRef $f
             Tutorial_SetCircle($iShape, $fX, $fY, $fW, $fH, $iX + $iW / 2, $iY + $iH / 2, $v2)
 
         Case $TUT_ANCHOR_HOME_MENU
-            HomeDecoMenu_EnsureMetrics($hGfx)
-            HomeDecoMenu_GetRowRect(0, $iX, $iY, $iW, $iH)
+            ; En-tete : position d'affichage 0, ligne 0.
+            HomeDecoMenu_GetRowRect(0, 0, $iX, $iY, $iW, $iH)
             If $iW <= 0 Or $iH <= 0 Then Return False
             Tutorial_SetRect($iShape, $fX, $fY, $fW, $fH, $iX - $v1, $iY - $v1, $iW + 2 * $v1, $iH + 2 * $v1)
 
