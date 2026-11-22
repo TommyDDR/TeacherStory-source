@@ -36,6 +36,8 @@
          $GAME_IS_RELEASE = True). Le fichier versionne n'est jamais modifie.
       3. Au3Check, puis Aut2Exe x64 sans UPX (UPX declenche les antivirus) ; les
          deux exe portent la version du paquet.
+    Avant tout : tools\check_assets.ps1, chaque fichier de assets\ doit etre
+    utilise par le jeu (assets\ est copie en entier dans le paquet).
     Puis paquet (liste d'extensions controlee), zip par tar.exe (chemins en '/',
     meme outil que l'extraction des mises a jour) et manifest.
 
@@ -255,6 +257,14 @@ foreach ($tool in @($Stripper, $Au3Check, $Aut2Exe)) {
 $Tar = Join-Path $env:SystemRoot 'System32\tar.exe'
 if (-not (Test-Path $Tar)) {
     Fail "tar.exe introuvable ($Tar) : Windows 10 1803 ou plus recent requis."
+}
+
+# assets\ est copie en entier dans le paquet : aucun fichier que le jeu ne
+# charge jamais ne doit s'y trouver (issue #1399).
+Step 'Assets utilises'
+& (Join-Path $PSScriptRoot 'check_assets.ps1') -RepoRoot $RepoRoot
+if ($LASTEXITCODE -ne 0) {
+    Fail 'assets\ contient des fichiers jamais charges par le jeu (liste ci-dessus).'
 }
 
 if (Test-Path $WorkDir) {

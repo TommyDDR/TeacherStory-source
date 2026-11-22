@@ -42,7 +42,9 @@ Le script :
    dernière publiée ;
 2. rejoue Au3Check (jeu et launcher) et la suite de tests en x86 et en x64 ;
 3. construit le paquet (`tools/build_release.ps1`) et vérifie qu'il ne contient
-   aucune source ;
+   aucune source ; le build échoue si `assets\` contient un fichier que le jeu
+   ne charge jamais (`tools/check_assets.ps1`, lançable seul : il liste ces
+   fichiers) ;
 4. demande de **retaper la version** pour confirmer, puis :
    - pose et pousse le tag annoté `v0.2.0` (message = notes de version) ;
    - crée la release **privée** `v0.2.0` ici : paquet + scripts fusionnés ;
