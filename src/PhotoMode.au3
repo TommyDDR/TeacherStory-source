@@ -1,0 +1,278 @@
+#include-once
+#include <GDIPlus.au3>
+#include "PhotoModeRules.au3"
+
+; ============================================================================
+; Mode photo de developpement (issue #1413)
+; ----------------------------------------------------------------------------
+; Refait les quatre photos polaroid des images de fond du site (bg_top_left /
+; bg_top_right), dont le contenu d'origine est compresse. Jamais en release :
+; les touches passent par Input_HandleDevKeyboard.
+;
+;   F7         scene suivante (canape, tableau, salle des profs, scooter, puis
+;              retour au jeu) ; Maj+F7 : retour au jeu.
+;   F11        nouvelle rafale de la scene en cours (le scooter repasse).
+;
+; Chaque scene est mise en place (piece, salle, pose de James, camera), puis
+; une rafale de $PHOTO_BURST_FRAMES images part d'elle-meme apres
+; $PHOTO_SETTLE_MS ; le scooter, lui, est photographie pendant tout son
+; passage. Les images sont la vue de jeu juste apres le dessin de la scene
+; (PhotoMode_OnSceneDrawn) : sans HUD, bulles, voiles, particules ni fenetre
+; agrandie. tools/build_border_photos.py en tire les nouvelles photos.
+;
+; Les changements de piece passent par Scene_SetActiveScene, comme les touches
+; F5 / F6 : sauvegarder savegame.db avant une seance. Les cinematiques d'entree
+; sont avancees a leur fin. Le canape et la table basse de la maison sont
+; remplaces le temps de la photo sans toucher a la sauvegarde
+; (PhotoMode_GetHomeDecoFrame) ; le trophee est masque.
+; ============================================================================
+
+; Maison de la photo : canape rouge (frame 3) et table basse en verre sans lampe
+; (frame 3).
+Global Const $PHOTO_HOME_CANAPE_FRAME = 3
+Global Const $PHOTO_HOME_TABLE_BASSE_FRAME = 3
+; Salle d'histoire-geo : salle 1 (Mission_GetCourseClassroomIndex).
+Global Const $PHOTO_CLASSROOM_INDEX = 0
+; Cinematiques du mode photo, reconnues a leur callback.
+Global Const $PHOTO_CUTSCENE_CALLBACK = "PhotoMode_OnCutsceneEnd"
+
+Global $g_iPhotoModeScene = $PHOTO_SCENE_NONE
+; Rafale automatique apres la mise en place (0 = aucune en attente).
+Global $g_hPhotoModeSettleTimer = 0
+; Images de la rafale encore a prendre ; -1 = jusqu'a PhotoMode_CbEndBurst.
+Global $g_iPhotoModeBurstLeft = 0
+Global $g_iPhotoModeBurstIndex = 0
+Global $g_sPhotoModeBurstDir = ""
+
+Func PhotoMode_IsActive()
+    Return $g_iPhotoModeScene <> $PHOTO_SCENE_NONE
+EndFunc
+
+; ============================================================================
+; Clavier (dev)
+; ============================================================================
+
+Func PhotoMode_HandleKeyboard()
+    Static $bF7Down = False
+    Static $bF11Down = False
+    Local $bF7Now = Input_IsKeyDown(0x76)
+    Local $bF11Now = Input_IsKeyDown(0x7A)
+    If $bF7Now And Not $bF7Down Then
+        If Input_IsKeyDown(0x10) Then
+            PhotoMode_Exit()
+        Else
+            Local $iNext = PhotoModeRules_NextScene($g_iPhotoModeScene)
+            If $iNext = $PHOTO_SCENE_NONE Then
+                PhotoMode_Exit()
+            Else
+                PhotoMode_Stage($iNext)
+            EndIf
+        EndIf
+    EndIf
+    If $bF11Now And Not $bF11Down And PhotoMode_IsActive() Then
+        If $g_iPhotoModeScene = $PHOTO_SCENE_SCOOTER Then
+            PhotoMode_StartScooterCutscene()
+        Else
+            PhotoMode_StartBurst($PHOTO_BURST_FRAMES)
+        EndIf
+    EndIf
+    $bF7Down = $bF7Now
+    $bF11Down = $bF11Now
+EndFunc
+
+; ============================================================================
+; Mise en place des scenes
+; ============================================================================
+
+Func PhotoMode_Stage($iScene)
+    PhotoMode_ClearStage()
+    $g_iPhotoModeScene = $iScene
+    Log_Info("Mode photo : " & PhotoModeRules_SceneFolder($iScene))
+    Switch $iScene
+        Case $PHOTO_SCENE_HOME_SOFA
+            PhotoMode_EnterScene($SCENE_TYPE_HOME)
+            PhotoMode_StartSofaCutscene()
+            $g_hPhotoModeSettleTimer = TimerInit()
+        Case $PHOTO_SCENE_CLASS_BOARD
+            PhotoMode_EnterScene($SCENE_TYPE_SCHOOL)
+            PhotoMode_EnterClassroom()
+            ; Au tableau, James ecrit (Teacher_StopSpecialAnimation).
+            PhotoMode_PlaceTeacher(NavClass_SpotFeetX($NAV_SPOT_BOARD), NavClass_SpotFeetY($NAV_SPOT_BOARD))
+            $g_hPhotoModeSettleTimer = TimerInit()
+        Case $PHOTO_SCENE_STAFF_CHAIR
+            PhotoMode_EnterScene($SCENE_TYPE_STAFF_ROOM)
+            ; Debout sur la case de la chaise de correction, de face.
+            Local $fX = 0, $fY = 0
+            NavRoom_SpotWorld($SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_CORRECT_CHAIR, $fX, $fY)
+            PhotoMode_PlaceTeacher(Round($fX), Round($fY))
+            $g_hPhotoModeSettleTimer = TimerInit()
+        Case $PHOTO_SCENE_SCOOTER
+            PhotoMode_EnterScene($SCENE_TYPE_SCHOOL)
+            PhotoMode_EnterClassroom()
+            PhotoMode_StartScooterCutscene()
+    EndSwitch
+    ; Canape, table basse et trophee : lus au dessin du decor.
+    HomeDeco_MarkStaticDirty()
+    Render_InvalidateAllCaches()
+EndFunc
+
+; Retour au jeu : James reprend la main la ou il est.
+Func PhotoMode_Exit()
+    If Not PhotoMode_IsActive() Then Return
+    PhotoMode_ClearStage()
+    $g_iPhotoModeScene = $PHOTO_SCENE_NONE
+    Teacher_StopSpecialAnimation()
+    HomeDeco_MarkStaticDirty()
+    Render_InvalidateAllCaches()
+    Log_Info("Mode photo : fin")
+EndFunc
+
+; Defait ce que la scene precedente a pose.
+Func PhotoMode_ClearStage()
+    $g_hPhotoModeSettleTimer = 0
+    $g_iPhotoModeBurstLeft = 0
+    If TeacherCutscene_IsRunningWithCallback($PHOTO_CUTSCENE_CALLBACK) Then TeacherCutscene_Stop()
+    Room_ResetCutsceneCamera()
+    JamesScooter_Reset()
+    Teacher_SetShadowHidden(False)
+EndFunc
+
+; Entre dans la piece si besoin. Sa cinematique d'entree (arrivee en classe...)
+; est avancee a sa fin, et son voile retire tout de suite.
+Func PhotoMode_EnterScene($iSceneType)
+    If Int($g_tScene[$SCENE_ACTIVE_TYPE]) <> $iSceneType Then Scene_SetActiveScene($iSceneType)
+    If TeacherCutscene_IsActive() Then TeacherCutscene_SkipToEnd()
+    TeacherCutscene_ForceSceneFadeOverlay(0, $FADE_COLOR)
+    Room_ResetCutsceneCamera()
+EndFunc
+
+; Salle d'histoire-geo.
+Func PhotoMode_EnterClassroom()
+    If Int($g_tScene[$SCENE_ACTIVE_CLASSROOM]) = $PHOTO_CLASSROOM_INDEX Then Return
+    Scene_SetActiveClassroom($PHOTO_CLASSROOM_INDEX)
+    NavClass_Invalidate()
+EndFunc
+
+; Pose James debout, de face, sur un point du sol.
+Func PhotoMode_PlaceTeacher($iWorldX, $iWorldY)
+    NavClass_TeacherCancel()
+    ScenePath_ClearCurrentPath()
+    $g_tScene[$SCENE_PROF_X] = $iWorldX
+    $g_tScene[$SCENE_PROF_Y] = $iWorldY
+    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+    $g_tScene[$SCENE_PROF_FLIP_X] = False
+    Teacher_StopSpecialAnimation()
+EndFunc
+
+; Assis sur le canape : la pose de la fin de la montee de la cinematique de
+; repos (Room_BuildRestCutscene), tenue.
+Func PhotoMode_StartSofaCutscene()
+    Local $fX = 0, $fY = 0
+    NavRoom_SpotWorld($SCENE_TYPE_HOME, $NAV_HOME_SPOT_REST_COUCH, $fX, $fY)
+    Local $iSitFlip = (SkillScoreUnits_DirIsFlipped(1) ? 1 : 0)
+    Local $aSteps[8][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, Round($fX), Round($fY))
+    SceneScore_AddStep($aSteps, $iRow, $TCS_FACE, 0, $iSitFlip)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_RELAX, 0, 0, 0, $iSitFlip)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_PULL, $SCENE_TYPE_HOME, $NAV_HOME_SPOT_REST_COUCH, 0.2, -1.2, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "Room_SetTeacherShadow", 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $PHOTO_HOLD_MS)
+    SceneScore_AddEnd($aSteps, $iRow)
+    NavClass_TeacherCancel()
+    TeacherCutscene_Start($aSteps, $PHOTO_CUTSCENE_CALLBACK)
+EndFunc
+
+; Passage du scooter de l'arrivee du matin, cadre comme dans la cinematique
+; d'arrivee, photographie de bout en bout.
+Func PhotoMode_StartScooterCutscene()
+    If TeacherCutscene_IsRunningWithCallback($PHOTO_CUTSCENE_CALLBACK) Then TeacherCutscene_Stop()
+    JamesScooter_Reset()
+    Local $iCameraX = 0, $iCameraY = 0
+    School_GetArrivalScooterCamera($iCameraX, $iCameraY)
+    Local $aSteps[10][$TCS_COLS]
+    Local $iRow = 0
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CAMERA_JUMP, $iCameraX, $iCameraY)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $PHOTO_SETTLE_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "PhotoMode_CbBeginBurst")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "JamesScooter_ArrivalBegin")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT_CALL, "JamesScooter_IsPassFinished", 8000)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "PhotoMode_CbEndBurst")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "JamesScooter_End")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $PHOTO_HOLD_MS)
+    SceneScore_AddEnd($aSteps, $iRow)
+    TeacherCutscene_Start($aSteps, $PHOTO_CUTSCENE_CALLBACK)
+EndFunc
+
+Func PhotoMode_OnCutsceneEnd()
+EndFunc
+
+; ============================================================================
+; Decor de la maison
+; ============================================================================
+
+; Frame imposee a une categorie de deco de la maison pendant la photo du
+; canape, 0 sinon (HomeDeco_GetFrame, HomeDeco_GetColor). Le choix du joueur
+; reste en memoire et en sauvegarde.
+Func PhotoMode_GetHomeDecoFrame($iCategory)
+    If $g_iPhotoModeScene <> $PHOTO_SCENE_HOME_SOFA Then Return 0
+    Switch $iCategory
+        Case $HOMEDECO_CANAPE
+            Return $PHOTO_HOME_CANAPE_FRAME
+        Case $HOMEDECO_TABLE_BASSE
+            Return $PHOTO_HOME_TABLE_BASSE_FRAME
+    EndSwitch
+    Return 0
+EndFunc
+
+Func PhotoMode_HidesHomeTrophy()
+    Return $g_iPhotoModeScene = $PHOTO_SCENE_HOME_SOFA
+EndFunc
+
+; ============================================================================
+; Rafales
+; ============================================================================
+
+; $iFrames images a partir de la prochaine ; -1 = jusqu'a PhotoMode_CbEndBurst.
+Func PhotoMode_StartBurst($iFrames)
+    $g_hPhotoModeSettleTimer = 0
+    $g_sPhotoModeBurstDir = Game_UserDataPath($PHOTO_DIR_NAME & "\" & PhotoModeRules_SceneFolder($g_iPhotoModeScene))
+    DirCreate($g_sPhotoModeBurstDir)
+    FileDelete($g_sPhotoModeBurstDir & "\*.png")
+    $g_iPhotoModeBurstIndex = 0
+    $g_iPhotoModeBurstLeft = $iFrames
+EndFunc
+
+Func PhotoMode_CbBeginBurst($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    PhotoMode_StartBurst(-1)
+EndFunc
+
+Func PhotoMode_CbEndBurst($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    PhotoMode_EndBurst()
+EndFunc
+
+Func PhotoMode_EndBurst()
+    If $g_iPhotoModeBurstLeft = 0 Then Return
+    $g_iPhotoModeBurstLeft = 0
+    PhotoMode_LogBurst()
+EndFunc
+
+Func PhotoMode_LogBurst()
+    Log_Info("Mode photo : " & $g_iPhotoModeBurstIndex & " images dans " & $g_sPhotoModeBurstDir)
+EndFunc
+
+; Appele par RenderOutGameUi_DrawGameView juste apres le dessin de la scene,
+; avant le HUD et tout ce qui se pose dessus : $hBitmap est la vue de jeu.
+Func PhotoMode_OnSceneDrawn($hBitmap)
+    If $g_iPhotoModeScene = $PHOTO_SCENE_NONE Then Return
+    If $g_hPhotoModeSettleTimer <> 0 And TimerDiff($g_hPhotoModeSettleTimer) >= $PHOTO_SETTLE_MS Then
+        PhotoMode_StartBurst($PHOTO_BURST_FRAMES)
+    EndIf
+    If $g_iPhotoModeBurstLeft = 0 Then Return
+    _GDIPlus_ImageSaveToFile($hBitmap, $g_sPhotoModeBurstDir & "\" & PhotoModeRules_FrameFileName($g_iPhotoModeBurstIndex))
+    $g_iPhotoModeBurstIndex += 1
+    If $g_iPhotoModeBurstLeft > 0 Then
+        $g_iPhotoModeBurstLeft -= 1
+        If $g_iPhotoModeBurstLeft = 0 Then PhotoMode_LogBurst()
+    EndIf
+EndFunc

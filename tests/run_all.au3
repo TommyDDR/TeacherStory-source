@@ -81,6 +81,7 @@
 #include "test_career_stats.au3"
 #include "test_forum_rules.au3"
 #include "test_screen_nav_rules.au3"
+#include "test_photo_mode_rules.au3"
 #include "test_music_rules.au3"
 #include "test_bestiary_rules.au3"
 #include "test_hit_rules.au3"
@@ -222,6 +223,7 @@ Test_PassiveToggleRules()
 Test_CollectionListRules()
 Test_CollectionCraftRules()
 Test_ChezSoiIconTipRules()
+Test_PhotoModeRules()
 
 ; Suites adossees a la base seedee.
 Test_SeedDb()

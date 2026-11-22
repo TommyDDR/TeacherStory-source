@@ -2568,6 +2568,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Quality.au3"
 ; Fenetre redimensionnable et bouton « Zoom » (issue #1338).
 #include "WindowZoom.au3"
+; Mode photo de developpement, touche F7 (issue #1413) : apres tous les modules
+; dont il pose les scenes.
+#include "PhotoMode.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5226,6 +5229,8 @@ Func Input_Handle()
             Return
         EndIf
         Input_HandleDevKeyboard()
+        ; F7 / F11 : mode photo des images de fond (issue #1413).
+        PhotoMode_HandleKeyboard()
     EndIf
     ; Touche Q : qualite reduite de l'original (issue #1297), apres le selecteur
     ; d'attaque qui capte les lettres.

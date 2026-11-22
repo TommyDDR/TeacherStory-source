@@ -941,6 +941,8 @@ Func RenderOutGameUi_DrawGameView()
     Perf_Begin($PERF_SECTION_SCENE)
     Render_DrawScene()
     Perf_End($PERF_SECTION_SCENE)
+    ; Mode photo (issue #1413) : la scene seule, avant le HUD et ce qui le suit.
+    PhotoMode_OnSceneDrawn($g_tEngine[$ENGINE_GAME_VIEW_BITMAP])
     If $bPerf Then Perf_Begin($PERF_SECTION_RE_UNDER_HUD)
     ; Retour a l'identite par reset explicite (et non translate(-shake)) : garantit
     ; que le HUD/splash repartent de l'identite meme si un miroir de sprite a
