@@ -1,4 +1,5 @@
 #include-once
+#include "HomeCustomRules.au3"
 
 ; === Personnalisation de la deco de la scene Home ===========================
 ;
@@ -63,7 +64,7 @@ Global $g_aHomeDecoFrameCount[$HOMEDECO_COUNT] = [9, 4, 2, 3, 3, 2, 3, 4, 4, 6, 
 Global $g_aHomeDecoFrame[$HOMEDECO_COUNT] = [1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
 
 ; Couleur (teinte) memorisee par categorie (curColor). -1 = aucune teinte ;
-; sinon RGB packe 0xRRGGBB issu du nuancier (cf. HomeDeco_HslToRgb). Elle n'est
+; sinon RGB packe 0xRRGGBB issu du nuancier (HomeCustomRules_PaletteColors). Elle n'est
 ; appliquee que sur une frame teintable (HomeDeco_GetTintAttr) et reste
 ; memorisee sur une frame qui ne l'est pas.
 Global $g_aHomeDecoColor[$HOMEDECO_COUNT] = [-1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1]
@@ -216,9 +217,10 @@ Func HomeDeco_CanapeHasSuper()
 EndFunc
 
 ; === Couleur (teinte) ======================================================
-; Une couleur choisie dans le nuancier teinte la texture de l'element tout en
-; conservant ses motifs (teinte par multiplication, cf.
-; Render_CreateTintImageAttributes). La couleur est persistee en base, et
+; Une couleur choisie dans le nuancier teinte la texture de l'element avec la
+; colorisation de l'original, Color.getColorizeMatrixFilter(c, 0.8, 0.2)
+; (Render_CreateColorizeImageAttributes, issue #1379) : 20 % de la texture plus
+; la couleur ponderee par sa luminosite. La couleur est persistee en base, et
 ; appliquee seulement si la frame courante est teintable (applyColor).
 
 Func HomeDeco_GetColor($iCategory)
@@ -263,7 +265,7 @@ Func HomeDeco_GetTintAttr($iCategory)
     If $hAttr <> 0 And $hAttr <> "" Then
         Return $hAttr
     EndIf
-    $hAttr = Render_CreateTintImageAttributes(HomeDeco_GetColor($iCategory))
+    $hAttr = Render_CreateColorizeImageAttributes(HomeDeco_GetColor($iCategory), $HCR_COLORIZE_RATIO_NEW, $HCR_COLORIZE_RATIO_OLD)
     $g_ahHomeDecoTintAttr[$iCategory] = $hAttr
     Return $hAttr
 EndFunc
@@ -350,44 +352,6 @@ Func HomeDeco_DrawAsset($hGraphics, $iCategory, $iAsset, $iWorldX, $iWorldY)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $hTinted, 0, 0, $iWidth, $iHeight, _
             Render_WorldToScreenX($iWorldX), Render_WorldToScreenY($iWorldY), _
             Render_ScaledSize($iWidth), Render_ScaledSize($iHeight))
-EndFunc
-
-; Conversion HSL -> RGB packe 0xRRGGBB. $fH dans [0,360], $fS et $fL dans [0,1].
-Func HomeDeco_HslToRgb($fH, $fS, $fL)
-    Local $fC = (1 - Abs(2 * $fL - 1)) * $fS
-    Local $fHp = $fH / 60
-    Local $fX = $fC * (1 - Abs(Mod($fHp, 2) - 1))
-    Local $fR1 = 0, $fG1 = 0, $fB1 = 0
-    If $fHp < 1 Then
-        $fR1 = $fC
-        $fG1 = $fX
-    ElseIf $fHp < 2 Then
-        $fR1 = $fX
-        $fG1 = $fC
-    ElseIf $fHp < 3 Then
-        $fG1 = $fC
-        $fB1 = $fX
-    ElseIf $fHp < 4 Then
-        $fG1 = $fX
-        $fB1 = $fC
-    ElseIf $fHp < 5 Then
-        $fR1 = $fX
-        $fB1 = $fC
-    Else
-        $fR1 = $fC
-        $fB1 = $fX
-    EndIf
-    Local $fM = $fL - $fC / 2
-    Local $iR = Int(($fR1 + $fM) * 255 + 0.5)
-    Local $iG = Int(($fG1 + $fM) * 255 + 0.5)
-    Local $iB = Int(($fB1 + $fM) * 255 + 0.5)
-    If $iR < 0 Then $iR = 0
-    If $iR > 255 Then $iR = 255
-    If $iG < 0 Then $iG = 0
-    If $iG > 255 Then $iG = 255
-    If $iB < 0 Then $iB = 0
-    If $iB > 255 Then $iB = 255
-    Return BitOR(BitShift($iR, -16), BitShift($iG, -8), $iB)
 EndFunc
 
 ; Passe a la frame disponible suivante (nextFrame, retour au debut apres la

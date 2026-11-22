@@ -334,23 +334,44 @@ Func Render_ApplyColorizeImageAttributes($iRgb, $fFactor, $fAlpha = 1)
     If $fFactor > 1 Then $fFactor = 1
     If $fAlpha < 0 Then $fAlpha = 0
     If $fAlpha > 1 Then $fAlpha = 1
-    Local $fOld = 1 - $fFactor
-    Local $fR = BitAND(BitShift($iRgb, 16), 0xFF) / 255 * $fFactor
-    Local $fG = BitAND(BitShift($iRgb, 8), 0xFF) / 255 * $fFactor
-    Local $fB = BitAND($iRgb, 0xFF) / 255 * $fFactor
-    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
-    DllStructSetData($tMatrix, "m", $fOld + $fR, 1)    ; R -> R
-    DllStructSetData($tMatrix, "m", $fG, 2)            ; R -> G
-    DllStructSetData($tMatrix, "m", $fB, 3)            ; R -> B
-    DllStructSetData($tMatrix, "m", $fR, 6)            ; G -> R
-    DllStructSetData($tMatrix, "m", $fOld + $fG, 7)    ; G -> G
-    DllStructSetData($tMatrix, "m", $fB, 8)            ; G -> B
-    DllStructSetData($tMatrix, "m", $fR, 11)           ; B -> R
-    DllStructSetData($tMatrix, "m", $fG, 12)           ; B -> G
-    DllStructSetData($tMatrix, "m", $fOld + $fB, 13)   ; B -> B
-    DllStructSetData($tMatrix, "m", $fAlpha, 19)       ; A -> A
+    Local $tMatrix = Render_CreateColorizeMatrix($iRgb, $fFactor, 1 - $fFactor, $fAlpha)
     _GDIPlus_ImageAttributesSetColorMatrix($g_hFadeImageAttributes, 0, True, $tMatrix)
     Return $g_hFadeImageAttributes
+EndFunc
+
+; Matrice GDI+ de Color.getColorizeMatrixFilter(col, ratioNew, ratioOld) :
+; r,g,b = ratioNew x col/255, sortie R = ratioOld x R + r x (R + G + B), de
+; meme sur G et B. Matrice de Flash transposee pour GDI+ (une ligne par canal
+; d'entree). L'alpha est multiplie par $fAlpha.
+Func Render_CreateColorizeMatrix($iRgb, $fRatioNew, $fRatioOld, $fAlpha = 1)
+    Local $fR = BitAND(BitShift($iRgb, 16), 0xFF) / 255 * $fRatioNew
+    Local $fG = BitAND(BitShift($iRgb, 8), 0xFF) / 255 * $fRatioNew
+    Local $fB = BitAND($iRgb, 0xFF) / 255 * $fRatioNew
+    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
+    DllStructSetData($tMatrix, "m", $fRatioOld + $fR, 1)    ; R -> R
+    DllStructSetData($tMatrix, "m", $fG, 2)                 ; R -> G
+    DllStructSetData($tMatrix, "m", $fB, 3)                 ; R -> B
+    DllStructSetData($tMatrix, "m", $fR, 6)                 ; G -> R
+    DllStructSetData($tMatrix, "m", $fRatioOld + $fG, 7)    ; G -> G
+    DllStructSetData($tMatrix, "m", $fB, 8)                 ; G -> B
+    DllStructSetData($tMatrix, "m", $fR, 11)                ; B -> R
+    DllStructSetData($tMatrix, "m", $fG, 12)                ; B -> G
+    DllStructSetData($tMatrix, "m", $fRatioOld + $fB, 13)   ; B -> B
+    DllStructSetData($tMatrix, "m", $fAlpha, 19)            ; A -> A
+    Return $tMatrix
+EndFunc
+
+; ImageAttributes PROPRE a l'appelant (a disposer par lui) portant la
+; colorisation de l'original (cf. Render_CreateColorizeMatrix). Sert la teinte
+; du decor de l'appartement, mise en cache par categorie (HomeDeco_GetTintAttr,
+; issue #1379).
+Func Render_CreateColorizeImageAttributes($iRgb, $fRatioNew, $fRatioOld)
+    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
+    If $hAttributes = 0 Then
+        Return 0
+    EndIf
+    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, Render_CreateColorizeMatrix($iRgb, $fRatioNew, $fRatioOld))
+    Return $hAttributes
 EndFunc
 
 Func Render_CreateBrightnessImageAttributes($fBrightness, $fAlpha = 1)
@@ -375,31 +396,6 @@ Func Render_CreateBrightnessImageAttributes($fBrightness, $fAlpha = 1)
     DllStructSetData($tMatrix, "m", $fBrightness, 7)
     DllStructSetData($tMatrix, "m", $fBrightness, 13)
     DllStructSetData($tMatrix, "m", $fAlpha, 19)
-    DllStructSetData($tMatrix, "m", 1, 25)
-    _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
-    Return $hAttributes
-EndFunc
-
-; ImageAttributes de teinte par multiplication : chaque canal de la texture est
-; multiplie par le canal correspondant de la couleur cible (0xRRGGBB). Le blanc
-; devient la couleur cible, le noir reste noir et les tons intermediaires sont
-; teintes : la variation de luminance (donc les motifs de la texture) est
-; preservee. Cf. usage par HomeDeco_GetTintAttr.
-Func Render_CreateTintImageAttributes($iRgb)
-    Local $fR = BitAND(BitShift($iRgb, 16), 0xFF) / 255
-    Local $fG = BitAND(BitShift($iRgb, 8), 0xFF) / 255
-    Local $fB = BitAND($iRgb, 0xFF) / 255
-
-    Local $hAttributes = _GDIPlus_ImageAttributesCreate()
-    If $hAttributes = 0 Then
-        Return 0
-    EndIf
-
-    Local $tMatrix = _GDIPlus_ColorMatrixCreate()
-    DllStructSetData($tMatrix, "m", $fR, 1)
-    DllStructSetData($tMatrix, "m", $fG, 7)
-    DllStructSetData($tMatrix, "m", $fB, 13)
-    DllStructSetData($tMatrix, "m", 1, 19)
     DllStructSetData($tMatrix, "m", 1, 25)
     _GDIPlus_ImageAttributesSetColorMatrix($hAttributes, 0, True, $tMatrix)
     Return $hAttributes
@@ -579,7 +575,7 @@ Func Render_DrawCharacterShadow($hGraphics, $iScreenFeetX, $iScreenFeetY, $fAlph
 EndFunc
 
 ; Variante teintee de Render_DrawAssetWorldToGraphics : applique l'ImageAttributes
-; fourni (cf. Render_CreateTintImageAttributes). $hImageAttributes = 0 retombe sur
+; fourni (cf. Render_CreateColorizeImageAttributes). $hImageAttributes = 0 retombe sur
 ; le dessin normal.
 Func Render_DrawAssetWorldToGraphicsTinted($hGraphics, $iAsset, $iWorldX, $iWorldY, $hImageAttributes)
     If $hImageAttributes = 0 Then

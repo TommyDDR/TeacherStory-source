@@ -2794,7 +2794,7 @@ Func Game_FinalizeLoadedState()
         Local $fHomeProfY = $g_tScene[$SCENE_PROF_Y]
         ; Save chargee directement en home : menu de deco referme (issue #371).
         $g_bHomeDecoMenuOpen = False
-        $g_iHomeDecoPickerCategory = -1
+        HomeDecoColorPicker_Close()
         Scene_ApplyHomeLayout($g_tScene)
         $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
         $g_tScene[$SCENE_TURN_ELAPSED] = $iHomeTurnElapsed
