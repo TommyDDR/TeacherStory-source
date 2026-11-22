@@ -30,7 +30,7 @@
 ;  TextFormat.font cote Flash. L'appariement est donc certain et il n'y a aucun besoin
 ;  de deviner un nom de famille (_WinAPI_GetFontResourceInfo n'est pas utilise).
 ;
-;  Repli sur Arial si un fichier manque : l'effet reste jouable, la fidelite non.
+;  Repli sur Tahoma si un fichier manque : l'effet reste jouable, la fidelite non.
 ;
 ;  LE CACHE EST LA RAISON D'ETRE DE CE MODULE
 ;  ------------------------------------------
@@ -172,9 +172,10 @@ Func Text_LoadFont($iFont, $sFile, $sFamily, $iSize)
 		EndIf
 	EndIf
 
-	; Repli : la police embarquee du SWF manque, l'effet reste jouable en Arial.
+	; Repli : la police embarquee du SWF manque, l'effet reste jouable en Tahoma
+	; (livree avec Wine, contrairement a Arial : issue #1425).
 	If $hFamily = 0 Then
-		$hFamily = _GDIPlus_FontFamilyCreate("Arial")
+		$hFamily = _GDIPlus_FontFamilyCreate("Tahoma")
 		If @error Then $hFamily = 0
 	EndIf
 	If $hFamily = 0 Then Return

@@ -2970,18 +2970,23 @@ Func Render_CreateTargets()
     Render_DisposeRoomChronoTextCache()
     Render_DisposeOffClassTipCache()
 
+    ; Police de l'UI : Arial, et Tahoma si elle manque (prefixe Wine sans corefonts,
+    ; issue #1425). Sans repli, la famille vaudrait 0 et tout DrawString serait ignore.
     $g_hFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+    If $g_hFontFamily = 0 Then
+        $g_hFontFamily = Render_CreateFallbackFontFamily()
+    EndIf
     $g_hBigFontFamily = Render_CreatePrivateFontFamily("assets/fonts/1894_big.ttf", $g_hBigFontCollection, $g_sBigFontInternalName, "big")
     If $g_hBigFontFamily = 0 Then
-        $g_hBigFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+        $g_hBigFontFamily = Render_CreateFallbackFontFamily()
     EndIf
     $g_hSmallFontFamily = Render_CreatePrivateFontFamily("assets/fonts/1893_small.ttf", $g_hSmallFontCollection, $g_sSmallFontInternalName, "small")
     If $g_hSmallFontFamily = 0 Then
-        $g_hSmallFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+        $g_hSmallFontFamily = Render_CreateFallbackFontFamily()
     EndIf
     $g_hDigitalFontFamily = Render_CreatePrivateFontFamily("assets/fonts/537_DS-Digital.ttf", $g_hDigitalFontCollection, $g_sDigitalFontInternalName, "DS-Digital")
     If $g_hDigitalFontFamily = 0 Then
-        $g_hDigitalFontFamily = _GDIPlus_FontFamilyCreate("Arial")
+        $g_hDigitalFontFamily = Render_CreateFallbackFontFamily()
     EndIf
     $g_hStringFormat = _GDIPlus_StringFormatCreate()
     $g_hFadeImageAttributes = _GDIPlus_ImageAttributesCreate()

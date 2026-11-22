@@ -165,6 +165,19 @@ Func Render_MeasureStringWH($hGraphics, $sText, $hFont, $hFmt, $iLayoutW, $iLayo
     Return True
 EndFunc
 
+; Famille de repli quand une police manque (issue #1425). Tahoma plutot qu'Arial :
+; elle est livree avec Wine, alors qu'Arial manque d'un prefixe sans corefonts, et
+; elle est presente sur tout Windows. 0 si introuvable.
+Global Const $RENDER_FALLBACK_FONT_NAME = "Tahoma"
+
+Func Render_CreateFallbackFontFamily()
+    Local $hFamily = _GDIPlus_FontFamilyCreate($RENDER_FALLBACK_FONT_NAME)
+    If @error Then
+        Return 0
+    EndIf
+    Return $hFamily
+EndFunc
+
 Func Render_CreatePrivateFontFamily($sRelativeFontPath, ByRef $hFontCollection, ByRef $sFontInternalName, $sFallbackFamilyName = "")
     If $hFontCollection <> 0 Then
         _GDIPlus_FontPrivateCollectionDispose($hFontCollection)
