@@ -1479,7 +1479,7 @@ Func RenderOutGameUi_DrawBonusPopup($hGraphics)
     Local $iAnchorY = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][1]
     ; Emplacement rempli (issue #1187) : l'eleve recu, son expediteur et ce qu'il
     ; rapporte, a la place de l'invitation a demander un eleve.
-    Local $sText = L10n_Get("OutUi_BonusObjectivePopupL1") & @LF & L10n_Get("OutUi_BonusObjectivePopupL2")
+    Local $sText = L10n_Get("OutUi_BonusObjectivePopupL1")
     If $g_iOutUiHoveredBonus < BonusStudent_GetSlotCount() Then $sText = BonusStudent_GetPopupText($g_iOutUiHoveredBonus)
     Local $sKey = $g_iOutUiHoveredBonus & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $sText
     RenderOutGameUi__DrawCachedAnchorPopup($hGraphics, "bonus", $sKey, $iAnchorX, $iAnchorY, $sText, _

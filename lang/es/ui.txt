@@ -465,7 +465,6 @@ OutUi_GradePopupDesc=El grado corresponde al número de cursos escolares complet
 OutUi_MaxLevelPopup=[0xFFFFFF]Has alcanzado el nivel máximo, es hora de pasar a [0xFFC400]un nuevo curso escolar.
 OutUi_MaxLevelYearPopup=[0xFFFFFF]Has alcanzado el nivel máximo de este curso escolar
 OutUi_BonusObjectivePopupL1=[0xFFFFFF]Un objetivo bonus es un [0xFFC400]turno de juego extra[0xFFFFFF] en cada clase, una [0xFFC400]clase extra[0xFFFFFF] para terminar tu misión, ¡y una [0xFFC400]recompensa sorpresa[0xFFFFFF] si lo consigues!
-OutUi_BonusObjectivePopupL2=¡Pide a un amigo que te envíe un alumno para desbloquear este objetivo bonus!
 OutUi_ObjectivesTitle=Objetivos
 OutUi_Help=Ayuda
 OutUi_SendStudent=Enviar un alumno
