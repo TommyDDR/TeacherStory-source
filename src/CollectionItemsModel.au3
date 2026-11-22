@@ -45,6 +45,10 @@ Global $g_mCollectionItemUnlocked[]
 Global $g_aCollectionItemParts[0][$COLLECTION_CRAFT_COL_MAX]
 ; Objet assemble debloque par le dernier CollectionItems_Unlock, -1 : aucun.
 Global $g_iCollectionItemLastCrafted = -1
+; Outil de dev (issue #1403, F1 dans Chez soi) : objet rendu par le prochain
+; tirage, quel qu'il soit, jusqu'a ce que le joueur le recoive. -1 : aucun. En
+; memoire seulement.
+Global $g_iCollectionItemForcedNext = -1
 
 Func CollectionItems_LoadDefinitions()
     ReDim $g_aCollectionItemDefs[0][$COLLECTION_ITEM_DEF_MAX]
@@ -257,6 +261,8 @@ EndFunc
 Func CollectionItems_Unlock($iItemId)
     $g_iCollectionItemLastCrafted = -1
     $iItemId = Int($iItemId)
+    ; Objet force recu (issue #1403) : le tirage suivant redevient normal.
+    If $iItemId = $g_iCollectionItemForcedNext Then $g_iCollectionItemForcedNext = -1
     If Not __CollectionItems_UnlockAnnounced($iItemId) Then Return False
 
     Local $mOwned = __CollectionItems_GetOwnedCodes()
@@ -324,6 +330,7 @@ EndFunc
 ; Id d'un objet tire au poids de sa rarete dans [$iMinRarity, $iMaxRarity], -1
 ; si aucun ne peut sortir. Les doublons sont possibles d'un tirage a l'autre.
 Func CollectionItems_DrawWeighted($iMinRarity, $iMaxRarity, $sCurrentEvent, $bLockedOnly = False)
+    If $g_iCollectionItemForcedNext >= 0 Then Return $g_iCollectionItemForcedNext
     Local $aWeights = CollectionItems_BuildWeights($iMinRarity, $iMaxRarity, $sCurrentEvent, $bLockedOnly)
     Local $iDrawn = CollectionItemWeights_Draw($aWeights)
     If $iDrawn < 0 Then Return -1
@@ -345,8 +352,39 @@ EndFunc
 ; Id de l'objet de Noel trouve dans un cadeau, -1 si le catalogue n'en a aucun.
 ; Les doublons sont possibles d'un cadeau a l'autre.
 Func CollectionItems_DrawXmasGift()
+    If $g_iCollectionItemForcedNext >= 0 Then Return $g_iCollectionItemForcedNext
     Local $aWeights = CollectionItems_BuildXmasGiftWeights()
     Local $iDrawn = CollectionItemWeights_Draw($aWeights)
     If $iDrawn < 0 Then Return -1
     Return Int($g_aCollectionItemDefs[$iDrawn][$COLLECTION_ITEM_DEF_ID])
+EndFunc
+
+; --- Outil de dev (issue #1403) ----------------------------------------------
+
+; Objet que rendra le prochain tirage (objet passe en classe, recompense
+; d'objectif bonus, cadeau de Noel), -1 : aucun.
+Func CollectionItems_GetForcedNext()
+    Return $g_iCollectionItemForcedNext
+EndFunc
+
+; Force le prochain objet obtenu ($iItemId, -1 : plus aucun). Il le reste
+; jusqu'a sa reception (CollectionItems_Unlock). False si l'objet est inconnu.
+Func CollectionItems_SetForcedNext($iItemId)
+    $iItemId = Int($iItemId)
+    If $iItemId >= 0 And CollectionItems_GetIndexById($iItemId) < 0 Then Return False
+    $g_iCollectionItemForcedNext = $iItemId
+    Return True
+EndFunc
+
+; Possession posee a la main, persistee, sans rien declencher d'autre (ni forum,
+; ni objet force consomme). False si l'objet est inconnu.
+Func CollectionItems_DebugSetOwned($iItemId, $bOwned)
+    $iItemId = Int($iItemId)
+    If CollectionItems_GetIndexById($iItemId) < 0 Then Return False
+    If $bOwned Then
+        $g_mCollectionItemUnlocked[String($iItemId)] = True
+        Return CollectionItemsDb_InsertUnlocked($iItemId)
+    EndIf
+    MapRemove($g_mCollectionItemUnlocked, String($iItemId))
+    Return CollectionItemsDb_DeleteUnlocked($iItemId)
 EndFunc

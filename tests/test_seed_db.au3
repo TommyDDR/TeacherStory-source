@@ -102,6 +102,23 @@ Func Test_SeedDb()
     _eq(CollectionItems_GetConfiscationPoints(CollectionItems_GetIdByCode("chuC")), 3, "element : rarete + 1")
     _eq(CollectionItems_GetIdByCode("dundee"), 1, "lookup par code : dundee -> id 1")
     _eq(CollectionItems_GetIdByCode("code_inexistant"), -1, "lookup par code inconnu -> -1")
+
+    ; Outil de dev (issue #1403) : l'objet force sort de tous les tirages,
+    ; jusqu'a sa reception.
+    Local $iForced = CollectionItems_GetIdByCode("gortT")
+    _ok(CollectionItems_SetForcedNext($iForced), "objet force accepte")
+    _ok(Not CollectionItems_SetForcedNext(99999), "objet inconnu refuse")
+    _eq(CollectionItems_DrawWeighted(0, 0, ""), $iForced, "tirage borne : objet force, quelle que soit sa rarete")
+    _eq(CollectionItems_DrawXmasGift(), $iForced, "cadeau de Noel : objet force")
+    CollectionItems_Unlock(CollectionItems_GetIdByCode("dundee"))
+    _eq(CollectionItems_GetForcedNext(), $iForced, "autre objet recu : toujours force")
+    CollectionItems_Unlock($iForced)
+    _eq(CollectionItems_GetForcedNext(), -1, "objet force recu : plus force")
+    _ok(CollectionItems_DebugSetOwned($iForced, False) And Not CollectionItems_IsUnlocked($iForced), "debug : objet retire")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items_unlocked WHERE item_id = " & $iForced), 0, "debug : retrait persiste")
+    _ok(CollectionItems_DebugSetOwned($iForced, True) And CollectionItems_IsUnlocked($iForced), "debug : objet possede")
+    CollectionItems_DebugSetOwned($iForced, False)
+    CollectionItems_DebugSetOwned(CollectionItems_GetIdByCode("dundee"), False)
     _eq(CollectionItems_GetRarityById(CollectionItems_GetIdByCode("gortT")), 5, "rarete de gortT = 5")
     _eq(CollectionItems_GetEventById(CollectionItems_GetIdByCode("snowBall")), "xmas", "snowBall marque xmas")
     ; Lignes source a tabulation cassee, recollees a la main : le nom ne doit pas

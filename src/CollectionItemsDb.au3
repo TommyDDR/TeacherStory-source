@@ -97,3 +97,11 @@ Func CollectionItemsDb_InsertUnlocked($iItemId)
     EndIf
     Return (_SQLite_Exec($g_hSaveDb, "INSERT OR IGNORE INTO collection_items_unlocked (item_id) VALUES (" & Int($iItemId) & ")") = $SQLITE_OK)
 EndFunc
+
+; Retire un objet de la collection du joueur (outil de dev, issue #1403).
+Func CollectionItemsDb_DeleteUnlocked($iItemId)
+    If $g_hSaveDb = 0 Then
+        Return False
+    EndIf
+    Return (_SQLite_Exec($g_hSaveDb, "DELETE FROM collection_items_unlocked WHERE item_id = " & Int($iItemId)) = $SQLITE_OK)
+EndFunc
