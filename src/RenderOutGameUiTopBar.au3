@@ -41,7 +41,7 @@ EndFunc
 
 ; Popup au survol du cochon (issue #1431), dans le style de la popup
 ; d'experience : « Votre budget ! » en blanc puis le texte en jaune orange.
-; Le bandeau colle au haut de l'ecran : la popup part sous le montant.
+; Le bandeau colle au haut de l'ecran : la popup part dessous, sur le cochon.
 Func RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iAnchorX, $iAnchorY)
     If Not $g_iOutUiTopBarHoverBudget Then Return
     Local $sText = "[0xFFFFFF]" & L10n_Get("OutUi_BudgetPopupTitle") & @LF & "[0xFFC400]" & L10n_Get("OutUi_BudgetPopupBody")
@@ -200,7 +200,10 @@ Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
 
     If $iOffsetY <> 0 Then _GDIPlus_GraphicsTranslateTransform($hGraphics, 0, -$iOffsetY)
 
-    ; Popup du cochon, hors de la translation : ancre en coords ecran, sous le
-    ; montant (une popup descendue part 12 px sous son ancre).
-    RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iPigX + Int($iPigW / 2), $iBudgetBlockY + 16 - 12 + $iOffsetY)
+    ; Popup du cochon, hors de la translation : ancre en coords ecran. Le
+    ; bandeau colle au haut de l'ecran, la popup part donc dessous ; elle est
+    ; remontee sur le cochon, la pointe sur son haut (une popup descendue part
+    ; 12 px sous son ancre, sa pointe depasse de $POPUP_POINTER_H au-dessus).
+    RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iPigX + Int($iPigW / 2), _
+            $g_aOutUiTopBarBudgetRect[1] + $POPUP_POINTER_H - 12)
 EndFunc
