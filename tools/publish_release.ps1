@@ -256,9 +256,29 @@ Invoke-Native gh @('release', 'create', $Tag, '--repo', $PublicRepo, '--latest',
     $Zip, $Sha, $Manifest) | Out-Null
 
 Step 'Verification du manifest publie'
-Start-Sleep -Seconds 5
-$publishedManifest = Invoke-RestMethod -Uri "https://github.com/$PublicRepo/releases/latest/download/latest.json"
-if ($publishedManifest.version -ne $Version) {
-    Fail "latest.json publie annonce '$($publishedManifest.version)' au lieu de '$Version'."
+# La redirection /releases/latest/ de GitHub peut encore viser la release
+# precedente quelques secondes apres la creation : on relit le manifest
+# plusieurs fois avant de conclure a un echec.
+$LatestManifestUrl = "https://github.com/$PublicRepo/releases/latest/download/latest.json"
+$TagManifestUrl = "https://github.com/$PublicRepo/releases/download/$Tag/latest.json"
+$ManifestAttempts = 12
+$ManifestDelaySeconds = 5
+$publishedVersion = ''
+for ($attempt = 1; $attempt -le $ManifestAttempts; $attempt++) {
+    Start-Sleep -Seconds $ManifestDelaySeconds
+    try {
+        $publishedManifest = Invoke-RestMethod -Uri $LatestManifestUrl
+        $publishedVersion = "$($publishedManifest.version)"
+    } catch {
+        $publishedVersion = "erreur : $($_.Exception.Message)"
+    }
+    if ($publishedVersion -eq $Version) {
+        break
+    }
+    Write-Host "Essai $attempt/$ManifestAttempts : latest.json annonce encore '$publishedVersion'."
+}
+if ($publishedVersion -ne $Version) {
+    Fail ("latest.json publie annonce '$publishedVersion' au lieu de '$Version' apres " +
+        "$($ManifestAttempts * $ManifestDelaySeconds) s. Manifest du tag : $TagManifestUrl")
 }
 Write-Host "Teacher Story $Version publie : $($publishedManifest.url)"
