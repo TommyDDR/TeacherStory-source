@@ -467,6 +467,7 @@ OutUi_MaxLevelYearPopup=[0xFFFFFF]You have reached the maximum level for this sc
 OutUi_BonusObjectivePopupL1=[0xFFFFFF]A bonus objective means an [0xFFC400]extra game turn[0xFFFFFF] in every class, an [0xFFC400]extra class[0xFFFFFF] to finish your mission, and a [0xFFC400]surprise reward[0xFFFFFF] if you succeed!
 OutUi_ObjectivesTitle=Objectives
 OutUi_Help=Help
+HelpTuto_Question=Do you want to replay the tutorial?
 OutUi_SendStudent=Send a pupil
 OutUi_SeasonBreakButton=Summer holidays
 OutUi_Pending=pending

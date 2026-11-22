@@ -76,6 +76,10 @@ Func ScreenNav_HandleBack()
         BuyPopup_Close()
         Return True
     EndIf
+    If HelpTutoPopup_IsOpen() Then
+        HelpTutoPopup_Cancel()
+        Return True
+    EndIf
     If StudentInfo_IsDetailOpen() Then
         StudentInfo_CloseDetail()
         Return True

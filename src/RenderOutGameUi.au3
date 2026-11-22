@@ -368,6 +368,8 @@ Global $g_aOutUiVolumeSfxHit[4] = [0, 0, 0, 0]
 Global $g_sOutUiVolumeButtonsKey = ""
 ; Bouton « Signaler un bug » (issue #1096), meme rangee, meme principe.
 Global $g_aOutUiReportBugHit[4] = [0, 0, 0, 0]
+; Bouton « Aide » sous la feuille (issue #1435) : ouvre HelpTutoPopup.
+Global $g_aOutUiHelpHit[4] = [0, 0, 0, 0]
 
 ; Geometrie de l'UI hors-jeu pour la largeur logique $iLogicalW et le zoom
 ; $iZoom de la zone de jeu (issue #1338). La timeline et le cadre grossissent
@@ -1044,6 +1046,9 @@ Func RenderOutGameUi_DrawGameView()
 
     ; Message d'une mise en scene (issue #1187) : sous l'overlay d'erreur.
     MessageOverlay_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
+    ; Popup « Rejouer le tutoriel ? » du bouton Aide (issue #1435) : meme regime.
+    HelpTutoPopup_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Overlay de message d'erreur (issue #644) : par-dessus toute la zone de jeu
     ; et le HUD, sans subir le shake.
@@ -2025,8 +2030,9 @@ Func RenderOutGameUi_DrawFrame($hGraphics)
 EndFunc
 
 Func RenderOutGameUi_DrawBottomButtons($hGraphics)
-    ; Bouton « Aide » non cliquable, skin JAUNE distinct des boutons plats teal
-    ; (fond de marque + texte teal, comme avant #599). Coins A ANGLE DROIT : on
+    ; Bouton « Aide », skin JAUNE distinct des boutons plats teal (fond de
+    ; marque + texte teal, comme avant #599), jaune pale au survol ; un clic
+    ; propose de rejouer le tutoriel (issue #1435). Coins A ANGLE DROIT : on
     ; N'UTILISE PAS le helper de bouton plat (arrondi), on remplit un rect net puis
     ; on centre le libelle (issue #611). COLLE au bord bas de la feuille (haut du
     ; bouton = bas de la feuille, sans ecart) et aligne PILE a droite dessus (bord
@@ -2039,7 +2045,12 @@ Func RenderOutGameUi_DrawBottomButtons($hGraphics)
     Local $iBtnH = 24
     Local $iBtnX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $iBtnW
     Local $iBtnY = $OUT_UI_PAPER_Y + RenderOutGameUi_GetPaperHeight()
-    RenderOutGameUi_FillRect($hGraphics, $iBtnX, $iBtnY, $iBtnW, $iBtnH, $COLOR_BRAND_YELLOW)
+    $g_aOutUiHelpHit[0] = $iBtnX
+    $g_aOutUiHelpHit[1] = $iBtnY
+    $g_aOutUiHelpHit[2] = $iBtnW
+    $g_aOutUiHelpHit[3] = $iBtnH
+    Local $bHovered = RenderOutGameUi_IsRectHoveredNow($iBtnX, $iBtnY, $iBtnW, $iBtnH)
+    RenderOutGameUi_FillRect($hGraphics, $iBtnX, $iBtnY, $iBtnW, $iBtnH, ($bHovered ? $COLOR_BRAND_YELLOW_PALE : $COLOR_BRAND_YELLOW))
     Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, 9, False)
     Local $iTextH = RenderOutGameUi_MeasureTextHeight($hGraphics, $sLabel, 9, False)
     RenderOutGameUi_DrawText($hGraphics, $sLabel, $iBtnX + Int(($iBtnW - $iTextW) / 2), $iBtnY + Int(($iBtnH - $iTextH) / 2), _
@@ -2063,6 +2074,7 @@ Func RenderOutGameUi_BuildVolumeButtonsKey()
     Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
     Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
     Return (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiReportBugHit) ? "1" : "0") & _
+            (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiHelpHit) ? "1" : "0") & _
             (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeMusicHit) ? "1" : "0") & _
             (RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiVolumeSfxHit) ? "1" : "0") & _
             (WindowZoom_IsButtonHovered($iMouseX, $iMouseY) ? "1" : "0") & _
@@ -2147,6 +2159,10 @@ EndFunc
 
 Func RenderOutGameUi_IsReportBugButtonHit($iMouseX, $iMouseY)
     Return RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiReportBugHit)
+EndFunc
+
+Func RenderOutGameUi_IsHelpButtonHit($iMouseX, $iMouseY)
+    Return RenderOutGameUi_PointInVolumeRect($iMouseX, $iMouseY, $g_aOutUiHelpHit)
 EndFunc
 
 ; Dessine un bouton de volume aligne sur son bord DROIT ($iRightX). Remplit le

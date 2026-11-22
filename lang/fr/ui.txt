@@ -499,6 +499,7 @@ OutUi_BonusObjectivePopupL1=[0xFFFFFF]Un objectif bonus, c'est un [0xFFC400]tour
 # --- Libelles UI cables au rendu (issue #519) : valeurs identiques a l'existant ---
 OutUi_ObjectivesTitle=Objectifs
 OutUi_Help=Aide
+HelpTuto_Question=Voulez-vous rejouer le tutoriel ?
 OutUi_SendStudent=Envoyer un eleve
 OutUi_SeasonBreakButton=Grandes vacances
 OutUi_Pending=en attente
