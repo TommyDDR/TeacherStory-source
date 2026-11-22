@@ -230,6 +230,15 @@ Global Const $COLOR_BRAND_BUTTON_HOVER = 0xFF004B5E ; fond des boutons au survol
 ; et libelle.
 Global Const $COLOR_BUTTON_DISABLED = 0xFF8A9499
 Global Const $COLOR_BUTTON_DISABLED_TEXT = 0xFFD8DDDE
+; Drapeaux du selecteur de langue du hub (issue #1415) : couleurs officielles
+; et voile des langues inactives.
+Global Const $COLOR_FLAG_FR_BLUE = 0xFF002395
+Global Const $COLOR_FLAG_FR_RED = 0xFFED2939
+Global Const $COLOR_FLAG_UK_BLUE = 0xFF012169
+Global Const $COLOR_FLAG_UK_RED = 0xFFC8102E
+Global Const $COLOR_FLAG_ES_RED = 0xFFAA151B
+Global Const $COLOR_FLAG_ES_YELLOW = 0xFFF1BF00
+Global Const $COLOR_FLAG_INACTIVE_VEIL = 0x8CFFFFFF
 Global Const $COLOR_BRAND_ORANGE = 0xFFEF6F32      ; orange d'accent (titres, en-tetes)
 Global Const $COLOR_BRAND_YELLOW = 0xFFFFD35B      ; jaune de marque (cadre de jeu, bouton Aide)
 Global Const $COLOR_BRAND_YELLOW_PALE = 0xFFFFFAB7 ; jaune pale (encart « Objets rares » de Chez soi)
@@ -5958,7 +5967,8 @@ Func Input_HandleMouse()
             $bEnterDown = $bEnterNow
             Return
         EndIf
-        ; Selecteur de langue (issue #1415), meme rangee et meme visibilite.
+        ; Drapeaux du selecteur de langue (issue #1415), meme rangee (a gauche) et
+        ; meme visibilite.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And LanguageSelector_HandleClick($iUiMouseX, $iUiMouseY) Then
             $bEnterDown = $bEnterNow
             Return

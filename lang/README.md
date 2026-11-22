@@ -1,7 +1,8 @@
 # Fichiers de langue
 
 Le jeu se joue en français, en anglais et en espagnol. Le joueur choisit sa
-langue avec les boutons « FR | EN | ES » de la rangée du bas du hub. Le
+langue avec les drapeaux de la rangée du bas du hub, à gauche de la zone de
+jeu. Le
 changement est immédiat.
 
 Le français est la langue de référence. Tout texte absent d'une autre langue

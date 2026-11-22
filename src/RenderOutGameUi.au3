@@ -2105,10 +2105,10 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     $iRightX -= $iBtnGap
     $iRightX = RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
     $iRightX -= $iBtnGap
-    $iRightX = WindowZoom_DrawButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
-    ; Selecteur de langue « FR | EN | ES » (issue #1415), a gauche du zoom.
-    $iRightX -= $iBtnGap
-    LanguageSelector_Draw($hGraphics, $iRightX, $iBtnY, $iBtnH)
+    WindowZoom_DrawButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
+    ; Drapeaux du selecteur de langue (issue #1415) : meme rangee, cales sur le
+    ; bord gauche de la zone de jeu.
+    LanguageSelector_Draw($hGraphics, $OUT_UI_GAME_X, $iBtnY, $iBtnH)
 EndFunc
 
 ; Bouton « Signaler un bug » (issue #1096) aligne sur son bord DROIT : meme fond
