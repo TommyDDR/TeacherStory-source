@@ -88,6 +88,21 @@ Func XmasHats_IsSlotOwned($iSlot)
     Return False
 EndFunc
 
+; Cle et lieu du chapeau de Noel de la case $iSlot (9..11) de l'encart ; False
+; (et cles vides) si la case n'est pas un chapeau de Noel.
+Func XmasHats_GetSlotDef($iSlot, ByRef $sKey, ByRef $sPlace)
+    $sKey = ""
+    $sPlace = ""
+    For $i = 0 To UBound($g_aXmasHatDefs) - 1
+        If $g_aXmasHatDefs[$i][$XMAS_HAT_DEF_ID] = $iSlot Then
+            $sKey = $g_aXmasHatDefs[$i][$XMAS_HAT_DEF_KEY]
+            $sPlace = $g_aXmasHatDefs[$i][$XMAS_HAT_DEF_PLACE]
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
 ; Chapeau du sapin de $sPlace ($XMAS_HAT_PLACE_*), "" si aucun.
 Func XmasHats_GetKeyForPlace($sPlace)
     For $i = 0 To UBound($g_aXmasHatDefs) - 1

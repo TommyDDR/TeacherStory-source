@@ -1053,9 +1053,17 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
 
     ; Popup HUD rectangulaire dessinee en immediat : rendue dans un calque pour le
     ; fade-in (issue #581). isHud=True -> pas de montee ni fade-out.
-    Local $hRealGfx = $hGraphics
-    $hGraphics = PopupAnim_BeginLayer($hRealGfx, "hud_assistant")
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "hud_assistant")
+    Render_DrawAssistantTipPanelToGraphics($hLayer, $sTitle, $sBodyText, $iSlotX + Int($iSlotW / 2), $iSlotY)
+    PopupAnim_EndLayer($hGraphics, "hud_assistant", True, $sLayerKey)
+EndFunc
 
+; Cartouche de la popup d'assistant : titre dore puis description blanche sur
+; fond uni, centre en X sur $iCenterX et pose juste au-dessus de $iAnchorTopY.
+; Partage par la salle des profs (embauche) et l'ecran Chez soi (encarts
+; Assistants et Chapeaux, issue #1396). Renseigne $g_iPopupBounds* pour
+; PopupAnim_EndLayer.
+Func Render_DrawAssistantTipPanelToGraphics($hGraphics, $sTitle, $sBodyText, $iCenterX, $iAnchorTopY)
     Local $iPanelWidth = Render_HudScaled(122)
     Local $iTextWidth = $iPanelWidth - ($SMALL_TEXT_PADDING_X * 2)
     If $iTextWidth < Render_HudScaled(24) Then
@@ -1066,8 +1074,8 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
     Local $iDescHeight = SkillsUi_MeasureTokenizedSmallTextHeight($hGraphics, $sBodyText, 1, $iTextWidth)
     Local $iPanelHeight = $iTitleHeight + $iDescHeight
 
-    Local $iPanelX = $iSlotX + Int(($iSlotW - $iPanelWidth) / 2)
-    Local $iPanelY = $iSlotY - $iPanelHeight - Render_HudScaled(2)
+    Local $iPanelX = $iCenterX - Int($iPanelWidth / 2)
+    Local $iPanelY = $iAnchorTopY - $iPanelHeight - Render_HudScaled(2)
     If $iPanelY < 0 Then
         $iPanelY = 0
     EndIf
@@ -1087,7 +1095,6 @@ Func Render_DrawHudAssistantDetailsToGraphics($hGraphics, $iHudY)
     $g_iPopupBoundsY = $iPanelY - 1
     $g_iPopupBoundsW = $iPanelWidth + 2
     $g_iPopupBoundsH = $iPanelHeight + 2
-    PopupAnim_EndLayer($hRealGfx, "hud_assistant", True, $sLayerKey)
 EndFunc
 
 ; === Popups d'aide au survol du sablier / self-control (issue #585) ==========

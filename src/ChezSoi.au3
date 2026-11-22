@@ -1,4 +1,5 @@
 #include-once
+#include "ChezSoiIconTipRules.au3"
 
 ; Écran « Chez soi » (issue #249).
 ; Vue read-only de la home (décor seul : ni James, ni glow, ni HUD) accompagnée
@@ -105,6 +106,14 @@ Global $g_bChezSoiShowMissing = False
 Global $g_aChezSoiMissingToggleRect[1][4]
 ; Index dans $g_aChezSoiCollectionRects de l'objet survole, ou -1.
 Global $g_iChezSoiHoveredItem = -1
+; Case survolee des encarts « Chapeaux » / « Assistants » (issue #1396) :
+; encart ($CHEZ_SOI_ICON_BLOCK_*) et case 0-based. Titre et texte de sa popup,
+; construits une seule fois quand la case survolee change (le texte de la jauge
+; d'assistant lit la base).
+Global $g_iChezSoiHoveredIconBlock = $CHEZ_SOI_ICON_BLOCK_NONE
+Global $g_iChezSoiHoveredIconSlot = -1
+Global $g_sChezSoiIconTipTitle = ""
+Global $g_sChezSoiIconTipBody = ""
 ; Hauteur memoisee de l'onglet collection : ChezSoi_GetContentBottom est appelee a
 ; chaque frame (avant le test de cache de page) et la mise en page mesure le texte
 ; enroule puis la taille de chaque image. Le resultat ne change qu'avec la largeur
@@ -198,6 +207,7 @@ Func ChezSoi_Enter()
     $g_sChezSoiCollectionHeightSig = ""
     $g_iChezSoiHoveredSkill = -1
     $g_iChezSoiHoveredItem = -1
+    ChezSoi_ClearIconBlockHover()
     $g_bChezSoiActive = True
 EndFunc
 
@@ -209,6 +219,7 @@ Func ChezSoi_Exit()
     $g_bChezSoiDebugMode = False
     $g_iChezSoiHoveredSkill = -1
     $g_iChezSoiHoveredItem = -1
+    ChezSoi_ClearIconBlockHover()
     If $g_hChezSoiHomeBitmap <> 0 Then
         _GDIPlus_BitmapDispose($g_hChezSoiHomeBitmap)
         $g_hChezSoiHomeBitmap = 0
@@ -912,6 +923,150 @@ Func ChezSoi_RenderItemPopupContent($hGfx, $iAnchorX, $iAnchorY, $sText)
             False, $MISSION_END_CONFISCATED_TIP_BLOCK_GAP)
 EndFunc
 
+; --- Survol des encarts Chapeaux / Assistants (issue #1396) ------------------
+; Meme cartouche que la popup d'embauche de la salle des profs
+; (Render_DrawAssistantTipPanelToGraphics) : titre dore puis texte blanc.
+
+Func ChezSoi_ClearIconBlockHover()
+    $g_iChezSoiHoveredIconBlock = $CHEZ_SOI_ICON_BLOCK_NONE
+    $g_iChezSoiHoveredIconSlot = -1
+    $g_sChezSoiIconTipTitle = ""
+    $g_sChezSoiIconTipBody = ""
+EndFunc
+
+; Case des encarts sous la souris (coords ecran, la colonne de gauche n'est pas
+; agrandie par le zoom : seul le defilement compte). Le texte de la popup n'est
+; reconstruit que quand la case survolee change. A appeler depuis le handler
+; souris, comme ChezSoi_UpdateCollectionHover.
+Func ChezSoi_UpdateIconBlockHover($iMouseX, $iMouseY)
+    Local $iBlock = $CHEZ_SOI_ICON_BLOCK_NONE, $iSlot = -1
+    If ChezSoi_IsActive() Then
+        Local $iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY
+        ChezSoi_GetLayout($iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY)
+        Local $iHatsY, $iAsstY
+        ChezSoi_GetIconBlocksY($iBaseY, $iSidebarW, $iHatsY, $iAsstY)
+        Local $iPageY = $iMouseY + $g_iChezSoiScrollY
+        $iSlot = ChezSoi_GetIconBlockSlotAt($iMouseX, $iPageY, $iInnerX, $iHatsY, $iSidebarW, $HATS_ICON_COUNT)
+        If $iSlot >= 0 Then
+            $iBlock = $CHEZ_SOI_ICON_BLOCK_HATS
+        Else
+            $iSlot = ChezSoi_GetIconBlockSlotAt($iMouseX, $iPageY, $iInnerX, $iAsstY, $iSidebarW, $CHEZ_SOI_ASSISTANT_SLOTS)
+            If $iSlot >= 0 Then $iBlock = $CHEZ_SOI_ICON_BLOCK_ASSISTANTS
+        EndIf
+    EndIf
+    If $iBlock = $g_iChezSoiHoveredIconBlock And $iSlot = $g_iChezSoiHoveredIconSlot Then Return
+
+    ChezSoi_ClearIconBlockHover()
+    If $iBlock = $CHEZ_SOI_ICON_BLOCK_NONE Then Return
+    Local $sTitle = "", $sBody = ""
+    If $iBlock = $CHEZ_SOI_ICON_BLOCK_HATS Then
+        ChezSoi_BuildHatTip($iSlot + 1, $sTitle, $sBody)
+    Else
+        ChezSoi_BuildAssistantTip($iSlot, $sTitle, $sBody)
+    EndIf
+    $g_iChezSoiHoveredIconBlock = $iBlock
+    $g_iChezSoiHoveredIconSlot = $iSlot
+    $g_sChezSoiIconTipTitle = $sTitle
+    $g_sChezSoiIconTipBody = $sBody
+EndFunc
+
+; Case (0-based) de l'encart de $iCount cases pose en ($iX, $iY) sous le point
+; ($iPx, $iPy) en coordonnees page, ou -1.
+Func ChezSoi_GetIconBlockSlotAt($iPx, $iPy, $iX, $iY, $iW, $iCount)
+    Local $iGridX, $iGridY
+    ChezSoi_GetIconBlockSlotPos($iX, $iY, $iW, 0, $iGridX, $iGridY)
+    Return ChezSoiIconTipRules_SlotAt($iPx, $iPy, $iGridX, $iGridY, ChezSoi_GetIconBlockPerRow($iW), _
+            $CHEZ_SOI_ICON_BLOCK_ICON, $CHEZ_SOI_ICON_BLOCK_ICON_GAP, $iCount)
+EndFunc
+
+; Popup de la case $iSlot (1-based) de l'encart « Chapeaux ».
+;  - chapeau de grade : l'ancetre qui le portait (table `valeurs`), son metier et
+;    sa valeur ; verrouille, le grade qui le debloque ;
+;  - chapeau de Noel : son nom et le sapin ou il etait cache ; verrouille, un
+;    indice sans le lieu.
+; Debloque, un rappel de la touche C pour le porter.
+Func ChezSoi_BuildHatTip($iSlot, ByRef $sTitle, ByRef $sBody)
+    Local $bUnlocked = Hats_IsIconUnlocked($iSlot)
+    Local $mParams[]
+    If $iSlot <= UBound($g_aHatKeys) Then
+        If Not $bUnlocked Then
+            $sTitle = L10n_Get("ChezSoi_LockedTipTitle")
+            $mParams["grade"] = RenderOutGameUi_GetGradeName(ChezSoiIconTipRules_HatUnlockGrade($iSlot))
+            $sBody = L10n_Get("ChezSoi_HatLockedGrade", $mParams)
+            Return
+        EndIf
+        $mParams["name"] = Valeurs_GetFieldById($iSlot, $VALEUR_DEF_NOM)
+        $sTitle = L10n_Get("ChezSoi_HatAncestorTitle", $mParams)
+        Local $sJob = ChezSoiIconTipRules_CapitalizeFirst(Valeurs_GetFieldById($iSlot, $VALEUR_DEF_METIER))
+        Local $sValue = String(Valeurs_GetFieldById($iSlot, $VALEUR_DEF_TITRE))
+        If $sJob = "" Then
+            $sBody = $sValue
+        Else
+            $mParams["job"] = $sJob
+            $mParams["value"] = $sValue
+            $sBody = L10n_Get("ChezSoi_HatJobValue", $mParams)
+        EndIf
+    Else
+        If Not $bUnlocked Then
+            $sTitle = L10n_Get("ChezSoi_LockedTipTitle")
+            $sBody = L10n_Get("ChezSoi_XmasHatLocked")
+            Return
+        EndIf
+        Local $sKey = "", $sPlace = ""
+        XmasHats_GetSlotDef($iSlot, $sKey, $sPlace)
+        $sTitle = L10n_Get("ChezSoi_XmasHatTitle_" & $sKey)
+        $sBody = L10n_Get("ChezSoi_XmasHatFound_" & $sPlace)
+    EndIf
+    $sBody &= @LF & L10n_Get("ChezSoi_HatWearHint")
+EndFunc
+
+; Popup de la case $iSlot (0-based) de l'encart « Assistants » : debloque, nom et
+; description de l'assistant (popup d'embauche, titre reduit au nom) ;
+; jauge, les points qui manquent ; verrouille, comment en debloquer.
+Func ChezSoi_BuildAssistantTip($iSlot, ByRef $sTitle, ByRef $sBody)
+    Local $aUnlocked = AssistantUnlock_GetUnlockedRoster()
+    Local $iPointsToNext = AssistantUnlock_GetPointsToNextUnlock()
+    Local $iState = ChezSoiIconTipRules_AssistantSlotState($iSlot, UBound($aUnlocked), ($iPointsToNext > 0))
+    If $iState = $CHEZ_SOI_ASSISTANT_SLOT_UNLOCKED Then
+        Local $iRoster = Int($aUnlocked[$iSlot])
+        $sTitle = Assistants_GetShortName($iRoster)
+        $sBody = Assistants_GetDescription($iRoster)
+        Return
+    EndIf
+    $sTitle = L10n_Get("ChezSoi_LockedTipTitle")
+    $sBody = L10n_Get("MissionEnd_AssistantHint")
+    If $iState = $CHEZ_SOI_ASSISTANT_SLOT_NEXT Then
+        Local $mParams[]
+        $mParams["n"] = $iPointsToNext
+        $sBody = L10n_Get("ChezSoi_NextAssistantTip", $mParams) & @LF & $sBody
+    EndIf
+EndFunc
+
+; Popup de la case survolee, dessinee hors cache de page. Non agrandie : a
+; appeler avant ZoomedPage_BeginPopup, comme la popup d'experience.
+Func ChezSoi_DrawIconBlockPopup($hGraphics)
+    If Not ChezSoi_IsActive() Or $g_iChezSoiHoveredIconBlock = $CHEZ_SOI_ICON_BLOCK_NONE Then Return
+    If $g_sChezSoiIconTipTitle = "" Or $g_sChezSoiIconTipBody = "" Then Return
+
+    Local $iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY
+    ChezSoi_GetLayout($iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY)
+    Local $iHatsY, $iAsstY
+    ChezSoi_GetIconBlocksY($iBaseY, $iSidebarW, $iHatsY, $iAsstY)
+    Local $iBlockY = ($g_iChezSoiHoveredIconBlock = $CHEZ_SOI_ICON_BLOCK_HATS) ? $iHatsY : $iAsstY
+    Local $iSlotX, $iSlotY
+    ChezSoi_GetIconBlockSlotPos($iInnerX, $iBlockY, $iSidebarW, $g_iChezSoiHoveredIconSlot, $iSlotX, $iSlotY)
+    Local $iCenterX = $iSlotX + Int($CHEZ_SOI_ICON_BLOCK_ICON / 2)
+    $iSlotY -= $g_iChezSoiScrollY
+
+    ; Meme case au meme endroit : le calque est repose sans refaire le texte.
+    Local $sKey = $g_iChezSoiHoveredIconBlock & "|" & $g_iChezSoiHoveredIconSlot & "|" & $iCenterX & "|" & $iSlotY _
+            & "|" & $g_sChezSoiIconTipTitle & "|" & $g_sChezSoiIconTipBody
+    If PopupAnim_ReuseLayer($hGraphics, "chezsoi_icon", $sKey, False) Then Return
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "chezsoi_icon")
+    Render_DrawAssistantTipPanelToGraphics($hLayer, $g_sChezSoiIconTipTitle, $g_sChezSoiIconTipBody, $iCenterX, $iSlotY)
+    PopupAnim_EndLayer($hGraphics, "chezsoi_icon", False, $sKey)
+EndFunc
+
 ; (Re)cree le bitmap overlay du cache popup si besoin (taille changee ou absent).
 Func ChezSoi_EnsurePopupCache($iW, $iH)
     If $g_hChezSoiPopupCache <> 0 And $g_hChezSoiPopupCacheGfx <> 0 _
@@ -1055,10 +1210,11 @@ Func ChezSoi_DrawSidebar($hGfx, $iX, $iY, $iW)
     RenderOutGameUi_DrawSeasonBreakButton($hGfx)
 
     ; Encarts a icones, de haut en bas : Chapeaux puis Assistants (issue #1267).
-    ; Empilement repris par ChezSoi_GetSidebarBottom pour le defilement.
-    Local $iHatsY = ChezSoi_GetSidebarBlocksTopY($iY)
+    ; Empilement repris par ChezSoi_GetSidebarBottom pour le defilement et par le
+    ; survol des cases (issue #1396).
+    Local $iHatsY, $iAsstY
+    ChezSoi_GetIconBlocksY($iY, $iW, $iHatsY, $iAsstY)
     ChezSoi_DrawHatsBlock($hGfx, $iX, $iHatsY, $iW)
-    Local $iAsstY = $iHatsY + ChezSoi_GetIconBlockHeight($iW, $HATS_ICON_COUNT) + $CHEZ_SOI_SIDEBAR_GAP
     ChezSoi_DrawAssistantsBlock($hGfx, $iX, $iAsstY, $iW)
 EndFunc
 
@@ -1068,15 +1224,21 @@ Func ChezSoi_GetSidebarBlocksTopY($iY)
     Return $iY + RenderOutGameUi_GetTopStatusHeight() + $CHEZ_SOI_SIDEBAR_GAP + RenderOutGameUi_GetSeasonBreakOffset()
 EndFunc
 
+; Haut (coordonnees page) des encarts Chapeaux puis Assistants d'une colonne
+; posee en $iY, de largeur $iW.
+Func ChezSoi_GetIconBlocksY($iY, $iW, ByRef $iHatsY, ByRef $iAsstY)
+    $iHatsY = ChezSoi_GetSidebarBlocksTopY($iY)
+    $iAsstY = $iHatsY + ChezSoi_GetIconBlockHeight($iW, $HATS_ICON_COUNT) + $CHEZ_SOI_SIDEBAR_GAP
+EndFunc
+
 ; Bas (coordonnees page) de la colonne de gauche : meme empilement que
 ; ChezSoi_DrawSidebar (Chapeaux puis Assistants), pour le defilement (#1267).
 Func ChezSoi_GetSidebarBottom()
     Local $iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY
     ChezSoi_GetLayout($iInnerX, $iInnerW, $iSidebarW, $iHomeX, $iBaseY)
-    Local $iBottom = ChezSoi_GetSidebarBlocksTopY($iBaseY)
-    $iBottom += ChezSoi_GetIconBlockHeight($iSidebarW, $HATS_ICON_COUNT) + $CHEZ_SOI_SIDEBAR_GAP
-    $iBottom += ChezSoi_GetIconBlockHeight($iSidebarW, $CHEZ_SOI_ASSISTANT_SLOTS)
-    Return $iBottom
+    Local $iHatsY, $iAsstY
+    ChezSoi_GetIconBlocksY($iBaseY, $iSidebarW, $iHatsY, $iAsstY)
+    Return $iAsstY + ChezSoi_GetIconBlockHeight($iSidebarW, $CHEZ_SOI_ASSISTANT_SLOTS)
 EndFunc
 
 ; --- Encarts a icones (Chapeaux, Assistants), issue #1267 ---------------------
@@ -1147,15 +1309,15 @@ Func ChezSoi_DrawAssistantsBlock($hGfx, $iX, $iY, $iW)
     Local $aUnlocked = AssistantUnlock_GetUnlockedRoster()
     Local $iUnlockedCount = UBound($aUnlocked)
     Local $bHasNext = (AssistantUnlock_GetPointsToNextUnlock() > 0)
-    Local $iNextSlot = ($bHasNext ? $iUnlockedCount : -1)
     Local $fProgress = AssistantUnlock_GetNextUnlockProgress()
 
-    Local $iIx, $iIy
+    Local $iIx, $iIy, $iState
     For $i = 0 To $CHEZ_SOI_ASSISTANT_SLOTS - 1
         ChezSoi_GetIconBlockSlotPos($iX, $iY, $iW, $i, $iIx, $iIy)
-        If $i < $iUnlockedCount Then
+        $iState = ChezSoiIconTipRules_AssistantSlotState($i, $iUnlockedCount, $bHasNext)
+        If $iState = $CHEZ_SOI_ASSISTANT_SLOT_UNLOCKED Then
             ChezSoi_DrawAssetFit($hGfx, Teacher_GetAssistantAssetByRosterIndex(Int($aUnlocked[$i])), $iIx, $iIy, $iIconBox, $iIconBox)
-        ElseIf $i = $iNextSlot Then
+        ElseIf $iState = $CHEZ_SOI_ASSISTANT_SLOT_NEXT Then
             ; Jauge de progression : WHAT « vide » en fond, portion gauche de WHAT_FULL.
             If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
                 Render_DrawAssetScreenToGraphics($hGfx, $ASSET_WWW_ICON_WHAT, $iIx, $iIy, 1)
