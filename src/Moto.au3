@@ -85,11 +85,6 @@ Func Moto_ConfigureStreetActor()
             $STREET_VEHICLE_ACCEL)
 EndFunc
 
-; Force un passage immediat (touche M), si aucune moto n'est deja en cours.
-Func Moto_TriggerManualPass()
-    StreetActor_TriggerManualPass($STREET_ACTOR_MOTO, "Moto_OnSpawn")
-EndFunc
-
 ; Position de reference strictement lineaire (aucun saut) sur l'axe, a la
 ; position courante de la moto : c'est elle qui porte les roues et sert de
 ; point de depart aux offsets du corps et de la fumee.

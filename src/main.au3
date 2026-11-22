@@ -724,10 +724,6 @@ Global Const $STAFF_ROOM_CUP_TARGET_Y = $STAFF_ROOM_RENDER_Y + 24
 ; Glisse en ligne droite de James (pull sur un meuble, US #1165) : quelques
 ; points au plus.
 Global Const $SCENE_PATH_MAX_POINTS = 20
-Global Const $SCENE_ZONE_DEBUG_CURSOR_COLOR = $COLOR_WHITE
-Global Const $SCENE_ZONE_DEBUG_DIAMOND_COLOR = 0xFFFF7F27
-Global Const $SCENE_ZONE_DEBUG_POINT_COLOR = 0xFFFFFF00
-Global Const $SCENE_ZONE_DEBUG_CURSOR_SIZE = 10
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_X = -9
 Global Const $STAFF_ROOM_SHARE_EXPERIENCE_CHAIR_PUSH_Y = 4
 Global Const $SHARE_EXPERIENCE_CHAIR_PUSH2_X = 5
@@ -1018,8 +1014,6 @@ Global Const $XP_GAIN_VFX_SPARK_GLOW = 2             ; px monde
 Global Const $XP_GAIN_VFX_RING_MS = 100
 Global Const $XP_GAIN_VFX_RING_MIN_DIAMETER = 1      ; px monde
 Global Const $XP_GAIN_VFX_RING_MAX_DIAMETER = 10     ; px monde
-Global $tempMoveX = 0
-Global $tempMoveY = 0
 
 Global Enum _
     $ENGINE_GUI = 0, _
@@ -1070,8 +1064,6 @@ Global Enum _
     $CAMERA_WORLD_WIDTH, _
     $CAMERA_WORLD_HEIGHT, _
     $CAMERA_INTRO_TIMER, _
-    $CAMERA_MANUAL_OFFSET_X, _
-    $CAMERA_MANUAL_OFFSET_Y, _
     $CAMERA_MAX
 
 Global Enum _
@@ -1612,18 +1604,6 @@ Global $g_hJamesFlip = 0
 Global $g_aSceneMovePath[$SCENE_PATH_MAX_POINTS][2]
 Global $g_iSceneMovePathCount = 0
 Global $g_iSceneMovePathIndex = 0
-Global $g_bSceneZoneDebugEnabled = False
-Global $g_iSceneZoneDebugCursorX = 0
-Global $g_iSceneZoneDebugCursorY = 0
-Global $g_iSceneZoneDebugSelectedAsset = -1
-Global $g_sSceneZoneDebugSelectedAssetName = ""
-Global $g_iSceneZoneDebugSelectedAssetWorldX = 0
-Global $g_iSceneZoneDebugSelectedAssetWorldY = 0
-Global $g_iSceneZoneDebugPointCount = 0
-Global $g_iSceneZoneDebugPoint1X = 0
-Global $g_iSceneZoneDebugPoint1Y = 0
-Global $g_iSceneZoneDebugPoint2X = 0
-Global $g_iSceneZoneDebugPoint2Y = 0
 Global $g_iMeetingBlockSortCache[4] = [0, 0, 0, 0]
 Global $g_bMeetingBlockSortCacheReady = False
 Global $g_iTeacherSortCacheWorldX = -100000
@@ -2496,7 +2476,6 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "HudItemHighlight.au3"
 #include "WalkFx.au3"
 #include "StaffRoomLogic.au3"
-#include "SceneZoneDebug.au3"
 #include "PerfAutopilot.au3"
 ; Boite a outils commune des animations de skill (US #978) : juste avant le bloc
 ; des *Anim.au3, qui sont ses seuls appelants.
@@ -2634,8 +2613,6 @@ Func Camera_CreateState()
     $tState[$CAMERA_WORLD_WIDTH] = 1024
     $tState[$CAMERA_WORLD_HEIGHT] = 576
     $tState[$CAMERA_INTRO_TIMER] = TimerInit()
-    $tState[$CAMERA_MANUAL_OFFSET_X] = 0
-    $tState[$CAMERA_MANUAL_OFFSET_Y] = 0
 
     Return $tState
 EndFunc
@@ -4745,40 +4722,6 @@ Func Render_IsPointOverWorldAssetOpaque($iAsset, $iWorldX, $iWorldY, $iPointX, $
             0, 0, $iAssetWidth, $iAssetHeight, $WORLD_RENDER_SCALE, $iPointX, $iPointY)
 EndFunc
 
-Func Render_IsPointOverTeacherOpaque($iPointX, $iPointY)
-    If $g_aAssets[$ASSET_PROF_BODY] = 0 Then
-        Return False
-    EndIf
-
-    Local $iFrameCount = Teacher_GetAnimationFrameCount($g_tScene[$SCENE_PROF_ANIM])
-    If $iFrameCount < 1 Then
-        $iFrameCount = 1
-    EndIf
-    Local $iFrame = $g_tScene[$SCENE_PROF_FRAME]
-    If $iFrame < 0 Or $iFrame >= $iFrameCount Then
-        $iFrame = 0
-    EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($g_tScene[$SCENE_PROF_X])
-    Local $iScreenY = Render_WorldToScreenY($g_tScene[$SCENE_PROF_Y])
-    Local $iDstX = 0, $iDstY = 0
-    Teacher_ComputeSpriteOrigin($iScreenX, $iScreenY, $iDstX, $iDstY)
-
-    ; James se retourne via un bitmap pre-miroir ($g_hJamesFlip) : on teste
-    ; l'image reellement dessinee, sans miroir de colonne ($bFlip = False).
-    Local $hTeacherImage = $g_aAssets[$ASSET_PROF_BODY]
-    If $g_tScene[$SCENE_PROF_FLIP_X] And $g_hJamesFlip <> 0 Then
-        $hTeacherImage = $g_hJamesFlip
-    EndIf
-
-    ; Case entiere de la feuille (#1141), qui deborde le cadre logique.
-    Return HitTest_PointOnBitmapOpaque($hTeacherImage, _
-            $iDstX - Render_ScaledOffset($JAMES_CELL_PAD_X), $iDstY - Render_ScaledOffset($JAMES_CELL_PAD_Y), _
-            Render_ScaledSize($JAMES_CELL_WIDTH), Render_ScaledSize($JAMES_CELL_HEIGHT), _
-            $iFrame * $JAMES_CELL_WIDTH, $g_tScene[$SCENE_PROF_ANIM] * $JAMES_CELL_HEIGHT, _
-            $JAMES_CELL_WIDTH, $JAMES_CELL_HEIGHT, $WORLD_RENDER_SCALE, $iPointX, $iPointY)
-EndFunc
-
 ; API publique projet du module (issue #721). Noms "World" = coordonnees
 ; monde du jeu ; deleguent au coeur generique. Servent aux builders de
 ; candidats et aux sites migres.
@@ -5307,64 +5250,36 @@ EndFunc
 Func Input_HandleDevKeyboard()
     Static $bNumpadPlusDown = False
     Static $bNumpadMinusDown = False
-    Static $bNumpadZeroDown = False
     Static $bNumpadOneDown = False
     Static $bNumpadTwoDown = False
     Static $bNumpadThreeDown = False
     Static $bF5Down = False
     Static $bF6Down = False
-    Static $bF9Down = False
     Static $bF1Down = False
     Static $bF2Down = False
     Static $bF3Down = False
     Static $bF4Down = False
-    Static $bBDown = False
-    Static $bPDown = False
-    Static $bKDown = False
-    Static $bVDown = False
-    Static $bMDown = False
-    Static $bXDown = False
-    Static $bTDown = False
-    Static $bGDown = False
     Static $bADown = False
     Static $bNDown = False
-    Static $bDollarDown = False
-    Static $hTempMoveTimer = 0
-    Static $hTempMoveHoldTimer = 0
 
     ; Etat clavier lu dans le snapshot batche du frame (issue #565), au lieu
     ; d'un DllCall GetAsyncKeyState par touche.
     Local $bNumpadPlusNow = Input_IsKeyDown(0x6B)
     Local $bNumpadMinusNow = Input_IsKeyDown(0x6D)
-    Local $bNumpadZeroNow = Input_IsKeyDown(0x60)
     Local $bNumpadOneNow = Input_IsKeyDown(0x61)
     Local $bNumpadTwoNow = Input_IsKeyDown(0x62)
     Local $bNumpadThreeNow = Input_IsKeyDown(0x63)
     Local $bF5Now = Input_IsKeyDown(0x74)
     Local $bF6Now = Input_IsKeyDown(0x75)
-    Local $bF9Now = Input_IsKeyDown(0x78)
     Local $bF1Now = Input_IsKeyDown(0x70)
     Local $bF2Now = Input_IsKeyDown(0x71)
     Local $bF3Now = Input_IsKeyDown(0x72)
     Local $bF4Now = Input_IsKeyDown(0x73)
-    Local $bBNow = Input_IsKeyDown(0x42)
-    Local $bKNow = Input_IsKeyDown(0x4B)
-    Local $bMNow = Input_IsKeyDown(0x4D)
-    Local $bPNow = Input_IsKeyDown(0x50)
-    Local $bVNow = Input_IsKeyDown(0x56)
-    Local $bXNow = Input_IsKeyDown(0x58)
-    Local $bTNow = Input_IsKeyDown(0x54)
-    Local $bGNow = Input_IsKeyDown(0x47)
     Local $bANow = Input_IsKeyDown(0x41)
     Local $bNNow = Input_IsKeyDown(0x4E)
     Local $bCtrlNow =(Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
     Local $bAltNow = (Input_IsKeyDown(0x12) Or Input_IsKeyDown(0xA4) Or Input_IsKeyDown(0xA5))
     Local $bShiftNow = (Input_IsKeyDown(0x10) Or Input_IsKeyDown(0xA0) Or Input_IsKeyDown(0xA1))
-    Local $bArrowLeftNow = Input_IsKeyDown(0x25)
-    Local $bArrowUpNow = Input_IsKeyDown(0x26)
-    Local $bArrowRightNow = Input_IsKeyDown(0x27)
-    Local $bArrowDownNow = Input_IsKeyDown(0x28)
-    Local $iCameraSpeed = 5
 
     If $bNumpadPlusNow And Not $bNumpadPlusDown Then
         If $bShiftNow Then
@@ -5392,13 +5307,6 @@ Func Input_HandleDevKeyboard()
             Scene_AdjustTurnElapsed(-1)
         EndIf
     EndIf
-    If $bNumpadZeroNow And Not $bNumpadZeroDown Then
-        If $g_tScene[$SCENE_SELECTION_MODE] = 1 Then
-            $g_tScene[$SCENE_SELECTION_MODE] = 0
-        Else
-            $g_tScene[$SCENE_SELECTION_MODE] = 1
-        EndIf
-    EndIf
     If $bNumpadOneNow And Not $bNumpadOneDown Then
         Scene_SetActiveClassroom(0)
     EndIf
@@ -5418,17 +5326,6 @@ Func Input_HandleDevKeyboard()
             Scene_SetActiveScene($SCENE_TYPE_HOME)
         EndIf
     EndIf
-    ; F8 = grille de navigation (NavClass_HandleDebugKey)
-    If $bF9Now And Not $bF9Down Then
-        $g_bSceneZoneDebugEnabled = Not $g_bSceneZoneDebugEnabled
-        $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
-        $g_iSceneZoneDebugCursorY = Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y])
-        $g_iSceneZoneDebugSelectedAsset = -1
-        $g_sSceneZoneDebugSelectedAssetName = ""
-        $g_iSceneZoneDebugSelectedAssetWorldX = 0
-        $g_iSceneZoneDebugSelectedAssetWorldY = 0
-        $g_iSceneZoneDebugPointCount = 0
-    EndIf
     If $bF1Now And Not $bF1Down Then
         If ChezSoi_IsActive() Then
             ; Dans l'ecran Chez soi, F1 bascule le mode debug competences (#253).
@@ -5446,46 +5343,6 @@ Func Input_HandleDevKeyboard()
         Skills_DebugChangeRandomHandPage(1)
         Render_InvalidateHudCache()
     EndIf
-    ; B = declenche manuellement un passage de bus dans la rue (issue #309).
-    If $bBNow And Not $bBDown And Scene_IsSchool() Then
-        Bus_TriggerManualPass()
-    EndIf
-    ; P = declenche manuellement un passage du passant et son chien (issue #662).
-    If $bPNow And Not $bPDown And Scene_IsSchool() Then
-        PassantDog_TriggerManualPass()
-    EndIf
-    ; K = declenche manuellement un passage du skateboarder (issue #664).
-    If $bKNow And Not $bKDown And Scene_IsSchool() Then
-        Skater_TriggerManualPass()
-    EndIf
-    ; V = declenche manuellement un passage du voleur (issue #666).
-    If $bVNow And Not $bVDown And Scene_IsSchool() Then
-        Voleur_TriggerManualPass()
-    EndIf
-    ; M = declenche manuellement un passage du motard (issue #676).
-    If $bMNow And Not $bMDown And Scene_IsSchool() Then
-        Moto_TriggerManualPass()
-    EndIf
-    ; X = declenche manuellement un passage du vieux (issue #680).
-    If $bXNow And Not $bXDown And Scene_IsSchool() Then
-        Vieux_TriggerManualPass()
-    EndIf
-    ; T = declenche manuellement une traversee du prof de couloir (issue #772).
-    If $bTNow And Not $bTDown And Scene_IsSchool() Then
-        CorridorProf_TriggerManualPass()
-    EndIf
-    ; G = debug du moteur de particules (US #787) : joue une explosion sous la
-    ; souris. $ENGINE_MOUSE_* est en pixels de la game view quand le curseur est
-    ; dans la zone de jeu (Input_HandleMouse le convertit via
-    ; RenderOutGameUi_ScreenToGamePoint) ; la couche, elle, est a la resolution du
-    ; monde -- d'ou le passage par Render_ScreenToWorld* puis Gfx_WorldToLayer*.
-    ; Hors zone de jeu la souris vaut les coordonnees de l'UI, qui n'y
-    ; correspondent pas : l'effet n'est joue que curseur dans la scene.
-    If $bGNow And Not $bGDown And $g_bMouseInGameView Then
-        Gfx_PlayAtWorld($TCS_GFX_EXPLOSION, _
-                Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X]), _
-                Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y]))
-    EndIf
     ; A = coupe / retablit les animations (US #1075, cf. AnimToggle.au3).
     If $bANow And Not $bADown Then
         Anim_Toggle()
@@ -5494,122 +5351,9 @@ Func Input_HandleDevKeyboard()
     If $bNNow And Not $bNDown Then
         Xmas_ToggleDebug()
     EndIf
-    ; $ (VK_OEM_1 du clavier AZERTY) = lance la fete de toutes les competences
-    ; (issue #1367).
-    Local $bDollarNow = Input_IsKeyDown(0xBA)
-    If $bDollarNow And Not $bDollarDown Then
-        Celebration_Start()
-    EndIf
-    $bDollarDown = $bDollarNow
-
-    If $bCtrlNow Then
-        Local $bCameraChanged = false
-        If $bArrowLeftNow Then
-            $g_tCamera[$CAMERA_MANUAL_OFFSET_X] -= $iCameraSpeed
-            $bCameraChanged = True
-        EndIf
-        If $bArrowRightNow Then
-            $g_tCamera[$CAMERA_MANUAL_OFFSET_X] += $iCameraSpeed
-            $bCameraChanged = True
-        EndIf
-        If $bArrowUpNow Then
-            $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] -= $iCameraSpeed
-            $bCameraChanged = True
-        EndIf
-        If $bArrowDownNow Then
-            $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] += $iCameraSpeed
-            $bCameraChanged = True
-        EndIf
-        If($bCameraChanged) Then
-            ConsoleWrite($g_tCamera[$CAMERA_MANUAL_OFFSET_X] & ", " & $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] & @CRLF)
-        EndIf
-    Else
-        Local $bArrowPressed = ($bArrowLeftNow Or $bArrowRightNow Or $bArrowUpNow Or $bArrowDownNow)
-        Local $iTempMoveInterval = 100
-
-        If Not $bArrowPressed Then
-            $hTempMoveTimer = 0
-            $hTempMoveHoldTimer = 0
-        Else
-            If $hTempMoveHoldTimer = 0 Then
-                $hTempMoveHoldTimer = TimerInit()
-            EndIf
-
-            Local $iHoldMs = TimerDiff($hTempMoveHoldTimer)
-            Local $iHoldMsMax = 1000
-            If $iHoldMs > $iHoldMsMax Then
-                $iHoldMs = $iHoldMsMax
-            EndIf
-
-            $iTempMoveInterval = 100 - (($iHoldMs / $iHoldMsMax) * 100)
-        EndIf
-
-        If $bArrowPressed And ($hTempMoveTimer = 0 Or TimerDiff($hTempMoveTimer) >= $iTempMoveInterval) Then
-            Local $bTempMoveChanged = False
-
-            If $g_bSceneZoneDebugEnabled And $g_iSceneZoneDebugPointCount > 0 Then
-                If $bArrowLeftNow Then
-                    $g_iSceneZoneDebugPoint1X -= 1
-                    If $g_iSceneZoneDebugPointCount >= 2 Then
-                        $g_iSceneZoneDebugPoint2X -= 1
-                    EndIf
-                    $bTempMoveChanged = True
-                EndIf
-                If $bArrowRightNow Then
-                    $g_iSceneZoneDebugPoint1X += 1
-                    If $g_iSceneZoneDebugPointCount >= 2 Then
-                        $g_iSceneZoneDebugPoint2X += 1
-                    EndIf
-                    $bTempMoveChanged = True
-                EndIf
-                If $bArrowUpNow Then
-                    $g_iSceneZoneDebugPoint1Y -= 1
-                    If $g_iSceneZoneDebugPointCount >= 2 Then
-                        $g_iSceneZoneDebugPoint2Y -= 1
-                    EndIf
-                    $bTempMoveChanged = True
-                EndIf
-                If $bArrowDownNow Then
-                    $g_iSceneZoneDebugPoint1Y += 1
-                    If $g_iSceneZoneDebugPointCount >= 2 Then
-                        $g_iSceneZoneDebugPoint2Y += 1
-                    EndIf
-                    $bTempMoveChanged = True
-                EndIf
-                If $bTempMoveChanged Then
-                    SceneZoneDebug_LogCurrentSelection()
-                EndIf
-            ElseIf Not $g_bSceneZoneDebugEnabled Then
-                If $bArrowLeftNow Then
-                    $tempMoveX -= 1
-                    $bTempMoveChanged = True
-                EndIf
-                If $bArrowRightNow Then
-                    $tempMoveX += 1
-                    $bTempMoveChanged = True
-                EndIf
-                If $bArrowUpNow Then
-                    $tempMoveY -= 1
-                    $bTempMoveChanged = True
-                EndIf
-                If $bArrowDownNow Then
-                    $tempMoveY += 1
-                    $bTempMoveChanged = True
-                EndIf
-            EndIf
-
-            If $bTempMoveChanged And Not $g_bSceneZoneDebugEnabled Then
-                ConsoleWrite($tempMoveX & ", " & $tempMoveY & @CRLF)
-                Render_InvalidateAllCaches()
-            EndIf
-
-            $hTempMoveTimer = TimerInit()
-        EndIf
-    EndIf
 
     $bNumpadPlusDown = $bNumpadPlusNow
     $bNumpadMinusDown = $bNumpadMinusNow
-    $bNumpadZeroDown = $bNumpadZeroNow
     $bNumpadOneDown = $bNumpadOneNow
     $bNumpadTwoDown = $bNumpadTwoNow
     $bNumpadThreeDown = $bNumpadThreeNow
@@ -5619,19 +5363,10 @@ Func Input_HandleDevKeyboard()
 
     $bF5Down = $bF5Now
     $bF6Down = $bF6Now
-    $bF9Down = $bF9Now
     $bF1Down = $bF1Now
     $bF2Down = $bF2Now
     $bF3Down = $bF3Now
     $bF4Down = $bF4Now
-    $bBDown = $bBNow
-    $bPDown = $bPNow
-    $bKDown = $bKNow
-    $bVDown = $bVNow
-    $bMDown = $bMNow
-    $bXDown = $bXNow
-    $bTDown = $bTNow
-    $bGDown = $bGNow
     $bADown = $bANow
     $bNDown = $bNNow
 EndFunc
@@ -5667,12 +5402,10 @@ EndFunc
 
 ; Saisie souris (issue #495) : hover global + clics par overlay/scene, dans
 ; l'ordre d'origine (chaque overlay actif consomme le clic et sort). Extraite de
-; Input_Handle sans reordonner. $bEnterNow/$bEnterDown et $bMouseRightDown, qui ne
-; servent qu'ici, y sont desormais declares.
+; Input_Handle sans reordonner. $bMouseRightDown, qui ne sert qu'ici, y est
+; desormais declare.
 Func Input_HandleMouse()
     Static $bMouseRightDown = False
-    Static $bEnterDown = False
-    Local $bEnterNow = Input_IsKeyDown(0x0D)
 
     Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
     If IsArray($aCursor) Then
@@ -5684,12 +5417,6 @@ Func Input_HandleMouse()
         $g_bMouseInGameView = $bMouseInGameView
         $g_tEngine[$ENGINE_MOUSE_X] = ($bMouseInGameView ? $iGameMouseX : $iUiMouseX)
         $g_tEngine[$ENGINE_MOUSE_Y] = ($bMouseInGameView ? $iGameMouseY : $iUiMouseY)
-        If $g_bSceneZoneDebugEnabled Then
-            If $bMouseInGameView Then
-                $g_iSceneZoneDebugCursorX = Render_ScreenToWorldX($g_tEngine[$ENGINE_MOUSE_X])
-                $g_iSceneZoneDebugCursorY = Render_ScreenToWorldY($g_tEngine[$ENGINE_MOUSE_Y])
-            EndIf
-        EndIf
         Local $bLeftDown = ($aCursor[2] <> 0)
         Local $bLeftPressed = ($bLeftDown And Not $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN])
         Local $bRightDown = ($aCursor[3] <> 0)
@@ -5704,7 +5431,6 @@ Func Input_HandleMouse()
             Input_ResetSceneHover()
             $g_bMouseInGameView = False
             If $bLeftPressed Then Tutorial_HandleClick()
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5724,7 +5450,6 @@ Func Input_HandleMouse()
                     Celebration_HandleClick()
                 EndIf
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5734,7 +5459,6 @@ Func Input_HandleMouse()
         If ValeurTableau_IsOpen() Then
             Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then ValeurTableau_Close()
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5742,7 +5466,6 @@ Func Input_HandleMouse()
         If KidsDrawing_IsOpen() Then
             Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then KidsDrawing_Close()
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5751,7 +5474,6 @@ Func Input_HandleMouse()
         If ErrorOverlay_IsOpen() Then
             Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then ErrorOverlay_Close()
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5760,7 +5482,6 @@ Func Input_HandleMouse()
         If MessageOverlay_IsOpen() Then
             Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then MessageOverlay_Close()
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5769,14 +5490,12 @@ Func Input_HandleMouse()
         If PetUnlockOverlay_IsOpen() Then
             Input_ResetSceneHover()
             If $bLeftPressed Or $bRightPressed Then PetUnlockOverlay_Close()
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
         ; Alerte de jeu (issue #1291) : un clic sur sa bulle la ferme et est
         ; consomme, comme le pointAt de l'original.
         If $bLeftPressed And GameTip_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5793,7 +5512,6 @@ Func Input_HandleMouse()
                 DebugAttackPicker_Close()
                 Hud_ClearSelection()
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5808,7 +5526,6 @@ Func Input_HandleMouse()
             ElseIf $bRightPressed Then
                 BuyPopup_Close()
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5822,7 +5539,6 @@ Func Input_HandleMouse()
             If $bLeftPressed Then
                 RaiseHand_HandleChoiceClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5868,7 +5584,6 @@ Func Input_HandleMouse()
             RenderOutGameUi_UpdateTopBarHover($iUiMouseX, $iUiMouseY)
         EndIf
         If $bLeftPressed And RenderOutGameUi_HandleTopBarClick($iUiMouseX, $iUiMouseY) Then
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5882,7 +5597,6 @@ Func Input_HandleMouse()
             If $bLeftPressed Then
                 GrandesVacances_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5901,7 +5615,6 @@ Func Input_HandleMouse()
                 ; Mode debug (F1) de l'onglet collection : objet force (issue #1403).
                 ChezSoi_HandleRightClick($iUiMouseX, $iUiMouseY)
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5912,7 +5625,6 @@ Func Input_HandleMouse()
             If $bLeftPressed Then
                 RankingScreen_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5922,7 +5634,6 @@ Func Input_HandleMouse()
             If $bLeftPressed Then
                 ForumScreen_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5931,7 +5642,6 @@ Func Input_HandleMouse()
             If $bLeftPressed Then
                 SkillChoice_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5940,7 +5650,6 @@ Func Input_HandleMouse()
             If $bLeftPressed Then
                 MissionEnd_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5951,7 +5660,6 @@ Func Input_HandleMouse()
             ; Grise une fois toutes les competences possedees (issue #1367) : le
             ; clic est absorbe sans rien ouvrir.
             If RenderOutGameUi_IsSeasonBreakEnabled() Then GrandesVacances_Enter(False)
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5959,25 +5667,21 @@ Func Input_HandleMouse()
         ; la vue de jeu normale (pas pendant le choix de mission). Traites avant
         ; le clic scene car ils surplombent le coin bas-droit de la zone de jeu.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_HandleVolumeButtonsClick($iUiMouseX, $iUiMouseY) Then
-            $bEnterDown = $bEnterNow
             Return
         EndIf
         ; Bouton « Zoom » (issue #1338), meme rangee et meme visibilite.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And WindowZoom_HandleClick($iUiMouseX, $iUiMouseY) Then
-            $bEnterDown = $bEnterNow
             Return
         EndIf
         ; Drapeaux du selecteur de langue (issue #1415), meme rangee (a gauche) et
         ; meme visibilite.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And LanguageSelector_HandleClick($iUiMouseX, $iUiMouseY) Then
-            $bEnterDown = $bEnterNow
             Return
         EndIf
         ; Bouton « Signaler un bug » (issue #1096), sur la meme rangee et avec la
         ; meme visibilite. La fenetre est modale : le clic s'arrete la.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsReportBugButtonHit($iUiMouseX, $iUiMouseY) Then
             BugReportUi_Open()
-            $bEnterDown = $bEnterNow
             Return
         EndIf
 
@@ -5993,12 +5697,7 @@ Func Input_HandleMouse()
             ElseIf $bLeftPressed Or $bRightPressed Then
                 StudentInfo_CloseDetail()
             EndIf
-            $bEnterDown = $bEnterNow
             Return
-        EndIf
-
-        If $g_bSceneZoneDebugEnabled And $bEnterNow And Not $bEnterDown Then
-            SceneZoneDebug_CommitCurrentPoint()
         EndIf
 
         If $g_tScene[$SCENE_SELECTION_MODE] <> 1 Then
@@ -6080,14 +5779,6 @@ Func Input_HandleMouse()
         Else
             RaiseHand_UpdateHover(-1, -1)
             ClassroomObject_UpdateHover(-1, -1)
-        EndIf
-
-        If $g_bSceneZoneDebugEnabled Then
-            If $bLeftPressed And $bMouseInGameView Then
-                SceneZoneDebug_SelectHoveredAsset()
-            EndIf
-            $bEnterDown = $bEnterNow
-            Return
         EndIf
 
         ; Geste de « Plus de choix » en cours : il ne bloque pas les actions, un
@@ -6184,12 +5875,10 @@ Func Input_HandleMouse()
                 $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
             EndIf
         EndIf
-        $bEnterDown = $bEnterNow
     Else
         ; Curseur hors de la fenetre : meme solde de survol que sous une modale.
         $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = False
         Input_ResetSceneHover()
-        $bEnterDown = $bEnterNow
     EndIf
 EndFunc
 
@@ -6560,18 +6249,6 @@ Func Camera_Update()
         $iBaseTargetY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
     EndIf
 
-    If $g_tCamera[$CAMERA_MANUAL_OFFSET_X] < -$iBaseTargetX Then
-        $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = -$iBaseTargetX
-    ElseIf $g_tCamera[$CAMERA_MANUAL_OFFSET_X] > $iMaxCameraX - $iBaseTargetX Then
-        $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = $iMaxCameraX - $iBaseTargetX
-    EndIf
-
-    If $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] < -$iBaseTargetY Then
-        $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = -$iBaseTargetY
-    ElseIf $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] > $iMaxCameraY - $iBaseTargetY Then
-        $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = $iMaxCameraY - $iBaseTargetY
-    EndIf
-
     ; Menu de personnalisation de la maison (issue #1380) : decalage tweene de
     ; tweenScroll / centerScroll. Pendant le tween, la camera suit la courbe
     ; sans lissage ; les bornes s'elargissent du decalage (la camera de
@@ -6582,8 +6259,8 @@ Func Camera_Update()
         $bMenuTween = HomeDecoMenu_UpdateCameraOffset($fMenuDx, $fMenuDy)
     EndIf
 
-    $g_tCamera[$CAMERA_TARGET_X] = $iBaseTargetX + $g_tCamera[$CAMERA_MANUAL_OFFSET_X] + $fMenuDx
-    $g_tCamera[$CAMERA_TARGET_Y] = $iBaseTargetY + $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] + $fMenuDy
+    $g_tCamera[$CAMERA_TARGET_X] = $iBaseTargetX + $fMenuDx
+    $g_tCamera[$CAMERA_TARGET_Y] = $iBaseTargetY + $fMenuDy
 
     If Anim_IsDisabled() Or $bMenuTween Then
         ; Animations coupees (US #1075) : la camera est posee sur sa cible.
@@ -6807,73 +6484,6 @@ Func Render_DrawNavOverlay($hGraphics)
     NavRoom_DrawFeedback($hGraphics)
 EndFunc
 
-Func Render_DrawSceneZoneDebug($hGraphics)
-    If Not $g_bSceneZoneDebugEnabled Or $hGraphics = 0 Then
-        Return
-    EndIf
-
-    Local $iCursorScreenX = Render_WorldToScreenX($g_iSceneZoneDebugCursorX)
-    Local $iCursorScreenY = Render_WorldToScreenY($g_iSceneZoneDebugCursorY)
-    Local $iCrossRadius = Render_ScaledSize($SCENE_ZONE_DEBUG_CURSOR_SIZE)
-    If $iCrossRadius < 4 Then
-        $iCrossRadius = 4
-    EndIf
-    Local $iCrossHalfWidth = $iCrossRadius * 2
-    Local $iCrossHalfHeight = $iCrossRadius
-
-    Local $hCursorPen = _GDIPlus_PenCreate($SCENE_ZONE_DEBUG_CURSOR_COLOR, 1)
-    If $hCursorPen <> 0 Then
-        _GDIPlus_GraphicsDrawLine($hGraphics, $iCursorScreenX - $iCrossHalfWidth, $iCursorScreenY - $iCrossHalfHeight, $iCursorScreenX + $iCrossHalfWidth, $iCursorScreenY + $iCrossHalfHeight, $hCursorPen)
-        _GDIPlus_GraphicsDrawLine($hGraphics, $iCursorScreenX - $iCrossHalfWidth, $iCursorScreenY + $iCrossHalfHeight, $iCursorScreenX + $iCrossHalfWidth, $iCursorScreenY - $iCrossHalfHeight, $hCursorPen)
-        _GDIPlus_PenDispose($hCursorPen)
-    EndIf
-
-    Local $hPointBrush = Render_CreateSolidBrush($SCENE_ZONE_DEBUG_POINT_COLOR)
-    If $hPointBrush <> 0 Then
-        If $g_iSceneZoneDebugPointCount >= 1 Then
-            Local $iPoint1ScreenX = Render_WorldToScreenX($g_iSceneZoneDebugPoint1X)
-            Local $iPoint1ScreenY = Render_WorldToScreenY($g_iSceneZoneDebugPoint1Y)
-            _GDIPlus_GraphicsFillEllipse($hGraphics, $iPoint1ScreenX - 3, $iPoint1ScreenY - 3, 6, 6, $hPointBrush)
-        EndIf
-        If $g_iSceneZoneDebugPointCount >= 2 Then
-            Local $iPoint2ScreenX = Render_WorldToScreenX($g_iSceneZoneDebugPoint2X)
-            Local $iPoint2ScreenY = Render_WorldToScreenY($g_iSceneZoneDebugPoint2Y)
-            _GDIPlus_GraphicsFillEllipse($hGraphics, $iPoint2ScreenX - 3, $iPoint2ScreenY - 3, 6, 6, $hPointBrush)
-        EndIf
-        _GDIPlus_BrushDispose($hPointBrush)
-    EndIf
-
-    If $g_iSceneZoneDebugPointCount >= 2 Then
-        Local $iTopWorldX = 0
-        Local $iTopWorldY = 0
-        Local $iBottomWorldX = 0
-        Local $iBottomWorldY = 0
-        SceneZoneDebug_GetDiamondVertices($g_iSceneZoneDebugPoint1X, $g_iSceneZoneDebugPoint1Y, $g_iSceneZoneDebugPoint2X, $g_iSceneZoneDebugPoint2Y, $iTopWorldX, $iTopWorldY, $iBottomWorldX, $iBottomWorldY)
-        Local $iTopScreenX = Render_WorldToScreenX($iTopWorldX)
-        Local $iTopScreenY = Render_WorldToScreenY($iTopWorldY)
-        Local $iRightScreenX = Render_WorldToScreenX($g_iSceneZoneDebugPoint2X)
-        Local $iRightScreenY = Render_WorldToScreenY($g_iSceneZoneDebugPoint2Y)
-        Local $iBottomScreenX = Render_WorldToScreenX($iBottomWorldX)
-        Local $iBottomScreenY = Render_WorldToScreenY($iBottomWorldY)
-        Local $iLeftScreenX = Render_WorldToScreenX($g_iSceneZoneDebugPoint1X)
-        Local $iLeftScreenY = Render_WorldToScreenY($g_iSceneZoneDebugPoint1Y)
-        Local $hDiamondPen = _GDIPlus_PenCreate($SCENE_ZONE_DEBUG_DIAMOND_COLOR, 1)
-        If $hDiamondPen <> 0 Then
-            _GDIPlus_GraphicsDrawLine($hGraphics, $iLeftScreenX, $iLeftScreenY, $iTopScreenX, $iTopScreenY, $hDiamondPen)
-            _GDIPlus_GraphicsDrawLine($hGraphics, $iTopScreenX, $iTopScreenY, $iRightScreenX, $iRightScreenY, $hDiamondPen)
-            _GDIPlus_GraphicsDrawLine($hGraphics, $iRightScreenX, $iRightScreenY, $iBottomScreenX, $iBottomScreenY, $hDiamondPen)
-            _GDIPlus_GraphicsDrawLine($hGraphics, $iBottomScreenX, $iBottomScreenY, $iLeftScreenX, $iLeftScreenY, $hDiamondPen)
-            _GDIPlus_PenDispose($hDiamondPen)
-        EndIf
-    EndIf
-
-    Local $sDebugLabel = "Zone debug"
-    If $g_sSceneZoneDebugSelectedAssetName <> "" Then
-        $sDebugLabel = $g_sSceneZoneDebugSelectedAssetName
-    EndIf
-    Render_DrawSmallOutlinedTextOnGraphics($hGraphics, $sDebugLabel, $iCursorScreenX + Render_ScaledOffset(0), $iCursorScreenY + Render_ScaledOffset(10), 1, $COLOR_WHITE, $COLOR_BLACK)
-EndFunc
-
 ; Couche d'interface de la maison, dessinee apres la vague de l'arret maladie
 ; pour ne pas onduler avec la scene (issue #1179) : chrono « Se lever ! », nom de
 ; l'objet survole et menu de deco. Les bulles (infirmiere, livreur) passent par
@@ -7048,7 +6658,6 @@ Func Render_DrawScene()
         AssistVisual_DrawOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
         Render_DrawGridSelection()
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Tips au curseur : poses plus tard, au-dessus du HUD (Render_DrawMouseTips).
         Return
     EndIf
@@ -7080,7 +6689,6 @@ Func Render_DrawScene()
         ; Bulles de l'infirmiere, chrono, nom des objets et menu de deco : apres
         ; la vague de l'arret maladie (Render_DrawHomeUiOverlays, issue #1179).
         Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-        Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
         Return
     EndIf
 
@@ -7112,13 +6720,11 @@ Func Render_DrawScene()
     Render_DrawStaffRoomPeggyInSlot($g_tEngine[$ENGINE_LOGICAL_GFX], $PEGGY_SLOT_FRONT)
     Render_DrawStaffRoomFrontLayerToGraphics($g_tEngine[$ENGINE_LOGICAL_GFX])
     Perf_End($PERF_SECTION_FOREGROUND)
-    Render_DrawMeetingDepthDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
     Render_DrawParticles()
     Render_DrawTeacherHpChanges()
     Render_DrawTeacherTapTexts()
     Render_DrawRoomChrono()
     Render_DrawNavOverlay($g_tEngine[$ENGINE_LOGICAL_GFX])
-    Render_DrawSceneZoneDebug($g_tEngine[$ENGINE_LOGICAL_GFX])
 EndFunc
 
 Func Render_DrawGridSelection()

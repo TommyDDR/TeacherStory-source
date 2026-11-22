@@ -982,47 +982,6 @@ Func Render_CompareGroundSegments($iLeft1X, $iLeft1Y, $iRight1X, $iRight1Y, $iLe
     Return ($iDiffY >= 0) ? 1 : -1
 EndFunc
 
-Func Render_DrawIsoGroundSegmentDebug($hGraphics, $iLeftX, $iLeftY, $iRightX, $iRightY, $iColor)
-    ; Left et Right sont 2 sommets opposes d'un parallelogramme iso 2:1 (cotes selon (2, +/-1)).
-    ; Top et Bot se deduisent geometriquement sans supposer le segment horizontal.
-    Local $iDeltaX = $iRightX - $iLeftX
-    Local $iDeltaY = $iRightY - $iLeftY
-    Local $iMidX = ($iLeftX + $iRightX) / 2
-    Local $iMidY = ($iLeftY + $iRightY) / 2
-    Local $iTopX = Int($iMidX - $iDeltaY)
-    Local $iTopY = Int($iMidY - $iDeltaX / 4)
-    Local $iBottomX = Int($iMidX + $iDeltaY)
-    Local $iBottomY = Int($iMidY + $iDeltaX / 4)
-    Local $hPen = _GDIPlus_PenCreate($iColor, 1)
-    Local $hBrushPoint = Render_CreateSolidBrush($COLOR_WHITE)
-    If $hPen <> 0 Then
-        _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iLeftX), Render_WorldToScreenY($iLeftY), Render_WorldToScreenX($iTopX), Render_WorldToScreenY($iTopY), $hPen)
-        _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iTopX), Render_WorldToScreenY($iTopY), Render_WorldToScreenX($iRightX), Render_WorldToScreenY($iRightY), $hPen)
-        _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iRightX), Render_WorldToScreenY($iRightY), Render_WorldToScreenX($iBottomX), Render_WorldToScreenY($iBottomY), $hPen)
-        _GDIPlus_GraphicsDrawLine($hGraphics, Render_WorldToScreenX($iBottomX), Render_WorldToScreenY($iBottomY), Render_WorldToScreenX($iLeftX), Render_WorldToScreenY($iLeftY), $hPen)
-        _GDIPlus_PenDispose($hPen)
-    EndIf
-    If $hBrushPoint <> 0 Then
-        _GDIPlus_GraphicsFillEllipse($hGraphics, Render_WorldToScreenX($iLeftX) - 2, Render_WorldToScreenY($iLeftY) - 2, 4, 4, $hBrushPoint)
-        _GDIPlus_GraphicsFillEllipse($hGraphics, Render_WorldToScreenX($iRightX) - 2, Render_WorldToScreenY($iRightY) - 2, 4, 4, $hBrushPoint)
-        _GDIPlus_BrushDispose($hBrushPoint)
-    EndIf
-EndFunc
-
-Func Render_DrawMeetingDepthDebug($hGraphics)
-    If Not $g_bSceneZoneDebugEnabled Or Not Scene_IsStaffRoom() Then
-        Return
-    EndIf
-
-    Render_EnsureMeetingBlockSortCache()
-    Render_EnsureTeacherSortCache()
-    Local $bTeacherInFront = Render_IsTeacherInFrontOfMeetingBlock()
-    Local $iTeacherColor = $bTeacherInFront ? 0xFF22B14C : 0xFFFF0000
-    Local $iMeetingColor = $bTeacherInFront ? 0xFFFF0000 : 0xFF22B14C
-    Render_DrawIsoGroundSegmentDebug($hGraphics, $g_iMeetingBlockSortCache[0], $g_iMeetingBlockSortCache[1], $g_iMeetingBlockSortCache[2], $g_iMeetingBlockSortCache[3], $iMeetingColor)
-    Render_DrawIsoGroundSegmentDebug($hGraphics, $g_iTeacherSortCacheSegment[0], $g_iTeacherSortCacheSegment[1], $g_iTeacherSortCacheSegment[2], $g_iTeacherSortCacheSegment[3], $iTeacherColor)
-EndFunc
-
 Func Render_IsTeacherInFrontOfMeetingBlock()
     Render_EnsureMeetingBlockSortCache()
     Render_EnsureTeacherSortCache()

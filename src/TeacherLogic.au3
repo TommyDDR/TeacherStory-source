@@ -527,19 +527,8 @@ Func Teacher_Update()
     ; est prise plus bas, a l'arrivee.
     If NavRoom_UpdateFreeWalk() Then Return
 
-    ; Release (#1090) : gel de James (Ctrl) et copie de ses coordonnees (²) sont
-    ; des outils de developpement. La touche C (chapeaux), elle, reste aux
-    ; joueurs. Plus de deplacement au clavier (ZQSD) : la touche Q bascule la
-    ; qualite reduite de l'original (issue #1297), James marche au clic.
-    Local $bDevKeys = Not $GAME_IS_RELEASE
-    Local $bCtrlNow = $bDevKeys And (Input_IsKeyDown(0x11) Or Input_IsKeyDown(0xA2) Or Input_IsKeyDown(0xA3))
-
-    If $bCtrlNow Then
-        Teacher_SetAnimation($JAMES_ANIM_FRONT_STAND)
-        Teacher_UpdateAnimationFrame()
-        Return
-    EndIf
-
+    ; Plus de deplacement au clavier (ZQSD) : la touche Q bascule la qualite
+    ; reduite de l'original (issue #1297), James marche au clic.
     If Engine_IsGameWindowActive() Then
         ; Touche « c » : change le chapeau porte (cycle nu + debloques, issue #444).
         Static Local $bHatKeyDown = False
@@ -549,10 +538,6 @@ Func Teacher_Update()
             Hats_OnCycleKey()
         EndIf
         $bHatKeyDown = $bHatKeyNow
-
-        if($bDevKeys And Input_IsKeyDown(0xDE)) then
-            ClipPut(Round($g_tScene[$SCENE_PROF_X]) & ", " & Round($g_tScene[$SCENE_PROF_Y]))
-        EndIf
 
         If $g_tScene[$SCENE_PROF_X] < 0 Then
             $g_tScene[$SCENE_PROF_X] = 0

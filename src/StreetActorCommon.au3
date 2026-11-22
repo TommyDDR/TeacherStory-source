@@ -303,16 +303,6 @@ Func StreetActor_Spawn($iActor, $sOnSpawn = "")
     EndIf
 EndFunc
 
-; Force un passage immediat (touches de debug), si l'acteur n'est pas deja en
-; cours de traversee.
-Func StreetActor_TriggerManualPass($iActor, $sOnSpawn = "")
-    StreetActor_EnsureConfigured()
-    If StreetActor_IsActive($iActor) Then
-        Return
-    EndIf
-    StreetActor_Spawn($iActor, $sOnSpawn)
-EndFunc
-
 ; Avance sur l'axe, emet la fumee a la nouvelle position, puis sort du champ.
 Func StreetActor_Advance($iActor)
     Local $fDt = $g_tEngine[$ENGINE_DELTA_MS]

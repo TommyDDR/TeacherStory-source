@@ -150,15 +150,6 @@ Func CorridorProf_IsWalking()
     Return ($g_iCorridorProfState = $CORRIDOR_PROF_STATE_WALKING)
 EndFunc
 
-; Force une traversee immediate (touche T, issue #772), si aucun prof n'est
-; deja dans le couloir.
-Func CorridorProf_TriggerManualPass()
-    If $g_iCorridorProfState = $CORRIDOR_PROF_STATE_WALKING Then
-        Return
-    EndIf
-    CorridorProf_Spawn()
-EndFunc
-
 ; Fait apparaitre le prof hors champ au-dela de DOOR_EXT et lance sa descente
 ; le long de la ligne de marche de James : il entre dans le champ en marchant.
 Func CorridorProf_Spawn()

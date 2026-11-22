@@ -129,11 +129,6 @@ Func PassantDog_OnSpawn()
     $g_hPassantDogWobbleTimer = TimerInit()
 EndFunc
 
-; Force un passage immediat (touche P), si aucun passant n'est deja en cours.
-Func PassantDog_TriggerManualPass()
-    StreetActor_TriggerManualPass($STREET_ACTOR_PASSANT_DOG, "PassantDog_OnSpawn")
-EndFunc
-
 ; ============================================================================
 ; Update (appele chaque frame en scene ecole, cf. Game_Update)
 ; ============================================================================

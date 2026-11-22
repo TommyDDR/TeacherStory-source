@@ -406,8 +406,6 @@ Func ChezSoi_BuildHomeBitmap()
     $g_tCamera[$CAMERA_Y] = $iCamY
     $g_tCamera[$CAMERA_TARGET_X] = $iCamX
     $g_tCamera[$CAMERA_TARGET_Y] = $iCamY
-    $g_tCamera[$CAMERA_MANUAL_OFFSET_X] = 0
-    $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = 0
 
     ChezSoi_DrawHomeRoomToGraphics($hGfx)
 

@@ -93,10 +93,9 @@ Func Test_StreetActors()
     Local $mFuncs = _Test_StreetCollectDefinedFuncs($sSource)
     _ok(MapExists($mFuncs, "streetactor_updatelifecycle"), "StreetActor_UpdateLifecycle est definie")
 
-    ; 1. Hooks de cycle de vie : 2e et 3e arguments de StreetActor_UpdateLifecycle,
-    ; 2e argument de StreetActor_TriggerManualPass.
+    ; 1. Hooks de cycle de vie : 2e et 3e arguments de StreetActor_UpdateLifecycle.
     Local $aHooks = StringRegExp($sSource, _
-            'StreetActor_(?:UpdateLifecycle|TriggerManualPass)\s*\(\s*\$\w+\s*,\s*"([^"]*)"(?:\s*,\s*"([^"]*)")?', 3)
+            'StreetActor_UpdateLifecycle\s*\(\s*\$\w+\s*,\s*"([^"]*)"(?:\s*,\s*"([^"]*)")?', 3)
     If @error Then
         Local $aNone[0]
         $aHooks = $aNone
