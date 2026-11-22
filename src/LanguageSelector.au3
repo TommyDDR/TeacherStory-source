@@ -59,9 +59,15 @@ Func LanguageSelector_Draw($hGraphics, $iLeftX, $iY, $iH)
 
         Local $bActive = ($aLocales[$i] = L10n_Locale())
         If $bActive Then
-            ; Cadre orange de 2 px autour de la langue active.
-            RenderOutGameUi_DrawRect($hGraphics, $iX - 2, $iFlagY - 2, $LANGUAGE_FLAG_W + 4, $LANGUAGE_FLAG_H + 4, $COLOR_BRAND_ORANGE)
-            RenderOutGameUi_DrawRect($hGraphics, $iX - 1, $iFlagY - 1, $LANGUAGE_FLAG_W + 2, $LANGUAGE_FLAG_H + 2, $COLOR_BRAND_ORANGE)
+            ; Cadre orange de 2 px autour de la langue active, en quatre bandes
+            ; pleines : un contour au stylo (DrawRectangle) deborde d'un pixel
+            ; d'un cote et laisse un pixel clair dans l'angle.
+            Local $iFrameX = $iX - 2, $iFrameY = $iFlagY - 2
+            Local $iFrameW = $LANGUAGE_FLAG_W + 4, $iFrameH = $LANGUAGE_FLAG_H + 4
+            RenderOutGameUi_FillRect($hGraphics, $iFrameX, $iFrameY, $iFrameW, 2, $COLOR_BRAND_ORANGE)
+            RenderOutGameUi_FillRect($hGraphics, $iFrameX, $iFrameY + $iFrameH - 2, $iFrameW, 2, $COLOR_BRAND_ORANGE)
+            RenderOutGameUi_FillRect($hGraphics, $iFrameX, $iFrameY + 2, 2, $iFrameH - 4, $COLOR_BRAND_ORANGE)
+            RenderOutGameUi_FillRect($hGraphics, $iFrameX + $iFrameW - 2, $iFrameY + 2, 2, $iFrameH - 4, $COLOR_BRAND_ORANGE)
         ElseIf $iHover <> $i Then
             RenderOutGameUi_FillRect($hGraphics, $iX, $iFlagY, $LANGUAGE_FLAG_W, $LANGUAGE_FLAG_H, $COLOR_FLAG_INACTIVE_VEIL)
         EndIf
