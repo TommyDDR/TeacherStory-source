@@ -803,7 +803,11 @@ EndFunc
 ; le glow pulse : builder du calque mobilier (issue #565), appele a la
 ; reconstruction de la scene statique. L'ordre de dessin est celui d'origine.
 Func Render_DrawStaffRoomMeetingBlockToGraphics($hGraphics)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
+    ; Chaise de correction : decalee pour la photo de la salle des profs (mode
+    ; photo, issue #1413).
+    Local $iChairDx = 0, $iChairDy = 0
+    PhotoMode_GetStaffChairShift($iChairDx, $iChairDy)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93 + $iChairDx, $STAFF_ROOM_RENDER_Y + 65 + $iChairDy)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $STAFF_ROOM_RENDER_X + 139, $STAFF_ROOM_RENDER_Y + 56)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
     ; Photo de la salle des profs (mode photo, issue #1413) : sans le paquet de

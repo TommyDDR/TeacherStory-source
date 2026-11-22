@@ -38,9 +38,14 @@ Global Const $PHOTO_HOME_TABLE_BASSE_FRAME = 3
 Global Const $PHOTO_CLASSROOM_BOARD = 0
 Global Const $PHOTO_CLASSROOM_SCOOTER = 2
 ; Salle des profs de la photo : canape decale le long du mur jusqu'au tableau
-; de liege, a la place de la pile de dossiers (cale sur l'ancienne photo).
+; de liege, a la place de la pile de dossiers (cale sur l'ancienne photo) ;
+; chaise de correction et James decales (unites monde).
 Global Const $PHOTO_STAFF_COUCH_X = 53
 Global Const $PHOTO_STAFF_COUCH_Y = 47
+Global Const $PHOTO_STAFF_CHAIR_DX = -14
+Global Const $PHOTO_STAFF_CHAIR_DY = 7
+Global Const $PHOTO_STAFF_TEACHER_DX = -12
+Global Const $PHOTO_STAFF_TEACHER_DY = 6
 ; Cinematiques du mode photo, reconnues a leur callback.
 Global Const $PHOTO_CUTSCENE_CALLBACK = "PhotoMode_OnCutsceneEnd"
 
@@ -110,10 +115,10 @@ Func PhotoMode_Stage($iScene)
             $g_hPhotoModeSettleTimer = TimerInit()
         Case $PHOTO_SCENE_STAFF_CHAIR
             PhotoMode_EnterScene($SCENE_TYPE_STAFF_ROOM)
-            ; Debout sur la case de la chaise de correction, de face.
+            ; Debout pres de la chaise de correction, de face.
             Local $fX = 0, $fY = 0
             NavRoom_SpotWorld($SCENE_TYPE_STAFF_ROOM, $NAV_STAFF_SPOT_CORRECT_CHAIR, $fX, $fY)
-            PhotoMode_PlaceTeacher(Round($fX), Round($fY))
+            PhotoMode_PlaceTeacher(Round($fX) + $PHOTO_STAFF_TEACHER_DX, Round($fY) + $PHOTO_STAFF_TEACHER_DY)
             $g_hPhotoModeSettleTimer = TimerInit()
         Case $PHOTO_SCENE_SCOOTER
             PhotoMode_EnterScene($SCENE_TYPE_SCHOOL)
@@ -254,6 +259,17 @@ EndFunc
 ; canape est deplace (PhotoMode_GetStaffCouchOffset).
 Func PhotoMode_IsStaffRoomPhoto()
     Return $g_iPhotoModeScene = $PHOTO_SCENE_STAFF_CHAIR
+EndFunc
+
+; Decalage de la chaise de correction pendant la photo de la salle des profs
+; (0, 0 sinon).
+Func PhotoMode_GetStaffChairShift(ByRef $iDx, ByRef $iDy)
+    $iDx = 0
+    $iDy = 0
+    If Not PhotoMode_IsStaffRoomPhoto() Then Return False
+    $iDx = $PHOTO_STAFF_CHAIR_DX
+    $iDy = $PHOTO_STAFF_CHAIR_DY
+    Return True
 EndFunc
 
 ; Coin du canape pendant la photo de la salle des profs (relatif au coin de la
