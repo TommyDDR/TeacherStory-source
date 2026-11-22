@@ -86,6 +86,14 @@ Global $g_iMissionEndConfiscatedTipY = 0
 ; Meme popup que l'objet ramasse en cours, meme cache de bitmap.
 Global $g_aMissionEndBonusItemRects[2][4]
 Global $g_iMissionEndHoveredBonusItem = -1
+; Image des objets assembles (issue #1405) : zone de survol [emplacement][x, y,
+; l, h, id d'objet], et emplacement survole (-1 = aucun). Emplacement 0 : sous
+; l'objet confisque du bilan ; 1 + i : sous l'objectif bonus i du recap. Meme
+; popup que dans l'onglet collection, meme cache de bitmap que l'objet confisque.
+Global Const $MISSION_END_CRAFTED_SLOT_CONFISCATED = 0
+Global Const $MISSION_END_CRAFTED_SLOT_COUNT = 1 + UBound($g_aMissionEndBonusItemRects)
+Global $g_aMissionEndCraftedRects[$MISSION_END_CRAFTED_SLOT_COUNT][5]
+Global $g_iMissionEndHoveredCrafted = -1
 
 Global $g_iMissionEndContinueX = 0
 Global $g_iMissionEndContinueY = 0
@@ -140,6 +148,8 @@ Func MissionEnd_ResetConfiscatedItem()
     $g_iMissionEndConfiscatedRectW = 0
     $g_iMissionEndConfiscatedRectH = 0
     $g_iMissionEndHoveredConfiscated = 0
+    MissionEnd_ClearCraftedRects()
+    $g_iMissionEndHoveredCrafted = -1
 EndFunc
 
 Func MissionEnd_Reset()
@@ -497,6 +507,8 @@ EndFunc
 ; En phase RECAP : bouton « Continuer » (popup d'aide, issue #423). Met a jour
 ; l'etat de survol partage avec l'UI de jeu (issue #349).
 Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
+    ; Objet assemble : repose par la phase qui l'affiche (issue #1405).
+    $g_iMissionEndHoveredCrafted = -1
     If $g_bMissionEndSequence And $g_iMissionEndPhase = $MISSION_END_PHASE_BILAN Then
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
@@ -511,6 +523,8 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         ; Image de l'objet confisque : popup nom / description / progression vers
         ; le prochain assistant (US #781).
         $g_iMissionEndHoveredConfiscated = MissionEnd_IsConfiscatedRectHovered($iMouseX, $iMouseY)
+        ; Image de l'objet assemble sous l'objet confisque (issue #1405).
+        $g_iMissionEndHoveredCrafted = MissionEnd_GetHoveredCrafted($iMouseX, $iMouseY)
         $g_iMissionEndHoveredObjectiveReward = RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_MISSION_END, $iMouseX, $iMouseY)
         $g_iMissionEndHoveredObjectiveText = RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_MISSION_END, $iMouseX, $iMouseY)
     Else
@@ -530,6 +544,8 @@ Func MissionEnd_UpdateXpHover($iMouseX, $iMouseY)
         $g_iMissionEndHoveredContinue = MissionEnd_IsContinueRectHovered($iMouseX, $iMouseY)
         ; Objets gagnes par les objectifs bonus (issue #1187).
         $g_iMissionEndHoveredBonusItem = MissionEnd_GetHoveredBonusItem($iMouseX, $iMouseY)
+        ; Objets assembles sous les objectifs bonus (issue #1405).
+        $g_iMissionEndHoveredCrafted = MissionEnd_GetHoveredCrafted($iMouseX, $iMouseY)
     Else
         $g_iMissionEndHoveredContinue = 0
         $g_iMissionEndHoveredBonusItem = -1
@@ -586,6 +602,7 @@ Func MissionEnd_DrawXpPopup($hGraphics)
         MissionEnd_DrawNextAssistantPopup($hGraphics)
         MissionEnd_DrawAssistantBlockPopup($hGraphics)
         MissionEnd_DrawConfiscatedPopup($hGraphics)
+        MissionEnd_DrawCraftedPopup($hGraphics)
         MissionEnd_DrawBilanValidatePopup($hGraphics)
         If $g_iMissionEndHoveredObjectiveReward Then
             RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_MISSION_END)
@@ -596,6 +613,7 @@ Func MissionEnd_DrawXpPopup($hGraphics)
     ElseIf $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
         MissionEnd_DrawRecapContinuePopup($hGraphics)
         MissionEnd_DrawBonusItemPopup($hGraphics)
+        MissionEnd_DrawCraftedPopup($hGraphics)
     EndIf
 EndFunc
 
@@ -871,6 +889,7 @@ Func MissionEnd_Draw($hGraphics)
         MissionEnd_DrawRecap($hRecapZone)
         ZoomedPage_EndZone($hGraphics)
         ZoomedPage_ScaleRectCols($g_aMissionEndBonusItemRects, 0, 1, 2, 3)
+        ZoomedPage_ScaleRectCols($g_aMissionEndCraftedRects, 0, 1, 2, 3)
         Return
     EndIf
 
@@ -918,6 +937,7 @@ Func MissionEnd_ScaleZoneRects()
     ZoomedPage_ScaleRect($g_iMissionEndAssistantRectX, $g_iMissionEndAssistantRectY, $g_iMissionEndAssistantRectW, $g_iMissionEndAssistantRectH)
     ZoomedPage_ScaleRect($g_iMissionEndAssistantBlockX, $g_iMissionEndAssistantBlockY, $g_iMissionEndAssistantBlockW, $g_iMissionEndAssistantBlockH)
     ZoomedPage_ScaleRect($g_iMissionEndConfiscatedRectX, $g_iMissionEndConfiscatedRectY, $g_iMissionEndConfiscatedRectW, $g_iMissionEndConfiscatedRectH)
+    ZoomedPage_ScaleRectRow($g_aMissionEndCraftedRects, $MISSION_END_CRAFTED_SLOT_CONFISCATED, 0, 1, 2, 3)
     ; Bloc d'experience (jauge d'XP et grade, RenderOutGameUi_DrawTopStatusAt).
     ZoomedPage_ScaleRect($g_iOutUiXpRectX, $g_iOutUiXpRectY, $g_iOutUiXpRectW, $g_iOutUiXpRectH)
     ZoomedPage_ScaleRect($g_iOutUiGradeRectX, $g_iOutUiGradeRectY, $g_iOutUiGradeRectW, $g_iOutUiGradeRectH)
@@ -1096,6 +1116,7 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
         $g_aMissionEndBonusItemRects[$i][2] = 0
         $g_aMissionEndBonusItemRects[$i][3] = 0
     Next
+    MissionEnd_ClearCraftedRects()
     For $i = 0 To BonusStudent_GetSlotCount() - 1
         Local $bReached = BonusStudent_IsReached($i)
         RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iBonusBoxY, $iBoxW, $iBoxH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
@@ -1124,7 +1145,7 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
         ; les objectifs suivants descendent d'autant.
         Local $iCrafted = BonusStudent_GetRewardCrafted($i)
         If $bReached And $iCrafted >= 0 Then
-            $iBonusBoxY += MissionEnd_DrawCraftedLine($hGraphics, $iCrafted, $iX, $iBonusBoxY + $iBoxH + 30 + $MISSION_END_CRAFTED_GAP, $iW) + _
+            $iBonusBoxY += MissionEnd_DrawCraftedLine($hGraphics, $iCrafted, $iX, $iBonusBoxY + $iBoxH + 30 + $MISSION_END_CRAFTED_GAP, $iW, 1 + $i) + _
                     $MISSION_END_CRAFTED_GAP
         EndIf
         $iBonusBoxY += $iBoxH + 40
@@ -1380,6 +1401,8 @@ Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ConfiscatedItems"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     Local $iContentY = $iY + 22
+    $g_aMissionEndCraftedRects[$MISSION_END_CRAFTED_SLOT_CONFISCATED][2] = 0
+    $g_aMissionEndCraftedRects[$MISSION_END_CRAFTED_SLOT_CONFISCATED][3] = 0
     Local $hImage = ($g_iMissionEndConfiscatedItemId >= 0) ? CollectionItems_GetImageById($g_iMissionEndConfiscatedItemId) : 0
     If $hImage = 0 Then
         $g_iMissionEndConfiscatedRectW = 0
@@ -1407,7 +1430,8 @@ Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
     ; Objet assemble complete par cette confiscation (issue #1401).
     If $g_iMissionEndCraftedItemId >= 0 Then
         $iBottomY += $MISSION_END_CRAFTED_GAP
-        $iBottomY += MissionEnd_DrawCraftedLine($hGraphics, $g_iMissionEndCraftedItemId, $iX, $iBottomY, $iW)
+        $iBottomY += MissionEnd_DrawCraftedLine($hGraphics, $g_iMissionEndCraftedItemId, $iX, $iBottomY, $iW, _
+                $MISSION_END_CRAFTED_SLOT_CONFISCATED)
     EndIf
 
     Return $iBottomY - $iY
@@ -1415,9 +1439,10 @@ EndFunc
 
 ; Ligne « Vous avez assemble <nom> <image> » sous un objet gagne qui a complete
 ; l'objet assemble $iItemId (issue #1401) : libelle, nom en gras de la couleur
-; des valeurs, puis l'image a taille reelle, centree sur la ligne. Renvoie la
+; des valeurs, puis l'image a taille reelle, centree sur la ligne, survolable
+; (emplacement $iSlot de $g_aMissionEndCraftedRects, issue #1405). Renvoie la
 ; hauteur occupee.
-Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW)
+Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW, $iSlot)
     Local $sPrefix = L10n_Get("MissionEnd_Crafted") & " "
     Local $sName = CollectionItems_GetNameById($iItemId)
     Local $hImage = CollectionItems_GetImageById($iItemId)
@@ -1435,9 +1460,54 @@ Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW)
     RenderOutGameUi_DrawText($hGraphics, $sName, $iNameX, $iTextY, 10, $MISSION_END_TITLE_COLOR, True, $iW, $MISSION_END_CRAFTED_TEXT_H)
     If $hImage <> 0 Then
         Local $iImageX = $iNameX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, 10, True) + 6
-        Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iImageX, $iY + Int(($iLineH - $iImageH) / 2), $iImageW, $iImageH)
+        Local $iImageY = $iY + Int(($iLineH - $iImageH) / 2)
+        Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iImageX, $iImageY, $iImageW, $iImageH)
+        If $iSlot >= 0 And $iSlot < UBound($g_aMissionEndCraftedRects) Then
+            $g_aMissionEndCraftedRects[$iSlot][0] = $iImageX
+            $g_aMissionEndCraftedRects[$iSlot][1] = $iImageY
+            $g_aMissionEndCraftedRects[$iSlot][2] = $iImageW
+            $g_aMissionEndCraftedRects[$iSlot][3] = $iImageH
+            $g_aMissionEndCraftedRects[$iSlot][4] = Int($iItemId)
+        EndIf
     EndIf
     Return $iLineH
+EndFunc
+
+; Plus aucune image d'objet assemble survolable.
+Func MissionEnd_ClearCraftedRects()
+    For $i = 0 To UBound($g_aMissionEndCraftedRects) - 1
+        $g_aMissionEndCraftedRects[$i][2] = 0
+        $g_aMissionEndCraftedRects[$i][3] = 0
+    Next
+EndFunc
+
+; Emplacement dont l'image d'objet assemble est survolee, -1 sinon.
+Func MissionEnd_GetHoveredCrafted($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aMissionEndCraftedRects) - 1
+        If $g_aMissionEndCraftedRects[$i][2] <= 0 Then ContinueLoop
+        If HitTest_PointInRect($iMouseX, $iMouseY, $g_aMissionEndCraftedRects[$i][0], $g_aMissionEndCraftedRects[$i][1], _
+                $g_aMissionEndCraftedRects[$i][0] + $g_aMissionEndCraftedRects[$i][2], _
+                $g_aMissionEndCraftedRects[$i][1] + $g_aMissionEndCraftedRects[$i][3]) Then Return $i
+    Next
+    Return -1
+EndFunc
+
+; Popup de l'objet assemble survole : nom et description, comme dans l'onglet
+; collection de Chez soi (MissionEnd_BuildItemTipText), meme cache de bitmap.
+; Meme entree PopupAnim que l'objet gagne de la phase : le cache est partage, un
+; fondu de sortie sous une autre entree compositerait le bitmap qu'il remplace.
+Func MissionEnd_DrawCraftedPopup($hGraphics)
+    Local $i = $g_iMissionEndHoveredCrafted
+    If $i < 0 Or $i >= UBound($g_aMissionEndCraftedRects) Then Return
+    If $g_aMissionEndCraftedRects[$i][2] <= 0 Then Return
+    Local $iItem = Int($g_aMissionEndCraftedRects[$i][4])
+    Local $iAnchorX = $g_aMissionEndCraftedRects[$i][0] + Int($g_aMissionEndCraftedRects[$i][2] / 2)
+    Local $iAnchorY = $g_aMissionEndCraftedRects[$i][1]
+    MissionEnd_EnsureConfiscatedTipCache($hGraphics, MissionEnd_BuildItemTipText($iItem, 0), $iAnchorX, $iAnchorY)
+    If $g_hMissionEndConfiscatedTipBmp = 0 Then Return
+    Local $sAnimId = ($i = $MISSION_END_CRAFTED_SLOT_CONFISCATED) ? "missionend_confiscated" : "missionend_bonus_item"
+    PopupAnim_BlitBitmap($hGraphics, $sAnimId, $g_hMissionEndConfiscatedTipBmp, _
+            $g_iMissionEndConfiscatedTipX, $g_iMissionEndConfiscatedTipY, False)
 EndFunc
 
 ; Badge « +N pt » sous l'image de l'objet : rectangle plein arrondi, libelle
