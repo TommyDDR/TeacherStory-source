@@ -1608,6 +1608,7 @@ Global $g_aDigitalFonts[65]
 Global $g_aBigFontsRaw[1]
 Global $g_aStyledFonts[1][4]
 Global $g_hSharedBigStringFormat = 0
+Global $g_hCenteredTypoStringFormat = 0
 Global $g_sBigFontInternalName = ""
 Global $g_sSmallFontInternalName = ""
 Global $g_sDigitalFontInternalName = ""

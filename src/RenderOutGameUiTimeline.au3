@@ -195,17 +195,13 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
             ElseIf Mission_IsSickLeaveRestCell($i) Then
                 ; Cellule "arret maladie" non active (passee) : libelle blanc.
                 Local $sSickLabel = L10n_Get("OutUi_SickLeave")
-                Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sSickLabel, 8, False)
-                Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
                 Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
-                RenderOutGameUi_DrawText($hGraphics, $sSickLabel, $iTextX, $iTextY, 8, $COLOR_WHITE, False, $iCellW, 16)
+                RenderOutGameUi_DrawTextCentered($hGraphics, $sSickLabel, $iScreenX, $iTextY, $iCellW, 16, 8, $COLOR_WHITE, False)
             ElseIf Not ($bCourse And Mission_IsDefeatedCourseCell($i)) And Not (Not $bCourse And Mission_IsSickLeaveTriggerCell($i)) Then
                 Local $iTextSize = ($bCourse ? 9 : 8)
-                Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
-                Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
                 Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
                 Local $iTextColor = ($i < $iActiveCell ? 0xFF948669 : $COLOR_BRAND_ORANGE)
-                RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, $iTextSize, $iTextColor, $bCourse, $iCellW, 16)
+                RenderOutGameUi_DrawTextCentered($hGraphics, $sLabel, $iScreenX, $iTextY, $iCellW, 16, $iTextSize, $iTextColor, $bCourse)
             EndIf
         EndIf
         $iAbsX += $iCellW
