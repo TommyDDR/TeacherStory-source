@@ -303,7 +303,9 @@ EndFunc
 ; case). Dessous, en blanc : « Vous etes ici » (italique, cf.
 ; RenderOutGameUi_DrawTimelinePopup) sur la case active, sinon « Cours
 ; parfait ! » pour un cours ou tous les eleves ont ete battus et « Un peu de
-; repos. » pour une pause.
+; repos. » pour une pause. Un cours perdu (crise de nerf) ou saute (arret
+; maladie declenche par le joueur) dit pourquoi puis « Cours perdu. » ; la
+; pause d'arret maladie qui suit n'a que « Arret maladie » en blanc, sans titre.
 Func RenderOutGameUi_GetTimelineCellPopupText($iCell)
     Local $sTitle = "[0xFFC400]" & RenderOutGameUi_GetTimelineCellPopupTitle($iCell)
     If $iCell = RenderOutGameUi_GetActiveTimelineCell() Then
@@ -311,8 +313,17 @@ Func RenderOutGameUi_GetTimelineCellPopupText($iCell)
     EndIf
     If Mod($iCell, 2) = 0 Then
         If Mission_IsPerfectCourseCell($iCell) Then Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("MissionEnd_PerfectTitle")
+        ; Cours saute et cours perdu partagent la liste des cours defaits : le
+        ; saut se reconnait a la pause d'avant, d'ou l'arret a ete declenche
+        ; (SickLeave_OnVoluntaryFadeOutEnd).
+        If Mission_IsDefeatedCourseCell($iCell) Then
+            Local $sCauseKey = "OutUi_TimelineCourseBreakdown"
+            If $iCell > 0 And Mission_IsSickLeaveTriggerCell($iCell - 1) Then $sCauseKey = "OutUi_TimelineCourseSickLeave"
+            Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get($sCauseKey) & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_TimelineCourseLost")
+        EndIf
         Return $sTitle
     EndIf
+    If Mission_IsSickLeaveRestCell($iCell) Then Return "[0xFFFFFF]" & L10n_Get("OutUi_SickLeave")
     Return $sTitle & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_TimelineRestPopup")
 EndFunc
 
