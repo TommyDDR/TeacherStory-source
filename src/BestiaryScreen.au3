@@ -183,7 +183,6 @@ EndFunc
 
 Func BestiaryScreen_GetNpcAnimName($iNpc)
     Local $iAnim = BestiaryScreen_GetNpcAnim($iNpc)
-    If BestiaryRules_IsJames($iNpc) Then Return JamesClip_GetLabel($iAnim)
     Return L10n_Get(BestiaryRules_NpcAnimKey($iNpc, $iAnim))
 EndFunc
 
