@@ -146,6 +146,7 @@ Func Save_EnsureSchema()
             "defeated_course_cells TEXT NOT NULL DEFAULT '', " & _
             "consumed_sick_leave_cells TEXT NOT NULL DEFAULT '', " & _
             "sick_leave_trigger_cells TEXT NOT NULL DEFAULT '', " & _
+            "perfect_course_cells TEXT NOT NULL DEFAULT '', " & _
             "created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, " & _
             "completed_at TEXT NOT NULL DEFAULT '')")
     _SQLite_Exec($g_hSaveDb, "CREATE UNIQUE INDEX IF NOT EXISTS save.idx_missions_one_active ON missions(status) WHERE status = 'active'")

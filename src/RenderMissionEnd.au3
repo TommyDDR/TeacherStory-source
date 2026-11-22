@@ -194,6 +194,9 @@ Func MissionEnd_Trigger($iCause)
 
     If $iCause = $MISSION_END_CAUSE_GAMEOVER Then
         Mission_RecordDefeatedCourseCell(RenderOutGameUi_GetActiveTimelineCell())
+    ElseIf $iCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
+        ; Cours parfait, rappele par la popup de sa case (issue #1431).
+        Mission_RecordPerfectCourseCell(RenderOutGameUi_GetActiveTimelineCell())
     EndIf
     ; Record d'eleves battus en un cours (issue #1264).
     Ranking_OnCourseEnded()

@@ -107,8 +107,9 @@ Func Test_BonusStudent()
     ; --- 6. Cablage --------------------------------------------------------------
     Local $sMig = FileRead(@ScriptDir & "\..\src\SaveMigrations.au3")
     ; Sauvegardes de joueurs supprimees avant cette US : le schema v1 est refait
-    ; (pas de migration), son instantane regenere.
-    _ok(StringInStr($sMig, "Global Const $SAVE_SCHEMA_VERSION = 1") > 0, "sauvegarde restee en schema v1")
+    ; (pas de migration), son instantane regenere. Les versions suivantes
+    ; migrent depuis lui (issue #1431).
+    _ok(StringRegExp($sMig, "Global Const \$SAVE_SCHEMA_VERSION = [1-9]"), "sauvegarde en schema v1 ou ulterieur")
     Local $sV1 = FileRead(@ScriptDir & "\fixtures\save_schema_v1.sql")
     _ok(StringInStr($sV1, "mission_bonus_students") > 0, "instantane v1 : table des eleves recus")
     _ok(StringInStr($sV1, "skin_tint") > 0, "instantane v1 : couleur de peau des eleves")

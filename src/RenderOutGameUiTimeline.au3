@@ -300,12 +300,16 @@ Func RenderOutGameUi_GetTimelineCellScreenRect($iCell, ByRef $iX, ByRef $iY, ByR
 EndFunc
 
 ; Texte de la popup d'une case, resolu au rendu (changement de langue a chaud).
-; Cours : la matiere de la mission, en jaune orange. Pause : le lieu en titre
-; jaune orange (salle des professeurs a midi, maison le soir, arret maladie sur
+; Cours : la matiere de la mission, en jaune orange, et « Cours parfait ! » en
+; blanc si tous les eleves y ont ete battus. Pause : le lieu en titre
+; jaune orange (salle des profs a midi, maison le soir, arret maladie sur
 ; sa case), puis « Un peu de repos. » en blanc.
 Func RenderOutGameUi_GetTimelineCellPopupText($iCell)
     If Mod($iCell, 2) = 0 Then
-        Return "[0xFFC400]" & Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
+        Local $sCourse = "[0xFFC400]" & Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
+        ; Cours fini avec tous les eleves battus : « Cours parfait ! » dessous.
+        If Mission_IsPerfectCourseCell($iCell) Then $sCourse &= @LF & "[0xFFFFFF]" & L10n_Get("MissionEnd_PerfectTitle")
+        Return $sCourse
     EndIf
     Local $sTitle
     If Mission_IsSickLeaveRestCell($iCell) Then

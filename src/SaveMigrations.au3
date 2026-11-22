@@ -22,7 +22,7 @@
 ; Les donnees de reference (en memoire) ne se migrent jamais : on modifie leur
 ; seed, elles sont recreees a chaque lancement.
 
-Global Const $SAVE_SCHEMA_VERSION = 1
+Global Const $SAVE_SCHEMA_VERSION = 2
 
 ; Remplit $aSql avec les instructions qui font passer la sauvegarde de la version
 ; $iFromVersion a $iFromVersion + 1. False si aucune migration n'est definie.
@@ -34,11 +34,12 @@ Func Save_GetMigrationSql($iFromVersion, ByRef $aSql)
             ; Sauvegarde jamais versionnee (developpement, avant la 1re release) :
             ; aucune migration, reset explicite (Save_ArchiveAndRecreate).
             Return False
-        ; Modele de migration, a placer avant le Case Else :
-        ; Case 1
-        ;     Local $aV1[1] = ["ALTER TABLE save.teacher ADD COLUMN exemple INTEGER NOT NULL DEFAULT 0;"]
-        ;     $aSql = $aV1
-        ;     Return True
+        Case 1
+            ; Cours parfaits de la mission en cours (issue #1431). Les cours deja
+            ; joues d'une sauvegarde v1 restent sans la mention.
+            Local $aV1[1] = ["ALTER TABLE save.missions ADD COLUMN perfect_course_cells TEXT NOT NULL DEFAULT '';"]
+            $aSql = $aV1
+            Return True
         Case Else
             Return False
     EndSwitch

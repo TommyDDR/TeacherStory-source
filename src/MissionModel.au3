@@ -53,6 +53,9 @@ Global $g_aMissionConsumedSickLeaveCells[0]
 ; cell_cours.png : ce n'est PAS la meme chose que la pause "arret maladie"
 ; active suivante (Mission_IsSickLeaveRestCell), qui reste alitee.
 Global $g_aMissionSickLeaveTriggerCells[0]
+; Cellules de cours finis avec tous les eleves battus (issue #1431) : leur popup
+; de survol ajoute « Cours parfait ! » sous la matiere.
+Global $g_aMissionPerfectCourseCells[0]
 Global Enum _
         $BASE_GRADE_RULE_NOTE_MIN = 0, _
         $BASE_GRADE_RULE_NOTE_MAX, _
@@ -84,6 +87,7 @@ Func Mission_Reset()
     ReDim $g_aMissionDefeatedCourseCells[0]
     ReDim $g_aMissionConsumedSickLeaveCells[0]
     ReDim $g_aMissionSickLeaveTriggerCells[0]
+    ReDim $g_aMissionPerfectCourseCells[0]
 EndFunc
 
 Func Mission_RecordDefeatedCourseCell($iCellIndex)
@@ -99,6 +103,22 @@ EndFunc
 Func Mission_IsDefeatedCourseCell($iCellIndex)
     For $i = 0 To UBound($g_aMissionDefeatedCourseCells) - 1
         If Int($g_aMissionDefeatedCourseCells[$i]) = Int($iCellIndex) Then
+            Return True
+        EndIf
+    Next
+    Return False
+EndFunc
+
+; Marque la cellule d'un cours fini avec tous les eleves battus (issue #1431).
+Func Mission_RecordPerfectCourseCell($iCellIndex)
+    If Mission_IsPerfectCourseCell($iCellIndex) Then Return
+    ReDim $g_aMissionPerfectCourseCells[UBound($g_aMissionPerfectCourseCells) + 1]
+    $g_aMissionPerfectCourseCells[UBound($g_aMissionPerfectCourseCells) - 1] = Int($iCellIndex)
+EndFunc
+
+Func Mission_IsPerfectCourseCell($iCellIndex)
+    For $i = 0 To UBound($g_aMissionPerfectCourseCells) - 1
+        If Int($g_aMissionPerfectCourseCells[$i]) = Int($iCellIndex) Then
             Return True
         EndIf
     Next
