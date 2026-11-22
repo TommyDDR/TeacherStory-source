@@ -29,6 +29,20 @@ Func RenderOutGameUi_UpdateTopBarHover($iMouseX, $iMouseY)
     $g_iOutUiTopBarHoverBudget = RenderOutGameUi_IsTopBarBudgetHovered($iMouseX, $iMouseY) ? 1 : 0
 EndFunc
 
+; Cochon gris du survol (issue #1447) : cuit une seule fois au premier survol.
+Func RenderOutGameUi_GetTopBarPigGray()
+    If $g_hOutUiTopBarPigGray = 0 Then
+        $g_hOutUiTopBarPigGray = Render_CreateGrayscaleAssetBitmap($ASSET_WWW_COCHON)
+        If $g_hOutUiTopBarPigGray <> 0 Then Render_RegisterDisposer("RenderOutGameUi_DisposeTopBarPigGray")
+    EndIf
+    Return $g_hOutUiTopBarPigGray
+EndFunc
+
+Func RenderOutGameUi_DisposeTopBarPigGray()
+    If $g_hOutUiTopBarPigGray <> 0 Then _GDIPlus_BitmapDispose($g_hOutUiTopBarPigGray)
+    $g_hOutUiTopBarPigGray = 0
+EndFunc
+
 ; Survol du cochon du budget (issue #1431), sur le hit-rect du dernier dessin.
 Func RenderOutGameUi_IsTopBarBudgetHovered($iMouseX, $iMouseY)
     Local $iW = Int($g_aOutUiTopBarBudgetRect[2])
@@ -188,9 +202,15 @@ Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
     ; Indicateur de budget : image du cochon (taille native), avec le bloc
     ; "montant + piece" centre horizontalement juste en dessous, comme les
     ; labels sous les icones. Le coin.png est colle a droite du montant.
+    ; Au survol, le cochon est desature (issue #1447).
     Local $iPigX = $iX
-    If $g_aAssets[$ASSET_WWW_COCHON] <> 0 Then
-        _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_aAssets[$ASSET_WWW_COCHON], $iPigX, $iCenterY - Int($iPigH / 2), $iPigW, $iPigH)
+    Local $hPigImage = $g_aAssets[$ASSET_WWW_COCHON]
+    If $g_iOutUiTopBarHoverBudget And $hPigImage <> 0 Then
+        Local $hPigGray = RenderOutGameUi_GetTopBarPigGray()
+        If $hPigGray <> 0 Then $hPigImage = $hPigGray
+    EndIf
+    If $hPigImage <> 0 Then
+        _GDIPlus_GraphicsDrawImageRect($hGraphics, $hPigImage, $iPigX, $iCenterY - Int($iPigH / 2), $iPigW, $iPigH)
     EndIf
     Local $iCoinGap = 3
     Local $iBudgetBlockW = $iAmountW + $iCoinGap + $iCoinW
