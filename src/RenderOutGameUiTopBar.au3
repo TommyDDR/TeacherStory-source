@@ -41,10 +41,16 @@ EndFunc
 
 ; Popup au survol du cochon (issue #1431), dans le style de la popup
 ; d'experience : « Votre budget ! » en blanc puis le texte en jaune orange.
-; Le bandeau colle au haut de l'ecran : la popup part dessous, sur le cochon.
-Func RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iAnchorX, $iAnchorY)
+; Posee sur le cochon, le haut de la popup 3 px au-dessus du sien, pointe en
+; bas : l'ancre (bout de la pointe) se deduit de la hauteur de la popup, deux
+; lignes de texte et ses marges (cf. Render_DrawSimpleHelperPopupToGraphics).
+Func RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iAnchorX, $iPigTopY)
     If Not $g_iOutUiTopBarHoverBudget Then Return
     Local $sText = "[0xFFFFFF]" & L10n_Get("OutUi_BudgetPopupTitle") & @LF & "[0xFFC400]" & L10n_Get("OutUi_BudgetPopupBody")
+    Local $iLineH = RenderOutGameUi_MeasureTextHeight($hGraphics, "Ag", 8, True)
+    If $iLineH < 1 Then $iLineH = 12
+    Local $iPopupH = (2 * $iLineH) + (2 * $POPUP_CONTENT_PADDING)
+    Local $iAnchorY = ($iPigTopY - 3) + $iPopupH + $POPUP_POINTER_H
     ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
     Local $sKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
     If PopupAnim_ReuseLayer($hGraphics, "budget", $sKey, False) Then Return
@@ -200,10 +206,6 @@ Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
 
     If $iOffsetY <> 0 Then _GDIPlus_GraphicsTranslateTransform($hGraphics, 0, -$iOffsetY)
 
-    ; Popup du cochon, hors de la translation : ancre en coords ecran. Le
-    ; bandeau colle au haut de l'ecran, la popup part donc dessous ; elle est
-    ; remontee sur le cochon, la pointe sur son haut (une popup descendue part
-    ; 12 px sous son ancre, sa pointe depasse de $POPUP_POINTER_H au-dessus).
-    RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iPigX + Int($iPigW / 2), _
-            $g_aOutUiTopBarBudgetRect[1] + $POPUP_POINTER_H - 12)
+    ; Popup du cochon, hors de la translation : coords ecran.
+    RenderOutGameUi_DrawTopBarBudgetPopup($hGraphics, $iPigX + Int($iPigW / 2), $g_aOutUiTopBarBudgetRect[1])
 EndFunc
