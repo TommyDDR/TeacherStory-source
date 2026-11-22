@@ -80,6 +80,10 @@ Func ScreenNav_HandleBack()
         HelpTutoPopup_Cancel()
         Return True
     EndIf
+    If ControlsHelp_IsOpen() Then
+        ControlsHelp_Cancel()
+        Return True
+    EndIf
     If StudentInfo_IsDetailOpen() Then
         StudentInfo_CloseDetail()
         Return True

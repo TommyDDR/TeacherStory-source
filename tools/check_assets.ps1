@@ -66,7 +66,10 @@ $DynamicPatterns = @(
     # Passifs : main.au3 (skills/passive/N.png).
     '^images/skills/passive/\d+\.png$',
     # Dessins d'enfants : KidsDrawing, liste du dossier $KIDS_DRAWING_DIR.
-    '^images/drawings/\d+\.png$'
+    '^images/drawings/\d+\.png$',
+    # Icones de la fenetre des commandes : ControlsHelpRules_IconPath (ui/input/<nom>.png),
+    # noms listes dans ControlsHelpRules, verifies par tests	est_controls_help_rules.au3.
+    '^images/ui/input/[a-z0-9_]+\.png$'
 )
 
 $AssetRoots = '(?:images|sounds|fonts)'

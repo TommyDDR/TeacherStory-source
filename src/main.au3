@@ -2412,6 +2412,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "MessageOverlay.au3"
 #include "BuyPopup.au3"
 #include "HelpTutoPopup.au3"
+#include "ControlsHelp.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "AssistantComposit.au3"
@@ -5526,6 +5527,21 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Fenetre des commandes du bouton Aide (issue #1439) : modale. Le survol
+        ; allume le bouton vise ; un clic gauche resout (Rejouer le tutoriel /
+        ; Fermer, ailleurs = Fermer), un clic droit ou Echap ferme. Clic toujours
+        ; consomme.
+        If ControlsHelp_IsOpen() Then
+            Input_ResetSceneHover()
+            ControlsHelp_UpdateHover($bMouseInGameView, $iGameMouseX, $iGameMouseY)
+            If $bLeftPressed Then
+                ControlsHelp_HandleClick($bMouseInGameView, $iGameMouseX, $iGameMouseY)
+            ElseIf $bRightPressed Or Input_IsKeyDown(0x1B) Then
+                ControlsHelp_Cancel()
+            EndIf
+            Return
+        EndIf
+
         ; Popup « Rejouer le tutoriel ? » du bouton Aide (issue #1435) : modale.
         ; Le survol allume le bouton vise ; un clic gauche resout (Oui / Non,
         ; ailleurs = Non), un clic droit ou Echap annule. Clic toujours consomme.
@@ -5731,10 +5747,11 @@ Func Input_HandleMouse()
             BugReportUi_Open()
             Return
         EndIf
-        ; Bouton « Aide » sous la feuille (issue #1435) : propose de rejouer le
-        ; tutoriel, sur tous les ecrans ou il est dessine.
+        ; Bouton « Aide » sous la feuille (issue #1435) : liste des commandes
+        ; (issue #1439), d'ou l'on peut rejouer le tutoriel, sur tous les ecrans
+        ; ou il est dessine.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsHelpButtonHit($iUiMouseX, $iUiMouseY) Then
-            HelpTutoPopup_Open()
+            ControlsHelp_Open()
             Return
         EndIf
 

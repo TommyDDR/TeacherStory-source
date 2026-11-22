@@ -1,0 +1,10 @@
+Input Prompts (1.5A) - Kenney (www.kenney.nl)
+
+Icones des touches du clavier, de la souris et des manettes affichees par la
+fenetre des commandes (bouton « Aide »).
+
+License: Creative Commons Zero (CC0)
+http://creativecommons.org/publicdomain/zero/1.0/
+
+Ces fichiers ne sont pas couverts par assets/LICENSE.txt : ils sont dans le
+domaine public.

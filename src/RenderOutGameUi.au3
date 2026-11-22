@@ -368,7 +368,7 @@ Global $g_aOutUiVolumeSfxHit[4] = [0, 0, 0, 0]
 Global $g_sOutUiVolumeButtonsKey = ""
 ; Bouton « Signaler un bug » (issue #1096), meme rangee, meme principe.
 Global $g_aOutUiReportBugHit[4] = [0, 0, 0, 0]
-; Bouton « Aide » sous la feuille (issue #1435) : ouvre HelpTutoPopup.
+; Bouton « Aide » sous la feuille (issue #1435) : ouvre ControlsHelp (#1439).
 Global $g_aOutUiHelpHit[4] = [0, 0, 0, 0]
 
 ; Geometrie de l'UI hors-jeu pour la largeur logique $iLogicalW et le zoom
@@ -1049,6 +1049,9 @@ Func RenderOutGameUi_DrawGameView()
 
     ; Popup « Rejouer le tutoriel ? » du bouton Aide (issue #1435) : meme regime.
     HelpTutoPopup_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
+
+    ; Fenetre des commandes du bouton Aide (issue #1439) : meme regime.
+    ControlsHelp_Render($g_tEngine[$ENGINE_LOGICAL_GFX])
 
     ; Overlay de message d'erreur (issue #644) : par-dessus toute la zone de jeu
     ; et le HUD, sans subir le shake.
