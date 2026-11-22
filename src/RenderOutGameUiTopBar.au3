@@ -34,6 +34,13 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
     If $iIcon < 0 Then
         Return False
     EndIf
+    RenderOutGameUi_OpenTopBarPage($iIcon)
+    Return True
+EndFunc
+
+; Ouvre la page $iIcon du bandeau ($OUT_UI_TOPBAR_*) : clic sur son icone, ou
+; L1 / R1 / Start de la manette (issue #1421).
+Func RenderOutGameUi_OpenTopBarPage($iIcon)
     Switch $iIcon
         Case $OUT_UI_TOPBAR_JOUER
             ; Retour au jeu : on quitte les ecrans « Chez soi » / « Grandes
@@ -64,7 +71,6 @@ Func RenderOutGameUi_HandleTopBarClick($iMouseX, $iMouseY)
             ; Ouvre l'ecran « Forums » (issue #1265).
             ForumScreen_Enter()
     EndSwitch
-    Return True
 EndFunc
 
 ; Bandeau de menu superieur (issue #247) : logo « Teacher Story », 4 icones

@@ -2271,31 +2271,33 @@ Func RenderOutGameUi_HandleTimelineNavClick($iMouseX, $iMouseY)
 
     Local $iLeftNavX = $OUT_UI_TIMELINE_X
     Local $iRightNavX = $OUT_UI_FRAME_X + $OUT_UI_FRAME_W - $OUT_UI_TIMELINE_NAV_W
-    Local $iScrollStep = RenderOutGameUi_GetTimelineCellWidth(0) + RenderOutGameUi_GetTimelineCellWidth(1)
-    Local $iCurrent = RenderOutGameUi_GetTimelineScrollPx()
-    Local $iMaxScroll = RenderOutGameUi_GetTimelineMaxScrollPx()
 
     If $iMouseX >= $iLeftNavX And $iMouseX < ($iLeftNavX + $OUT_UI_TIMELINE_NAV_W) Then
-        If $iCurrent > 0 Then
-            Local $iNew = $iCurrent - $iScrollStep
-            If $iNew < 0 Then $iNew = 0
-            $g_iOutUiTimelineScrollPx = $iNew
-            Render_InvalidateAllCaches()
-        EndIf
+        RenderOutGameUi_StepTimeline(-1)
         Return True
     EndIf
 
     If $iMouseX >= $iRightNavX And $iMouseX < ($iRightNavX + $OUT_UI_TIMELINE_NAV_W) Then
-        If $iCurrent < $iMaxScroll Then
-            Local $iNew = $iCurrent + $iScrollStep
-            If $iNew > $iMaxScroll Then $iNew = $iMaxScroll
-            $g_iOutUiTimelineScrollPx = $iNew
-            Render_InvalidateAllCaches()
-        EndIf
+        RenderOutGameUi_StepTimeline(1)
         Return True
     EndIf
 
     Return False
+EndFunc
+
+; Fait defiler la timeline d'un pas vers la gauche ($iDir < 0) ou la droite :
+; fleches de navigation, ou L2 / R2 de la manette (issue #1421).
+Func RenderOutGameUi_StepTimeline($iDir)
+    Local $iScrollStep = RenderOutGameUi_GetTimelineCellWidth(0) + RenderOutGameUi_GetTimelineCellWidth(1)
+    Local $iCurrent = RenderOutGameUi_GetTimelineScrollPx()
+    Local $iMaxScroll = RenderOutGameUi_GetTimelineMaxScrollPx()
+    Local $iNew = $iCurrent + ($iDir < 0 ? -$iScrollStep : $iScrollStep)
+    If $iNew < 0 Then $iNew = 0
+    If $iNew > $iMaxScroll Then $iNew = $iMaxScroll
+    If $iNew = $iCurrent Then Return False
+    $g_iOutUiTimelineScrollPx = $iNew
+    Render_InvalidateAllCaches()
+    Return True
 EndFunc
 
 ; Remet a « aucun » toutes les cibles de survol de l'UI hors-jeu (issue #577).
