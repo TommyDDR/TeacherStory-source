@@ -2793,8 +2793,7 @@ Func Game_FinalizeLoadedState()
         Local $fHomeProfX = $g_tScene[$SCENE_PROF_X]
         Local $fHomeProfY = $g_tScene[$SCENE_PROF_Y]
         ; Save chargee directement en home : menu de deco referme (issue #371).
-        $g_bHomeDecoMenuOpen = False
-        HomeDecoColorPicker_Close()
+        HomeDecoMenu_Reset()
         Scene_ApplyHomeLayout($g_tScene)
         $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
         $g_tScene[$SCENE_TURN_ELAPSED] = $iHomeTurnElapsed
@@ -6525,10 +6524,20 @@ Func Camera_Update()
         $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] = $iMaxCameraY - $iBaseTargetY
     EndIf
 
-    $g_tCamera[$CAMERA_TARGET_X] = $iBaseTargetX + $g_tCamera[$CAMERA_MANUAL_OFFSET_X]
-    $g_tCamera[$CAMERA_TARGET_Y] = $iBaseTargetY + $g_tCamera[$CAMERA_MANUAL_OFFSET_Y]
+    ; Menu de personnalisation de la maison (issue #1380) : decalage tweene de
+    ; tweenScroll / centerScroll. Pendant le tween, la camera suit la courbe
+    ; sans lissage ; les bornes s'elargissent du decalage (la camera de
+    ; l'original n'en a pas, le fond peint toute la vue au-dela du monde).
+    Local $fMenuDx = 0, $fMenuDy = 0
+    Local $bMenuTween = False
+    If Scene_IsHome() Then
+        $bMenuTween = HomeDecoMenu_UpdateCameraOffset($fMenuDx, $fMenuDy)
+    EndIf
 
-    If Anim_IsDisabled() Then
+    $g_tCamera[$CAMERA_TARGET_X] = $iBaseTargetX + $g_tCamera[$CAMERA_MANUAL_OFFSET_X] + $fMenuDx
+    $g_tCamera[$CAMERA_TARGET_Y] = $iBaseTargetY + $g_tCamera[$CAMERA_MANUAL_OFFSET_Y] + $fMenuDy
+
+    If Anim_IsDisabled() Or $bMenuTween Then
         ; Animations coupees (US #1075) : la camera est posee sur sa cible.
         $g_tCamera[$CAMERA_X] = $g_tCamera[$CAMERA_TARGET_X]
         $g_tCamera[$CAMERA_Y] = $g_tCamera[$CAMERA_TARGET_Y]
@@ -6537,17 +6546,21 @@ Func Camera_Update()
         $g_tCamera[$CAMERA_Y] += ($g_tCamera[$CAMERA_TARGET_Y] - $g_tCamera[$CAMERA_Y]) * 0.11
     EndIf
 
-    If $g_tCamera[$CAMERA_X] < 0 Then
-        $g_tCamera[$CAMERA_X] = 0
+    Local $fMinCameraX = ($fMenuDx < 0) ? $fMenuDx : 0
+    Local $fMinCameraY = ($fMenuDy < 0) ? $fMenuDy : 0
+    Local $fMaxCameraX = $iMaxCameraX + (($fMenuDx > 0) ? $fMenuDx : 0)
+    Local $fMaxCameraY = $iMaxCameraY + (($fMenuDy > 0) ? $fMenuDy : 0)
+    If $g_tCamera[$CAMERA_X] < $fMinCameraX Then
+        $g_tCamera[$CAMERA_X] = $fMinCameraX
     EndIf
-    If $g_tCamera[$CAMERA_Y] < 0 Then
-        $g_tCamera[$CAMERA_Y] = 0
+    If $g_tCamera[$CAMERA_Y] < $fMinCameraY Then
+        $g_tCamera[$CAMERA_Y] = $fMinCameraY
     EndIf
-    If $g_tCamera[$CAMERA_X] > $iMaxCameraX Then
-        $g_tCamera[$CAMERA_X] = $iMaxCameraX
+    If $g_tCamera[$CAMERA_X] > $fMaxCameraX Then
+        $g_tCamera[$CAMERA_X] = $fMaxCameraX
     EndIf
-    If $g_tCamera[$CAMERA_Y] > $iMaxCameraY Then
-        $g_tCamera[$CAMERA_Y] = $iMaxCameraY
+    If $g_tCamera[$CAMERA_Y] > $fMaxCameraY Then
+        $g_tCamera[$CAMERA_Y] = $fMaxCameraY
     EndIf
 EndFunc
 

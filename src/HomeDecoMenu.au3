@@ -2,7 +2,7 @@
 
 ; === Menu de personnalisation de la deco (scene Home) =======================
 ;
-; Bouton "Personnaliser la deco" en haut a gauche de la scene Home. Un clic
+; Bouton "Personnaliser la deco" en haut a droite de la scene Home. Un clic
 ; ouvre / ferme la liste des elements de deco ; un clic sur un element fait
 ; defiler sa frame (cf. HomeDeco_Cycle). Une ligne "> Couleur" ouvre le
 ; nuancier de son element.
@@ -12,21 +12,47 @@ Global Const $HOMEDECO_ROW_HEADER = 0
 Global Const $HOMEDECO_ROW_CATEGORY = 1
 Global Const $HOMEDECO_ROW_COLOR = 2
 
-; Taille de police (petite police bitmap).
+; Police small 8 de l'original (setFont(0xFFFFFF, "small", 8)) : taille 1.
 Global Const $HOMEDECO_MENU_TEXT_SIZE = 1
+
+; Geometrie de HomeCustomizer.createButton (issue #1380), en pixels
+; d'interface (1:1 avec la game view) : lignes de wid x hei espacees d'1 px
+; (y = index x (hei + 1)), wrapper ancre a x = WID - wid - 10, y = 10. Une
+; ligne "> Couleur" est decalee de 8 px fond compris (x = indent, largeur
+; wid - indent).
+Global Const $HOMEDECO_MENU_ROW_W = 160
+Global Const $HOMEDECO_MENU_ROW_H = 16
+Global Const $HOMEDECO_MENU_ROW_GAP = 1
+Global Const $HOMEDECO_MENU_MARGIN = 10
+Global Const $HOMEDECO_MENU_COLOR_INDENT = 8
+; Libelle a x = 2 ; la gouttiere du champ texte Flash est la marge que
+; Render_DrawSmallTextOnGraphics ajoute deja.
+Global Const $HOMEDECO_MENU_TEXT_X = 2
+; En-tete : bande 0x0080FF de 4 px a l'exterieur, a gauche du fond
+; (drawRect(-4, 0, 4, hei) dans le meme sprite que le fond).
+Global Const $HOMEDECO_MENU_BAND_W = 4
+Global Const $HOMEDECO_MENU_BAND_ARGB = 0xFF0080FF
+; Fond noir a 0.8. Survol : getColorizeCT(0xBC311D, 1) sur le sprite du fond
+; (bande comprise) : couleur remplacee, alpha garde.
+Global Const $HOMEDECO_MENU_BG_ARGB = 0xCC000000
+Global Const $HOMEDECO_MENU_HOVER_RGB = 0xBC311D
+; GlowFilter(noir, 0.3, 8, 8, 1) de chaque bouton.
+Global Const $HOMEDECO_MENU_GLOW_BLUR = 8
+Global Const $HOMEDECO_MENU_GLOW_ARGB = 0x4D000000
 
 ; Definition des lignes (de haut en bas). La premiere est l'en-tete cliquable
 ; qui ouvre / ferme le reste. On stocke les CLES L10n (pas le texte) : le libelle
 ; affiche est resolu au rendu via HomeDecoMenu_RowLabel (L10n_Init a deja tourne).
 ; Chaque ligne "> Couleur" suit immediatement sa categorie (cf.
 ; HomeDecoMenu_GetColorRowCategory) ; canape et murs exterieurs ont la leur
-; depuis l'issue #1378 (colors="true" dans le XML de l'original).
+; depuis l'issue #1378 (colors="true" dans le XML de l'original). Ordre des
+; associateData de l'original : sol de la SdB avant son mur (issue #1380).
 Global $g_aHomeDecoMenuRowKey[18] = [ _
     "CustomizeHome", _
     "Cust_roomWall", "Color", _
     "Cust_roomGround", "Color", _
-    "Cust_bathWall", "Color", _
     "Cust_bathGround", "Color", _
+    "Cust_bathWall", "Color", _
     "Cust_bath", _
     "Cust_sink", _
     "Cust_wc", _
@@ -53,8 +79,8 @@ Global $g_aHomeDecoMenuRowCat[18] = [ _
     -1, _
     $HOMEDECO_MUR_CHAMBRE, -1, _
     $HOMEDECO_SOL_CHAMBRE, -1, _
-    $HOMEDECO_MUR_SDB, -1, _
     $HOMEDECO_SOL_SDB, -1, _
+    $HOMEDECO_MUR_SDB, -1, _
     $HOMEDECO_BAIGNOIRE, _
     $HOMEDECO_LAVABO, _
     $HOMEDECO_WC, _
@@ -77,11 +103,11 @@ EndFunc
 
 
 ; Libelle affiche d'une ligne, localise au moment du rendu. Les lignes "Couleur"
-; sont prefixees "> " comme dans la maquette d'origine.
+; sont prefixees "  > " comme dans l'original ("  > " + Tx.Color).
 Func HomeDecoMenu_RowLabel($iRow)
     Local $sText = L10n_Get($g_aHomeDecoMenuRowKey[$iRow])
     If $g_aHomeDecoMenuRowKind[$iRow] = $HOMEDECO_ROW_COLOR Then
-        Return "> " & $sText
+        Return "  > " & $sText
     EndIf
     Return $sText
 EndFunc
@@ -93,15 +119,16 @@ Func HomeDecoMenu_IsOpen()
     Return $g_bHomeDecoMenuOpen
 EndFunc
 
-Global $g_iHomeDecoMenuWidth = 0
-Global $g_iHomeDecoMenuRowH = 0
-
-; Fondu d'apparition / disparition de la partie depliee (issue #646). L'en-tete
-; reste toujours opaque (c'est le bouton de bascule) ; seules les lignes depliees
-; + le nuancier fondent. $g_fHomeDecoMenuFade est l'opacite courante (0..1), qui
-; converge chaque frame vers 1 (menu ouvert) ou 0 (ferme) en $HOMEDECO_MENU_FADE_MS.
-Global Const $HOMEDECO_MENU_FADE_MS = 100
+; Fondu des lignes depliees (issue #646, #1380) : tw.create(bt.spr, "alpha",
+; open ? a : 0, 300), TEase par defaut de Tweenie. L'en-tete reste opaque (c'est
+; le bouton de bascule). Un tween repose sur le meme champ repart de la valeur
+; courante (Tweenie remplace le precedent) : une bascule pendant le fondu
+; inverse la course sans saut. Les lignes inactives sont deja a 0.3 dans le
+; cache : le fondu global les multiplie, d'ou 0 -> 0.3 pour elles.
+Global Const $HOMEDECO_MENU_FADE_MS = 300
 Global $g_fHomeDecoMenuFade = 0.0
+Global $g_fHomeDecoMenuFadeFrom = 0.0
+Global $g_fHomeDecoMenuFadeElapsedMs = $HOMEDECO_MENU_FADE_MS
 
 ; Les lignes depliees restent rendues tant que le fondu n'est pas termine : sinon
 ; elles disparaitraient d'un coup a la fermeture au lieu de fondre. "Deplie" =
@@ -110,21 +137,90 @@ Func HomeDecoMenu_IsExpanded()
     Return $g_bHomeDecoMenuOpen Or $g_fHomeDecoMenuFade > 0.001
 EndFunc
 
-; Fait converger le fondu vers sa cible (1 ouvert, 0 ferme) pour la frame courante.
-; Une bascule pendant l'anim inverse simplement la course (pas de saut).
+; Relance le fondu vers sa cible (1 ouvert, 0 ferme) depuis l'opacite courante.
+Func HomeDecoMenu_StartFade()
+    $g_fHomeDecoMenuFadeFrom = $g_fHomeDecoMenuFade
+    $g_fHomeDecoMenuFadeElapsedMs = 0
+EndFunc
+
+; Avance le fondu pour la frame courante.
 Func HomeDecoMenu_AdvanceFade()
     Local $fTarget = $g_bHomeDecoMenuOpen ? 1.0 : 0.0
-    If $g_fHomeDecoMenuFade = $fTarget Then
+    If $g_fHomeDecoMenuFadeElapsedMs >= $HOMEDECO_MENU_FADE_MS Then
+        $g_fHomeDecoMenuFade = $fTarget
         Return
     EndIf
-    Local $fStep = $g_tEngine[$ENGINE_DELTA_MS] / $HOMEDECO_MENU_FADE_MS
-    If $g_fHomeDecoMenuFade < $fTarget Then
-        $g_fHomeDecoMenuFade += $fStep
-        If $g_fHomeDecoMenuFade > 1.0 Then $g_fHomeDecoMenuFade = 1.0
-    Else
-        $g_fHomeDecoMenuFade -= $fStep
-        If $g_fHomeDecoMenuFade < 0.0 Then $g_fHomeDecoMenuFade = 0.0
+    $g_fHomeDecoMenuFadeElapsedMs += $g_tEngine[$ENGINE_DELTA_MS]
+    Local $fT = $g_fHomeDecoMenuFadeElapsedMs / $HOMEDECO_MENU_FADE_MS
+    If $fT > 1 Then $fT = 1
+    $g_fHomeDecoMenuFade = $g_fHomeDecoMenuFadeFrom + ($fTarget - $g_fHomeDecoMenuFadeFrom) * Tween_Interpolate($TW_EASE, $fT)
+EndFunc
+
+; === Camera (issue #1380) ===================================================
+; A l'ouverture, l'original fait glisser la camera de la maison
+; (man.tweenScroll(4, 2, 800)), a la fermeture il la recentre
+; (centerScroll(800)), en TEase. Ici, un decalage (pixels monde) s'ajoute a la
+; cible de la camera de la maison (Camera_Update) : il va vers celui du menu
+; ouvert (HomeCustomRules_MenuScrollOffset) ou vers 0. Un nouveau tween repart
+; de la valeur courante. Animations coupees : pose directe (setScroll de
+; cm.turbo).
+Global $g_fHomeDecoCamX = 0.0
+Global $g_fHomeDecoCamY = 0.0
+Global $g_fHomeDecoCamFromX = 0.0
+Global $g_fHomeDecoCamFromY = 0.0
+Global $g_fHomeDecoCamToX = 0.0
+Global $g_fHomeDecoCamToY = 0.0
+Global $g_fHomeDecoCamElapsedMs = $HCR_MENU_SCROLL_MS
+
+; Lance le tween de camera vers la position de l'etat courant (ouvert / ferme).
+Func HomeDecoMenu_StartCameraTween()
+    $g_fHomeDecoCamFromX = $g_fHomeDecoCamX
+    $g_fHomeDecoCamFromY = $g_fHomeDecoCamY
+    $g_fHomeDecoCamToX = 0
+    $g_fHomeDecoCamToY = 0
+    If $g_bHomeDecoMenuOpen Then
+        Local $iDx = 0, $iDy = 0
+        HomeCustomRules_MenuScrollOffset($iDx, $iDy)
+        $g_fHomeDecoCamToX = $iDx
+        $g_fHomeDecoCamToY = $iDy
     EndIf
+    $g_fHomeDecoCamElapsedMs = 0
+EndFunc
+
+; Appelee une fois par frame par Camera_Update dans la maison : avance le tween
+; et renvoie le decalage courant. Rend True tant que le tween court : la camera
+; suit alors la courbe telle quelle, sans son lissage.
+Func HomeDecoMenu_UpdateCameraOffset(ByRef $fDx, ByRef $fDy)
+    Local $bRunning = ($g_fHomeDecoCamElapsedMs < $HCR_MENU_SCROLL_MS)
+    If $bRunning Then
+        If Anim_IsDisabled() Then
+            $g_fHomeDecoCamElapsedMs = $HCR_MENU_SCROLL_MS
+        Else
+            $g_fHomeDecoCamElapsedMs += $g_tEngine[$ENGINE_DELTA_MS]
+        EndIf
+        Local $fT = $g_fHomeDecoCamElapsedMs / $HCR_MENU_SCROLL_MS
+        If $fT > 1 Then $fT = 1
+        Local $fEase = Tween_Interpolate($TW_EASE, $fT)
+        $g_fHomeDecoCamX = $g_fHomeDecoCamFromX + ($g_fHomeDecoCamToX - $g_fHomeDecoCamFromX) * $fEase
+        $g_fHomeDecoCamY = $g_fHomeDecoCamFromY + ($g_fHomeDecoCamToY - $g_fHomeDecoCamFromY) * $fEase
+    EndIf
+    $fDx = $g_fHomeDecoCamX
+    $fDy = $g_fHomeDecoCamY
+    Return $bRunning
+EndFunc
+
+; Arrivee dans la maison (ou sauvegarde chargee) : menu ferme sans fondu, camera
+; sans decalage, nuancier retire. L'original recree son HomeCustomizer a chaque
+; visite (issue #371, #1380).
+Func HomeDecoMenu_Reset()
+    $g_bHomeDecoMenuOpen = False
+    $g_fHomeDecoMenuFade = 0.0
+    $g_fHomeDecoMenuFadeFrom = 0.0
+    $g_fHomeDecoMenuFadeElapsedMs = $HOMEDECO_MENU_FADE_MS
+    $g_fHomeDecoCamX = 0.0
+    $g_fHomeDecoCamY = 0.0
+    $g_fHomeDecoCamElapsedMs = $HCR_MENU_SCROLL_MS
+    HomeDecoColorPicker_Close()
 EndFunc
 
 ; === Nuancier (ColorPicker de HomeCustomizer.hx, issue #1379) ===============
@@ -173,55 +269,45 @@ Global $g_hHomeDecoCacheBmp = 0
 Global $g_hHomeDecoCacheGfx = 0
 Global $g_sHomeDecoCacheKey = ""
 
-; Calcule (une seule fois) la largeur du menu et la hauteur de ligne a partir
-; de la mesure des libelles.
-Func HomeDecoMenu_EnsureMetrics($hGfx)
-    If $g_iHomeDecoMenuRowH > 0 Then
-        Return
-    EndIf
-    Local $iMaxW = 0
-    Local $iTextH = 0
-    For $i = 0 To UBound($g_aHomeDecoMenuRowKey) - 1
-        Local $aMeasure = Render_MeasureSmallText($hGfx, HomeDecoMenu_RowLabel($i), $HOMEDECO_MENU_TEXT_SIZE)
-        If IsArray($aMeasure) Then
-            If $aMeasure[0] > $iMaxW Then
-                $iMaxW = $aMeasure[0]
-            EndIf
-            If $aMeasure[1] > $iTextH Then
-                $iTextH = $aMeasure[1]
-            EndIf
-        EndIf
-    Next
-    If $iTextH <= 0 Then
-        $iTextH = Render_ScaledOffset(7)
-    EndIf
-    $g_iHomeDecoMenuRowH = $iTextH - 3
-    $g_iHomeDecoMenuWidth = $iMaxW + Render_ScaledOffset(8)
-EndFunc
+; Halos des boutons (GlowFilter(noir, 0.3, 8, 8)) cuits une fois par forme :
+; en-tete (fond + bande), ligne pleine, ligne "> Couleur". Blanc a l'alpha du
+; flou (Text_CreateGlowBitmap), blitte en noir a 0.3 par une silhouette.
+Global Const $HOMEDECO_GLOW_HEADER = 0
+Global Const $HOMEDECO_GLOW_ROW = 1
+Global Const $HOMEDECO_GLOW_COLOR_ROW = 2
+Global $g_ahHomeDecoMenuGlow[3] = [0, 0, 0]
+Global $g_aiHomeDecoMenuGlowW[3] = [0, 0, 0]
+Global $g_aiHomeDecoMenuGlowH[3] = [0, 0, 0]
 
-; $iPos = position d'AFFICHAGE (0 = en-tete, puis lignes visibles compactees),
-; et non l'index absolu de ligne : les lignes cachees ne laissent pas de trou.
-Func HomeDecoMenu_GetRowRect($iPos, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
-    $iW = $g_iHomeDecoMenuWidth
-    $iH = $g_iHomeDecoMenuRowH
+; Fond d'une ligne (sans la bande de l'en-tete). $iPos = position d'AFFICHAGE
+; (0 = en-tete, puis lignes visibles compactees, sans trou pour les lignes
+; cachees) ; $iRow = index absolu (decalage des lignes "> Couleur").
+Func HomeDecoMenu_GetRowRect($iPos, $iRow, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    Local $iIndent = 0
+    If $g_aHomeDecoMenuRowKind[$iRow] = $HOMEDECO_ROW_COLOR Then $iIndent = $HOMEDECO_MENU_COLOR_INDENT
     ; Ancre en haut a droite de la game view. On utilise la constante
     ; $GAME_VIEW_WIDTH (et non $ENGINE_LOGICAL_WIDTH) : c'est l'espace stable
     ; dans lequel la scene home est rendue ET dans lequel les coordonnees souris
     ; sont converties (RenderOutGameUi_ScreenToGamePoint). $ENGINE_LOGICAL_WIDTH
     ; est restaure a une autre valeur apres le rendu de la game view, donc il
     ; differe entre le rendu et le clic.
-    $iX = $GAME_VIEW_WIDTH - $iW - Render_ScaledOffset(2)
-    $iY = Render_ScaledOffset(2) + $iPos * $g_iHomeDecoMenuRowH
+    $iX = $GAME_VIEW_WIDTH - $HOMEDECO_MENU_ROW_W - $HOMEDECO_MENU_MARGIN + $iIndent
+    $iY = $HOMEDECO_MENU_MARGIN + $iPos * ($HOMEDECO_MENU_ROW_H + $HOMEDECO_MENU_ROW_GAP)
+    $iW = $HOMEDECO_MENU_ROW_W - $iIndent
+    $iH = $HOMEDECO_MENU_ROW_H
 EndFunc
 
-; $iPos = position d'affichage (cf. HomeDecoMenu_GetRowRect).
-Func HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos)
+; Zone cliquable d'une ligne : son fond, plus la bande pour l'en-tete (elle est
+; dessinee dans le meme sprite). L'ecart d'1 px entre deux lignes n'en fait
+; partie d'aucune.
+Func HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos, $iRow)
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
-    HomeDecoMenu_GetRowRect($iPos, $iX, $iY, $iW, $iH)
-    ; Bornes mi-ouvertes (< sur les bords bas/droit) : deux lignes adjacentes ne
-    ; se chevauchent jamais sur la ligne de separation. Sinon, au passage d'une
-    ; ligne a l'autre, le survol peut etre capture sur les deux lignes a la fois
-    ; et rester fige dans le cache (la cle de survol ne changeant plus ensuite).
+    HomeDecoMenu_GetRowRect($iPos, $iRow, $iX, $iY, $iW, $iH)
+    If $g_aHomeDecoMenuRowKind[$iRow] = $HOMEDECO_ROW_HEADER Then
+        $iX -= $HOMEDECO_MENU_BAND_W
+        $iW += $HOMEDECO_MENU_BAND_W
+    EndIf
+    ; Bornes mi-ouvertes (< sur les bords bas/droit).
     Return HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iW, $iH)
 EndFunc
 
@@ -279,13 +365,10 @@ Func HomeDecoMenu_Render($hGfx)
 
     ; Sans cache disponible, on dessine directement (chemin de secours, sans fondu).
     If Not HomeDecoMenu_EnsureCache() Then
-        HomeDecoMenu_EnsureMetrics($hGfx)
         HomeDecoMenu_RenderContent($hGfx)
         HomeDecoColorPicker_Render($hGfx)
         Return
     EndIf
-
-    HomeDecoMenu_EnsureMetrics($g_hHomeDecoCacheGfx)
 
     ; Reconstruction du cache uniquement quand l'etat (cle) change. Le fondu
     ; n'entre pas dans la cle (seul l'alpha du blit varie chaque frame) : le cache
@@ -297,9 +380,12 @@ Func HomeDecoMenu_Render($hGfx)
         $g_sHomeDecoCacheKey = $sKey
     EndIf
 
-    ; Partie depliee : blit du cache a l'opacite du fondu (x 0.2 sous verrou).
-    ; L'en-tete est ensuite redessine par-dessus, sans fondu.
+    ; En-tete d'abord, sans fondu (absent du cache) : comme dans l'original, ou
+    ; il est le premier enfant du wrapper, le halo des lignes passe sur lui.
     Local $fLockAlpha = HomeDecoMenu_IsLocked() ? $HOMEDECO_MENU_LOCK_ALPHA : 1.0
+    HomeDecoMenu_DrawRow($hGfx, 0, 0, $fLockAlpha)
+
+    ; Partie depliee : blit du cache a l'opacite du fondu (x 0.2 sous verrou).
     Local $fBlitAlpha = $g_fHomeDecoMenuFade * $fLockAlpha
     If $fBlitAlpha >= 0.997 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hHomeDecoCacheBmp, 0, 0, $GAME_VIEW_WIDTH, $GAME_VIEW_HEIGHT)
@@ -313,18 +399,14 @@ Func HomeDecoMenu_Render($hGfx)
         EndIf
     EndIf
 
-    ; En-tete au-dessus du blit (couvre l'en-tete attenue du cache).
-    HomeDecoMenu_DrawRow($hGfx, 0, 0, $fLockAlpha)
-
     ; Nuancier hors cache, hors fondu et hors verrou (il n'est pas dans le
     ; wrapper du menu dans l'original).
     HomeDecoColorPicker_Render($hGfx)
 EndFunc
 
 ; Dessine les lignes du menu sur le graphique fourni (cache ou direct).
-; $bSkipHeader = True dans le cache : l'en-tete y est omis car redessine opaque
-; par-dessus le blit attenue (sinon son fond semi-transparent serait cumule deux
-; fois). En chemin de secours (dessin direct), l'en-tete est inclus.
+; $bSkipHeader = True dans le cache : l'en-tete y est omis car dessine a part,
+; sans fondu (sinon son fond semi-transparent serait cumule deux fois). En chemin de secours (dessin direct), l'en-tete est inclus.
 Func HomeDecoMenu_RenderContent($hGfx, $bSkipHeader = False)
     Local $aRows = HomeDecoMenu_GetVisibleRows()
     For $iPos = 0 To UBound($aRows) - 1
@@ -347,9 +429,11 @@ Func HomeDecoMenu_GetHoveredRow()
     If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
         Return -1
     EndIf
-    Local $aRows = HomeDecoMenu_GetVisibleRows()
+    ; Lignes depliees inertes des la fermeture (mouseEnabled = open) : seul
+    ; l'en-tete se survole pendant le fondu de fermeture.
+    Local $aRows = HomeDecoMenu_GetVisibleRows($g_bHomeDecoMenuOpen)
     For $iPos = 0 To UBound($aRows) - 1
-        If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
+        If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos, $aRows[$iPos]) Then
             Return $iPos
         EndIf
     Next
@@ -660,50 +744,111 @@ Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
+; Cuit le halo de la forme $iGlow (cf. $HOMEDECO_GLOW_*) : silhouette de son
+; sprite (fond noir 0.8, plus la bande opaque de l'en-tete) floutee de 8 px.
+Func HomeDecoMenu_EnsureGlow($iGlow)
+    If $g_ahHomeDecoMenuGlow[$iGlow] <> 0 Then
+        Return $g_ahHomeDecoMenuGlow[$iGlow]
+    EndIf
+    Local $iBand = ($iGlow = $HOMEDECO_GLOW_HEADER) ? $HOMEDECO_MENU_BAND_W : 0
+    Local $iBgW = $HOMEDECO_MENU_ROW_W
+    If $iGlow = $HOMEDECO_GLOW_COLOR_ROW Then $iBgW -= $HOMEDECO_MENU_COLOR_INDENT
+    Local $iW = $iBand + $iBgW
+    Local $iH = $HOMEDECO_MENU_ROW_H
+    Local $hCoreGfx = 0
+    Local $hCore = Render_CreateOffscreenBitmap($iW, $iH, $hCoreGfx)
+    If $hCore = 0 Then
+        Return 0
+    EndIf
+    _GDIPlus_GraphicsClear($hCoreGfx, 0x00000000)
+    _GDIPlus_GraphicsFillRect($hCoreGfx, $iBand, 0, $iBgW, $iH, Render_GetSolidBrush($HOMEDECO_MENU_BG_ARGB))
+    If $iBand > 0 Then
+        _GDIPlus_GraphicsFillRect($hCoreGfx, 0, 0, $iBand, $iH, Render_GetSolidBrush($HOMEDECO_MENU_BAND_ARGB))
+    EndIf
+    _GDIPlus_GraphicsDispose($hCoreGfx)
+    Local $iGW = 0, $iGH = 0
+    Local $hGlow = Text_CreateGlowBitmap($hCore, $iW, $iH, $HOMEDECO_MENU_GLOW_BLUR, $HOMEDECO_MENU_GLOW_BLUR, $iGW, $iGH)
+    _GDIPlus_BitmapDispose($hCore)
+    If $hGlow = 0 Then
+        Return 0
+    EndIf
+    Render_RegisterDisposer("HomeDecoMenu_DisposeGlows")
+    $g_ahHomeDecoMenuGlow[$iGlow] = $hGlow
+    $g_aiHomeDecoMenuGlowW[$iGlow] = $iGW
+    $g_aiHomeDecoMenuGlowH[$iGlow] = $iGH
+    Return $hGlow
+EndFunc
+
+Func HomeDecoMenu_DisposeGlows()
+    For $i = 0 To UBound($g_ahHomeDecoMenuGlow) - 1
+        If $g_ahHomeDecoMenuGlow[$i] <> 0 Then
+            _GDIPlus_BitmapDispose($g_ahHomeDecoMenuGlow[$i])
+        EndIf
+        $g_ahHomeDecoMenuGlow[$i] = 0
+    Next
+EndFunc
+
+; Halo d'une ligne dont le fond est en ($iX, $iY), a l'opacite $fAlpha.
+Func HomeDecoMenu_DrawRowGlow($hGfx, $iKind, $iX, $iY, $fAlpha)
+    Local $iGlow = $HOMEDECO_GLOW_ROW
+    Local $iCoreX = $iX
+    If $iKind = $HOMEDECO_ROW_HEADER Then
+        $iGlow = $HOMEDECO_GLOW_HEADER
+        $iCoreX -= $HOMEDECO_MENU_BAND_W
+    ElseIf $iKind = $HOMEDECO_ROW_COLOR Then
+        $iGlow = $HOMEDECO_GLOW_COLOR_ROW
+    EndIf
+    Local $hGlow = HomeDecoMenu_EnsureGlow($iGlow)
+    If $hGlow = 0 Then
+        Return
+    EndIf
+    Local $hAttr = Render_GetSilhouetteImageAttributes(HomeDecoMenu_ScaleAlpha($HOMEDECO_MENU_GLOW_ARGB, $fAlpha))
+    If $hAttr = 0 Then
+        Return
+    EndIf
+    Local $iGW = $g_aiHomeDecoMenuGlowW[$iGlow]
+    Local $iGH = $g_aiHomeDecoMenuGlowH[$iGlow]
+    _GDIPlus_GraphicsDrawImageRectRect($hGfx, $hGlow, 0, 0, $iGW, $iGH, _
+            $iCoreX - $HOMEDECO_MENU_GLOW_BLUR, $iY - $HOMEDECO_MENU_GLOW_BLUR, $iGW, $iGH, $hAttr)
+EndFunc
+
 ; $iPos = position d'affichage (geometrie) ; $iRow = index absolu (contenu/etat).
 ; $fAlphaMul : opacite supplementaire (en-tete sous verrou d'actions).
+; createButton de l'original : halo, fond noir 0.8 (bande bleue a gauche pour
+; l'en-tete), libelle blanc. Une ligne inactive est entierement a 0.3.
 Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow, $fAlphaMul = 1.0)
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
-    HomeDecoMenu_GetRowRect($iPos, $iX, $iY, $iW, $iH)
+    HomeDecoMenu_GetRowRect($iPos, $iRow, $iX, $iY, $iW, $iH)
     Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
     ; Ligne inactive ("> Couleur" sur une frame non teintable) : 30 % d'opacite.
     Local $bEnabled = HomeDecoMenu_IsRowEnabled($iRow)
     Local $fAlpha = ($bEnabled ? 1.0 : $HOMEDECO_ROW_INACTIVE_ALPHA) * $fAlphaMul
 
-    ; Fond noir translucide.
-    Local $hBg = Render_CreateSolidBrush(HomeDecoMenu_ScaleAlpha(0xE6101010, $fAlpha))
-    _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hBg)
-    _GDIPlus_BrushDispose($hBg)
+    HomeDecoMenu_DrawRowGlow($hGfx, $iKind, $iX, $iY, $fAlpha)
 
-    ; Bande bleue a gauche pour l'en-tete.
-    If $iKind = $HOMEDECO_ROW_HEADER Then
-        Local $hBand = Render_CreateSolidBrush(0xFF2E6FB0)
-        _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, Render_ScaledOffset(3), $iH, $hBand)
-        _GDIPlus_BrushDispose($hBand)
-    EndIf
-
-    ; Surbrillance au survol pour les lignes cliquables ET debloquees.
-    ; Souris dans le repere de la zone de jeu (issue #1127) : hors zone, le point
-    ; renvoye ne touche aucune ligne.
-    Local $bClickable = ($iKind = $HOMEDECO_ROW_HEADER Or $iKind = $HOMEDECO_ROW_CATEGORY Or $iKind = $HOMEDECO_ROW_COLOR)
+    ; Survol : fond colorise en rouge, ligne active ou non. Les lignes depliees
+    ; ne se survolent que menu ouvert (mouseEnabled = open). Souris dans le
+    ; repere de la zone de jeu (issue #1127) : hors zone, le point renvoye ne
+    ; touche aucune ligne.
     Local $iMouseX = 0, $iMouseY = 0
     Input_GetGameMousePoint($iMouseX, $iMouseY)
-    If $bClickable And $bEnabled And Not HomeDecoMenu_IsLocked() And HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
-        Local $hHover = Render_CreateSolidBrush(0x33FFFFFF)
-        _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hHover)
-        _GDIPlus_BrushDispose($hHover)
+    Local $bHover = Not HomeDecoMenu_IsLocked() And ($iPos = 0 Or $g_bHomeDecoMenuOpen) And _
+            HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos, $iRow)
+
+    Local $iBgArgb = $HOMEDECO_MENU_BG_ARGB
+    Local $iBandArgb = $HOMEDECO_MENU_BAND_ARGB
+    If $bHover Then
+        $iBgArgb = BitOR(BitAND($HOMEDECO_MENU_BG_ARGB, 0xFF000000), $HOMEDECO_MENU_HOVER_RGB)
+        $iBandArgb = BitOR(BitAND($HOMEDECO_MENU_BAND_ARGB, 0xFF000000), $HOMEDECO_MENU_HOVER_RGB)
+    EndIf
+    _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, Render_GetSolidBrush(HomeDecoMenu_ScaleAlpha($iBgArgb, $fAlpha)))
+    If $iKind = $HOMEDECO_ROW_HEADER Then
+        _GDIPlus_GraphicsFillRect($hGfx, $iX - $HOMEDECO_MENU_BAND_W, $iY, $HOMEDECO_MENU_BAND_W, $iH, _
+                Render_GetSolidBrush(HomeDecoMenu_ScaleAlpha($iBandArgb, $fAlpha)))
     EndIf
 
-    ; Texte.
-    Local $iTextColor = $COLOR_WHITE
-    Local $iTextX = $iX + Render_ScaledOffset(4)
-    If $iKind = $HOMEDECO_ROW_COLOR Then
-        $iTextColor = 0xFFBBBBBB
-        $iTextX = $iX + Render_ScaledOffset(8)
-    EndIf
-    $iTextColor = HomeDecoMenu_ScaleAlpha($iTextColor, $fAlpha)
-    Local $iTextY = $iY; + Render_ScaledOffset(1)
-    Render_DrawSmallTextOnGraphics($hGfx, HomeDecoMenu_RowLabel($iRow), $iTextX, $iTextY, $HOMEDECO_MENU_TEXT_SIZE, $iTextColor, $iW, $iH)
+    Render_DrawSmallTextOnGraphics($hGfx, HomeDecoMenu_RowLabel($iRow), $iX + $HOMEDECO_MENU_TEXT_X, $iY, _
+            $HOMEDECO_MENU_TEXT_SIZE, HomeDecoMenu_ScaleAlpha($COLOR_WHITE, $fAlpha), $iW, $iH)
 EndFunc
 
 ; isEmpty() de l'original : le menu n'a que son en-tete, aucune categorie n'a de
@@ -729,9 +874,6 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
     If HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY) Then
         Return True
     EndIf
-    If $g_iHomeDecoMenuRowH <= 0 Then
-        Return False
-    EndIf
     ; Menu verrouille : inerte, le clic passe au travers (mouseEnabled = false).
     If HomeDecoMenu_IsLocked() Then
         Return False
@@ -741,8 +883,8 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
     ; l'en-tete est cliquable ; un reclic dessus rouvre le menu.
     Local $aRows = HomeDecoMenu_GetVisibleRows($g_bHomeDecoMenuOpen)
     For $iPos = 0 To UBound($aRows) - 1
-        If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos) Then
-            Local $iRow = $aRows[$iPos]
+        Local $iRow = $aRows[$iPos]
+        If HomeDecoMenu_IsPointInRow($iMouseX, $iMouseY, $iPos, $iRow) Then
             Local $iKind = $g_aHomeDecoMenuRowKind[$iRow]
             ; Ligne inactive ("> Couleur" sur une frame non teintable) : clic
             ; consomme, error01 + CannotColorizeThis comme l'original (issue
@@ -779,6 +921,9 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
                         Return True
                     EndIf
                     $g_bHomeDecoMenuOpen = Not $g_bHomeDecoMenuOpen
+                    ; Fondu des lignes (300 ms) et camera (800 ms), TEase.
+                    HomeDecoMenu_StartFade()
+                    HomeDecoMenu_StartCameraTween()
                     ; Son d'annulation a la fermeture uniquement (issue #646) ;
                     ; l'ouverture garde le son de selection standard.
                     If Not $g_bHomeDecoMenuOpen Then

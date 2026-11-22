@@ -49,7 +49,6 @@ Global Enum $TUT_ANCHOR_NONE = 0, _
         $TUT_ANCHOR_HUD_SLOT, _     ; type de slot, index, rayon
         $TUT_ANCHOR_CLASS_ROW, _    ; rang de la grille (0 = le premier), rayon
         $TUT_ANCHOR_HAND_BUBBLE, _  ; eleve, rayon
-        $TUT_ANCHOR_HOME_MENU, _    ; marge
         $TUT_ANCHOR_REPLY_MENU      ; marge
 
 ; Forme resolue de la zone.
@@ -258,7 +257,8 @@ Func Tutorial_RunBeginTurnChecks()
         Tutorial_Show("Tuto_Home1", $TUT_ANCHOR_RECT, 200, 35, 270, 165)
         Tutorial_Show("Tuto_Home2", $TUT_ANCHOR_HUD_TOP_ROW, 10, 10)
         Tutorial_Show("Tuto_Home3", $TUT_ANCHOR_RECT, 180, 35, 310, 165)
-        If Tutorial_HasHomeCustomization() Then Tutorial_Show("Tuto_HomeCust1", $TUT_ANCHOR_HOME_MENU, 3)
+        ; Cadre fixe de l'original (showOnce(Tx.Tuto_HomeCust1, 475, 3, 200, 30)).
+        If Tutorial_HasHomeCustomization() Then Tutorial_Show("Tuto_HomeCust1", $TUT_ANCHOR_RECT, 475, 3, 200, 30)
     EndIf
 
     If Not Scene_IsSchool() Then Return
@@ -548,12 +548,6 @@ Func Tutorial_ResolveAnchor($hGfx, ByRef $iShape, ByRef $fX, ByRef $fY, ByRef $f
         Case $TUT_ANCHOR_HAND_BUBBLE
             If Not RaiseHand_GetBubbleRect(Int($v1), $iX, $iY, $iW, $iH) Then Return False
             Tutorial_SetCircle($iShape, $fX, $fY, $fW, $fH, $iX + $iW / 2, $iY + $iH / 2, $v2)
-
-        Case $TUT_ANCHOR_HOME_MENU
-            HomeDecoMenu_EnsureMetrics($hGfx)
-            HomeDecoMenu_GetRowRect(0, $iX, $iY, $iW, $iH)
-            If $iW <= 0 Or $iH <= 0 Then Return False
-            Tutorial_SetRect($iShape, $fX, $fY, $fW, $fH, $iX - $v1, $iY - $v1, $iW + 2 * $v1, $iH + 2 * $v1)
 
         Case $TUT_ANCHOR_REPLY_MENU
             ; curQuery.localToGlobal, cadre agrandi de 20 px.
