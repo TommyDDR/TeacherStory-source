@@ -2652,6 +2652,9 @@ Func Game_Init()
     If Not Game_EnsureUserDataDir() Then
         Game_FatalStartupError("Impossible de creer le dossier des donnees du joueur : " & Game_UserDataDir())
     EndIf
+    ; Instance unique (issue #1441) : avant le journal et la sauvegarde, qu'une
+    ; seconde instance ne doit pas toucher.
+    Game_EnsureSingleInstance()
     ; Journal (#1092) : ouvert des que le dossier des donnees existe, avant la
     ; sauvegarde, pour en tracer l'ouverture. Un echec n'arrete pas le jeu.
     Log_Open(Game_UserDataPath($GAME_LOGS_DIR_NAME))
@@ -2747,6 +2750,47 @@ Func Game_FatalStartupError($sMessage)
     ; propose un rapport de crash (issue #1095).
     ConsoleWriteError($sMessage & @CRLF)
     Exit 1
+EndFunc
+
+; Instance unique (issue #1441) : deux instances sur la meme sauvegarde
+; s'ecraseraient la progression (et la signature, #1411). Le mutex nomme est
+; garde ouvert jusqu'a la fin du processus : Windows le libere a la sortie, meme
+; apres un crash ou un kill, donc jamais de verrou fantome. Si le jeu tourne
+; deja, message, fenetre existante remise au premier plan, puis sortie sans
+; erreur (code 0 : le launcher ne propose pas de rapport de crash).
+Func Game_EnsureSingleInstance()
+    Local Static $hMutex = 0
+    ; Flag 1 : _Singleton renvoie 0 avec @error = 183 au lieu de faire Exit -1.
+    $hMutex = _Singleton(Game_ResolveSingleInstanceMutexName(Game_UserDataDir()), 1)
+    If $hMutex <> 0 Or @error <> 183 Then Return
+
+    ; Langue du message : la sauvegarde (et son reglage de langue) ne doit pas
+    ; etre ouverte ici ; /lang puis la langue de Windows, sinon le francais.
+    Local $sLocale = Language_GetCommandLineLocale()
+    If $sLocale = "" Then $sLocale = L10n_LocaleFromOsLang(@OSLang)
+    If $sLocale <> "" And $sLocale <> L10n_Locale() Then L10n_Init($sLocale)
+    MsgBox(64, $GAME_TITLE, L10n_Get("GameAlreadyRunning"))
+    Game_FocusRunningInstance()
+
+    _GDIPlus_Shutdown()
+    Game_SetTimerPrecision(False)
+    Exit 0
+EndFunc
+
+; Remet au premier plan la fenetre du jeu deja ouvert. Recherche par classe de
+; fenetre GUI AutoIt en plus du titre : une MsgBox porte le meme titre que le jeu
+; (classe #32770), et le titre du jeu prend ensuite sa version et ses fps.
+Func Game_FocusRunningInstance()
+    Local $aWindows = WinList("[REGEXPTITLE:^" & $GAME_TITLE & "( |$); CLASS:AutoIt v3 GUI]")
+    For $i = 1 To $aWindows[0][0]
+        Local $hWnd = $aWindows[$i][1]
+        Local $iState = WinGetState($hWnd)
+        ; 2 = visible (une fenetre reduite l'est aussi), 16 = reduite.
+        If Not BitAND($iState, 2) Then ContinueLoop
+        If BitAND($iState, 16) Then WinSetState($hWnd, "", @SW_RESTORE)
+        WinActivate($hWnd)
+        Return
+    Next
 EndFunc
 
 ; En-tete de session du journal (#1092) : de quoi situer un bug report.

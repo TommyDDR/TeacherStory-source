@@ -43,6 +43,16 @@ Func Game_ResolveSqliteDllPath($sScriptDir, $bX64)
     Return $sScriptDir & "\" & ($bX64 ? "sqlite3_x64.dll" : "sqlite3.dll")
 EndFunc
 
+; Nom du mutex d'instance unique (issue #1441) : un verrou par dossier des
+; donnees du joueur, donc par sauvegarde. Le dev (donnees a la racine du depot)
+; et le jeu installe (%LOCALAPPDATA%) peuvent ainsi tourner ensemble. Prefixe
+; Local\ : verrou propre a la session Windows ; les antislashs du chemin sont
+; remplaces car Windows les reserve dans un nom de mutex, et la casse est
+; ignoree comme dans les chemins Windows.
+Func Game_ResolveSingleInstanceMutexName($sUserDataDir)
+    Return "Local\TeacherStory." & StringReplace(StringLower($sUserDataDir), "\", "_")
+EndFunc
+
 Func Game_BaseDir()
     Return Game_ResolveBaseDir(@Compiled = 1, @ScriptDir)
 EndFunc
