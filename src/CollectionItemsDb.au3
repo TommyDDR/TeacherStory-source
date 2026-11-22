@@ -34,6 +34,35 @@ Func CollectionItemsDb_LoadDefinitions(ByRef $aRows)
     Return ($iCount > 0)
 EndFunc
 
+; Elements des objets assembles (issue #1401) : table de reference
+; `collection_item_parts`, en [n][2] (code de l'objet assemble, code d'un
+; element). Une table vide n'est pas un echec : aucun objet assemble.
+Func CollectionItemsDb_LoadParts(ByRef $aParts)
+    ReDim $aParts[0][$COLLECTION_CRAFT_COL_MAX]
+
+    If $g_hSaveDb = 0 Then
+        Return False
+    EndIf
+
+    Local $hQuery = 0
+    Local $aRow
+    Local $iCount = 0
+
+    If _SQLite_Query($g_hSaveDb, "SELECT item_code, part_code FROM collection_item_parts ORDER BY item_code, part_code", $hQuery) <> $SQLITE_OK Then
+        Return False
+    EndIf
+
+    While _SQLite_FetchData($hQuery, $aRow) = $SQLITE_OK
+        ReDim $aParts[$iCount + 1][$COLLECTION_CRAFT_COL_MAX]
+        $aParts[$iCount][$COLLECTION_CRAFT_COL_ITEM] = String($aRow[0])
+        $aParts[$iCount][$COLLECTION_CRAFT_COL_PART] = String($aRow[1])
+        $iCount += 1
+    WEnd
+
+    _SQLite_QueryFinalize($hQuery)
+    Return True
+EndFunc
+
 ; Objets deja debloques par le joueur (US #745) : lecture de la table de
 ; progression `collection_items_unlocked`. Remplit $aIds (ids d'objets).
 Func CollectionItemsDb_LoadUnlocked(ByRef $aIds)

@@ -309,6 +309,7 @@ Func Save_EnsureBasicDatas()
     Save_EnsureCourseTypes()
     Save_EnsureItems()
     Save_EnsureCollectionItems()
+    Save_EnsureCollectionItemParts()
     Save_EnsureValeurs()
     Save_EnsureXmasHats()
     Save_EnsureHomeCustom()
@@ -366,8 +367,10 @@ EndFunc
 
 ; Objets de collection (issue #743) : catalogue de reference des objets
 ; confiscables en cours. `code` est le nom court unique utilise par le reste
-; du jeu, `rarity` va de 0 (commun) a 5 (legendaire), et `event` vaut '' ou
-; 'xmas' pour les objets lies a un evenement saisonnier.
+; du jeu, `rarity` va de 0 (commun) a 5 (legendaire), et `event` vaut '',
+; 'xmas' pour les objets lies a un evenement saisonnier, ou 'craft' pour un
+; objet assemble (issue #1401) : jamais tire, il se debloque quand le joueur
+; possede tous ses elements (table `collection_item_parts`).
 Func Save_EnsureCollectionItems()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS collection_items (" & _
             "id INTEGER PRIMARY KEY, " & _
@@ -378,7 +381,7 @@ Func Save_EnsureCollectionItems()
             "event TEXT NOT NULL DEFAULT '', " & _
             "asset TEXT NOT NULL DEFAULT '')")
 
-    Local $aSql[211] = [ _
+    Local $aSql[214] = [ _
         "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (1, 'dundee', 'Alligator Dundee', 'Alligator Dundee, une figurine en latex du jeu de récré Labrute.', 2, '', 'Dundee.png');", _
         "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (2, 'ring', 'Anneau de la table du milieu', 'Un anneau en plastique doré. Il vient probablement de la table du milieu...', 3, '', 'Ring.png');", _
         "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (3, 'boitier', 'Appareil photo', 'C''est un appareil photo P-Skool pour enfant.', 3, '', 'Boitier.png');", _
@@ -589,10 +592,38 @@ Func Save_EnsureCollectionItems()
         "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (208, 'gift', 'Cadeau', 'Un cadeau. Pas de bruit, pas de tic-tac suspect... Mais alors, pourquoi est-il arrivé jusque ici sans avoir été ouvert ? Il faut noter qu''il est très laid avec son ruban adhésif marron pour cartons...', 0, 'xmas', 'Gift.png');", _
         "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (209, 'starmas', 'Etoile de Noël', 'Une étoile de sapin de Noël qu''on place en haut du sapin. C''est une réprsentation de l''étoile Sirius que les rois mages ont suivi. Eux, ils représentent les trois étoiles de la ceinture d''Orion.', 2, 'xmas', 'Starmas.png');", _
         "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (210, 'jesus', 'Peluche de Jésus', 'Une peluche du petit Jésus. Quand on appuie dessus, il crie. Pour une fois, la position raide des bras d''une peluche est justifiée.', 1, 'xmas', 'Jesus.png');", _
-        "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (211, 'moise', 'Peluche de Moïse', 'La peluche de Moïse, un des premiers X-Man de l''humanité.', 2, 'xmas', 'Moise.png');" _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (211, 'moise', 'Peluche de Moïse', 'La peluche de Moïse, un des premiers X-Man de l''humanité.', 2, 'xmas', 'Moise.png');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (212, 'freemas', 'Franc Masson', 'L''équerre et le compas en or, enfin réunis. Il ne manque plus qu''une loge.', 4, 'craft', 'Freemasson.png');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (213, 'fullapn', 'Appareil photo numérique', 'Le boîtier, le flash et l''objectif P-Skool enfin assemblés : l''appareil photo est complet.', 4, 'craft', 'FullAPN.png');", _
+        "INSERT INTO collection_items (id, code, name, desc, rarity, event, asset) VALUES (214, 'chupcol', 'Collection de Chupi Chupa', 'Les cinq parfums réunis : chocolat, coca, fraise, orange et pomme.', 4, 'craft', 'Sucre.png');" _
     ]
 
     Save_ExecuteSqlArray($aSql, "insertion collection_items")
+EndFunc
+
+; Elements des objets assembles (issue #1401) : une ligne par element, codes de
+; `collection_items`. L'objet `item_code` se debloque quand le joueur possede
+; tous ses `part_code` (CollectionCraftRules.au3).
+Func Save_EnsureCollectionItemParts()
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS collection_item_parts (" & _
+            "item_code TEXT NOT NULL, " & _
+            "part_code TEXT NOT NULL, " & _
+            "PRIMARY KEY (item_code, part_code))")
+
+    Local $aSql[10] = [ _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('freemas', 'equer');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('freemas', 'compa');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('fullapn', 'boitier');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('fullapn', 'Flash');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('fullapn', 'objec');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('chupcol', 'chuC');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('chupcol', 'chuCo');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('chupcol', 'chuF');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('chupcol', 'chuO');", _
+        "INSERT INTO collection_item_parts (item_code, part_code) VALUES ('chupcol', 'chuP');" _
+    ]
+
+    Save_ExecuteSqlArray($aSql, "insertion collection_item_parts")
 EndFunc
 
 ; Valeurs du passe (tableaux affiches au clic sur un cadre de la chambre, issue

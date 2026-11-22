@@ -73,20 +73,33 @@ Func Test_SeedDb()
 
     ; Objets de collection (issue #743) : catalogue complet, codes uniques,
     ; raretes bornees et etiquettes d'evenement connues.
-    _eq(_Test_Count("collection_items"), 211, "collection_items = 211 objets")
-    _eq(_Test_Scalar("SELECT COUNT(DISTINCT code) FROM collection_items"), 211, "collection_items : codes uniques")
+    _eq(_Test_Count("collection_items"), 214, "collection_items = 214 objets (dont 3 assembles, #1401)")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT code) FROM collection_items"), 214, "collection_items : codes uniques")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE rarity < 0 OR rarity > 5"), 0, "collection_items : raretes dans 0..5")
-    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE event NOT IN ('', 'xmas')"), 0, "collection_items : etiquettes event valides")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE event NOT IN ('', 'xmas', 'craft')"), 0, "collection_items : etiquettes event valides")
     _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE name = '' OR desc = ''"), 0, "collection_items : nom et description non vides")
     ; Images (US #781) : chaque objet en a une, aucune n'est partagee, et le
     ; fichier existe reellement sous assets/images/items.
     _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE asset = ''"), 0, "collection_items : asset renseigne partout")
-    _eq(_Test_Scalar("SELECT COUNT(DISTINCT asset) FROM collection_items"), 211, "collection_items : assets uniques")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT asset) FROM collection_items"), 214, "collection_items : assets uniques")
     _eq(_Test_CountMissingItemAssets(), 0, "collection_items : images presentes sur le disque")
 
     ; Modele charge en memoire : meme volume que la table + lookups id/code.
     _ok(CollectionItems_LoadDefinitions(), "CollectionItems_LoadDefinitions() OK")
-    _eq(CollectionItems_GetCount(), 211, "modele collection = 211 objets")
+    _eq(CollectionItems_GetCount(), 214, "modele collection = 214 objets")
+
+    ; Objets assembles (issue #1401) : chaque recette relie des codes du
+    ; catalogue, chaque objet 'craft' a des elements et eux seuls en ont, et un
+    ; element n'est jamais lui-meme un objet assemble.
+    _eq(_Test_Count("collection_item_parts"), 10, "collection_item_parts = 10 elements")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_item_parts p LEFT JOIN collection_items i ON i.code = p.item_code WHERE i.id IS NULL"), 0, "recettes : objet assemble connu")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_item_parts p LEFT JOIN collection_items i ON i.code = p.part_code WHERE i.id IS NULL"), 0, "recettes : elements connus")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_items WHERE event = 'craft' AND code NOT IN (SELECT item_code FROM collection_item_parts)"), 0, "chaque objet assemble a des elements")
+    _eq(_Test_Scalar("SELECT COUNT(DISTINCT item_code) FROM collection_item_parts WHERE item_code NOT IN (SELECT code FROM collection_items WHERE event = 'craft')"), 0, "seuls les objets assembles ont des elements")
+    _eq(_Test_Scalar("SELECT COUNT(*) FROM collection_item_parts WHERE part_code IN (SELECT code FROM collection_items WHERE event = 'craft')"), 0, "aucun element assemble lui-meme")
+    _ok(CollectionItems_IsCraft(CollectionItems_GetIdByCode("chupcol")), "chupcol est un objet assemble")
+    _eq(CollectionItems_GetConfiscationPoints(CollectionItems_GetIdByCode("chupcol")), 0, "objet assemble : aucun point d'assistant")
+    _eq(CollectionItems_GetConfiscationPoints(CollectionItems_GetIdByCode("chuC")), 3, "element : rarete + 1")
     _eq(CollectionItems_GetIdByCode("dundee"), 1, "lookup par code : dundee -> id 1")
     _eq(CollectionItems_GetIdByCode("code_inexistant"), -1, "lookup par code inconnu -> -1")
     _eq(CollectionItems_GetRarityById(CollectionItems_GetIdByCode("gortT")), 5, "rarete de gortT = 5")

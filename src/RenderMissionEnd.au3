@@ -31,6 +31,10 @@ Global Const $MISSION_END_CONFISCATED_GAP = 4
 Global Const $MISSION_END_CONFISCATED_BADGE_W = 40
 Global Const $MISSION_END_CONFISCATED_BADGE_H = 20
 Global Const $MISSION_END_CONFISCATED_BADGE_RADIUS = 3
+; Ligne « Vous avez assemble » sous un objet gagne (issue #1401) : ecart au-dessus
+; et hauteur minimale (celle du texte, l'image l'agrandit).
+Global Const $MISSION_END_CRAFTED_GAP = 6
+Global Const $MISSION_END_CRAFTED_TEXT_H = 16
 ; Ecart entre les trois blocs de la popup de l'objet (nom / description /
 ; prochain assistant) ; les lignes d'un meme bloc restent collees.
 Global Const $MISSION_END_CONFISCATED_TIP_BLOCK_GAP = 10
@@ -56,6 +60,8 @@ Global $g_iMissionEndBudgetGain = 0
 ; l'objet lance en classe : un rechargement en plein bilan retombe sur « aucun ».
 Global $g_iMissionEndConfiscatedItemId = -1
 Global $g_iMissionEndConfiscatedPoints = 0
+; Objet assemble que cette confiscation a complete (issue #1401), -1 : aucun.
+Global $g_iMissionEndCraftedItemId = -1
 
 ; Zone de survol de l'image de l'objet confisque et cache de sa popup (US #781).
 ; La popup est rendue une fois dans son propre bitmap puis blittee chaque frame
@@ -119,15 +125,18 @@ Func MissionEnd_IsActive()
     Return $g_bMissionEndSequence
 EndFunc
 
-; Objet ramasse en cours : le bilan l'affiche avec les points qu'il a rapportes.
-Func MissionEnd_SetConfiscatedItem($iItemId, $iPoints)
+; Objet ramasse en cours : le bilan l'affiche avec les points qu'il a rapportes,
+; et dessous l'objet assemble qu'il a complete ($iCraftedId, -1 : aucun).
+Func MissionEnd_SetConfiscatedItem($iItemId, $iPoints, $iCraftedId = -1)
     $g_iMissionEndConfiscatedItemId = Int($iItemId)
     $g_iMissionEndConfiscatedPoints = Int($iPoints)
+    $g_iMissionEndCraftedItemId = Int($iCraftedId)
 EndFunc
 
 Func MissionEnd_ResetConfiscatedItem()
     $g_iMissionEndConfiscatedItemId = -1
     $g_iMissionEndConfiscatedPoints = 0
+    $g_iMissionEndCraftedItemId = -1
     $g_iMissionEndConfiscatedRectW = 0
     $g_iMissionEndConfiscatedRectH = 0
     $g_iMissionEndHoveredConfiscated = 0
@@ -705,6 +714,14 @@ EndFunc
 Func MissionEnd_BuildItemTipText($iItemId, $iPoints)
     $iItemId = Int($iItemId)
 
+    ; Objet assemble (issue #1401) : il ne rapporte aucun point d'assistant.
+    If CollectionItems_IsCraft($iItemId) Then
+        Local $mCraft[]
+        $mCraft["name"] = CollectionItems_GetNameById($iItemId)
+        $mCraft["desc"] = CollectionItems_GetDescById($iItemId)
+        Return StringReplace(L10n_Get("MissionEnd_CraftedTip", $mCraft), "|", @LF)
+    EndIf
+
     ; Points rapportes par CET objet (rarete + 1), pas le reste a parcourir avant
     ; le prochain palier : la popup dit ce que la confiscation a fait gagner.
     Local $mEarned[]
@@ -820,9 +837,11 @@ Func MissionEnd_BuildCacheKey()
             Mission_GetRemainingRoundsText() & "|" & (Mission_IsObjectiveReached() ? 1 : 0) & "|" & _
             "mc" & Save_GetCompletedMissionCount() & "|" & _
             "ap" & AssistantUnlock_GetPoints() & ":" & UBound(AssistantUnlock_GetNewlyUnlocked()) & "|" & _
-            "ci" & Int($g_iMissionEndConfiscatedItemId) & ":" & Int($g_iMissionEndConfiscatedPoints) & "|" & _
+            "ci" & Int($g_iMissionEndConfiscatedItemId) & ":" & Int($g_iMissionEndConfiscatedPoints) & ":" & _
+            Int($g_iMissionEndCraftedItemId) & "|" & _
             "bo" & BonusStudent_GetObjectiveText(0) & Int(BonusStudent_IsTargetMet(0)) & ":" & _
-            BonusStudent_GetObjectiveText(1) & Int(BonusStudent_IsTargetMet(1)) & "|" & _
+            BonusStudent_GetObjectiveText(1) & Int(BonusStudent_IsTargetMet(1)) & ":" & _
+            BonusStudent_GetRewardCrafted(0) & ":" & BonusStudent_GetRewardCrafted(1) & "|" & _
             "xg" & XmasGift_GetMissionReward() & "|"
     For $i = 0 To UBound($g_aStudents) - 1
         $sKey &= String($g_aStudents[$i][$STUDENT_NAME]) & ":" & Student_FormatGrade($g_aStudents[$i][$STUDENT_GRADE]) & ":" & _
@@ -1101,6 +1120,13 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
         EndIf
         RenderOutGameUi_DrawText($hGraphics, BonusStudent_GetRecapText($i), $iX, $iBonusBoxY + $iBoxH + 12, 11, _
                 $bReached ? $MISSION_END_TEXT_COLOR : $COLOR_BONUS_FAILED, True, $iW, 18)
+        ; Objet assemble complete par l'objet gagne (issue #1401), sous le bilan :
+        ; les objectifs suivants descendent d'autant.
+        Local $iCrafted = BonusStudent_GetRewardCrafted($i)
+        If $bReached And $iCrafted >= 0 Then
+            $iBonusBoxY += MissionEnd_DrawCraftedLine($hGraphics, $iCrafted, $iX, $iBonusBoxY + $iBoxH + 30 + $MISSION_END_CRAFTED_GAP, $iW) + _
+                    $MISSION_END_CRAFTED_GAP
+        EndIf
         $iBonusBoxY += $iBoxH + 40
     Next
 EndFunc
@@ -1376,8 +1402,42 @@ Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
 
     Local $iBadgeY = $iContentY + $iImageH + $MISSION_END_CONFISCATED_GAP
     MissionEnd_DrawConfiscatedPointsBadge($hGraphics, $iX, $iBadgeY, $g_iMissionEndConfiscatedPoints)
+    Local $iBottomY = $iBadgeY + $MISSION_END_CONFISCATED_BADGE_H
 
-    Return $iBadgeY + $MISSION_END_CONFISCATED_BADGE_H - $iY
+    ; Objet assemble complete par cette confiscation (issue #1401).
+    If $g_iMissionEndCraftedItemId >= 0 Then
+        $iBottomY += $MISSION_END_CRAFTED_GAP
+        $iBottomY += MissionEnd_DrawCraftedLine($hGraphics, $g_iMissionEndCraftedItemId, $iX, $iBottomY, $iW)
+    EndIf
+
+    Return $iBottomY - $iY
+EndFunc
+
+; Ligne « Vous avez assemble <nom> <image> » sous un objet gagne qui a complete
+; l'objet assemble $iItemId (issue #1401) : libelle, nom en gras de la couleur
+; des valeurs, puis l'image a taille reelle, centree sur la ligne. Renvoie la
+; hauteur occupee.
+Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW)
+    Local $sPrefix = L10n_Get("MissionEnd_Crafted") & " "
+    Local $sName = CollectionItems_GetNameById($iItemId)
+    Local $hImage = CollectionItems_GetImageById($iItemId)
+    Local $iImageW = 0, $iImageH = 0
+    If $hImage <> 0 Then
+        $iImageW = _GDIPlus_ImageGetWidth($hImage)
+        $iImageH = _GDIPlus_ImageGetHeight($hImage)
+    EndIf
+    Local $iLineH = ($iImageH > $MISSION_END_CRAFTED_TEXT_H) ? $iImageH : $MISSION_END_CRAFTED_TEXT_H
+    Local $iTextY = $iY + Int(($iLineH - $MISSION_END_CRAFTED_TEXT_H) / 2)
+
+    Local $iPrefixW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPrefix, 10, False)
+    RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iTextY, 10, $MISSION_END_TEXT_COLOR, False, $iW, $MISSION_END_CRAFTED_TEXT_H)
+    Local $iNameX = $iX + $iPrefixW
+    RenderOutGameUi_DrawText($hGraphics, $sName, $iNameX, $iTextY, 10, $MISSION_END_TITLE_COLOR, True, $iW, $MISSION_END_CRAFTED_TEXT_H)
+    If $hImage <> 0 Then
+        Local $iImageX = $iNameX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, 10, True) + 6
+        Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iImageX, $iY + Int(($iLineH - $iImageH) / 2), $iImageW, $iImageH)
+    EndIf
+    Return $iLineH
 EndFunc
 
 ; Badge « +N pt » sous l'image de l'objet : rectangle plein arrondi, libelle

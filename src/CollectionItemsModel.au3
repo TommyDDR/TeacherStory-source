@@ -1,6 +1,7 @@
 #include-once
 #include "CollectionItemWeights.au3"
 #include "XmasGiftRules.au3"
+#include "CollectionCraftRules.au3"
 
 ; Objets de collection (issue #743) : catalogue de reference charge une fois au
 ; demarrage depuis la table `collection_items`, puis lu en memoire (aucune
@@ -39,6 +40,11 @@ Global $g_mCollectionItemCodeToIndex[]
 ; `collection_items_unlocked`. Cle = id d'objet en chaine (cf. regle des cles de
 ; Map AutoIt), valeur = True.
 Global $g_mCollectionItemUnlocked[]
+; Elements des objets assembles (issue #1401), [n][2] : code de l'objet
+; assemble, code d'un element (table de reference `collection_item_parts`).
+Global $g_aCollectionItemParts[0][$COLLECTION_CRAFT_COL_MAX]
+; Objet assemble debloque par le dernier CollectionItems_Unlock, -1 : aucun.
+Global $g_iCollectionItemLastCrafted = -1
 
 Func CollectionItems_LoadDefinitions()
     ReDim $g_aCollectionItemDefs[0][$COLLECTION_ITEM_DEF_MAX]
@@ -77,6 +83,10 @@ Func CollectionItems_LoadDefinitions()
     For $i = 0 To UBound($g_aCollectionItemDefs) - 1
         $g_mCollectionItemCodeToIndex[String($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_CODE])] = $i
     Next
+
+    ; Recettes des objets assembles : sans elles, aucun ne se debloque (le
+    ; catalogue reste utilisable).
+    CollectionItemsDb_LoadParts($g_aCollectionItemParts)
 
     Return (UBound($g_aCollectionItemDefs) > 0)
 EndFunc
@@ -149,9 +159,16 @@ EndFunc
 
 ; Points d'assistant rapportes par la confiscation de cet objet : rarete + 1
 ; (commun = 1 pt, legendaire = 6). Meme valeur au ramassage (US #781) et dans la
-; popup de l'onglet « Objets de collection » (US #783).
+; popup de l'onglet « Objets de collection » (US #783). Un objet assemble ne se
+; confisque pas : 0 (issue #1401).
 Func CollectionItems_GetConfiscationPoints($iItemId)
+    If CollectionItems_IsCraft($iItemId) Then Return 0
     Return CollectionItems_GetRarityById($iItemId) + 1
+EndFunc
+
+; Objet assemble a partir d'elements (issue #1401) ?
+Func CollectionItems_IsCraft($iItemId)
+    Return CollectionItems_GetEventById($iItemId) = $COLLECTION_ITEM_EVENT_CRAFT
 EndFunc
 
 Func CollectionItems_GetEventById($iItemId)
@@ -217,6 +234,15 @@ Func CollectionItems_LoadUnlocked()
     For $i = 0 To UBound($aIds) - 1
         $g_mCollectionItemUnlocked[String(Int($aIds[$i]))] = True
     Next
+
+    ; Sauvegarde qui possedait deja tous les elements d'un objet assemble avant
+    ; son arrivee (issue #1401) : il est debloque sans annonce, sinon il ne le
+    ; serait jamais (un element possede ne se debloque plus).
+    Local $mOwned = __CollectionItems_GetOwnedCodes()
+    Local $aCrafts = CollectionCraftRules_AllCompleted($g_aCollectionItemParts, $mOwned)
+    For $i = 0 To UBound($aCrafts) - 1
+        __CollectionItems_Store(CollectionItems_GetIdByCode($aCrafts[$i]))
+    Next
     Return True
 EndFunc
 
@@ -225,23 +251,58 @@ Func CollectionItems_IsUnlocked($iItemId)
 EndFunc
 
 ; Debloque l'objet et le persiste immediatement (le deblocage ne doit pas
-; dependre d'une sauvegarde ulterieure).
+; dependre d'une sauvegarde ulterieure). S'il complete un objet assemble (issue
+; #1401), celui-ci est debloque aussi : CollectionItems_GetLastCrafted le donne
+; a l'appelant, qui l'annonce sous l'objet gagne.
 Func CollectionItems_Unlock($iItemId)
+    $g_iCollectionItemLastCrafted = -1
     $iItemId = Int($iItemId)
-    If CollectionItems_GetIndexById($iItemId) < 0 Then
-        Return False
-    EndIf
-    If CollectionItems_IsUnlocked($iItemId) Then
-        Return False
-    EndIf
+    If Not __CollectionItems_UnlockAnnounced($iItemId) Then Return False
 
-    $g_mCollectionItemUnlocked[String($iItemId)] = True
-    CollectionItemsDb_InsertUnlocked($iItemId)
-    ; Le forum de l'ecole en parlera peut-etre (issue #1265). Appel par nom : ce
-    ; module est aussi inclus seul par les tests, sans le forum.
+    Local $mOwned = __CollectionItems_GetOwnedCodes()
+    Local $aCrafts = CollectionCraftRules_CompletedBy($g_aCollectionItemParts, $mOwned, _
+            String(CollectionItems_GetValueById($iItemId, $COLLECTION_ITEM_DEF_CODE, "")))
+    For $i = 0 To UBound($aCrafts) - 1
+        Local $iCrafted = CollectionItems_GetIdByCode($aCrafts[$i])
+        If __CollectionItems_UnlockAnnounced($iCrafted) Then $g_iCollectionItemLastCrafted = $iCrafted
+    Next
+    Return True
+EndFunc
+
+; Objet assemble debloque par le dernier CollectionItems_Unlock, -1 : aucun.
+Func CollectionItems_GetLastCrafted()
+    Return $g_iCollectionItemLastCrafted
+EndFunc
+
+; Deblocage persiste d'un objet, et le forum de l'ecole en parlera peut-etre
+; (issue #1265). False si l'objet est inconnu ou deja possede.
+Func __CollectionItems_UnlockAnnounced($iItemId)
+    If Not __CollectionItems_Store($iItemId) Then Return False
+    ; Appel par nom : ce module est aussi inclus seul par les tests, sans le forum.
     Local $sForumHook = "Forum_OnItemUnlocked"
     Call($sForumHook, $iItemId)
     Return True
+EndFunc
+
+; Marque l'objet possede, en memoire et en base. False si l'objet est inconnu ou
+; deja possede.
+Func __CollectionItems_Store($iItemId)
+    $iItemId = Int($iItemId)
+    If CollectionItems_GetIndexById($iItemId) < 0 Then Return False
+    If CollectionItems_IsUnlocked($iItemId) Then Return False
+    $g_mCollectionItemUnlocked[String($iItemId)] = True
+    CollectionItemsDb_InsertUnlocked($iItemId)
+    Return True
+EndFunc
+
+; Objets possedes, cles = codes (format attendu par CollectionCraftRules).
+Func __CollectionItems_GetOwnedCodes()
+    Local $mOwned[]
+    For $sKey In MapKeys($g_mCollectionItemUnlocked)
+        Local $sCode = String(CollectionItems_GetValueById(Int($sKey), $COLLECTION_ITEM_DEF_CODE, ""))
+        If $sCode <> "" Then $mOwned[$sCode] = True
+    Next
+    Return $mOwned
 EndFunc
 
 ; Poids de chaque ligne du catalogue dans un tirage borne a [$iMinRarity,
