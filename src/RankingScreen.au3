@@ -20,6 +20,8 @@
 Global Enum $RANKING_TAB_TEACHERS = 0, $RANKING_TAB_RECORDS, $RANKING_TAB_HONOR, $RANKING_TAB_COUNT
 
 Global Const $RANKING_TAB_H = 30
+; Pas d'un cran de molette, en x1 (multiplie par le zoom de la page, #1407).
+Global Const $RANKING_WHEEL_STEP = 48
 Global Const $RANKING_TAB_GAP = 8
 Global Const $RANKING_BOX_PAD = 10
 Global Const $RANKING_EXTRA_BOTTOM_SCROLL = 100
@@ -660,9 +662,9 @@ EndFunc
 Func RankingScreen_HandleScroll($iWheelDelta)
     If Not $g_bRankingScreenActive Then Return False
     If $iWheelDelta > 0 Then
-        $g_iRankingScrollY -= 48
+        $g_iRankingScrollY -= $RANKING_WHEEL_STEP * ZoomedPage_GetZoom()
     Else
-        $g_iRankingScrollY += 48
+        $g_iRankingScrollY += $RANKING_WHEEL_STEP * ZoomedPage_GetZoom()
     EndIf
     RankingScreen_ClampScroll()
     Return True
