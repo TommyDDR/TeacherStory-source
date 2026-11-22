@@ -616,6 +616,7 @@ SaveErrorTooNew=Cette sauvegarde a été créée par une version plus récente d
 SaveErrorMigrationFailed=La mise à jour de votre sauvegarde a échoué. Elle n'a pas été modifiée, et une copie de sécurité a été placée à côté d'elle.
 SaveUnversionedReset=Votre sauvegarde provient d'une version de développement du jeu et ne peut pas être reprise. Une nouvelle partie va commencer ; l'ancienne sauvegarde est conservée sous le nom savegame.v0.bak.
 SaveTamperedReset=Votre sauvegarde a été modifiée en dehors du jeu et ne peut pas être reprise. Commencer une nouvelle partie ? L'ancienne sauvegarde sera conservée sous le nom savegame.modified.bak. Choisissez Non pour quitter le jeu.
+GameAlreadyRunning=Teacher Story est déjà ouvert. Une seule partie peut tourner à la fois, pour ne pas abîmer votre sauvegarde.
 
 # --- Signalement de bug en jeu, fenetre native (issue #1096) ---
 BugReport_Title=Signaler un bug

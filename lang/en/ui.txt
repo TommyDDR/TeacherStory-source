@@ -564,6 +564,7 @@ SaveErrorTooNew=This save was created by a newer version of the game. Update the
 SaveErrorMigrationFailed=Updating your save failed. It has not been modified, and a backup copy has been placed next to it.
 SaveUnversionedReset=Your save comes from a development version of the game and cannot be continued. A new game will start; the old save is kept under the name savegame.v0.bak.
 SaveTamperedReset=Your save was modified outside the game and cannot be continued. Start a new game? The old save will be kept under the name savegame.modified.bak. Choose No to quit the game.
+GameAlreadyRunning=Teacher Story is already open. Only one game can run at a time, so that your save is not damaged.
 BugReport_Title=Report a bug
 BugReport_DescriptionLabel=Describe the problem: what you were doing, what happened, what you expected.
 BugReport_ContactLabel=Contact (optional): nickname, Discord... so we can reply to you.

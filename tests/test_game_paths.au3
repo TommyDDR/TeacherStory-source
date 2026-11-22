@@ -1,4 +1,5 @@
 #include-once
+#include <Misc.au3>
 #include "..\src\engine\GamePaths.au3"
 #include "_assert.au3"
 
@@ -12,6 +13,9 @@
 ;      en x64 -- jamais un nom nu, qui dependrait du repertoire de travail.
 ;   4. LE RESOLVEUR REEL : depuis tests\ (script non compile, un cran sous la
 ;      racine comme src\), Game_ProjectPath trouve assets\ et lang\.
+;   5. L'INSTANCE UNIQUE (#1441) : un mutex par dossier des donnees du joueur,
+;      sans antislash ni casse ; un second _Singleton sur le meme nom echoue
+;      avec @error = 183 (le jeu en double sort au lieu d'ouvrir la sauvegarde).
 
 Func Test_GamePaths()
     _Test_Section("GamePaths")
@@ -43,4 +47,26 @@ Func Test_GamePaths()
     _ok(FileExists(Game_ProjectPath("assets/fonts/1893_small.ttf")), "Game_ProjectPath trouve assets")
     _ok(FileExists(Game_ProjectPath("lang/fr/ui.txt")), "Game_ProjectPath trouve lang")
     _eq(Game_UserDataPath("savegame.db"), @ScriptDir & "\..\savegame.db", "dev : savegame.db a la racine")
+
+    ; --- Instance unique (#1441) -----------------------------------------------
+    _eq(Game_ResolveSingleInstanceMutexName("C:\Users\X\AppData\Local\TeacherStory"), _
+            "Local\TeacherStory.c:_users_x_appdata_local_teacherstory", _
+            "mutex : prefixe Local\, antislashs remplaces, casse ignoree")
+    _eq(Game_ResolveSingleInstanceMutexName("C:\USERS\x\AppData\Local\TeacherStory"), _
+            Game_ResolveSingleInstanceMutexName("c:\users\X\appdata\local\teacherstory"), _
+            "mutex : meme dossier en casse differente = meme verrou")
+    _ok(Game_ResolveSingleInstanceMutexName("C:\dev\TeacherStory\src\..") <> _
+            Game_ResolveSingleInstanceMutexName("C:\Users\X\AppData\Local\TeacherStory"), _
+            "mutex : dev et jeu installe ont chacun leur verrou")
+    Local $sMutex = Game_ResolveSingleInstanceMutexName(@ScriptDir & "\test_" & @AutoItPID)
+    Local $hFirst = _Singleton($sMutex, 1)
+    _ok($hFirst <> 0, "1re instance : verrou pris")
+    Local $hSecond = _Singleton($sMutex, 1)
+    Local $iError = @error
+    _ok($hSecond = 0, "2e instance : verrou refuse")
+    _eq($iError, 183, "2e instance : @error = ERROR_ALREADY_EXISTS")
+    DllCall("kernel32.dll", "bool", "CloseHandle", "handle", $hFirst)
+    Local $hAfter = _Singleton($sMutex, 1)
+    _ok($hAfter <> 0, "verrou libere : nouvelle instance acceptee")
+    DllCall("kernel32.dll", "bool", "CloseHandle", "handle", $hAfter)
 EndFunc

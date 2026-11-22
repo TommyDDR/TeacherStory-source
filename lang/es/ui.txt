@@ -564,6 +564,7 @@ SaveErrorTooNew=Esta partida fue creada con una versión más reciente del juego
 SaveErrorMigrationFailed=La actualización de tu partida guardada ha fallado. No ha sido modificada, y se ha dejado una copia de seguridad a su lado.
 SaveUnversionedReset=Tu partida guardada proviene de una versión de desarrollo del juego y no se puede retomar. Va a empezar una nueva partida; la antigua se conserva con el nombre savegame.v0.bak.
 SaveTamperedReset=Tu partida guardada ha sido modificada fuera del juego y no se puede retomar. ¿Empezar una nueva partida? La antigua se conservará con el nombre savegame.modified.bak. Elige No para salir del juego.
+GameAlreadyRunning=Teacher Story ya está abierto. Solo puede haber una partida abierta a la vez, para no dañar tu partida guardada.
 BugReport_Title=Informar de un error
 BugReport_DescriptionLabel=Describe el problema: qué estabas haciendo, qué pasó, qué esperabas.
 BugReport_ContactLabel=Contacto (opcional): apodo, Discord... para poder responderte.
