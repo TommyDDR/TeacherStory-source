@@ -526,6 +526,20 @@ ChezSoi_Rarity2=Recherché
 ChezSoi_Rarity3=Rare
 ChezSoi_Rarity4=Très rare
 ChezSoi_Rarity5=Légendaire
+# Popups de survol des encarts Chapeaux / Assistants (issue #1396).
+ChezSoi_LockedTipTitle=???
+ChezSoi_NextAssistantTip=Encore ::n:: points pour débloquer cet assistant.
+ChezSoi_HatAncestorTitle=Chapeau de ::name::
+ChezSoi_HatJobValue=::job:: - ::value::
+ChezSoi_HatWearHint=Touche C pour le porter.
+ChezSoi_HatLockedGrade=Débloqué au grade ::grade::.
+ChezSoi_XmasHatLocked=Caché quelque part pendant les fêtes...
+ChezSoi_XmasHatTitle_noel=Bonnet de Noël
+ChezSoi_XmasHatTitle_renne=Bois de renne
+ChezSoi_XmasHatTitle_bonhomme_neige=Bonhomme de neige
+ChezSoi_XmasHatFound_home=Trouvé dans l'étoile du sapin de la maison.
+ChezSoi_XmasHatFound_staff=Trouvé dans l'étoile du sapin de la salle des profs.
+ChezSoi_XmasHatFound_class=Trouvé dans l'étoile du sapin de la classe.
 
 # --- Grades du professeur ---
 GradeName_1=Stagiaire

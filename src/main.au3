@@ -5853,6 +5853,7 @@ Func Input_HandleMouse()
             ChezSoi_UpdateXpHover($iUiMouseX, $iUiMouseY)
             ChezSoi_UpdateSkillHover($iUiMouseX, $iUiMouseY)
             ChezSoi_UpdateCollectionHover($iUiMouseX, $iUiMouseY)
+            ChezSoi_UpdateIconBlockHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
                 ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
             EndIf
@@ -6587,6 +6588,9 @@ Func Render_Frame()
         ; Popup d'experience au survol, dessinee hors cache par-dessus l'ecran
         ; (le cache plein ecran est re-blitte chaque frame) (issue #383).
         ChezSoi_DrawXpPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Popup des cases Chapeaux / Assistants de la colonne de gauche, non
+        ; agrandie comme elle (issue #1396).
+        ChezSoi_DrawIconBlockPopup($g_tEngine[$ENGINE_LOGICAL_GFX])
         ; Popup nom + description au survol d'une competence debloquee (issue #387),
         ; egalement hors cache plein ecran. Agrandies avec la partie de la page
         ; qu'elles commentent (issue #1340).
