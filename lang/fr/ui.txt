@@ -429,6 +429,10 @@ MissionEnd_ConfiscatedPoints=+::point:: pt::s::
 # Popup au survol de l'objet confisque : 3 lignes separees par « | ». Couleurs de
 # marque en markup : 0xFFD35B = $COLOR_BRAND_YELLOW, 0xEF6F32 = $COLOR_BRAND_ORANGE.
 MissionEnd_ConfiscatedTip=[0xFFD35B]::name::|[0xFFFFFF]::desc::|[0xEF6F32]::assistant:: : ::points::
+# Objet assemble (issue #1401) : il ne se confisque pas, donc pas de ligne de points.
+MissionEnd_CraftedTip=[0xFFD35B]::name::|[0xFFFFFF]::desc::
+# Sous un objet gagne qui complete un objet assemble, suivi du nom et de l'image.
+MissionEnd_Crafted=Vous avez assemblé
 MissionEnd_NextAssistant=Prochain assistant
 MissionEnd_AllAssistantsUnlocked=Tous les assistants débloqués
 MissionEnd_AssistantPoints=::n:: points

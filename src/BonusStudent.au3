@@ -20,7 +20,7 @@
 ; rapporte du budget et un objet de collection peu commun ; sinon il est perdu.
 
 Global Enum $BONUS_STUDENT = 0, $BONUS_TARGET, $BONUS_GIFT, $BONUS_ENTRY_PENDING, $BONUS_STATUS, _
-        $BONUS_REWARD_BUDGET, $BONUS_REWARD_ITEM, $BONUS_COLS
+        $BONUS_REWARD_BUDGET, $BONUS_REWARD_ITEM, $BONUS_REWARD_CRAFTED, $BONUS_COLS
 ; Une ligne par eleve recu, dans l'ordre des emplacements.
 Global $g_aBonusStudents[0][$BONUS_COLS]
 ; Cadeau de l'eleve qui entre, pas encore credite (index HUD, -1 : aucun). Credite
@@ -44,6 +44,9 @@ Func BonusStudent_AddRecord($iStudent, $iTarget, $iGift, $bEntryPending, $iStatu
     $g_aBonusStudents[$r][$BONUS_STATUS] = Int($iStatus)
     $g_aBonusStudents[$r][$BONUS_REWARD_BUDGET] = Int($iRewardBudget)
     $g_aBonusStudents[$r][$BONUS_REWARD_ITEM] = Int($iRewardItem)
+    ; Objet assemble complete par l'objet gagne (issue #1401) : en memoire
+    ; seulement, un relancement en plein bilan ne le reannonce pas.
+    $g_aBonusStudents[$r][$BONUS_REWARD_CRAFTED] = -1
     Return $r
 EndFunc
 
@@ -351,6 +354,7 @@ Func BonusStudent_ResolveRewards()
             If $iItem >= 0 Then
                 CollectionItems_Unlock($iItem)
                 AssistantUnlock_AddPoints(CollectionItems_GetConfiscationPoints($iItem))
+                $g_aBonusStudents[$r][$BONUS_REWARD_CRAFTED] = CollectionItems_GetLastCrafted()
             EndIf
             $g_aBonusStudents[$r][$BONUS_STATUS] = $BONUS_STATUS_REACHED
             $g_aBonusStudents[$r][$BONUS_REWARD_BUDGET] = $iBudget
@@ -376,6 +380,14 @@ Func BonusStudent_GetRewardItem($iSlot)
     If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return -1
     If Int($g_aBonusStudents[$iSlot][$BONUS_STATUS]) <> $BONUS_STATUS_REACHED Then Return -1
     Return Int($g_aBonusStudents[$iSlot][$BONUS_REWARD_ITEM])
+EndFunc
+
+; Objet assemble complete par l'objet gagne de l'objectif bonus $iSlot (issue
+; #1401), -1 : aucun.
+Func BonusStudent_GetRewardCrafted($iSlot)
+    If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return -1
+    If Int($g_aBonusStudents[$iSlot][$BONUS_STATUS]) <> $BONUS_STATUS_REACHED Then Return -1
+    Return Int($g_aBonusStudents[$iSlot][$BONUS_REWARD_CRAFTED])
 EndFunc
 
 Func BonusStudent_GetRewardBudget($iSlot)

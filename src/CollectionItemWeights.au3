@@ -16,6 +16,9 @@
 ; Etiquette d'evenement saisonnier (colonne `event` du catalogue).
 Global Const $COLLECTION_ITEM_EVENT_NONE = ""
 Global Const $COLLECTION_ITEM_EVENT_XMAS = "xmas"
+; Objet assemble (issue #1401) : jamais l'evenement en cours, donc poids nul dans
+; tout tirage. Il se debloque en reunissant ses elements (CollectionCraftRules).
+Global Const $COLLECTION_ITEM_EVENT_CRAFT = "craft"
 
 ; Poids d'un objet selon sa rarete, de 0 (commun) a 5 (legendaire).
 Global $g_aCollectionItemRarityWeights[6] = [50, 40, 30, 20, 10, 4]

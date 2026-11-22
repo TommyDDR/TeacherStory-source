@@ -113,6 +113,7 @@
 #include "test_life_bar_rules.au3"
 #include "test_passive_toggle_rules.au3"
 #include "test_collection_list_rules.au3"
+#include "test_collection_craft_rules.au3"
 #include "test_chez_soi_icon_tip_rules.au3"
 #include "test_seed_db.au3"
 #include "test_save_databases.au3"
@@ -218,6 +219,7 @@ Test_MissionCourses()
 Test_LifeBarRules()
 Test_PassiveToggleRules()
 Test_CollectionListRules()
+Test_CollectionCraftRules()
 Test_ChezSoiIconTipRules()
 
 ; Suites adossees a la base seedee.

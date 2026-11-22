@@ -401,7 +401,8 @@ Func ClassroomObject_Serialize()
             Int($g_iClassObjectCellX) & "|" & Int($g_iClassObjectCellY) & "|" & _
             Int($g_iClassObjectItemId) & "|" & Int($g_iClassObjectTargetStudent) & "|" & _
             Int($g_iClassObjectColorIndex) & "|" & _
-            Int($g_iMissionEndConfiscatedItemId) & "|" & Int($g_iMissionEndConfiscatedPoints)
+            Int($g_iMissionEndConfiscatedItemId) & "|" & Int($g_iMissionEndConfiscatedPoints) & "|" & _
+            Int($g_iMissionEndCraftedItemId)
 EndFunc
 
 Func ClassroomObject_Deserialize($sData)
@@ -414,7 +415,8 @@ Func ClassroomObject_Deserialize($sData)
     $g_bClassObjectAttackUsedThisCourse = (Int($aFields[0]) <> 0)
     ; Objet confisque ce cours : le bilan doit le reafficher apres un
     ; relancement, y compris quand plus rien ne traine au sol (US #781).
-    MissionEnd_SetConfiscatedItem(Int($aFields[7]), Int($aFields[8]))
+    ; 10e champ (objet assemble, issue #1401) absent des etats plus anciens.
+    MissionEnd_SetConfiscatedItem(Int($aFields[7]), Int($aFields[8]), (UBound($aFields) > 9) ? Int($aFields[9]) : -1)
     If Int($aFields[1]) = 0 Then Return True
     If Int($aFields[4]) < 0 Then Return False
 
@@ -565,7 +567,9 @@ Func ClassroomObject_CbGrab($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
         ; plein cours, le bilan l'annonce alors dans « Prochain assistant ».
         Local $iPoints = CollectionItems_GetConfiscationPoints($g_iClassObjectPickupItemId)
         AssistantUnlock_AddPoints($iPoints)
-        MissionEnd_SetConfiscatedItem($g_iClassObjectPickupItemId, $iPoints)
+        ; Objet assemble complete par cette confiscation (issue #1401) : le
+        ; bilan l'annonce sous l'objet confisque.
+        MissionEnd_SetConfiscatedItem($g_iClassObjectPickupItemId, $iPoints, CollectionItems_GetLastCrafted())
     EndIf
     $g_iClassObjectState = $CLASS_OBJECT_STATE_NONE
     $g_iClassObjectTargetStudent = -1
