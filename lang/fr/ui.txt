@@ -513,6 +513,7 @@ ControlsHelp_KeyWheel=Faire défiler
 ControlsHelp_KeyEscape=Fermer la fenêtre
 ControlsHelp_KeyBack=Retour, fermer la fenêtre
 ControlsHelp_KeyQuality=Qualité réduite
+ControlsHelp_KeyFps=Afficher les images par seconde
 ControlsHelp_KeyHat=Changer de chapeau
 ControlsHelp_KeyBug=Signaler un bug
 ControlsHelp_PadMove=Déplacer la sélection
@@ -981,3 +982,4 @@ ChezSoi_TabCollection=Objets de collection (::owned::/::total::)
 # Les passages entre ** sont en gras.
 MissionOffer_Header=La classe de **::class::** a besoin de vos connaissances en **::course:: !**
 MissionOffer_Choose=Choisir cette mission
+FpsOverlay_Value=::fps:: FPS

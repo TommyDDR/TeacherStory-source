@@ -52,7 +52,7 @@ EndFunc
 
 ; Lignes de la colonne clavier et souris : [n][2] = icones, cle i18n.
 Func ControlsHelpRules_GetKeyboardRows()
-    Local $aRows[9][2] = [ _
+    Local $aRows[10][2] = [ _
             ["mouse_left", "ControlsHelp_KeyClick"], _
             ["mouse_right", "ControlsHelp_KeyRightClick"], _
             ["keyboard_shift + mouse_left", "ControlsHelp_KeyShiftClick"], _
@@ -60,6 +60,7 @@ Func ControlsHelpRules_GetKeyboardRows()
             ["keyboard_escape", "ControlsHelp_KeyEscape"], _
             ["keyboard_backspace", "ControlsHelp_KeyBack"], _
             ["keyboard_q", "ControlsHelp_KeyQuality"], _
+            ["keyboard_d", "ControlsHelp_KeyFps"], _
             ["keyboard_c", "ControlsHelp_KeyHat"], _
             ["keyboard_f12", "ControlsHelp_KeyBug"]]
     Return $aRows
