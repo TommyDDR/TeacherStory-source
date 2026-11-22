@@ -461,7 +461,7 @@ Func Scene_SetActiveScene($iSceneType)
             ; Le menu de deco (et son nuancier) doit etre referme a l'arrivee dans
             ; la home, meme s'il etait ouvert avant le depart en cours (issue #371).
             $g_bHomeDecoMenuOpen = False
-            $g_iHomeDecoPickerCategory = -1
+            HomeDecoColorPicker_Close()
             Scene_ApplyHomeLayout($g_tScene)
             Scene_AnnounceOffClassFirstTurn()
         Case Else

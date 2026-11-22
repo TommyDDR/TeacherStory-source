@@ -20,6 +20,8 @@
 ;      une frame non teintable.
 ;   6. LES TEXTES : un texte par niveau ; a 48 missions, ceux des niveaux 13
 ;      et 14 s'affichent ensemble.
+;   7. LE NUANCIER ET LA TEINTE (#1379) : palette HSV de l'original (30 x 4,
+;      Math.round), coefficients de getColorizeMatrixFilter(c, 0.8, 0.2).
 
 Func Test_HomeCustomRules()
     _Test_Section("Personnalisation de l'appartement (#1378)")
@@ -107,6 +109,32 @@ Func Test_HomeCustomRules()
         If UBound(HomeCustomRules_TextKeys($aCustom, $iLevel)) = 1 Then $iLevelsWithText += 1
     Next
     _eq($iLevelsWithText, 29, "un texte par niveau de 2 a 30")
+
+    ; --- 7. Nuancier et teinte (#1379) --------------------------------------
+    _eq(HomeCustomRules_FlashRound(0.5), 1, "Math.round : 0.5 -> 1")
+    _eq(HomeCustomRules_FlashRound(2.5), 3, "Math.round : 2.5 -> 3")
+    _eq(HomeCustomRules_FlashRound(-0.5), 0, "Math.round : -0.5 -> 0")
+    _eq(HomeCustomRules_HsvToRgb(0.3, 0, 0.6), 0x999999, "HSV sans saturation : gris de valeur v")
+
+    Local $aPalette = HomeCustomRules_PaletteColors()
+    _eq(UBound($aPalette), 120, "120 couleurs : 30 teintes x 4 valeurs")
+    _eq(Hex($aPalette[0], 6), "991F1F", "1re case : h 0, s 0.8, v 0.6")
+    _eq(Hex($aPalette[7], 6), "68991F", "case 8 : h 7/30 (secteur 1)")
+    _eq(Hex($aPalette[10], 6), "1F991F", "case 11 : h 1/3 (vert)")
+    _eq(Hex($aPalette[15], 6), "1F9999", "case 16 : h 1/2 (cyan)")
+    _eq(Hex($aPalette[30], 6), "731717", "2e rangee : v 0.45")
+    _eq(Hex($aPalette[119], 6), "26080E", "derniere case : h 29/30, v 0.15")
+    Local $bAllPositive = True
+    For $i = 0 To UBound($aPalette) - 1
+        If $aPalette[$i] <= 0 Then $bAllPositive = False
+    Next
+    _ok($bAllPositive, "aucune couleur de la palette ne vaut 0 (reserve au retrait)")
+
+    Local $aCoefs = HomeCustomRules_ColorizeCoefs(0xFF8000)
+    _ok(Abs($aCoefs[0] - 0.8) < 1e-9, "teinte : r = 0.8 x 255/255")
+    _ok(Abs($aCoefs[1] - 0.8 * 128 / 255) < 1e-9, "teinte : g = 0.8 x 128/255")
+    _ok(Abs($aCoefs[2]) < 1e-9, "teinte : b = 0")
+    _eq($HCR_COLORIZE_RATIO_OLD, 0.2, "teinte : 20 % de la texture conservee")
 EndFunc
 
 ; Requete -> tableau 2D [n][$iCols].

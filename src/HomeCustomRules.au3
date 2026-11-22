@@ -125,3 +125,93 @@ Func HomeCustomRules_AppliedColor($iStoredColor, $bFrameColorable)
     If Not $bFrameColorable Or $iStoredColor < 0 Then Return -1
     Return $iStoredColor
 EndFunc
+
+; === Teinte et nuancier (issue #1379) =======================================
+;
+; Nuancier de l'original (HomeCustomizerData.getColors, relu dans le pcode) :
+; HUES = 30 teintes (h = i / 30), saturation 0.8, une rangee par valeur, de la
+; plus claire a la plus sombre. Le nuancier y ajoute une case "0" (retrait).
+Global Const $HCR_PALETTE_HUES = 30
+Global Const $HCR_PALETTE_SATURATION = 0.8
+Global $g_afHcrPaletteValues[4] = [0.6, 0.45, 0.3, 0.15]
+
+; Teinte appliquee au decor : Color.getColorizeMatrixFilter(c, 0.8, 0.2).
+Global Const $HCR_COLORIZE_RATIO_NEW = 0.8
+Global Const $HCR_COLORIZE_RATIO_OLD = 0.2
+
+; Math.round de Flash : arrondi au demi superieur (Round d'AutoIt n'arrondit
+; pas les demis de la meme facon sur les negatifs, et on veut l'identite).
+Func HomeCustomRules_FlashRound($fValue)
+    Return Int(Floor($fValue + 0.5))
+EndFunc
+
+; Conversion HSV -> RGB packe 0xRRGGBB de l'original (h, s, v dans [0, 1]),
+; chaque canal arrondi par Math.round(x * 255).
+Func HomeCustomRules_HsvToRgb($fH, $fS, $fV)
+    Local $fR = $fV, $fG = $fV, $fB = $fV
+    If $fS <> 0 Then
+        Local $fH6 = $fH * 6
+        Local $iSector = Int(Floor($fH6))
+        Local $fFrac = $fH6 - $iSector
+        Local $fP = $fV * (1 - $fS)
+        Local $fQ = $fV * (1 - $fS * $fFrac)
+        Local $fT = $fV * (1 - $fS * (1 - $fFrac))
+        Switch $iSector
+            Case 0
+                $fR = $fV
+                $fG = $fT
+                $fB = $fP
+            Case 1
+                $fR = $fQ
+                $fG = $fV
+                $fB = $fP
+            Case 2
+                $fR = $fP
+                $fG = $fV
+                $fB = $fT
+            Case 3
+                $fR = $fP
+                $fG = $fQ
+                $fB = $fV
+            Case 4
+                $fR = $fT
+                $fG = $fP
+                $fB = $fV
+            Case Else
+                $fR = $fV
+                $fG = $fP
+                $fB = $fQ
+        EndSwitch
+    EndIf
+    Return BitOR(BitShift(HomeCustomRules_FlashRound($fR * 255), -16), _
+            BitShift(HomeCustomRules_FlashRound($fG * 255), -8), _
+            HomeCustomRules_FlashRound($fB * 255))
+EndFunc
+
+; Couleurs du nuancier dans l'ordre de l'original (rangee par rangee), sans la
+; case de retrait : 30 x 4 = 120 couleurs 0xRRGGBB.
+Func HomeCustomRules_PaletteColors()
+    Local $iRows = UBound($g_afHcrPaletteValues)
+    Local $aColors[$HCR_PALETTE_HUES * $iRows]
+    Local $iN = 0
+    For $iRow = 0 To $iRows - 1
+        For $iHue = 0 To $HCR_PALETTE_HUES - 1
+            $aColors[$iN] = HomeCustomRules_HsvToRgb($iHue / $HCR_PALETTE_HUES, $HCR_PALETTE_SATURATION, $g_afHcrPaletteValues[$iRow])
+            $iN += 1
+        Next
+    Next
+    Return $aColors
+EndFunc
+
+; Coefficients de la colorisation de l'original pour la couleur $iRgb :
+; [r, g, b] = ratioNew x canal / 255. La matrice est alors
+;     R' = (ratioOld + r) x R + r x G + r x B, de meme sur G (g) et B (b),
+; soit ratioOld x canal + r x (R + G + B) : la teinte suit la luminosite du
+; pixel au lieu de la multiplier canal par canal.
+Func HomeCustomRules_ColorizeCoefs($iRgb, $fRatioNew = $HCR_COLORIZE_RATIO_NEW)
+    Local $aCoefs[3]
+    $aCoefs[0] = $fRatioNew * BitAND(BitShift($iRgb, 16), 0xFF) / 255
+    $aCoefs[1] = $fRatioNew * BitAND(BitShift($iRgb, 8), 0xFF) / 255
+    $aCoefs[2] = $fRatioNew * BitAND($iRgb, 0xFF) / 255
+    Return $aCoefs
+EndFunc

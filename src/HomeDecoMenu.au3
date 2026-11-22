@@ -127,22 +127,43 @@ Func HomeDecoMenu_AdvanceFade()
     EndIf
 EndFunc
 
-; === Nuancier (color picker) ================================================
-; Au clic sur une ligne "> Couleur", un nuancier s'affiche en haut de l'ecran :
-; 36 colonnes (teinte 0->360) x 4 lignes (luminosite 50%->10%), saturation fixe.
-; Une case blanche collee sous le coin bas-gauche retire la teinte. Le nuancier
-; reste ouvert jusqu'a ce que le joueur reclique la meme ligne "> Couleur", en
-; choisisse une autre (la cible change) ou clique un autre element du menu.
-Global Const $HOMEDECO_PICKER_COLS = 36
-Global Const $HOMEDECO_PICKER_ROWS = 4
-Global Const $HOMEDECO_PICKER_CELL = 10 ; taille d'une case (unites game-view)
-Global Const $HOMEDECO_PICKER_MARGIN = 10 ; marge depuis le bord haut de l'ecran
-Global Const $HOMEDECO_PICKER_SAT = 1.0 ; saturation constante
-Global Const $HOMEDECO_PICKER_L_TOP = 50 ; luminosite (%) de la 1ere ligne
-Global Const $HOMEDECO_PICKER_L_BOTTOM = 10 ; luminosite (%) de la derniere ligne
+; === Nuancier (ColorPicker de HomeCustomizer.hx, issue #1379) ===============
+; Au clic sur une ligne "> Couleur", le nuancier de l'original glisse depuis le
+; haut de l'ecran : les 120 couleurs de HomeCustomRules_PaletteColors (30
+; teintes par rangee, 4 rangees), puis une case grise "0" qui retire la teinte,
+; 121e case de la grille (5e rangee, colonne 0). Cases 12 x 10 en pixels
+; d'interface (1:1 avec la game view), bloc a x = WID x 0.4 - largeur / 2, y
+; anime de -hauteur a 10 en 200 ms (Manager.TW.create, TEase par defaut).
+; Le nuancier n'appartient pas au wrapper du menu (Manager.dm, DP_INTERF) : ni
+; le fondu du menu ni le verrou d'actions (alpha 0.2, souris coupee) ne
+; l'atteignent. Il est retire par toute autre ligne du menu et a la fermeture,
+; et recree (nouvelle glissade) a chaque clic sur une ligne "> Couleur".
+Global Const $HOMEDECO_PICKER_CELL_W = 12
+Global Const $HOMEDECO_PICKER_CELL_H = 10
+Global Const $HOMEDECO_PICKER_X_RATIO = 0.4
+Global Const $HOMEDECO_PICKER_TARGET_Y = 10
+Global Const $HOMEDECO_PICKER_SLIDE_MS = 200
+; Case de retrait : `c > 0 ? c : 0xC9C9C9`.
+Global Const $HOMEDECO_PICKER_NO_COLOR_ARGB = 0xFFC9C9C9
+; Ombre interne de chaque case : DropShadowFilter(1, -90, blanc, 0.15, 0, 0,
+; inner), soit la derniere rangee de pixels de la case en blanc a 15 %.
+Global Const $HOMEDECO_PICKER_CELL_SHADOW_ARGB = 0x26FFFFFF
+; Ombre interne du nuancier : DropShadowFilter(2, -90, noir, 0.3, 0, 0, inner),
+; 2 px noirs a 30 % sur tout bord bas de la forme (case sans voisine dessous).
+Global Const $HOMEDECO_PICKER_SHADOW_ARGB = 0x4D000000
+Global Const $HOMEDECO_PICKER_SHADOW_H = 2
+; Contour : GlowFilter(noir, 1, 2, 2, 6) exterieur, sature sur 1 px.
+Global Const $HOMEDECO_PICKER_OUTLINE = 1
 
 ; Categorie dont on edite la couleur (-1 = nuancier ferme).
 Global $g_iHomeDecoPickerCategory = -1
+; Temps ecoule depuis la creation du nuancier (glissade).
+Global $g_fHomeDecoPickerElapsedMs = 0
+; Couleurs des cases (0 = retrait), construites a la premiere ouverture.
+Global $g_aHomeDecoPickerColors = 0
+; Nuancier cuit (cases + ombres + contour) : son contenu ne change jamais, il
+; est blitte a sa position animee, le survol dessine par-dessus.
+Global $g_hHomeDecoPickerBmp = 0
 
 ; Cache de rendu du menu + nuancier : on dessine dans un bitmap (taille game-view)
 ; que l'on ne reconstruit que lorsque la cle d'etat change (ouverture, survol,
@@ -249,9 +270,9 @@ Func HomeDecoMenu_Render($hGfx)
         Return
     EndIf
 
-    ; Le nuancier ne survit pas a la fermeture du menu.
+    ; Le nuancier ne survit pas a la fermeture du menu (removeColorPicker).
     If Not $g_bHomeDecoMenuOpen Then
-        $g_iHomeDecoPickerCategory = -1
+        HomeDecoColorPicker_Close()
     EndIf
 
     HomeDecoMenu_AdvanceFade()
@@ -260,6 +281,7 @@ Func HomeDecoMenu_Render($hGfx)
     If Not HomeDecoMenu_EnsureCache() Then
         HomeDecoMenu_EnsureMetrics($hGfx)
         HomeDecoMenu_RenderContent($hGfx)
+        HomeDecoColorPicker_Render($hGfx)
         Return
     EndIf
 
@@ -293,9 +315,13 @@ Func HomeDecoMenu_Render($hGfx)
 
     ; En-tete au-dessus du blit (couvre l'en-tete attenue du cache).
     HomeDecoMenu_DrawRow($hGfx, 0, 0, $fLockAlpha)
+
+    ; Nuancier hors cache, hors fondu et hors verrou (il n'est pas dans le
+    ; wrapper du menu dans l'original).
+    HomeDecoColorPicker_Render($hGfx)
 EndFunc
 
-; Dessine le contenu (lignes + nuancier) sur le graphique fourni (cache ou direct).
+; Dessine les lignes du menu sur le graphique fourni (cache ou direct).
 ; $bSkipHeader = True dans le cache : l'en-tete y est omis car redessine opaque
 ; par-dessus le blit attenue (sinon son fond semi-transparent serait cumule deux
 ; fois). En chemin de secours (dessin direct), l'en-tete est inclus.
@@ -307,7 +333,6 @@ Func HomeDecoMenu_RenderContent($hGfx, $bSkipHeader = False)
         EndIf
         HomeDecoMenu_DrawRow($hGfx, $iPos, $aRows[$iPos])
     Next
-    HomeDecoColorPicker_Render($hGfx)
 EndFunc
 
 ; Position d'affichage de la ligne actuellement survolee (-1 si aucune).
@@ -331,17 +356,15 @@ Func HomeDecoMenu_GetHoveredRow()
     Return -1
 EndFunc
 
-; Cle d'invalidation : tout ce qui change l'apparence du menu + nuancier.
+; Cle d'invalidation : tout ce qui change l'apparence des lignes du menu (le
+; nuancier est dessine hors cache).
 Func HomeDecoMenu_BuildCacheKey()
     ; Le compteur de missions terminees pilote l'etat verrouille/grise des lignes.
-    Local $sKey = "deco|" & ($g_bHomeDecoMenuOpen ? 1 : 0) & "|lk" & (HomeDecoMenu_IsLocked() ? 1 : 0) & "|hr" & HomeDecoMenu_GetHoveredRow() & "|pc" & $g_iHomeDecoPickerCategory & "|mc" & Save_GetCompletedMissionCount()
+    Local $sKey = "deco|" & ($g_bHomeDecoMenuOpen ? 1 : 0) & "|lk" & (HomeDecoMenu_IsLocked() ? 1 : 0) & "|hr" & HomeDecoMenu_GetHoveredRow() & "|mc" & Save_GetCompletedMissionCount()
     ; La frame courante pilote l'etat actif des lignes "> Couleur" (teintable ?).
     For $i = 0 To $HOMEDECO_COUNT - 1
-        $sKey &= "|" & HomeDeco_GetColor($i) & "/" & HomeDeco_GetFrame($i)
+        $sKey &= "|" & HomeDeco_GetFrame($i)
     Next
-    Local $iHovCol = -1, $iHovRow = -1, $bHovWhite = False
-    HomeDecoColorPicker_GetHoveredCell($iHovCol, $iHovRow, $bHovWhite)
-    $sKey &= "|h" & $iHovCol & "," & $iHovRow & "," & ($bHovWhite ? 1 : 0)
     Return $sKey
 EndFunc
 
@@ -411,170 +434,230 @@ Func HomeDecoMenu_ScaleAlpha($iArgb, $fAlpha)
     Return BitOR(BitShift($iA, -24), BitAND($iArgb, 0xFFFFFF))
 EndFunc
 
-; Couleur (RGB packe) de la case (colonne, ligne) du nuancier.
-Func HomeDecoColorPicker_CellColor($iCol, $iRow)
-    Local $fH = $iCol * (360 / $HOMEDECO_PICKER_COLS)
-    Local $fL = ($HOMEDECO_PICKER_L_TOP - $iRow * (($HOMEDECO_PICKER_L_TOP - $HOMEDECO_PICKER_L_BOTTOM) / ($HOMEDECO_PICKER_ROWS - 1))) / 100
-    Return HomeDeco_HslToRgb($fH, $HOMEDECO_PICKER_SAT, $fL)
-EndFunc
-
-; Coin haut-gauche du bloc de cases (centre horizontalement, $HOMEDECO_PICKER_MARGIN
-; du bord haut).
-Func HomeDecoColorPicker_GetRect(ByRef $iX, ByRef $iY)
-    Local $iBlockW = $HOMEDECO_PICKER_COLS * $HOMEDECO_PICKER_CELL
-    $iX = Int(($GAME_VIEW_WIDTH - $iBlockW) / 2)
-    $iY = $HOMEDECO_PICKER_MARGIN
-EndFunc
-
-; Case du nuancier survolee par la souris. $iCol/$iRow = case de couleur (-1 si
-; aucune) ; $bWhite = True si la case blanche "aucune modif" est survolee.
-Func HomeDecoColorPicker_GetHoveredCell(ByRef $iCol, ByRef $iRow, ByRef $bWhite)
-    $iCol = -1
-    $iRow = -1
-    $bWhite = False
-    If $g_iHomeDecoPickerCategory < 0 Or HomeDecoMenu_IsLocked() Then
-        Return
+; Couleurs des cases du nuancier, dans l'ordre de la grille : la palette de
+; l'original puis 0 (case de retrait), `colors.push(0)`.
+Func HomeDecoColorPicker_GetColors()
+    If Not IsArray($g_aHomeDecoPickerColors) Then
+        Local $aColors = HomeCustomRules_PaletteColors()
+        ReDim $aColors[UBound($aColors) + 1]
+        $aColors[UBound($aColors) - 1] = 0
+        $g_aHomeDecoPickerColors = $aColors
     EndIf
+    Return $g_aHomeDecoPickerColors
+EndFunc
 
+Func HomeDecoColorPicker_CellCount()
+    Return UBound(HomeDecoColorPicker_GetColors())
+EndFunc
+
+; Taille du bloc de cases (hors contour) : HUES colonnes, autant de rangees
+; que necessaire (la case de retrait ouvre la 5e).
+Func HomeDecoColorPicker_GetSize(ByRef $iW, ByRef $iH)
+    Local $iRows = Ceiling(HomeDecoColorPicker_CellCount() / $HCR_PALETTE_HUES)
+    $iW = $HCR_PALETTE_HUES * $HOMEDECO_PICKER_CELL_W
+    $iH = $iRows * $HOMEDECO_PICKER_CELL_H
+EndFunc
+
+; Coin haut-gauche du bloc a l'instant courant de la glissade :
+; x = Std.int(WID x 0.4 - width x 0.5), y de -height a 10 (TEase, 200 ms).
+Func HomeDecoColorPicker_GetOrigin(ByRef $iX, ByRef $iY)
+    Local $iW = 0, $iH = 0
+    HomeDecoColorPicker_GetSize($iW, $iH)
+    $iX = Int($GAME_VIEW_WIDTH * $HOMEDECO_PICKER_X_RATIO - $iW * 0.5)
+    Local $fT = $g_fHomeDecoPickerElapsedMs / $HOMEDECO_PICKER_SLIDE_MS
+    If $fT > 1 Then $fT = 1
+    ; Floor et non Int : y est negatif pendant la glissade (Int tronque vers 0).
+    $iY = Int(Floor(-$iH + ($HOMEDECO_PICKER_TARGET_Y + $iH) * Tween_Interpolate($TW_EASE, $fT)))
+EndFunc
+
+; Ouvre (ou recree) le nuancier de la categorie : la glissade repart du haut.
+Func HomeDecoColorPicker_Open($iCategory)
+    $g_iHomeDecoPickerCategory = $iCategory
+    $g_fHomeDecoPickerElapsedMs = 0
+EndFunc
+
+Func HomeDecoColorPicker_Close()
+    $g_iHomeDecoPickerCategory = -1
+EndFunc
+
+Func HomeDecoColorPicker_IsOpen()
+    Return $g_iHomeDecoPickerCategory >= 0
+EndFunc
+
+; Case du nuancier sous le point (repere game view) : index dans
+; HomeDecoColorPicker_GetColors, -1 hors case (le trou a droite de la case de
+; retrait n'en est pas une).
+Func HomeDecoColorPicker_CellAt($iMx, $iMy)
+    If Not HomeDecoColorPicker_IsOpen() Then
+        Return -1
+    EndIf
     Local $iX = 0, $iY = 0
-    HomeDecoColorPicker_GetRect($iX, $iY)
-    Local $iBlockW = $HOMEDECO_PICKER_COLS * $HOMEDECO_PICKER_CELL
-    Local $iBlockH = $HOMEDECO_PICKER_ROWS * $HOMEDECO_PICKER_CELL
+    HomeDecoColorPicker_GetOrigin($iX, $iY)
+    If $iMx < $iX Or $iMy < $iY Then
+        Return -1
+    EndIf
+    Local $iCol = Int(($iMx - $iX) / $HOMEDECO_PICKER_CELL_W)
+    Local $iRow = Int(($iMy - $iY) / $HOMEDECO_PICKER_CELL_H)
+    If $iCol >= $HCR_PALETTE_HUES Then
+        Return -1
+    EndIf
+    Local $iIndex = $iRow * $HCR_PALETTE_HUES + $iCol
+    If $iIndex >= HomeDecoColorPicker_CellCount() Then
+        Return -1
+    EndIf
+    Return $iIndex
+EndFunc
+
+; Case survolee (-1 si aucune). Le verrou d'actions ne coupe pas la souris du
+; nuancier (hors wrapper du menu).
+Func HomeDecoColorPicker_GetHoveredCell()
     ; Souris dans le repere de la zone de jeu (issue #1127).
     Local $iMx = 0, $iMy = 0
     If Not Input_GetGameMousePoint($iMx, $iMy) Then
-        Return
+        Return -1
     EndIf
-
-    If HitTest_PointInRectWH($iMx, $iMy, $iX, $iY, $iBlockW, $iBlockH) Then
-        $iCol = Int(($iMx - $iX) / $HOMEDECO_PICKER_CELL)
-        $iRow = Int(($iMy - $iY) / $HOMEDECO_PICKER_CELL)
-        Return
-    EndIf
-
-    If HitTest_PointInRectWH($iMx, $iMy, $iX, $iY + $iBlockH, $HOMEDECO_PICKER_CELL, $HOMEDECO_PICKER_CELL) Then
-        $bWhite = True
-    EndIf
+    Return HomeDecoColorPicker_CellAt($iMx, $iMy)
 EndFunc
 
-; Cadre 1px (4 traits) autour d'une case du nuancier.
-Func HomeDecoColorPicker_DrawCellOutline($hGfx, $iX, $iY, $iColor)
-    Local $iN = $HOMEDECO_PICKER_CELL
-    Local $hBrush = Render_CreateSolidBrush($iColor)
-    _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iN, 1, $hBrush)
-    _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY + $iN - 1, $iN, 1, $hBrush)
-    _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, 1, $iN, $hBrush)
-    _GDIPlus_GraphicsFillRect($hGfx, $iX + $iN - 1, $iY, 1, $iN, $hBrush)
-    _GDIPlus_BrushDispose($hBrush)
+; Coin haut-gauche de la case $iIndex, relatif au bloc.
+Func HomeDecoColorPicker_CellOffset($iIndex, ByRef $iCx, ByRef $iCy)
+    $iCx = Mod($iIndex, $HCR_PALETTE_HUES) * $HOMEDECO_PICKER_CELL_W
+    $iCy = Int($iIndex / $HCR_PALETTE_HUES) * $HOMEDECO_PICKER_CELL_H
 EndFunc
 
-Func HomeDecoColorPicker_Render($hGfx)
-    If $g_iHomeDecoPickerCategory < 0 Then
+; Ombre interne du nuancier sur le bas de la case $iIndex si aucune case ne la
+; suit dessous (bord bas de la forme).
+Func HomeDecoColorPicker_DrawBottomShadow($hGfx, $iIndex, $iCellX, $iCellY)
+    If $iIndex + $HCR_PALETTE_HUES < HomeDecoColorPicker_CellCount() Then
         Return
     EndIf
+    Local $hShadow = Render_CreateSolidBrush($HOMEDECO_PICKER_SHADOW_ARGB)
+    _GDIPlus_GraphicsFillRect($hGfx, $iCellX, $iCellY + $HOMEDECO_PICKER_CELL_H - $HOMEDECO_PICKER_SHADOW_H, _
+            $HOMEDECO_PICKER_CELL_W, $HOMEDECO_PICKER_SHADOW_H, $hShadow)
+    _GDIPlus_BrushDispose($hShadow)
+EndFunc
 
-    Local $iX = 0, $iY = 0
-    HomeDecoColorPicker_GetRect($iX, $iY)
-    Local $iBlockW = $HOMEDECO_PICKER_COLS * $HOMEDECO_PICKER_CELL
-    Local $iBlockH = $HOMEDECO_PICKER_ROWS * $HOMEDECO_PICKER_CELL
+; Cuit le nuancier une fois (son contenu est fixe) : contour noir epousant la
+; forme, cases avec leur ombre interne blanche, puis ombre interne noire du
+; bloc. Le bloc commence a ($HOMEDECO_PICKER_OUTLINE, idem) dans le bitmap.
+Func HomeDecoColorPicker_EnsureBitmap()
+    If $g_hHomeDecoPickerBmp <> 0 Then
+        Return $g_hHomeDecoPickerBmp
+    EndIf
+    Local $iW = 0, $iH = 0
+    HomeDecoColorPicker_GetSize($iW, $iH)
+    Local $iM = $HOMEDECO_PICKER_OUTLINE
+    Local $hGfx = 0
+    Local $hBmp = Render_CreateOffscreenBitmap($iW + 2 * $iM, $iH + 2 * $iM, $hGfx)
+    If $hBmp = 0 Then
+        Return 0
+    EndIf
+    Render_RegisterDisposer("HomeDecoColorPicker_DisposeBitmap")
+    _GDIPlus_GraphicsSetSmoothingMode($hGfx, 0)
+    _GDIPlus_GraphicsSetPixelOffsetMode($hGfx, 2)
+    _GDIPlus_GraphicsClear($hGfx, 0x00000000)
 
-    ; Contour noir 1px : un rectangle noir deborde d'1px, les cases le recouvrent.
-    Local $hBorder = Render_CreateSolidBrush($COLOR_BLACK)
-    _GDIPlus_GraphicsFillRect($hGfx, $iX - 1, $iY - 1, $iBlockW + 2, $iBlockH + 2, $hBorder)
+    Local $aColors = HomeDecoColorPicker_GetColors()
+    Local $iCount = UBound($aColors)
+    Local $iCx = 0, $iCy = 0
 
-    For $iRow = 0 To $HOMEDECO_PICKER_ROWS - 1
-        For $iCol = 0 To $HOMEDECO_PICKER_COLS - 1
-            Local $hCell = Render_CreateSolidBrush(BitOR(0xFF000000, HomeDecoColorPicker_CellColor($iCol, $iRow)))
-            _GDIPlus_GraphicsFillRect($hGfx, $iX + $iCol * $HOMEDECO_PICKER_CELL, $iY + $iRow * $HOMEDECO_PICKER_CELL, _
-                    $HOMEDECO_PICKER_CELL, $HOMEDECO_PICKER_CELL, $hCell)
-            _GDIPlus_BrushDispose($hCell)
-        Next
+    ; Contour : chaque case debordee de $iM en noir, les cases le recouvrent.
+    Local $hOutline = Render_CreateSolidBrush($COLOR_BLACK)
+    For $i = 0 To $iCount - 1
+        HomeDecoColorPicker_CellOffset($i, $iCx, $iCy)
+        _GDIPlus_GraphicsFillRect($hGfx, $iCx, $iCy, $HOMEDECO_PICKER_CELL_W + 2 * $iM, $HOMEDECO_PICKER_CELL_H + 2 * $iM, $hOutline)
+    Next
+    _GDIPlus_BrushDispose($hOutline)
+
+    Local $hCellShadow = Render_CreateSolidBrush($HOMEDECO_PICKER_CELL_SHADOW_ARGB)
+    For $i = 0 To $iCount - 1
+        HomeDecoColorPicker_CellOffset($i, $iCx, $iCy)
+        Local $iArgb = $HOMEDECO_PICKER_NO_COLOR_ARGB
+        If $aColors[$i] > 0 Then
+            $iArgb = BitOR(0xFF000000, $aColors[$i])
+        EndIf
+        Local $hCell = Render_CreateSolidBrush($iArgb)
+        _GDIPlus_GraphicsFillRect($hGfx, $iM + $iCx, $iM + $iCy, $HOMEDECO_PICKER_CELL_W, $HOMEDECO_PICKER_CELL_H, $hCell)
+        _GDIPlus_BrushDispose($hCell)
+        _GDIPlus_GraphicsFillRect($hGfx, $iM + $iCx, $iM + $iCy + $HOMEDECO_PICKER_CELL_H - 1, $HOMEDECO_PICKER_CELL_W, 1, $hCellShadow)
+    Next
+    _GDIPlus_BrushDispose($hCellShadow)
+
+    For $i = 0 To $iCount - 1
+        HomeDecoColorPicker_CellOffset($i, $iCx, $iCy)
+        HomeDecoColorPicker_DrawBottomShadow($hGfx, $i, $iM + $iCx, $iM + $iCy)
     Next
 
-    ; Case blanche "aucune modif", collee sous le coin bas-gauche du bloc.
-    Local $iWhiteX = $iX
-    Local $iWhiteY = $iY + $iBlockH
-    _GDIPlus_GraphicsFillRect($hGfx, $iWhiteX - 1, $iWhiteY - 1, $HOMEDECO_PICKER_CELL + 2, $HOMEDECO_PICKER_CELL + 2, $hBorder)
-    Local $hWhite = Render_CreateSolidBrush($COLOR_WHITE)
-    _GDIPlus_GraphicsFillRect($hGfx, $iWhiteX, $iWhiteY, $HOMEDECO_PICKER_CELL, $HOMEDECO_PICKER_CELL, $hWhite)
-    _GDIPlus_BrushDispose($hWhite)
-    _GDIPlus_BrushDispose($hBorder)
-
-    HomeDecoColorPicker_DrawSelection($hGfx, $iX, $iY)
-
-    ; Contour blanc de la case survolee.
-    Local $iHovCol = -1, $iHovRow = -1, $bHovWhite = False
-    HomeDecoColorPicker_GetHoveredCell($iHovCol, $iHovRow, $bHovWhite)
-    If $bHovWhite Then
-        HomeDecoColorPicker_DrawCellOutline($hGfx, $iWhiteX, $iWhiteY, $COLOR_WHITE)
-    ElseIf $iHovCol >= 0 Then
-        HomeDecoColorPicker_DrawCellOutline($hGfx, $iX + $iHovCol * $HOMEDECO_PICKER_CELL, $iY + $iHovRow * $HOMEDECO_PICKER_CELL, $COLOR_WHITE)
-    EndIf
+    _GDIPlus_GraphicsDispose($hGfx)
+    $g_hHomeDecoPickerBmp = $hBmp
+    Return $hBmp
 EndFunc
 
-; Cadre rouge autour de la case actuellement appliquee (ou de la case blanche si
-; aucune teinte).
-Func HomeDecoColorPicker_DrawSelection($hGfx, $iX, $iY)
-    Local $iSelected = HomeDeco_GetColor($g_iHomeDecoPickerCategory)
-    Local $iSx = -1, $iSy = -1
-    If $iSelected < 0 Then
-        $iSx = $iX
-        $iSy = $iY + $HOMEDECO_PICKER_ROWS * $HOMEDECO_PICKER_CELL
-    Else
-        For $iRow = 0 To $HOMEDECO_PICKER_ROWS - 1
-            For $iCol = 0 To $HOMEDECO_PICKER_COLS - 1
-                If BitAND(HomeDecoColorPicker_CellColor($iCol, $iRow), 0xFFFFFF) = BitAND($iSelected, 0xFFFFFF) Then
-                    $iSx = $iX + $iCol * $HOMEDECO_PICKER_CELL
-                    $iSy = $iY + $iRow * $HOMEDECO_PICKER_CELL
-                EndIf
-            Next
-        Next
+Func HomeDecoColorPicker_DisposeBitmap()
+    If $g_hHomeDecoPickerBmp <> 0 Then
+        _GDIPlus_BitmapDispose($g_hHomeDecoPickerBmp)
     EndIf
-    If $iSx < 0 Then
+    $g_hHomeDecoPickerBmp = 0
+EndFunc
+
+; Survol : GlowFilter(blanc, 1, 2, 2, 10, inner) remplace l'ombre de la case,
+; soit un bord blanc interne d'1 px. L'ombre interne du bloc reste par-dessus.
+Func HomeDecoColorPicker_DrawHover($hGfx, $iIndex, $iCellX, $iCellY)
+    Local $iW = $HOMEDECO_PICKER_CELL_W
+    Local $iH = $HOMEDECO_PICKER_CELL_H
+    Local $hBrush = Render_CreateSolidBrush($COLOR_WHITE)
+    _GDIPlus_GraphicsFillRect($hGfx, $iCellX, $iCellY, $iW, 1, $hBrush)
+    _GDIPlus_GraphicsFillRect($hGfx, $iCellX, $iCellY + $iH - 1, $iW, 1, $hBrush)
+    _GDIPlus_GraphicsFillRect($hGfx, $iCellX, $iCellY, 1, $iH, $hBrush)
+    _GDIPlus_GraphicsFillRect($hGfx, $iCellX + $iW - 1, $iCellY, 1, $iH, $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+    HomeDecoColorPicker_DrawBottomShadow($hGfx, $iIndex, $iCellX, $iCellY)
+EndFunc
+
+; Fait avancer la glissade, blitte le nuancier cuit a sa position et dessine
+; la case survolee.
+Func HomeDecoColorPicker_Render($hGfx)
+    If Not HomeDecoColorPicker_IsOpen() Then
         Return
     EndIf
+    If $g_fHomeDecoPickerElapsedMs < $HOMEDECO_PICKER_SLIDE_MS Then
+        $g_fHomeDecoPickerElapsedMs += $g_tEngine[$ENGINE_DELTA_MS]
+    EndIf
+    Local $hBmp = HomeDecoColorPicker_EnsureBitmap()
+    If $hBmp = 0 Then
+        Return
+    EndIf
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    HomeDecoColorPicker_GetOrigin($iX, $iY)
+    HomeDecoColorPicker_GetSize($iW, $iH)
+    Local $iM = $HOMEDECO_PICKER_OUTLINE
+    _GDIPlus_GraphicsDrawImageRect($hGfx, $hBmp, $iX - $iM, $iY - $iM, $iW + 2 * $iM, $iH + 2 * $iM)
 
-    HomeDecoColorPicker_DrawCellOutline($hGfx, $iSx, $iSy, 0xFFFF3030)
+    Local $iHovered = HomeDecoColorPicker_GetHoveredCell()
+    If $iHovered >= 0 Then
+        Local $iCx = 0, $iCy = 0
+        HomeDecoColorPicker_CellOffset($iHovered, $iCx, $iCy)
+        HomeDecoColorPicker_DrawHover($hGfx, $iHovered, $iX + $iCx, $iY + $iCy)
+    EndIf
 EndFunc
 
-; Clic sur le nuancier. Renvoie True si le clic a ete consomme.
+; Clic sur le nuancier. Renvoie True si une case a ete cliquee (cancelClick).
+; Case de retrait : cancel + aucune teinte ; sinon actionSelect + couleur.
 Func HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY)
-    If $g_iHomeDecoPickerCategory < 0 Then
+    Local $iIndex = HomeDecoColorPicker_CellAt($iMouseX, $iMouseY)
+    If $iIndex < 0 Then
         Return False
     EndIf
-
-    Local $iX = 0, $iY = 0
-    HomeDecoColorPicker_GetRect($iX, $iY)
-    Local $iBlockW = $HOMEDECO_PICKER_COLS * $HOMEDECO_PICKER_CELL
-    Local $iBlockH = $HOMEDECO_PICKER_ROWS * $HOMEDECO_PICKER_CELL
-
-    ; Case blanche "aucune modif".
-    Local $iWhiteX = $iX
-    Local $iWhiteY = $iY + $iBlockH
-    If HitTest_PointInRectWH($iMouseX, $iMouseY, $iWhiteX, $iWhiteY, $HOMEDECO_PICKER_CELL, $HOMEDECO_PICKER_CELL) Then
+    Local $aColors = HomeDecoColorPicker_GetColors()
+    If $aColors[$iIndex] <= 0 Then
         HomeDeco_ClearColor($g_iHomeDecoPickerCategory)
-        ; Case sans couleur : SBANK.cancel().play() (HomeCustomizer.hx l. 48,
-        ; issue #1342).
+        ; SBANK.cancel().play() (HomeCustomizer.hx l. 48, issue #1342).
         Sound_PlaySfx("assets/sounds/sfx/74__SFX_cancel.wav")
-        Return True
-    EndIf
-
-    ; Cases de couleur.
-    If HitTest_PointInRectWH($iMouseX, $iMouseY, $iX, $iY, $iBlockW, $iBlockH) Then
-        Local $iCol = Int(($iMouseX - $iX) / $HOMEDECO_PICKER_CELL)
-        Local $iRow = Int(($iMouseY - $iY) / $HOMEDECO_PICKER_CELL)
-        If $iCol >= $HOMEDECO_PICKER_COLS Then
-            $iCol = $HOMEDECO_PICKER_COLS - 1
-        EndIf
-        If $iRow >= $HOMEDECO_PICKER_ROWS Then
-            $iRow = $HOMEDECO_PICKER_ROWS - 1
-        EndIf
-        HomeDeco_SetColor($g_iHomeDecoPickerCategory, HomeDecoColorPicker_CellColor($iCol, $iRow))
+    Else
+        HomeDeco_SetColor($g_iHomeDecoPickerCategory, $aColors[$iIndex])
         Sound_PlaySfx("assets/sounds/sfx/56__SFX_actionSelect.wav")
-        Return True
     EndIf
-
-    Return False
+    Return True
 EndFunc
 
 ; $iPos = position d'affichage (geometrie) ; $iRow = index absolu (contenu/etat).
@@ -599,13 +682,6 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow, $fAlphaMul = 1.0)
         _GDIPlus_BrushDispose($hBand)
     EndIf
 
-    ; Surbrillance de la ligne "> Couleur" dont le nuancier est ouvert.
-    If $iKind = $HOMEDECO_ROW_COLOR And HomeDecoMenu_GetColorRowCategory($iRow) = $g_iHomeDecoPickerCategory And $g_iHomeDecoPickerCategory >= 0 Then
-        Local $hActive = Render_CreateSolidBrush(0x33FFFFFF)
-        _GDIPlus_GraphicsFillRect($hGfx, $iX, $iY, $iW, $iH, $hActive)
-        _GDIPlus_BrushDispose($hActive)
-    EndIf
-
     ; Surbrillance au survol pour les lignes cliquables ET debloquees.
     ; Souris dans le repere de la zone de jeu (issue #1127) : hors zone, le point
     ; renvoye ne touche aucune ligne.
@@ -626,19 +702,6 @@ Func HomeDecoMenu_DrawRow($hGfx, $iPos, $iRow, $fAlphaMul = 1.0)
         $iTextX = $iX + Render_ScaledOffset(8)
     EndIf
     $iTextColor = HomeDecoMenu_ScaleAlpha($iTextColor, $fAlpha)
-
-    ; Pastille de la couleur appliquee, a droite des lignes "> Couleur".
-    If $iKind = $HOMEDECO_ROW_COLOR Then
-        Local $iSwatchCat = HomeDecoMenu_GetColorRowCategory($iRow)
-        If HomeDeco_HasColor($iSwatchCat) Then
-            Local $iSwatchSize = Render_ScaledOffset(4)
-            Local $iSwatchX = $iX + $iW - $iSwatchSize - Render_ScaledOffset(2)
-            Local $iSwatchY = $iY + Int(($iH - $iSwatchSize) / 2)
-            Local $hSwatch = Render_CreateSolidBrush(HomeDecoMenu_ScaleAlpha(BitOR(0xFF000000, HomeDeco_GetColor($iSwatchCat)), $fAlpha))
-            _GDIPlus_GraphicsFillRect($hGfx, $iSwatchX, $iSwatchY, $iSwatchSize, $iSwatchSize, $hSwatch)
-            _GDIPlus_BrushDispose($hSwatch)
-        EndIf
-    EndIf
     Local $iTextY = $iY; + Render_ScaledOffset(1)
     Render_DrawSmallTextOnGraphics($hGfx, HomeDecoMenu_RowLabel($iRow), $iTextX, $iTextY, $HOMEDECO_MENU_TEXT_SIZE, $iTextColor, $iW, $iH)
 EndFunc
@@ -661,17 +724,17 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
     If Not Scene_IsHome() Then
         Return False
     EndIf
+    ; Le nuancier (overlay haut de l'ecran) intercepte le clic en priorite, meme
+    ; menu verrouille : il n'est pas dans le wrapper que lock() rend inerte.
+    If HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY) Then
+        Return True
+    EndIf
     If $g_iHomeDecoMenuRowH <= 0 Then
         Return False
     EndIf
     ; Menu verrouille : inerte, le clic passe au travers (mouseEnabled = false).
     If HomeDecoMenu_IsLocked() Then
         Return False
-    EndIf
-
-    ; Le nuancier (overlay haut de l'ecran) intercepte le clic en priorite.
-    If HomeDecoColorPicker_HandleClick($iMouseX, $iMouseY) Then
-        Return True
     EndIf
 
     ; Etat logique (ouvert) et non "deplie" : en fermeture (fondu en cours) seul
@@ -687,26 +750,21 @@ Func HomeDecoMenu_HandleClick($iMouseX, $iMouseY)
             If Not HomeDecoMenu_IsRowEnabled($iRow) Then
                 If $iKind = $HOMEDECO_ROW_COLOR Then
                     ; removeColorPicker() precede le test dans l'original.
-                    $g_iHomeDecoPickerCategory = -1
+                    HomeDecoColorPicker_Close()
                     ErrorOverlay_Show("CannotColorizeThis")
                 EndIf
                 Return True
             EndIf
             If $iKind = $HOMEDECO_ROW_COLOR Then
-                ; Bascule / change la cible du nuancier ; reclic sur la meme ligne
-                ; le ferme.
-                Local $iCat = HomeDecoMenu_GetColorRowCategory($iRow)
-                If $g_iHomeDecoPickerCategory = $iCat Then
-                    $g_iHomeDecoPickerCategory = -1
-                Else
-                    $g_iHomeDecoPickerCategory = $iCat
-                EndIf
+                ; removeColorPicker() puis new ColorPicker : meme sur la ligne
+                ; deja ouverte, le nuancier est recree et reglisse (issue #1379).
+                HomeDecoColorPicker_Open(HomeDecoMenu_GetColorRowCategory($iRow))
                 ; Ligne couleur : SBANK.actionSend().play(0.5) (HomeCustomizer.hx
                 ; l. 167, issue #1342).
                 Sound_PlaySfxEx("assets/sounds/sfx/21__SFX_actionSend.wav", 0.5)
             Else
                 ; Tout autre element de la liste ferme le nuancier.
-                $g_iHomeDecoPickerCategory = -1
+                HomeDecoColorPicker_Close()
                 ; Volumes de l'original (HomeCustomizer.hx l. 127 a 150, issue
                 ; #1342) : ouverture actionSelect a 1, fermeture cancel a 0.5,
                 ; changement de modele actionSelect a 0.5.
