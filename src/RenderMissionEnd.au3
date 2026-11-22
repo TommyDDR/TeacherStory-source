@@ -35,6 +35,8 @@ Global Const $MISSION_END_CONFISCATED_BADGE_RADIUS = 3
 ; et hauteur minimale (celle du texte, l'image l'agrandit).
 Global Const $MISSION_END_CRAFTED_GAP = 6
 Global Const $MISSION_END_CRAFTED_TEXT_H = 16
+; Ecart entre le nom de l'objet assemble et son image.
+Global Const $MISSION_END_CRAFTED_IMAGE_GAP = 6
 ; Ecart entre les trois blocs de la popup de l'objet (nom / description /
 ; prochain assistant) ; les lignes d'un meme bloc restent collees.
 Global Const $MISSION_END_CONFISCATED_TIP_BLOCK_GAP = 10
@@ -1439,9 +1441,10 @@ EndFunc
 
 ; Ligne « Vous avez assemble <nom> <image> » sous un objet gagne qui a complete
 ; l'objet assemble $iItemId (issue #1401) : libelle, nom en gras de la couleur
-; des valeurs, puis l'image a taille reelle, centree sur la ligne, survolable
-; (emplacement $iSlot de $g_aMissionEndCraftedRects, issue #1405). Renvoie la
-; hauteur occupee.
+; des valeurs, puis l'image a taille reelle, centree sur le nom, survolable
+; (emplacement $iSlot de $g_aMissionEndCraftedRects, issue #1405). Si le tout
+; deborde de $iW, le nom et l'image passent a la ligne sous le libelle. Renvoie
+; la hauteur occupee.
 Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW, $iSlot)
     Local $sPrefix = L10n_Get("MissionEnd_Crafted") & " "
     Local $sName = CollectionItems_GetNameById($iItemId)
@@ -1451,16 +1454,29 @@ Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW, $iSlot)
         $iImageW = _GDIPlus_ImageGetWidth($hImage)
         $iImageH = _GDIPlus_ImageGetHeight($hImage)
     EndIf
-    Local $iLineH = ($iImageH > $MISSION_END_CRAFTED_TEXT_H) ? $iImageH : $MISSION_END_CRAFTED_TEXT_H
-    Local $iTextY = $iY + Int(($iLineH - $MISSION_END_CRAFTED_TEXT_H) / 2)
-
     Local $iPrefixW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPrefix, 10, False)
-    RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iTextY, 10, $MISSION_END_TEXT_COLOR, False, $iW, $MISSION_END_CRAFTED_TEXT_H)
+    Local $iNameW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, 10, True)
+    Local $iTailW = $iNameW
+    If $hImage <> 0 Then $iTailW += $MISSION_END_CRAFTED_IMAGE_GAP + $iImageW
+
+    ; Rangee du nom et de l'image : a la suite du libelle, ou dessous s'il n'y a
+    ; pas la place.
+    Local $bWrap = ($iPrefixW + $iTailW > $iW)
+    Local $iRowY = $iY
     Local $iNameX = $iX + $iPrefixW
+    If $bWrap Then
+        $iRowY = $iY + $MISSION_END_CRAFTED_TEXT_H
+        $iNameX = $iX
+    EndIf
+    Local $iRowH = ($iImageH > $MISSION_END_CRAFTED_TEXT_H) ? $iImageH : $MISSION_END_CRAFTED_TEXT_H
+    Local $iTextY = $iRowY + Int(($iRowH - $MISSION_END_CRAFTED_TEXT_H) / 2)
+    Local $iPrefixY = $bWrap ? $iY : $iTextY
+
+    RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iPrefixY, 10, $MISSION_END_TEXT_COLOR, False, $iW, $MISSION_END_CRAFTED_TEXT_H)
     RenderOutGameUi_DrawText($hGraphics, $sName, $iNameX, $iTextY, 10, $MISSION_END_TITLE_COLOR, True, $iW, $MISSION_END_CRAFTED_TEXT_H)
     If $hImage <> 0 Then
-        Local $iImageX = $iNameX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sName, 10, True) + 6
-        Local $iImageY = $iY + Int(($iLineH - $iImageH) / 2)
+        Local $iImageX = $iNameX + $iNameW + $MISSION_END_CRAFTED_IMAGE_GAP
+        Local $iImageY = $iRowY + Int(($iRowH - $iImageH) / 2)
         Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iImageX, $iImageY, $iImageW, $iImageH)
         If $iSlot >= 0 And $iSlot < UBound($g_aMissionEndCraftedRects) Then
             $g_aMissionEndCraftedRects[$iSlot][0] = $iImageX
@@ -1470,7 +1486,7 @@ Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW, $iSlot)
             $g_aMissionEndCraftedRects[$iSlot][4] = Int($iItemId)
         EndIf
     EndIf
-    Return $iLineH
+    Return $iRowY - $iY + $iRowH
 EndFunc
 
 ; Plus aucune image d'objet assemble survolable.
