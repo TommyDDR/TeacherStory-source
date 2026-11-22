@@ -348,3 +348,69 @@ Func RenderOutGameUi_DrawTimelinePopup($hGraphics)
     Render_DrawCenteredHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText, ($bActive ? 1 : -1))
     PopupAnim_EndLayer($hGraphics, "timeline", False, $sKey)
 EndFunc
+
+; --- Popup au survol de la limite d'objectif (issue #1431) --------------------
+
+; Rectangle (coords x1) du marqueur de limite d'objectif, rogne a la zone des
+; cases comme son dessin. False s'il est hors champ ou sans image.
+Func RenderOutGameUi_GetTimelineLimitBaseRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    If Not Mission_HasActive() Or Mission_ShouldChooseOffer() Then Return False
+    If $g_aAssets[$ASSET_WWW_TIMELINE_END_BONUS] = 0 Then Return False
+    Local $iMarkW = Render_GetAssetWidth($ASSET_WWW_TIMELINE_END_BONUS)
+    Local $iMarkH = Render_GetAssetHeight($ASSET_WWW_TIMELINE_END_BONUS)
+    If $iMarkW <= 0 Or $iMarkH <= 0 Then Return False
+    Local $iInnerX = RenderOutGameUi_GetTimelineInnerX()
+    Local $iInnerR = $iInnerX + RenderOutGameUi_GetTimelineInnerW()
+    Local $iLeft = $iInnerX + RenderOutGameUi_GetTimelineEndBonusBoundaryAbsX() - RenderOutGameUi_GetTimelineScrollPx() - Int($iMarkW / 2)
+    Local $iRight = $iLeft + $iMarkW
+    If $iLeft < $iInnerX Then $iLeft = $iInnerX
+    If $iRight > $iInnerR Then $iRight = $iInnerR
+    If $iRight <= $iLeft Then Return False
+    $iX = $iLeft
+    $iY = $OUT_UI_TIMELINE_Y + Int(($OUT_UI_TIMELINE_H - $iMarkH) / 2)
+    $iW = $iRight - $iLeft
+    $iH = $iMarkH
+    Return True
+EndFunc
+
+; Meme rectangle en coords ecran (zoom de la zone compris).
+Func RenderOutGameUi_GetTimelineLimitScreenRect(ByRef $iX, ByRef $iY, ByRef $iW, ByRef $iH)
+    If Not RenderOutGameUi_GetTimelineLimitBaseRect($iX, $iY, $iW, $iH) Then Return False
+    Local $iZoom = ($g_iOutUiZoom > 1 ? $g_iOutUiZoom : 1)
+    $iX = WindowLayoutRules_BaseToZone($iX, $OUT_UI_TIMELINE_X, $iZoom)
+    $iY = WindowLayoutRules_BaseToZone($iY, $OUT_UI_TIMELINE_Y, $iZoom)
+    $iW *= $iZoom
+    $iH *= $iZoom
+    Return True
+EndFunc
+
+Func RenderOutGameUi_IsTimelineLimitAt($iMouseX, $iMouseY)
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RenderOutGameUi_GetTimelineLimitScreenRect($iX, $iY, $iW, $iH) Then Return False
+    Return HitTest_PointInRect($iMouseX, $iMouseY, $iX, $iY, $iX + $iW, $iY + $iH)
+EndFunc
+
+; Cours restants avant la limite d'objectif, celui en cours compris.
+Func RenderOutGameUi_GetTimelineRemainingCourses()
+    Local $iRemaining = Mission_GetTotalCoursesPlayed() - Int($g_tMission[$MISSION_COURSES_ELAPSED])
+    If $iRemaining < 0 Then $iRemaining = 0
+    Return $iRemaining
+EndFunc
+
+; « Limite d'objectif » en jaune orange, « Il vous reste X cours. » en blanc.
+Func RenderOutGameUi_DrawTimelineLimitPopup($hGraphics)
+    If Not $g_iOutUiHoveredTimelineLimit Then Return
+    Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
+    If Not RenderOutGameUi_GetTimelineLimitScreenRect($iX, $iY, $iW, $iH) Then Return
+    Local $iAnchorX = $iX + Int($iW / 2)
+    Local $iAnchorY = $iY
+    Local $iRemaining = RenderOutGameUi_GetTimelineRemainingCourses()
+    Local $sText = "[0xFFC400]" & L10n_Get("OutUi_TimelineLimitPopupTitle") & @LF & "[0xFFFFFF]" & _
+            L10n_Get(($iRemaining > 1 ? "OutUi_TimelineLimitPopupPlural" : "OutUi_TimelineLimitPopupSingular"), __L10n_P("n", $iRemaining))
+    ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
+    Local $sKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
+    If PopupAnim_ReuseLayer($hGraphics, "timeline_limit", $sKey, False) Then Return
+    Local $hLayer = PopupAnim_BeginLayer($hGraphics, "timeline_limit")
+    Render_DrawCenteredHelperPopupToGraphics($hLayer, $iAnchorX, $iAnchorY, $sText)
+    PopupAnim_EndLayer($hGraphics, "timeline_limit", False, $sKey)
+EndFunc

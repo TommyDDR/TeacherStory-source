@@ -408,6 +408,7 @@ Func __PadTargets_AddLeftPanel()
         For $i = 0 To RenderOutGameUi_GetTimelineTotalCells() - 1
             If RenderOutGameUi_GetTimelineCellScreenRect($i, $iX, $iY, $iW, $iH) Then PadTargets_Add("timeline." & $i, $iX, $iY, $iW, $iH)
         Next
+        If RenderOutGameUi_GetTimelineLimitScreenRect($iX, $iY, $iW, $iH) Then PadTargets_Add("timeline.limit", $iX, $iY, $iW, $iH)
     EndIf
 EndFunc
 

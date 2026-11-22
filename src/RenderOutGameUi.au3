@@ -334,6 +334,8 @@ Global $g_iOutUiTimelineLastCenteredCell = -1
 ; Case de la timeline survolee, -1 si aucune ou si c'est la case active (issue
 ; #1431) : sa popup est dessinee hors du calque de la timeline.
 Global $g_iOutUiHoveredTimelineCell = -1
+; Marqueur « limite d'objectif » de la timeline survole (issue #1431).
+Global $g_iOutUiHoveredTimelineLimit = 0
 Global $g_iOutUiTopBarHoverIcon = -1
 ; Cochon du budget du bandeau survole (issue #1431) et son hit-rect (x, y, w, h)
 ; en coordonnees ecran, pose a chaque dessin du bandeau comme ceux des icones.
@@ -486,7 +488,7 @@ Func RenderOutGameUi_BuildCheapKey()
             "," & Int($g_tScene[$SCENE_TURN_ELAPSED]) & _
             "|n:" & UBound($g_aStudents) & "," & UBound($g_aMissionDefeatedCourseCells) & _
             "|h:" & Int($g_iOutUiHoveredXp) & "," & Int($g_iOutUiHoveredGrade) & "," & Int($g_iOutUiHoveredSeasonBreak) & _
-            "," & Int($g_iOutUiTopBarHoverIcon) & "," & Int($g_iOutUiTopBarHoverBudget) & "," & Int($g_iOutUiHoveredTimelineCell) & "," & Int($g_iOutUiHoveredStudent) & "," & Int($g_iOutUiHoveredBonus) & _
+            "," & Int($g_iOutUiTopBarHoverIcon) & "," & Int($g_iOutUiTopBarHoverBudget) & "," & Int($g_iOutUiHoveredTimelineCell) & "," & Int($g_iOutUiHoveredTimelineLimit) & "," & Int($g_iOutUiHoveredStudent) & "," & Int($g_iOutUiHoveredBonus) & _
             "," & Int($g_iOutUiHoveredSendStudent) & "," & Int($g_iOutUiHoveredMissionOffer) & "," & Int($g_iOutUiHoveredMissionPsy) & _
             "," & Int($g_iOutUiHoveredMissionBoxReward) & "," & Int($g_iOutUiHoveredMissionBoxObjective) & _
             "," & Int($g_iOutUiMissionChoiceScrollY)
@@ -600,6 +602,7 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
     RenderOutGameUi_DrawBonusPopup($hGraphics)
     RenderOutGameUi_DrawTimelinePopup($hGraphics)
+    RenderOutGameUi_DrawTimelineLimitPopup($hGraphics)
     If $g_iOutUiHoveredMissionBoxReward Then
         RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_HUB)
     EndIf
@@ -820,7 +823,7 @@ Func RenderOutGameUi_BuildCacheKey()
             "|mbox-reward-hover:" & Int($g_iOutUiHoveredMissionBoxReward) & _
             "|mbox-objective-hover:" & Int($g_iOutUiHoveredMissionBoxObjective) & _
             "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_iOutUiTopBarHoverBudget) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
-            "|timeline-hover:" & Int($g_iOutUiHoveredTimelineCell) & _
+            "|timeline-hover:" & Int($g_iOutUiHoveredTimelineCell) & ":" & Int($g_iOutUiHoveredTimelineLimit) & _
             "|mission-active:" & (Mission_HasActive() ? 1 : 0)
 EndFunc
 
@@ -2328,6 +2331,7 @@ Func RenderOutGameUi_ResetHover()
     $g_iOutUiHoveredMissionPsy = -1
     $g_iOutUiHoveredMissionOffer = -1
     $g_iOutUiHoveredTimelineCell = -1
+    $g_iOutUiHoveredTimelineLimit = 0
     $g_iOutUiTopBarHoverIcon = -1
     $g_iOutUiTopBarHoverBudget = 0
 EndFunc
@@ -2340,6 +2344,7 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
         $g_iOutUiHoveredSeasonBreak = 0
         $g_iOutUiHoveredBonus = -1
         $g_iOutUiHoveredTimelineCell = -1
+        $g_iOutUiHoveredTimelineLimit = 0
         $g_iOutUiHoveredSendStudent = 0
         $g_iOutUiHoveredMissionBoxReward = 0
         $g_iOutUiHoveredMissionBoxObjective = 0
@@ -2358,7 +2363,9 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     $g_iOutUiHoveredMissionObjective = -1
     $g_iOutUiHoveredMissionPsy = -1
     $g_iOutUiHoveredMissionOffer = -1
-    $g_iOutUiHoveredTimelineCell = RenderOutGameUi_GetHoveredTimelineCell($iMouseX, $iMouseY)
+    ; Le marqueur de limite d'objectif chevauche deux cases : il passe devant.
+    $g_iOutUiHoveredTimelineLimit = RenderOutGameUi_IsTimelineLimitAt($iMouseX, $iMouseY) ? 1 : 0
+    $g_iOutUiHoveredTimelineCell = ($g_iOutUiHoveredTimelineLimit ? -1 : RenderOutGameUi_GetHoveredTimelineCell($iMouseX, $iMouseY))
     If Not Scene_IsSchool() Then
         $g_iOutUiHoveredStudent = -1
         $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
