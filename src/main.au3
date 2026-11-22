@@ -2564,6 +2564,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "AnimToggle.au3"
 ; Qualite reduite de l'original, touche Q (issue #1297).
 #include "Quality.au3"
+; Compteur d'images par seconde a l'ecran, touche D.
+#include "FpsOverlay.au3"
 ; Fenetre redimensionnable et bouton « Zoom » (issue #1338).
 #include "WindowZoom.au3"
 ; Mode photo de developpement, touche F7 (issue #1413) : apres tous les modules
@@ -5274,6 +5276,9 @@ Func Input_Handle()
     ; Touche Q : qualite reduite de l'original (issue #1297), apres le selecteur
     ; d'attaque qui capte les lettres.
     Quality_HandleKeyboard()
+    ; Touche D : compteur d'images par seconde en haut a droite, sur tous les
+    ; ecrans (cf. FpsOverlay.au3).
+    FpsOverlay_HandleKeyboard()
     ; Retour arriere (issue #1319) : changements d'ecran de la frame precedente
     ; empiles, puis la touche (fermeture, niveau superieur, ecran precedent).
     ScreenNav_Track()
@@ -7098,10 +7103,14 @@ Func Render_Present()
     ; rendu. Le buffer n'est jamais plus petit que la zone cliente.
     ; Cadre de la selection a la manette (issue #1421) : pose juste pour la
     ; copie a l'ecran, puis les pixels recouverts sont rendus au buffer.
+    ; Compteur d'images par seconde (touche D) : meme principe, pose avant le
+    ; cadre de la manette qui reste au-dessus, et rendu au buffer apres lui.
+    Local $bFpsOverlay = FpsOverlay_BeginPresentOverlay()
     Local $bPadOverlay = PadFocus_BeginPresentOverlay()
     _WinAPI_BitBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
             $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $SRCCOPY)
     If $bPadOverlay Then PadFocus_EndPresentOverlay()
+    If $bFpsOverlay Then FpsOverlay_EndPresentOverlay()
 
     ; Brosses partagees evincees du cache pendant la frame : detruites seulement
     ; maintenant, tous les draws ayant ete emis (cf. Render_GetSolidBrush).
