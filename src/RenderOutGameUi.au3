@@ -2518,6 +2518,22 @@ Func RenderOutGameUi_DrawText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $bB
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
+; Texte centre horizontalement dans [$iX, $iX + $iW] : GDI+ centre lui-meme le
+; trace (format typographique), plus juste qu'un calcul sur la largeur mesuree.
+Func RenderOutGameUi_DrawTextCentered($hGraphics, $sText, $iX, $iY, $iW, $iH, $iSize, $iColor, $bBold = False)
+    If $g_hFontFamily = 0 Or $sText = "" Then
+        Return
+    EndIf
+    Local $hFont = Render_GetStyledFont($iSize, $bBold)
+    If $hFont = 0 Then
+        Return
+    EndIf
+    Local $hBrush = Render_CreateSolidBrush($iColor)
+    Local $tLayout = _GDIPlus_RectFCreate($iX, $iY, $iW, $iH)
+    _GDIPlus_GraphicsDrawStringEx($hGraphics, $sText, $hFont, $tLayout, Render_GetCenteredTypoStringFormat(), $hBrush)
+    _GDIPlus_BrushDispose($hBrush)
+EndFunc
+
 Func RenderOutGameUi_DrawTextRight($hGraphics, $sText, $iRightX, $iY, $iSize, $iColor, $bBold = False, $iLayoutW = 80, $iLayoutH = 24)
     Local $iTextWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, $iSize, $bBold)
     RenderOutGameUi_DrawText($hGraphics, $sText, $iRightX - $iTextWidth, $iY, $iSize, $iColor, $bBold, $iLayoutW, $iLayoutH)

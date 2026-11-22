@@ -140,7 +140,9 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
     Local $iInnerX = RenderOutGameUi_GetTimelineInnerX()
     Local $iInnerW = RenderOutGameUi_GetTimelineInnerW()
 
-    Local $aLabels[4] = ["Cours", "Midi", "Cours", "Soir"]
+    ; Cles des libelles, resolues a chaque rendu (changement de langue a chaud).
+    ; Cases paires = cours, impaires = midi / soir.
+    Local $aLabelKeys[4] = ["OutUi_TimelineCourse", "OutUi_TimelineNoon", "OutUi_TimelineCourse", "OutUi_TimelineEvening"]
     Local $iActiveCell = RenderOutGameUi_GetActiveTimelineCell()
     Local $iTotalCells = RenderOutGameUi_GetTimelineTotalCells()
     Local $iCellsW = RenderOutGameUi_GetTimelineCellsWidth()
@@ -175,8 +177,8 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
     Local $iAbsX = 0
     Local $i = 0
     While $i < $iTotalCells Or ($iAbsX - $iScrollPx) < $iInnerW
-        Local $sLabel = $aLabels[Mod($i, 4)]
-        Local $bCourse = ($sLabel = "Cours")
+        Local $sLabel = L10n_Get($aLabelKeys[Mod($i, 4)])
+        Local $bCourse = (Mod($i, 2) = 0)
         Local $iCellW = RenderOutGameUi_GetTimelineCellWidth($i)
         Local $iScreenX = $iInnerX + $iAbsX - $iScrollPx
         If ($iScreenX + $iCellW) > $iInnerX And $iScreenX < ($iInnerX + $iInnerW) Then
@@ -193,17 +195,13 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
             ElseIf Mission_IsSickLeaveRestCell($i) Then
                 ; Cellule "arret maladie" non active (passee) : libelle blanc.
                 Local $sSickLabel = L10n_Get("OutUi_SickLeave")
-                Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sSickLabel, 8, False)
-                Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
                 Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
-                RenderOutGameUi_DrawText($hGraphics, $sSickLabel, $iTextX, $iTextY, 8, $COLOR_WHITE, False, $iCellW, 16)
+                RenderOutGameUi_DrawTextCentered($hGraphics, $sSickLabel, $iScreenX, $iTextY, $iCellW, 16, 8, $COLOR_WHITE, False)
             ElseIf Not ($bCourse And Mission_IsDefeatedCourseCell($i)) And Not (Not $bCourse And Mission_IsSickLeaveTriggerCell($i)) Then
                 Local $iTextSize = ($bCourse ? 9 : 8)
-                Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $iTextSize, $bCourse)
-                Local $iTextX = $iScreenX + Int(($iCellW - $iTextW) / 2)
                 Local $iTextY = $iY + Int(($OUT_UI_TIMELINE_H - 16) / 2) + 1
                 Local $iTextColor = ($i < $iActiveCell ? 0xFF948669 : $COLOR_BRAND_ORANGE)
-                RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, $iTextSize, $iTextColor, $bCourse, $iCellW, 16)
+                RenderOutGameUi_DrawTextCentered($hGraphics, $sLabel, $iScreenX, $iTextY, $iCellW, 16, $iTextSize, $iTextColor, $bCourse)
             EndIf
         EndIf
         $iAbsX += $iCellW

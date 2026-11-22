@@ -121,6 +121,25 @@ Func Render_GetSharedBigStringFormat()
     Return $g_hSharedBigStringFormat
 EndFunc
 
+; StringFormat typographique (sans marge GDI+) centre horizontalement, sans
+; retour a la ligne (issue #1427). Centrer a la main avec la largeur mesuree par
+; le format par defaut decalait le texte vers la gauche : ses marges ne
+; correspondent pas au trace en TextRenderingHint 1, et un mot plus large que le
+; rectangle de layout etait tronque. Repli : format partage si l'API echoue.
+Func Render_GetCenteredTypoStringFormat()
+    If $g_hCenteredTypoStringFormat <> 0 Then Return $g_hCenteredTypoStringFormat
+    Local $aGeneric = DllCall($__g_hGDIPDll, "int", "GdipStringFormatGetGenericTypographic", "handle*", 0)
+    If @error Or $aGeneric[0] <> 0 Then Return Render_GetSharedBigStringFormat()
+    Local $aClone = DllCall($__g_hGDIPDll, "int", "GdipCloneStringFormat", "handle", $aGeneric[1], "handle*", 0)
+    If @error Or $aClone[0] <> 0 Then Return Render_GetSharedBigStringFormat()
+    $g_hCenteredTypoStringFormat = $aClone[2]
+    _GDIPlus_StringFormatSetAlign($g_hCenteredTypoStringFormat, 1)
+    ; NoWrap (0x1000).
+    DllCall($__g_hGDIPDll, "int", "GdipSetStringFormatFlags", "handle", $g_hCenteredTypoStringFormat, "int", 0x1000)
+    Render_RegisterDisposer("Render_DisposeRawFontCaches")
+    Return $g_hCenteredTypoStringFormat
+EndFunc
+
 Func Render_DisposeRawFontCaches()
     For $i = 0 To UBound($g_aBigFontsRaw) - 1
         If $g_aBigFontsRaw[$i] <> 0 Then
@@ -139,6 +158,10 @@ Func Render_DisposeRawFontCaches()
     If $g_hSharedBigStringFormat <> 0 Then
         _GDIPlus_StringFormatDispose($g_hSharedBigStringFormat)
         $g_hSharedBigStringFormat = 0
+    EndIf
+    If $g_hCenteredTypoStringFormat <> 0 Then
+        _GDIPlus_StringFormatDispose($g_hCenteredTypoStringFormat)
+        $g_hCenteredTypoStringFormat = 0
     EndIf
 EndFunc
 
