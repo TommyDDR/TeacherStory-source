@@ -5856,6 +5856,9 @@ Func Input_HandleMouse()
             ChezSoi_UpdateIconBlockHover($iUiMouseX, $iUiMouseY)
             If $bLeftPressed Then
                 ChezSoi_HandleClick($iUiMouseX, $iUiMouseY)
+            ElseIf $bRightPressed Then
+                ; Mode debug (F1) de l'onglet collection : objet force (issue #1403).
+                ChezSoi_HandleRightClick($iUiMouseX, $iUiMouseY)
             EndIf
             $bEnterDown = $bEnterNow
             Return

@@ -72,6 +72,9 @@ Global Const $CHEZ_SOI_TOGGLE_LABEL_FONT = 10
 Global Const $CHEZ_SOI_TOGGLE_GAP = 10
 ; Couleur unie des silhouettes d'objets manquants (gris clair).
 Global Const $CHEZ_SOI_COLLECTION_SILHOUETTE_COLOR = 0xFFCFCFCF
+; Glow de l'objet force en mode debug (issue #1403) : couleur et rayon (px page).
+Global Const $CHEZ_SOI_FORCED_ITEM_GLOW_RGB = $CLASS_OBJECT_HOVER_GLOW_COLOR_RGB
+Global Const $CHEZ_SOI_FORCED_ITEM_GLOW_RADIUS = 2
 ; Cle app_settings de l'interrupteur (1 = silhouettes affichees).
 Global Const $CHEZ_SOI_SETTING_SHOW_MISSING = "chezsoi_collection_missing"
 
@@ -85,6 +88,10 @@ Global $g_hChezSoiHomeBitmap = 0
 ; Mode debug (F1) : toutes les competences s'affichent en « deja vu » et un clic
 ; sur une icone bascule son etat obtenu <-> vu (cf. ChezSoi_DebugToggleSkill).
 Global $g_bChezSoiDebugMode = False
+; Glow de l'objet force (issue #1403), construit pour l'objet
+; $g_iChezSoiForcedGlowItem et rebati quand l'objet force change.
+Global $g_hChezSoiForcedGlow = 0
+Global $g_iChezSoiForcedGlowItem = -1
 ; Hit-rects des onglets (x, y, w, h), recalcules a chaque rendu.
 Global $g_aChezSoiTabRects[2][4]
 ; Hit-rects des icones de la grille de competences, reconstruits a chaque rendu.
@@ -226,6 +233,7 @@ Func ChezSoi_Exit()
     EndIf
     ChezSoi_DisposePageCache()
     ChezSoi_DisposePopupCache()
+    ChezSoi_DisposeForcedGlow()
 EndFunc
 
 ; Libere le bitmap de cache plein ecran (a la sortie de l'ecran).
@@ -245,8 +253,10 @@ EndFunc
 
 ; === Mode debug (F1) ========================================================
 
-; Bascule le mode debug compétences. Appelé par la touche F1 quand l'écran
-; Chez soi est actif (cf. Input_Handle).
+; Bascule le mode debug. Appelé par la touche F1 quand l'écran Chez soi est
+; actif (cf. Input_Handle). Onglet Compétences : clic = obtenu <-> vu. Onglet
+; collection (issue #1403) : tout le catalogue s'affiche, clic gauche = possédé
+; <-> manquant, clic droit = prochain objet obtenu (cf. ChezSoi_HandleRightClick).
 Func ChezSoi_ToggleDebugMode()
     If Not $g_bChezSoiActive Then
         Return
@@ -876,7 +886,8 @@ Func ChezSoi_DrawCollectionPopup($hGraphics)
     EndIf
 
     Local $iItemId = Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][4])
-    Local $bMissing = (Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][5]) = 1)
+    ; En mode debug (issue #1403), le vrai contenu meme pour un objet manquant.
+    Local $bMissing = (Int($g_aChezSoiCollectionRects[$g_iChezSoiHoveredItem][5]) = 1) And Not $g_bChezSoiDebugMode
     Local $sText
     If $bMissing Then
         ; Silhouette (issue #1394) : nom et description caches, rarete seule.
@@ -1145,6 +1156,8 @@ Func ChezSoi_BuildCacheKey()
     $sKey &= "|cc" & ChezSoi_GetCollectionOwned()
     ; Silhouettes des objets manquants (issue #1394).
     $sKey &= "|cm" & Int($g_bChezSoiShowMissing)
+    ; Objet force du mode debug, entoure d'un glow (issue #1403).
+    $sKey &= "|cf" & CollectionItems_GetForcedNext()
     ; Bouton « Grandes vacances » dessine dans la page : son etat survole entre
     ; dans la cle pour reconstruire la page a chaque transition (issue #599).
     $sKey &= "|sbh" & Int($g_iOutUiHoveredSeasonBreak)
@@ -1503,7 +1516,7 @@ EndFunc
 ; === Onglet « Objets de collection » (US #783) ==============================
 
 Func ChezSoi_GetCollectionTabHeight($hGfx, $iX, $iY, $iW)
-    Local $sSig = $iW & "|" & ChezSoi_GetCollectionOwned() & "|" & Int($g_bChezSoiShowMissing)
+    Local $sSig = $iW & "|" & ChezSoi_GetCollectionOwned() & "|" & Int(ChezSoi_IsShowingAllItems())
     If $g_iChezSoiCollectionHeightCache >= 0 And $sSig == $g_sChezSoiCollectionHeightSig Then
         Return $g_iChezSoiCollectionHeightCache
     EndIf
@@ -1525,8 +1538,14 @@ Func ChezSoi_BuildCollectionIds(ByRef $aRare, ByRef $aCommon)
         $aIds[$i] = Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_ID])
         $aRarities[$i] = Int($g_aCollectionItemDefs[$i][$COLLECTION_ITEM_DEF_RARITY])
     Next
-    CollectionListRules_Split($aIds, $aRarities, $g_mCollectionItemUnlocked, $g_bChezSoiShowMissing, _
+    CollectionListRules_Split($aIds, $aRarities, $g_mCollectionItemUnlocked, ChezSoi_IsShowingAllItems(), _
             $CHEZ_SOI_COLLECTION_RARE_MIN, $aRare, $aCommon)
+EndFunc
+
+; Objets manquants affiches : interrupteur des silhouettes, ou mode debug qui
+; montre tout le catalogue (issue #1403).
+Func ChezSoi_IsShowingAllItems()
+    Return $g_bChezSoiShowMissing Or $g_bChezSoiDebugMode
 EndFunc
 
 ; Interrupteur pixel art « Afficher les objets manquants » (issue #1394) : rail
@@ -1705,6 +1724,10 @@ Func ChezSoi_LayoutCollectionRows($hGfx, ByRef $aIds, $iX, $iY, $iW, $bDraw)
         ; Centrage vertical de l'objet dans sa ligne.
         Local $iItemY = $aRowY[$aRow[$i]] + Int(($aRowH[$aRow[$i]] - $aH[$i]) / 2)
         Local $iMissing = Int($aIds[$i][$COLLECTION_LIST_COL_MISSING])
+        ; Objet force du mode debug (issue #1403) : glow derriere l'image.
+        If $g_bChezSoiDebugMode And Int($aIds[$i][$COLLECTION_LIST_COL_ID]) = CollectionItems_GetForcedNext() Then
+            ChezSoi_DrawForcedGlow($hGfx, Int($aIds[$i][$COLLECTION_LIST_COL_ID]), $aImages[$i], $iCurX, $iItemY)
+        EndIf
         If $iMissing = 1 Then
             Render_DrawImageSilhouetteToGraphics($hGfx, $aImages[$i], $iCurX, $iItemY, $aW[$i], $aH[$i], _
                     $CHEZ_SOI_COLLECTION_SILHOUETTE_COLOR)
@@ -1784,6 +1807,18 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
         Next
     EndIf
 
+    ; Mode debug, onglet collection (issue #1403) : clic sur un objet = possede <->
+    ; manquant.
+    If $g_bChezSoiDebugMode And $g_iChezSoiTab = $CHEZ_SOI_TAB_COLLECTION Then
+        Local $iItemHit = ChezSoi_GetCollectionRectAt($iMouseX, $iMouseY)
+        If $iItemHit >= 0 Then
+            Local $iItemId = Int($g_aChezSoiCollectionRects[$iItemHit][4])
+            CollectionItems_DebugSetOwned($iItemId, Not CollectionItems_IsUnlocked($iItemId))
+            $g_iChezSoiHoveredItem = -1
+            Return True
+        EndIf
+    EndIf
+
     ; Hors debug : clic sur un passif obtenu = activation / désactivation (issue #1392).
     If Not $g_bChezSoiDebugMode And $g_iChezSoiTab = $CHEZ_SOI_TAB_COMPETENCES Then
         Local $iSkillHit = ChezSoi_GetSkillRectAt($iMouseX, $iMouseY)
@@ -1820,4 +1855,55 @@ Func ChezSoi_HandleClick($iMouseX, $iMouseY)
         EndIf
     Next
     Return False
+EndFunc
+
+; Index dans $g_aChezSoiCollectionRects de l'objet sous la souris, -1 sinon.
+Func ChezSoi_GetCollectionRectAt($iMouseX, $iMouseY)
+    For $i = 0 To UBound($g_aChezSoiCollectionRects) - 1
+        Local $iSx = Int($g_aChezSoiCollectionRects[$i][0])
+        Local $iSy = Int($g_aChezSoiCollectionRects[$i][1])
+        Local $iSw = Int($g_aChezSoiCollectionRects[$i][2])
+        Local $iSh = Int($g_aChezSoiCollectionRects[$i][3])
+        If $iSw <= 0 Or $iSh <= 0 Then ContinueLoop
+        If HitTest_PointInRect($iMouseX, $iMouseY, $iSx, $iSy, $iSx + $iSw, $iSy + $iSh) Then Return $i
+    Next
+    Return -1
+EndFunc
+
+; Clic droit (issue #1403) : en mode debug, onglet collection, l'objet clique
+; devient le prochain objet obtenu ; un second clic droit sur lui l'annule.
+; True si le clic est consomme.
+Func ChezSoi_HandleRightClick($iMouseX, $iMouseY)
+    If Not $g_bChezSoiDebugMode Or $g_iChezSoiTab <> $CHEZ_SOI_TAB_COLLECTION Then Return False
+    Local $iItemHit = ChezSoi_GetCollectionRectAt($iMouseX, $iMouseY)
+    If $iItemHit < 0 Then Return False
+    Local $iItemId = Int($g_aChezSoiCollectionRects[$iItemHit][4])
+    CollectionItems_SetForcedNext(($iItemId = CollectionItems_GetForcedNext()) ? -1 : $iItemId)
+    Return True
+EndFunc
+
+; Glow de l'objet force (issue #1403), autour de l'image $hImage posee en
+; ($iX, $iY). Bitmap construit une fois par objet force.
+Func ChezSoi_DrawForcedGlow($hGfx, $iItemId, $hImage, $iX, $iY)
+    If $hImage = 0 Then Return
+    If $g_hChezSoiForcedGlow = 0 Or $g_iChezSoiForcedGlowItem <> $iItemId Then
+        ChezSoi_DisposeForcedGlow()
+        Local $aKernel = Render_BuildGlowKernelOffsets($CHEZ_SOI_FORCED_ITEM_GLOW_RADIUS, $CHEZ_SOI_FORCED_ITEM_GLOW_RGB, True)
+        $g_hChezSoiForcedGlow = Render_CreateGlowBitmapFromSource($hImage, $aKernel, $CHEZ_SOI_FORCED_ITEM_GLOW_RADIUS)
+        $g_iChezSoiForcedGlowItem = $iItemId
+        If $g_hChezSoiForcedGlow <> 0 Then Render_RegisterDisposer("ChezSoi_DisposeForcedGlow")
+    EndIf
+    If $g_hChezSoiForcedGlow = 0 Then Return
+    ; Copie PARGB (issue #1039).
+    _GDIPlus_GraphicsDrawImage($hGfx, Render_GetGlowBlitBitmap($g_hChezSoiForcedGlow), _
+            $iX - $CHEZ_SOI_FORCED_ITEM_GLOW_RADIUS, $iY - $CHEZ_SOI_FORCED_ITEM_GLOW_RADIUS)
+EndFunc
+
+Func ChezSoi_DisposeForcedGlow()
+    If $g_hChezSoiForcedGlow <> 0 Then
+        ; Glow passe par le cache des copies fondues (issue #1077).
+        Render_DisposeGlowBitmap($g_hChezSoiForcedGlow)
+        $g_hChezSoiForcedGlow = 0
+    EndIf
+    $g_iChezSoiForcedGlowItem = -1
 EndFunc
