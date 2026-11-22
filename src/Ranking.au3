@@ -478,15 +478,17 @@ Func __Ranking_ShowMonthMessage()
 EndFunc
 
 Func __Ranking_SaveScores()
+    Save_BeginTx()
     For $i = 0 To UBound($g_aRankingTeachers) - 1
-        _SQLite_Exec($g_hSaveDb, "REPLACE INTO ranking_scores (teacher_id, score, titles, last_gain, last_month_score) VALUES (" & _
+        Save_Exec("REPLACE INTO ranking_scores (teacher_id, score, titles, last_gain, last_month_score) VALUES (" & _
                 Int($g_aRankingTeachers[$i][$RANKING_T_ID]) & ", " & Int($g_aRankingTeachers[$i][$RANKING_T_SCORE]) & ", " & _
                 Int($g_aRankingTeachers[$i][$RANKING_T_TITLES]) & ", " & Int($g_aRankingTeachers[$i][$RANKING_T_LAST_GAIN]) & ", " & _
                 Int($g_aRankingTeachers[$i][$RANKING_T_LAST_MONTH]) & ")")
     Next
-    _SQLite_Exec($g_hSaveDb, "REPLACE INTO ranking_state (slot, period, missions_in_period, in_time_streak, last_winner, pending_reward) VALUES (1, " & _
+    Save_Exec("REPLACE INTO ranking_state (slot, period, missions_in_period, in_time_streak, last_winner, pending_reward) VALUES (1, " & _
             Int($g_iRankingPeriod) & ", " & Int($g_iRankingMissionsInPeriod) & ", " & Int($g_iRankingInTimeStreak) & ", " & _
             Int($g_iRankingLastWinner) & ", " & Int($g_iRankingPendingReward) & ")")
+    Save_CommitTx()
 EndFunc
 
 Func __Ranking_ReadRecord($sKey, ByRef $fValue)
@@ -498,7 +500,7 @@ Func __Ranking_ReadRecord($sKey, ByRef $fValue)
 EndFunc
 
 Func __Ranking_WriteRecord($sKey, $fValue)
-    _SQLite_Exec($g_hSaveDb, "REPLACE INTO records (record_key, value) VALUES (" & Save_Quote($sKey) & ", " & _
+    Save_Exec("REPLACE INTO records (record_key, value) VALUES (" & Save_Quote($sKey) & ", " & _
             StringReplace(String(Number($fValue)), ",", ".") & ")")
 EndFunc
 
@@ -507,12 +509,14 @@ EndFunc
 Func __Ranking_AddToHonorRoll()
     Local $iMissionId = Int($g_tMission[$MISSION_ID])
     Local $sClass = Mission_GetClassDisplayName()
+    Save_BeginTx()
     For $s = 0 To UBound($g_aStudents) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT INTO honor_roll (mission_id, first_name, last_name, character_id, class_name, grade) VALUES (" & _
+        Save_Exec("INSERT INTO honor_roll (mission_id, first_name, last_name, character_id, class_name, grade) VALUES (" & _
                 $iMissionId & ", " & Save_Quote(String($g_aStudents[$s][$STUDENT_NAME])) & ", " & _
                 Save_Quote(String($g_aStudents[$s][$STUDENT_LAST_NAME])) & ", " & Int($g_aStudents[$s][$STUDENT_CHARACTER_ID]) & ", " & _
                 Save_Quote($sClass) & ", " & StringReplace(String(Number($g_aStudents[$s][$STUDENT_GRADE])), ",", ".") & ")")
     Next
+    Save_CommitTx()
 
     Local $aGrades[0], $aIds[0], $hQuery = 0, $aRow, $iCount = 0
     If _SQLite_Query($g_hSaveDb, "SELECT id, grade FROM honor_roll", $hQuery) <> $SQLITE_OK Then Return
@@ -535,7 +539,7 @@ Func __Ranking_AddToHonorRoll()
     For $i = 0 To UBound($aWorst) - 1
         $sKeep &= ($sKeep = "" ? "" : ",") & $aIds[$aWorst[$i]]
     Next
-    _SQLite_Exec($g_hSaveDb, "DELETE FROM honor_roll WHERE id NOT IN (" & $sKeep & ")")
+    Save_Exec("DELETE FROM honor_roll WHERE id NOT IN (" & $sKeep & ")")
 EndFunc
 
 Func __Ranking_PickRows(ByRef $aRows, ByRef $aIdx)

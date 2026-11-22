@@ -182,7 +182,7 @@ Func XmasHats_HandleStarClick($sPlace)
 
     $g_mXmasHatsOwned[$sKey] = True
     If $g_hSaveDb <> 0 Then
-        _SQLite_Exec($g_hSaveDb, "INSERT OR IGNORE INTO hats_unlocked (chapeau) VALUES (" & Save_Quote($sKey) & ")")
+        Save_Exec("INSERT OR IGNORE INTO hats_unlocked (chapeau) VALUES (" & Save_Quote($sKey) & ")")
     EndIf
     ; James le met tout de suite (Hats_SyncBodySheet installe la feuille).
     $g_sSelectedHat = $sKey

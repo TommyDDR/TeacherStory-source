@@ -139,10 +139,12 @@ EndFunc
 ; Ecrit les cles devenues vues (idempotent).
 Func Tutorial_SaveNewlySeen()
     Local $aKeys = TutorialRules_TakeNewlySeen()
-    If $g_hSaveDb = 0 Then Return
+    If $g_hSaveDb = 0 Or UBound($aKeys) = 0 Then Return
+    Save_BeginTx()
     For $i = 0 To UBound($aKeys) - 1
-        _SQLite_Exec($g_hSaveDb, "INSERT OR IGNORE INTO tutorial_seen (tuto_key) VALUES (" & Save_Quote($aKeys[$i]) & ")")
+        Save_Exec("INSERT OR IGNORE INTO tutorial_seen (tuto_key) VALUES (" & Save_Quote($aKeys[$i]) & ")")
     Next
+    Save_CommitTx()
 EndFunc
 
 ;==============================================================================

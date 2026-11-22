@@ -4,64 +4,8 @@
 #include "StateEngine.au3"
 #include "SaveSerialize.au3"
 
-; Compteur d'imbrication des transactions : SQLite ne supporte pas les
-; BEGIN imbriqués. On n'ouvre une vraie transaction qu'au niveau 0, ce qui
-; permet d'encadrer une fonction isolée comme un bloc plus large sans risque.
-Global $g_iSaveTxDepth = 0
-; Drapeau d'echec de la transaction de sauvegarde courante (issue #491). Mis a
-; True par Save_Exec si une ecriture echoue dans une transaction ; Save_CommitTx
-; fait alors un ROLLBACK au lieu d'un COMMIT. Remis a False a l'ouverture (depth 0).
-Global $g_bSaveTxError = False
-
-Func Save_BeginTx()
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-    If $g_iSaveTxDepth = 0 Then
-        $g_bSaveTxError = False
-        _SQLite_Exec($g_hSaveDb, "BEGIN TRANSACTION;")
-    EndIf
-    $g_iSaveTxDepth += 1
-EndFunc
-
-Func Save_CommitTx()
-    If $g_hSaveDb = 0 Then
-        Return
-    EndIf
-    If $g_iSaveTxDepth <= 0 Then
-        Return
-    EndIf
-    $g_iSaveTxDepth -= 1
-    If $g_iSaveTxDepth = 0 Then
-        ; Si une ecriture a echoue pendant la transaction, on annule tout plutot
-        ; que de committer une sauvegarde partielle (issue #491).
-        If $g_bSaveTxError Then
-            _SQLite_Exec($g_hSaveDb, "ROLLBACK;")
-            ConsoleWrite("[Save] Transaction annulee (ROLLBACK) suite a une erreur SQLite." & @CRLF)
-        Else
-            _SQLite_Exec($g_hSaveDb, "COMMIT;")
-        EndIf
-    EndIf
-EndFunc
-
-; Exec verifie pour toutes les ecritures de sauvegarde (issue #491). Logue en cas
-; d'echec et, si on est dans une transaction, la marque pour ROLLBACK au commit.
-; Convention : les ecritures de sauvegarde passent par Save_Exec (pas
-; _SQLite_Exec direct), et les ecritures multi-instructions sont encadrees par
-; Save_BeginTx / Save_CommitTx.
-Func Save_Exec($sSql)
-    If $g_hSaveDb = 0 Then
-        Return $SQLITE_ERROR
-    EndIf
-    Local $iRet = _SQLite_Exec($g_hSaveDb, $sSql)
-    If $iRet <> $SQLITE_OK Then
-        If $g_iSaveTxDepth > 0 Then
-            $g_bSaveTxError = True
-        EndIf
-        ConsoleWrite("[Save] Echec SQLite (code " & $iRet & ") : " & StringLeft($sSql, 120) & @CRLF)
-    EndIf
-    Return $iRet
-EndFunc
+; Transactions et ecritures de sauvegarde (Save_BeginTx, Save_CommitTx,
+; Save_Exec) : SaveDb.au3, ou elles signent la sauvegarde (issue #1411).
 
 Func Save_LoadGame()
     If $g_hSaveDb = 0 Then
@@ -890,12 +834,11 @@ Func Save_SaveTeacherState()
     If $g_tScene[$SCENE_ACTIVE_TYPE] = $SCENE_TYPE_STAFF_ROOM Then
         $iStaffRoomTurnElapsedToSave = Int($g_tScene[$SCENE_TURN_ELAPSED])
     EndIf
-    Local $sSQL = "REPLACE INTO teacher (slot, level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, foreign_assistant_variant, foreign_assistant_hp, foreign_assistant_hp_max, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat, students_beaten_last_course, class_object, raise_hand, student_turn, xmas_gifts) VALUES (" & _
+    Save_Exec("REPLACE INTO teacher (slot, level, grade, xp, money_spent, skill_count, hp, hp_max, drink_type, prof_glow_active, turn_elapsed, class_difficulty, prof_x, prof_y, item_heal, item_eponge, item_twinoide, skill_hand, collectibles, staff_room_deadline, assistant_offers, selected_assistant, course_assistant_active, course_assistant_row, course_assistant_tizoc_used, course_assistant_nuke_pending, course_assistant_watched_students, foreign_assistant_variant, foreign_assistant_hp, foreign_assistant_hp_max, budget, xp_earned_in_class, mission_end_cause, scene_active_type, staff_room_go_to_class_used, staff_room_turn_elapsed, mission_end_phase, home_decoration, home_decoration_colors, points, unlocked_assistants, selected_hat, students_beaten_last_course, class_object, raise_hand, student_turn, xmas_gifts) VALUES (" & _
             "1, " & Int($g_tScene[$SCENE_PROF_LEVEL]) & ", " & Int($g_tScene[$SCENE_PROF_GRADE]) & ", " & Int($g_tScene[$SCENE_PROF_XP]) & ", " & Int($g_tScene[$SCENE_PROF_MONEY_SPENT]) & ", " & Int($g_tScene[$SCENE_PROF_SKILL_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_HP]) & ", " & Int($g_tScene[$SCENE_PROF_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_DRINK_TYPE]) & ", " & Int($g_tScene[$SCENE_PROF_GLOW_ACTIVE] <> 0) & ", " & _
             Int($iTurnElapsedToSave) & ", " & Int(Scene_GetClassDifficulty()) & ", " & $g_tScene[$SCENE_PROF_X] & ", " & $g_tScene[$SCENE_PROF_Y] & ", " & _
             Int($g_tScene[$SCENE_PROF_DRINK_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_SPONGE_COUNT]) & ", " & Int($g_tScene[$SCENE_PROF_PILL_COUNT]) & ", " & Save_Quote($sSkillHand) & ", " & Save_Quote($sCollectibles) & ", " & Save_Quote($g_sStaffRoomDeadline) & ", " & Save_Quote($sAssistantOffers) & ", " & Int($g_iStaffRoomSelectedAssistant) & ", " & Int($g_iCourseAssistantActive) & ", " & Int($g_iCourseAssistantRow) & ", " & Int($g_bCourseAssistantTizocUsed <> 0) & ", " & Int($g_bCourseAssistantNukeBonusPending <> 0) & ", " & Save_Quote($sCourseAssistantWatchedStudents) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_VARIANT]) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP]) & ", " & Int($g_tScene[$SCENE_FOREIGN_ASSISTANT_HP_MAX]) & ", " & Int($g_tScene[$SCENE_PROF_BUDGET]) & ", " & Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_CAUSE]) & ", " & Int($g_tScene[$SCENE_ACTIVE_TYPE]) & ", " & Int($g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] <> 0) & ", " & $iStaffRoomTurnElapsedToSave & ", " & Int($g_tScene[$SCENE_PROF_MISSION_END_PHASE]) & ", " & Save_Quote(HomeDeco_Serialize()) & ", " & Save_Quote(HomeDeco_SerializeColors()) & ", " & Int(AssistantUnlock_GetPoints()) & ", " & Save_Quote($sUnlockedAssistants) & ", " & Save_Quote($g_sSelectedHat) & ", " & Save_Quote($sStudentsBeatenLastCourse) & ", " & Save_Quote(ClassroomObject_Serialize()) & ", " & Save_Quote(RaiseHand_Serialize()) & ", " & _
-            Save_Quote(StudentTurn_Serialize()) & ", " & Int(XmasGift_GetStock()) & ")"
-    Save_Exec($sSQL)
+            Save_Quote(StudentTurn_Serialize()) & ", " & Int(XmasGift_GetStock()) & ")")
 EndFunc
 
 Func Save_NormalizeClassDifficulty($vDifficulty)

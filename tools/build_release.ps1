@@ -33,7 +33,9 @@
          renommage des identifiants pour la meme raison.
       2. Jeu seulement : dans le script fusionne, les deux lignes de
          src\Version.au3 passent en mode release (numero de version,
-         $GAME_IS_RELEASE = True). Le fichier versionne n'est jamais modifie.
+         $GAME_IS_RELEASE = True), et la cle de dev de src\SaveIntegrity.au3
+         est remplacee par la cle de release (signature des sauvegardes, issue
+         #1411). Les fichiers versionnes ne sont jamais modifies.
       3. Au3Check, puis Aut2Exe x64 sans UPX (UPX declenche les antivirus) ; les
          deux exe portent la version du paquet.
     Avant tout : tools\check_assets.ps1, chaque fichier de assets\ doit etre
@@ -57,6 +59,12 @@
     depot public TeacherStory-releases. Pour un test local : un dossier
     (C:\...) ou http://localhost:<port>.
 
+.PARAMETER InitSaveKey
+    Cree la cle de signature des sauvegardes (tools\release\save_integrity.key,
+    ignoree par git) si elle n'existe pas encore. A ne faire QU'UNE FOIS : la
+    cle doit rester la meme pour toutes les versions publiees, sinon aucune
+    sauvegarde de joueur ne se charge plus. La conserver en lieu sur.
+
 .PARAMETER AutoItDir
     Dossier d'installation d'AutoIt, si ce n'est pas Program Files (x86)\AutoIt3
     ou Program Files\AutoIt3. Au3Stripper vient de SciTE4AutoIt3, installe dans
@@ -75,7 +83,9 @@ param(
 
     [string]$BaseUrl = '',
 
-    [string]$AutoItDir = ''
+    [string]$AutoItDir = '',
+
+    [switch]$InitSaveKey
 )
 
 $ErrorActionPreference = 'Stop'
@@ -95,6 +105,9 @@ $PackageName = 'TeacherStory'
 $GameExeName = 'TeacherStoryGame.exe'
 $LauncherExeName = 'TeacherStory.exe'
 $ZipName = "TeacherStory-$Version.zip"
+$SaveKeyPath = Join-Path $PSScriptRoot 'release\save_integrity.key'
+# Ligne de src\SaveIntegrity.au3 remplacee dans le script fusionne du jeu.
+$DevSaveKeyLine = 'Global Const $SAVE_INTEGRITY_KEY = "5465616368657253746f72792d6465762d636c652d6e6f6e2d7365637265746521"'
 if ($BaseUrl -eq '') {
     $BaseUrl = "https://github.com/TommyDDR/TeacherStory-releases/releases/download/v$Version"
 }
@@ -159,6 +172,29 @@ function Remove-DirWithRetry([string]$Path) {
     }
 }
 
+# Cle de signature des sauvegardes (issue #1411) : 64 caracteres hexadecimaux
+# lus dans $SaveKeyPath, jamais versionnes. -InitSaveKey la cree une fois.
+function Get-SaveKey {
+    if (-not (Test-Path $SaveKeyPath)) {
+        if (-not $InitSaveKey) {
+            Fail "cle de signature des sauvegardes introuvable ($SaveKeyPath). Premiere release : relancer avec -InitSaveKey, puis conserver ce fichier en lieu sur. Sinon : restaurer le fichier d'origine (une nouvelle cle rendrait illisibles toutes les sauvegardes des joueurs)."
+        }
+        $bytes = New-Object byte[] 32
+        $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
+        $rng.GetBytes($bytes)
+        $rng.Dispose()
+        $newKey = -join ($bytes | ForEach-Object { $_.ToString('x2') })
+        New-Item -ItemType Directory -Path (Split-Path $SaveKeyPath -Parent) -Force | Out-Null
+        [System.IO.File]::WriteAllText($SaveKeyPath, $newKey, $Utf8NoBom)
+        Write-Host "Cle de signature des sauvegardes creee : $SaveKeyPath (A CONSERVER)"
+    }
+    $key = [System.IO.File]::ReadAllText($SaveKeyPath).Trim().ToLowerInvariant()
+    if ($key -notmatch '^[0-9a-f]{64}$') {
+        Fail "cle de signature invalide dans $SaveKeyPath (64 caracteres hexadecimaux attendus)."
+    }
+    return $key
+}
+
 # Remplace $Old par $New dans $Text, en exigeant exactement une occurrence.
 function Edit-Once([string]$Text, [string]$Old, [string]$New) {
     $count = ([regex]::Matches($Text, [regex]::Escape($Old))).Count
@@ -202,6 +238,7 @@ function Build-Executable([string]$MainScript, [string]$ExeName, [string]$Descri
         Step "$ExeName : version et mode release"
         $source = Edit-Once $source 'Global Const $GAME_VERSION = "0.0.0-dev"' "Global Const `$GAME_VERSION = `"$Version`""
         $source = Edit-Once $source 'Global Const $GAME_IS_RELEASE = False' 'Global Const $GAME_IS_RELEASE = True'
+        $source = Edit-Once $source $DevSaveKeyLine "Global Const `$SAVE_INTEGRITY_KEY = `"$SaveKey`""
     }
     $header = @(
         "#pragma compile(FileVersion, $Version.0)",
@@ -254,6 +291,7 @@ foreach ($tool in @($Stripper, $Au3Check, $Aut2Exe)) {
         Fail "outil introuvable : $tool (Au3Stripper est fourni par SciTE4AutoIt3)."
     }
 }
+$SaveKey = Get-SaveKey
 $Tar = Join-Path $env:SystemRoot 'System32\tar.exe'
 if (-not (Test-Path $Tar)) {
     Fail "tar.exe introuvable ($Tar) : Windows 10 1803 ou plus recent requis."
