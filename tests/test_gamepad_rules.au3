@@ -101,6 +101,13 @@ Func Test_GamepadRules()
     _eq(GamepadRules_IntervalGap(0, 10, 20, 5), 10, "ecart entre intervalles disjoints")
     _eq(GamepadRules_IntervalGap(0, 10, 5, 10), 0, "intervalles qui se recouvrent : 0")
 
+    ; Selecteur du bestiaire : "<" [0,40] et ">" [140,40] sur la meme ligne,
+    ; onglet [40,10] proche juste au-dessus : la ligne l'emporte.
+    Local $aSel[3][4] = [[0, 40, 20, 20], [140, 40, 20, 20], [40, 10, 60, 20]]
+    _eq(GamepadRules_FindNeighbor($aSel, 0, $PAD_DIR_RIGHT), 1, "droite de < : > de la meme ligne")
+    _eq(GamepadRules_FindNeighbor($aSel, 1, $PAD_DIR_LEFT), 0, "gauche de > : < de la meme ligne")
+    _eq(GamepadRules_FindNeighbor($aSel, 0, $PAD_DIR_UP), 2, "haut : l'onglet")
+
     _eq(GamepadRules_CyclePage(3, 4, 1), 0, "page suivante en boucle")
     _eq(GamepadRules_CyclePage(0, 4, -1), 3, "page precedente en boucle")
     _eq(GamepadRules_CyclePage(1, 3, 1), 2, "page suivante")

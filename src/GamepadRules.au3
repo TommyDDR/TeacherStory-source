@@ -268,13 +268,16 @@ EndFunc
 ; Une cible est dans la direction si son centre est au-dela du centre courant
 ; sur l'axe principal. Score = ecart sur l'axe principal + poids x ecart sur
 ; l'axe secondaire, ce dernier compte 0 quand les deux rectangles se recouvrent
-; sur cet axe (meme ligne ou meme colonne).
+; sur cet axe (meme ligne ou meme colonne). Une cible de la meme ligne (ou
+; colonne) l'emporte toujours, meme lointaine : a droite de « < », on va sur
+; « > » au bout de la ligne, pas sur un onglet proche juste au-dessus.
 Func GamepadRules_FindNeighbor(ByRef $aRects, $iCurrent, $iDir, $iCount = -1)
     If $iCount < 0 Then $iCount = UBound($aRects)
     If $iCurrent < 0 Or $iCurrent >= $iCount Then Return -1
     Local $fCx = $aRects[$iCurrent][0] + ($aRects[$iCurrent][2] / 2)
     Local $fCy = $aRects[$iCurrent][1] + ($aRects[$iCurrent][3] / 2)
     Local $iBest = -1, $fBestScore = 0
+    Local $iBestAligned = -1, $fBestAligned = 0
     For $i = 0 To $iCount - 1
         If $i = $iCurrent Then ContinueLoop
         Local $fX = $aRects[$i][0] + ($aRects[$i][2] / 2)
@@ -291,12 +294,17 @@ Func GamepadRules_FindNeighbor(ByRef $aRects, $iCurrent, $iDir, $iCount = -1)
                 Return -1
         EndSwitch
         If $fPrimary < 1 Then ContinueLoop
+        If $fSecondary = 0 And ($iBestAligned < 0 Or $fPrimary < $fBestAligned) Then
+            $iBestAligned = $i
+            $fBestAligned = $fPrimary
+        EndIf
         Local $fScore = $fPrimary + ($PAD_NAV_SECONDARY_WEIGHT * $fSecondary)
         If $iBest < 0 Or $fScore < $fBestScore Then
             $iBest = $i
             $fBestScore = $fScore
         EndIf
     Next
+    If $iBestAligned >= 0 Then Return $iBestAligned
     Return $iBest
 EndFunc
 
