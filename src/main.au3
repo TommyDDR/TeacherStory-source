@@ -57,6 +57,9 @@
 ; Betise d'un eleve d'un cours a l'autre (issue #1260). Sans dependance au jeu
 ; (tests/test_life_bar_rules.au3).
 #include "LifeBarRules.au3"
+; Cases au sol des cibles colonne / rangee (issue #1419). Sans dependance au jeu
+; (tests/test_band_selection_rules.au3).
+#include "BandSelectionRules.au3"
 ; Reponses a une question d'eleve (issue #1215). Meme raison : sans dependance
 ; au jeu (tests/test_question_answer_rules.au3).
 #include "QuestionAnswerRules.au3"
@@ -6570,6 +6573,8 @@ Func Render_DrawScene()
         ; tables et les eleves, qui passent donc devant elle.
         If $bPerf Then Perf_Begin($PERF_SECTION_SC_CLASS_FX)
         GroundGlow_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+        ; Cases au sol des cibles colonne / rangee (issue #1419) : meme rang.
+        Render_DrawSelectionBandCells()
         If $bPerf Then Perf_End($PERF_SECTION_SC_CLASS_FX)
         ; Tri, groupes de tables et acteurs : mesures dans la fonction.
         Render_DrawDepthSortedClassroom()
@@ -6738,32 +6743,42 @@ Func Render_DrawGridSelection()
             Next
             Return
         EndIf
-
-        ; Cible rangee (US #844) : jumeau du mode colonne, en balayant l'autre axe.
-        If Hud_IsRowActionSelected() Then
-            Local $iActiveRow = Scene_GetHoveredSelectionRow(True)
-            For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
-                If Not Scene_RowHasStudent($iRow) Then
-                    ContinueLoop
-                EndIf
-                For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
-                    Render_DrawGridCellAtPosition($iRow, $iCol, 0xFFF9F1D5, True, ($iRow = $iActiveRow))
-                Next
-            Next
-            Return
-        EndIf
-
-        Local $iActiveCol = Scene_GetHoveredSelectionColumn(True)
-        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
-            If Not Scene_ColumnHasStudent($iCol) Then
-                ContinueLoop
-            EndIf
-            For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
-                Render_DrawGridCellAtPosition($iRow, $iCol, 0xFFF9F1D5, True, ($iCol = $iActiveCol))
-            Next
-        Next
-        Return
+        ; Les cases des cibles colonne / rangee sont au sol : dessinees avant le
+        ; tri de profondeur (Render_DrawSelectionBandCells, issue #1419).
     EndIf
+EndFunc
+
+; Cases au sol des skills a cible colonne (US #750) / rangee (US #844), comme
+; l'original (issue #1419) : un sprite par case de chaque bande sur la grille de
+; la salle (BandSelectionRules.au3), la bande survolee en version allumee. Ce
+; sont des Iso de l'original, tries avec le decor : dessinees au sol, avant les
+; tables et les eleves, et sous la lumiere de la classe.
+Func Render_DrawSelectionBandCells()
+    If $g_tScene[$SCENE_SELECTION_MODE] <> 1 Then Return
+    Local $bByRow = Hud_IsRowActionSelected()
+    If Not $bByRow And Not Hud_IsColumnActionSelected() Then Return
+
+    Local $aBands[0]
+    Scene_GetSelectionBands($bByRow, $aBands)
+    If UBound($aBands) = 0 Then Return
+    Local $iActiveBand = Scene_GetHoveredSelectionBand($bByRow)
+
+    Local $iFirst = 0, $iLast = 0
+    BandSel_GetCellRange($bByRow, $iFirst, $iLast)
+    Local $fFeetX = 0, $fFeetY = 0
+    For $i = 0 To UBound($aBands) - 1
+        Local $bActive = ($aBands[$i] = $iActiveBand)
+        For $iAlong = $iFirst To $iLast
+            If $bByRow Then
+                NavClass_CaseToFeet($iAlong, $aBands[$i], $fFeetX, $fFeetY)
+            Else
+                NavClass_CaseToFeet($aBands[$i], $iAlong, $fFeetX, $fFeetY)
+            EndIf
+            Render_DrawSelectionSprite( _
+                    Render_WorldToScreenX(Round($fFeetX) + $BANDSEL_SPRITE_FROM_FEET_X), _
+                    Render_WorldToScreenY(Round($fFeetY) + $BANDSEL_SPRITE_FROM_FEET_Y), $bActive)
+        Next
+    Next
 EndFunc
 
 Func Render_DrawEmptySeatGhost($iTableIndex)
@@ -6852,20 +6867,6 @@ Func Render_DisposeSwapEmptySeatGlowCache()
         Render_DisposeGlowBitmap($g_hSwapEmptySeatGlow)
         $g_hSwapEmptySeatGlow = 0
     EndIf
-EndFunc
-
-Func Render_DrawGridCellAtPosition($iRow, $iCol, $iColor, $bAllowEmptyGridCell, $bActive = False)
-    Local $iWorldX = 0
-    Local $iWorldY = 0
-    If $bAllowEmptyGridCell Then
-        Scene_GetGridCellWorldPosition($iRow, $iCol, $iWorldX, $iWorldY)
-    ElseIf Not Scene_GetTableWorldPosition($iRow, $iCol, $iWorldX, $iWorldY) Then
-        Return
-    EndIf
-
-    Local $iScreenX = Render_WorldToScreenX($iWorldX)
-    Local $iScreenY = Render_WorldToScreenY($iWorldY)
-    Render_DrawSelectionSprite($iScreenX + Render_ScaledSize(2), $iScreenY + Render_ScaledSize(6), $bActive)
 EndFunc
 
 Func Render_DrawSelectionSprite($iX, $iY, $bActive = False)

@@ -2187,139 +2187,124 @@ Func Scene_GetHoveredEmptySeatTableIndex($iMouseX, $iMouseY)
     Return -1
 EndFunc
 
-; Vrai si la colonne contient au moins un eleve CIBLABLE (US #750). Meme predicat
-; que la colonne des skills (Skills_GetLineStudentsByRule) : un eleve battu, exclu, en retard ou aux toilettes
-; garde sa colonne mais ne peut plus etre touche -> la colonne n'est ni affichee
-; ni survolable. Rendu (Render_DrawGridSelection) et hit-test
-; (Scene_GetHoveredSelectionColumn) partagent cette fonction, donc restent alignes.
-Func Scene_ColumnHasStudent($iCol)
+; Cases au sol des skills a cible colonne (US #750) / rangee (US #844), comme
+; l'original (issue #1419, BandSelectionRules.au3) : les bandes sont tirees de
+; la place de TOUS les eleves (battus et absents compris), sur la grille de
+; cases de la salle. Rendu (Render_DrawSelectionBandCells) et hit-test
+; (Scene_GetHoveredSelectionBand) partagent cette liste, donc restent alignes.
+Func Scene_GetSelectionBands($bByRow, ByRef $aBands)
+    ReDim $aBands[0]
+    Local $iX = 0, $iY = 0
     For $i = 0 To UBound($g_aStudents) - 1
-        If Int($g_aStudents[$i][$STUDENT_COL]) <> Int($iCol) Then
-            ContinueLoop
-        EndIf
-        If State_IsStudentActive($i) Then
-            Return True
+        If Not NavClass_GetStudentSeatCell($i, $iX, $iY) Then ContinueLoop
+        If $bByRow Then
+            BandSel_AddBand($aBands, $iY)
+        Else
+            BandSel_AddBand($aBands, $iX)
         EndIf
     Next
-
-    Return False
 EndFunc
 
-; Ancre d'un skill colonne (US #750) : premier eleve ciblable de la colonne, du
-; 1er rang vers le dernier. La colonne est resolue geometriquement, jamais depuis
-; l'eleve clique -> l'attaque part toujours du 1er rang.
-Func Scene_GetColumnAnchorStudent($iCol)
+; Bande survolee (colonne : x de la case, rangee : y), -1 si aucune. Comme
+; getActiveTarget, c'est la case du sol sous la souris qui compte, jamais le
+; sprite d'un eleve.
+Func Scene_GetHoveredSelectionBand($bByRow)
+    ; Souris dans le repere de la zone de jeu (issue #1127).
+    Local $iMouseX = 0, $iMouseY = 0
+    If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
+        Return -1
+    EndIf
+
+    Local $iOriginX = 0, $iOriginY = 0
+    Scene_GetActiveClassroomGridOrigin($iOriginX, $iOriginY)
+    Local $fCaseX = 0, $fCaseY = 0
+    NavGrid_FeetToCase(Render_ScreenToWorldX($iMouseX), Render_ScreenToWorldY($iMouseY), $iOriginX, $iOriginY, $fCaseX, $fCaseY)
+
+    Local $aBands[0]
+    Scene_GetSelectionBands($bByRow, $aBands)
+    Return BandSel_HitBand($bByRow, BandSel_MouseCaseToCell($fCaseX), BandSel_MouseCaseToCell($fCaseY), $aBands)
+EndFunc
+
+; Ancre d'un skill colonne (US #750) : eleve ciblable de la colonne de cases
+; $iCellX le plus en avant (1er rang). La colonne est resolue geometriquement,
+; jamais depuis l'eleve clique -> l'attaque part toujours du 1er rang.
+Func Scene_GetColumnAnchorStudent($iCellX)
     Local $iBestStudent = -1
     Local $iBestRow = 0
+    Local $iX = 0, $iY = 0
 
     For $i = 0 To UBound($g_aStudents) - 1
-        If Int($g_aStudents[$i][$STUDENT_COL]) <> Int($iCol) Then
-            ContinueLoop
-        EndIf
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
+        If Not State_IsStudentActive($i) Then ContinueLoop
+        If Not NavClass_GetStudentSeatCell($i, $iX, $iY) Then ContinueLoop
+        If $iX <> $iCellX Then ContinueLoop
 
         Local $iRow = Int($g_aStudents[$i][$STUDENT_ROW])
         If $iBestStudent < 0 Or $iRow < $iBestRow Then
             $iBestStudent = $i
             $iBestRow = $iRow
-            ; Premier rang atteint : aucun eleve ne peut etre plus en avant.
-            If $iBestRow <= 0 Then
-                ExitLoop
-            EndIf
         EndIf
     Next
 
     Return $iBestStudent
 EndFunc
 
-; Vrai si la rangee contient au moins un eleve CIBLABLE (US #844). Meme predicat
-; que Skills_GetLineStudentsByRule, meme role que Scene_ColumnHasStudent pour la colonne :
-; rendu et hit-test le partagent, donc restent alignes.
-Func Scene_RowHasStudent($iRow)
-    For $i = 0 To UBound($g_aStudents) - 1
-        If Int($g_aStudents[$i][$STUDENT_ROW]) <> Int($iRow) Then
-            ContinueLoop
-        EndIf
-        If State_IsStudentActive($i) Then
-            Return True
-        EndIf
-    Next
-
-    Return False
-EndFunc
-
 ; Ancre d'un skill rangee (US #844) : eleve ciblable le plus a gauche de la
-; rangee. La rangee est resolue geometriquement, jamais depuis un eleve clique --
-; l'ancre ne sert plus qu'a resoudre la rangee (Skills_GetLineStudentsByRule) et a
-; orienter James pendant sa mise en scene.
-Func Scene_GetRowAnchorStudent($iRow)
+; rangee de cases $iCellY. L'ancre ne sert qu'a resoudre la rangee
+; (Skills_GetLineStudentsByRule) et a orienter James pendant sa mise en scene.
+Func Scene_GetRowAnchorStudent($iCellY)
     Local $iBestStudent = -1
     Local $iBestCol = 0
+    Local $iX = 0, $iY = 0
 
     For $i = 0 To UBound($g_aStudents) - 1
-        If Int($g_aStudents[$i][$STUDENT_ROW]) <> Int($iRow) Then
-            ContinueLoop
-        EndIf
-        If Not State_IsStudentActive($i) Then
-            ContinueLoop
-        EndIf
+        If Not State_IsStudentActive($i) Then ContinueLoop
+        If Not NavClass_GetStudentSeatCell($i, $iX, $iY) Then ContinueLoop
+        If $iY <> $iCellY Then ContinueLoop
 
         Local $iCol = Int($g_aStudents[$i][$STUDENT_COL])
         If $iBestStudent < 0 Or $iCol < $iBestCol Then
             $iBestStudent = $i
             $iBestCol = $iCol
-            ; Colonne 0 atteinte : aucun eleve ne peut etre plus a gauche.
-            If $iBestCol <= 0 Then
-                ExitLoop
-            EndIf
         EndIf
     Next
 
     Return $iBestStudent
 EndFunc
 
-; Clic en mode "cible rangee" (US #844) : jumeau du clic colonne ci-dessous. La
-; rangee survolee est resolue depuis la grille (case vide comprise), puis le skill
-; part sur l'ancre = eleve le plus a gauche.
+; Clic en mode "cible rangee" (US #844) : jumeau du clic colonne ci-dessous.
 Func Scene_HandleRowSelectionClick()
     If Not Hud_IsRowActionSelected() Then
         Return False
     EndIf
-
-    Local $iRow = Scene_GetHoveredSelectionRow(True)
-    If $iRow < 0 Then
-        Return False
-    EndIf
-
-    Local $iAnchorStudent = Scene_GetRowAnchorStudent($iRow)
-    If $iAnchorStudent < 0 Then
-        Return False
-    EndIf
-
-    If $g_iHudSelectedType = $HUD_SLOT_ACTION Then
-        Return Skills_UseSelectedHudActionSkillOnStudent($iAnchorStudent)
-    EndIf
-
-    Return Skills_UseSelectedHudSkillOnStudent($iAnchorStudent)
+    Return Scene_HandleBandSelectionClick(True)
 EndFunc
 
-; Clic en mode "cible colonne" (US #750) : la colonne survolee est resolue depuis
-; la grille (case vide comprise), puis le skill part sur l'ancre = 1er rang.
+; Clic en mode "cible colonne" (US #750).
 Func Scene_HandleColumnSelectionClick()
     If Not Hud_IsColumnActionSelected() Then
         Return False
     EndIf
+    Return Scene_HandleBandSelectionClick(False)
+EndFunc
 
-    Local $iCol = Scene_GetHoveredSelectionColumn(True)
-    If $iCol < 0 Then
+; La bande survolee est resolue depuis les cases du sol, puis le skill part sur
+; son ancre. Une bande dont plus aucun eleve n'est ciblable (l'original
+; l'affiche toujours) consomme le clic sans effet : il ne doit pas tomber dans
+; le clic dans le vide, qui annulerait le skill en attente.
+Func Scene_HandleBandSelectionClick($bByRow)
+    Local $iBand = Scene_GetHoveredSelectionBand($bByRow)
+    If $iBand < 0 Then
         Return False
     EndIf
 
-    Local $iAnchorStudent = Scene_GetColumnAnchorStudent($iCol)
+    Local $iAnchorStudent = -1
+    If $bByRow Then
+        $iAnchorStudent = Scene_GetRowAnchorStudent($iBand)
+    Else
+        $iAnchorStudent = Scene_GetColumnAnchorStudent($iBand)
+    EndIf
     If $iAnchorStudent < 0 Then
-        Return False
+        Return True
     EndIf
 
     If $g_iHudSelectedType = $HUD_SLOT_ACTION Then
@@ -2327,103 +2312,4 @@ Func Scene_HandleColumnSelectionClick()
     EndIf
 
     Return Skills_UseSelectedHudSkillOnStudent($iAnchorStudent)
-EndFunc
-
-Func Scene_GetHoveredSelectionColumn($bAllowEmptyGridCell)
-    Local $iHitRow = -1
-    Local $iHitCol = -1
-    If Not Scene_GetHoveredSelectionCell($bAllowEmptyGridCell, False, $iHitRow, $iHitCol) Then
-        Return -1
-    EndIf
-    Return $iHitCol
-EndFunc
-
-Func Scene_GetHoveredSelectionRow($bAllowEmptyGridCell)
-    Local $iHitRow = -1
-    Local $iHitCol = -1
-    If Not Scene_GetHoveredSelectionCell($bAllowEmptyGridCell, True, $iHitRow, $iHitCol) Then
-        Return -1
-    EndIf
-    Return $iHitRow
-EndFunc
-
-; Case de grille survolee : la geometrie du losange est la meme pour le mode
-; colonne (US #750) et le mode rangee (US #844), seul le predicat "cette bande
-; porte un eleve ciblable" change. Les deux modes partagent donc ce hit-test, et
-; restent alignes sur ce que Render_DrawGridSelection dessine.
-Func Scene_GetHoveredSelectionCell($bAllowEmptyGridCell, $bByRow, ByRef $iHitRow, ByRef $iHitCol)
-    $iHitRow = -1
-    $iHitCol = -1
-
-    ; Souris dans le repere de la zone de jeu (issue #1127).
-    Local $iMouseX = 0, $iMouseY = 0
-    If Not Input_GetGameMousePoint($iMouseX, $iMouseY) Then
-        Return False
-    EndIf
-
-    Local $iWidth = Render_ScaledSize(Render_GetAssetWidth($ASSET_SELECTION))
-    Local $iHeight = Render_ScaledSize(Render_GetAssetHeight($ASSET_SELECTION))
-
-    For $iRow = 0 To $CLASSROOM_LAYOUT_ROWS - 1
-        If $bByRow And Not Scene_RowHasStudent($iRow) Then
-            ContinueLoop
-        EndIf
-
-        For $iCol = 0 To $CLASSROOM_LAYOUT_COLS - 1
-            If (Not $bByRow) And Not Scene_ColumnHasStudent($iCol) Then
-                ContinueLoop
-            EndIf
-
-            Local $iWorldX = 0
-            Local $iWorldY = 0
-            If $bAllowEmptyGridCell Then
-                Scene_GetGridCellWorldPosition($iRow, $iCol, $iWorldX, $iWorldY)
-            ElseIf Not Scene_GetTableWorldPosition($iRow, $iCol, $iWorldX, $iWorldY) Then
-                ContinueLoop
-            EndIf
-
-            Local $iScreenX = Render_WorldToScreenX($iWorldX) + Render_ScaledSize(2)
-            Local $iScreenY = Render_WorldToScreenY($iWorldY) + Render_ScaledSize(6)
-            If Scene_IsPointInIsoDiamond($iMouseX, $iMouseY, $iScreenX, $iScreenY, $iWidth, $iHeight) Then
-                $iHitRow = $iRow
-                $iHitCol = $iCol
-                Return True
-            EndIf
-        Next
-    Next
-
-    Return False
-EndFunc
-
-Func Scene_IsPointInIsoDiamond($iPointX, $iPointY, $iDiamondX, $iDiamondY, $iDiamondWidth, $iDiamondHeight)
-    Local $fHalfWidth = $iDiamondWidth / 2
-    Local $fHalfHeight = $iDiamondHeight / 2
-    If $fHalfWidth <= 0 Or $fHalfHeight <= 0 Then
-        Return False
-    EndIf
-
-    Local $fCenterX = $iDiamondX + $fHalfWidth
-    Local $fCenterY = $iDiamondY + $fHalfHeight
-    Local $fNormX = Abs($iPointX - $fCenterX) / $fHalfWidth
-    Local $fNormY = Abs($iPointY - $fCenterY) / $fHalfHeight
-
-    Return ($fNormX + $fNormY) <= 1
-EndFunc
-
-Func Scene_GetGridCellWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
-    Local $iGridOriginX = 0
-    Local $iGridOriginY = 0
-    Scene_GetActiveClassroomGridOrigin($iGridOriginX, $iGridOriginY)
-    $iWorldX = $iGridOriginX + ($iRow * $g_tScene[$SCENE_GRID_STEP_X]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_X]) - 17
-    $iWorldY = $iGridOriginY + ($iRow * $g_tScene[$SCENE_GRID_STEP_Y]) + ($iCol * $g_tScene[$SCENE_COLUMN_STEP_Y]) - 43
-EndFunc
-
-Func Scene_GetTableWorldPosition($iRow, $iCol, ByRef $iWorldX, ByRef $iWorldY)
-    Local $iTableIndex = Scene_FindTableIndex($iRow, $iCol)
-    If $iTableIndex >= 0 Then
-        $iWorldX = Scene_GetTableWorldX($iTableIndex)
-        $iWorldY = Scene_GetTableWorldY($iTableIndex)
-        Return True
-    EndIf
-    Return False
 EndFunc

@@ -63,7 +63,7 @@ Func Test_GameMouse()
             ["RenderStaffRoom.au3", "Render_DrawRoomChrono"], _
             ["RenderHud.au3", "Render_DrawHudStatTooltips"], _
             ["Scene.au3", "Scene_IsEmptySeatHovered"], _
-            ["Scene.au3", "Scene_GetHoveredSelectionCell"], _
+            ["Scene.au3", "Scene_GetHoveredSelectionBand"], _
             ["HomeDecoMenu.au3", "HomeDecoMenu_GetHoveredRow"], _
             ["HomeDecoMenu.au3", "HomeDecoColorPicker_GetHoveredCell"], _
             ["HomeDecoMenu.au3", "HomeDecoMenu_DrawRow"], _

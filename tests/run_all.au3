@@ -113,6 +113,7 @@
 #include "test_mission_xp.au3"
 #include "test_mission_courses.au3"
 #include "test_life_bar_rules.au3"
+#include "test_band_selection_rules.au3"
 #include "test_passive_toggle_rules.au3"
 #include "test_collection_list_rules.au3"
 #include "test_collection_craft_rules.au3"
@@ -221,6 +222,7 @@ Test_GfxCompositeRules()
 Test_MissionXp()
 Test_MissionCourses()
 Test_LifeBarRules()
+Test_BandSelectionRules()
 Test_PassiveToggleRules()
 Test_CollectionListRules()
 Test_CollectionCraftRules()
