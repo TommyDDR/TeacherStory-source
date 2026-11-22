@@ -140,7 +140,9 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
     Local $iInnerX = RenderOutGameUi_GetTimelineInnerX()
     Local $iInnerW = RenderOutGameUi_GetTimelineInnerW()
 
-    Local $aLabels[4] = ["Cours", "Midi", "Cours", "Soir"]
+    ; Cles des libelles, resolues a chaque rendu (changement de langue a chaud).
+    ; Cases paires = cours, impaires = midi / soir.
+    Local $aLabelKeys[4] = ["OutUi_TimelineCourse", "OutUi_TimelineNoon", "OutUi_TimelineCourse", "OutUi_TimelineEvening"]
     Local $iActiveCell = RenderOutGameUi_GetActiveTimelineCell()
     Local $iTotalCells = RenderOutGameUi_GetTimelineTotalCells()
     Local $iCellsW = RenderOutGameUi_GetTimelineCellsWidth()
@@ -175,8 +177,8 @@ Func RenderOutGameUi_DrawTimeline($hGraphics)
     Local $iAbsX = 0
     Local $i = 0
     While $i < $iTotalCells Or ($iAbsX - $iScrollPx) < $iInnerW
-        Local $sLabel = $aLabels[Mod($i, 4)]
-        Local $bCourse = ($sLabel = "Cours")
+        Local $sLabel = L10n_Get($aLabelKeys[Mod($i, 4)])
+        Local $bCourse = (Mod($i, 2) = 0)
         Local $iCellW = RenderOutGameUi_GetTimelineCellWidth($i)
         Local $iScreenX = $iInnerX + $iAbsX - $iScrollPx
         If ($iScreenX + $iCellW) > $iInnerX And $iScreenX < ($iInnerX + $iInnerW) Then

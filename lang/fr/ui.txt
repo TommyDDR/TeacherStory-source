@@ -457,6 +457,9 @@ SkillChoice_CurrentTitle=Vos compétences actuelles
 
 # --- UI hors-jeu (RenderOutGameUi) ---
 OutUi_SickLeave=Arrêt maladie
+OutUi_TimelineCourse=Cours
+OutUi_TimelineNoon=Midi
+OutUi_TimelineEvening=Soir
 OutUi_ChooseClass=Choisissez une **nouvelle classe** à sauver dès que vous êtes prêt à retourner en cours !
 OutUi_ColFirstName=Prénom
 OutUi_ColNote=Note
