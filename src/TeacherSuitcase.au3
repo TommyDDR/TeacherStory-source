@@ -17,8 +17,9 @@
 ;
 ; Sur le bureau : deco_mallette.png (case-sol.png du .fla), dessinee avec le
 ; groupe du bureau de la salle active, dans son tri de profondeur. Les
-; fournitures du bureau (deco_stuff-desktop.png) ne la portent plus : comme les
-; fournitures-prof.png de l'original, elles sont dessinees sans elle.
+; fournitures du bureau (deco_stuff-desktop.png) sont fournitures-prof.png de
+; l'original, sans la mallette : seuls ses papiers depassent dessous (issue
+; #1413).
 ; ============================================================================
 
 Global Const $SUITCASE_SHEET_PATH = "assets/images/james/james_case.png"

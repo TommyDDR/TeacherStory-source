@@ -52,3 +52,6 @@ worker/.dev.vars
 
 # Cle de signature des sauvegardes de release (tools/build_release.ps1, issue #1411)
 tools/release/*.key
+
+# Rafales du mode photo (src/PhotoMode.au3, issue #1413)
+photos/

@@ -115,6 +115,10 @@ Func HomeDeco_GetFrame($iCategory)
     If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then
         Return 1
     EndIf
+    ; Mode photo (issue #1413) : le decor de la photo, sans toucher au choix
+    ; du joueur.
+    Local $iPhotoFrame = PhotoMode_GetHomeDecoFrame($iCategory)
+    If $iPhotoFrame > 0 Then Return $iPhotoFrame
     Local $iFrame = Int($g_aHomeDecoFrame[$iCategory])
     If $iFrame < 1 Or $iFrame > $g_aHomeDecoFrameCount[$iCategory] Then
         $iFrame = 1
@@ -227,6 +231,8 @@ Func HomeDeco_GetColor($iCategory)
     If $iCategory < 0 Or $iCategory >= $HOMEDECO_COUNT Then
         Return -1
     EndIf
+    ; Mode photo (issue #1413) : element de la photo, sans teinte.
+    If PhotoMode_GetHomeDecoFrame($iCategory) > 0 Then Return -1
     Return $g_aHomeDecoColor[$iCategory]
 EndFunc
 

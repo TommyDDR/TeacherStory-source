@@ -1123,9 +1123,13 @@ EndFunc
 
 ; Abri de bus : dessine par frame apres le bg_street/wall_street (issue #670),
 ; comme le bus/voleur/skateur/passant qui s'appuient dessus pour leur
-; profondeur (issues #309/#662/#664/#666).
+; profondeur (issues #309/#662/#664/#666). Coin de l'abri depuis la salle 3,
+; repris par le mode photo (issue #1413).
+Global Const $STREET_ABRI_OFFSET_X = 324
+Global Const $STREET_ABRI_OFFSET_Y = 70
+
 Func Render_DrawAbriToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + $STREET_ABRI_OFFSET_X, $iRoom3Y + $STREET_ABRI_OFFSET_Y)
 EndFunc
 
 Func Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)
@@ -1226,7 +1230,9 @@ EndFunc
 
 Func Render_DrawClassroomDeskGroupAtToGraphics($hGraphics, $iRoomX, $iRoomY, $bPerFrame = False)
     Render_DrawDecorGroupAsset($hGraphics, $ASSET_DESK, $iRoomX + 106, $iRoomY + 103, $bPerFrame)
-    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 110, $iRoomY + 101, $bPerFrame)
+    ; Fournitures : fournitures-prof.png de l'original, papiers glisses sous la
+    ; mallette compris (issue #1413).
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DESK_STUFF, $iRoomX + 112, $iRoomY + 104, $bPerFrame)
     Render_DrawDecorGroupAsset($hGraphics, $ASSET_CORBEILLE, $iRoomX + 128, $iRoomY + 117, $bPerFrame)
 EndFunc
 

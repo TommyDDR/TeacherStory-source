@@ -152,6 +152,8 @@ EndFunc
 ; (vue figee) le dessine sans.
 Func Render_DrawHomeTrophyToGraphics($hGraphics, $bHover = False)
     If Not Celebration_IsUnlocked() Then Return
+    ; Photo du canape (mode photo, issue #1413) : sans le trophee.
+    If PhotoMode_HidesHomeTrophy() Then Return
     Local $iTrophyX = $HOME_TABLE_BASSE_RENDER_X + $HOME_TROPHY_OFFSET_X
     Local $iTrophyY = $HOME_TABLE_BASSE_RENDER_Y + $HOME_TROPHY_OFFSET_Y
     If $bHover And $g_iHomeHoverKind = $HOME_HIT_TROPHY Then
@@ -248,7 +250,7 @@ EndFunc
 ; Bureau et son bazar.
 Func Render_DrawHomeSdbWallDeskToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_FLIP, $HOME_RENDER_X + 95, $HOME_RENDER_Y + 55)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 53)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DESK_STUFF_FLIP, $HOME_RENDER_X + 101, $HOME_RENDER_Y + 56)
 EndFunc
 
 ; Papiers du bureau : les deux piles du decor posees a cote du bureau, puis les
