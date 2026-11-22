@@ -116,6 +116,15 @@ Func BonusStudent_IsTargetMet($iSlot)
     Return BonusStudentRules_IsReached($g_aStudents[$iStudent][$STUDENT_GRADE], Int($g_aBonusStudents[$iSlot][$BONUS_TARGET]))
 EndFunc
 
+; Index (dans $g_aStudents) de l'eleve recu de l'emplacement $iSlot, -1 si
+; l'emplacement est vide (issue #1429).
+Func BonusStudent_GetStudentIndex($iSlot)
+    If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return -1
+    Local $iStudent = Int($g_aBonusStudents[$iSlot][$BONUS_STUDENT])
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return -1
+    Return $iStudent
+EndFunc
+
 Func BonusStudent_GetTarget($iSlot)
     If $iSlot < 0 Or $iSlot >= UBound($g_aBonusStudents) Then Return 0
     Return Int($g_aBonusStudents[$iSlot][$BONUS_TARGET])
