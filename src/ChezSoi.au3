@@ -1350,7 +1350,7 @@ EndFunc
 ; rendu du jeu : $GAME_VIEW_WIDTH x $GAME_VIEW_HEIGHT, sans réduction).
 ; Retourne la hauteur totale occupée (titre inclus).
 Func ChezSoi_DrawHomePanel($hGfx, $iX, $iY)
-    Local $sTitle = "Chez vous"
+    Local $sTitle = L10n_Get("ChezSoi_HomePanelTitle")
     RenderOutGameUi_DrawText($hGfx, $sTitle, $iX, $iY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $GAME_VIEW_WIDTH, 20)
 
     Local $iPanelW = $GAME_VIEW_WIDTH
@@ -1400,8 +1400,13 @@ Func ChezSoi_DrawTabs($hGfx, $iX, $iY, $iW, $iContentH)
     RenderOutGameUi_FillRect($hGfx, $iX, $iBoxY + $iBoxH - 1, $iW, 1, $COLOR_LIGHT_GREY)
 
     Local $aLabels[2]
-    $aLabels[$CHEZ_SOI_TAB_COMPETENCES] = "Compétences (" & ChezSoi_GetCompetenceOwned() & "/" & ChezSoi_GetCompetenceTotal() & ")"
-    $aLabels[$CHEZ_SOI_TAB_COLLECTION] = "Objets de collection (" & ChezSoi_GetCollectionOwned() & "/" & CollectionItems_GetCount() & ")"
+    Local $mSkills[], $mCollection[]
+    $mSkills["owned"] = ChezSoi_GetCompetenceOwned()
+    $mSkills["total"] = ChezSoi_GetCompetenceTotal()
+    $mCollection["owned"] = ChezSoi_GetCollectionOwned()
+    $mCollection["total"] = CollectionItems_GetCount()
+    $aLabels[$CHEZ_SOI_TAB_COMPETENCES] = L10n_Get("ChezSoi_TabSkills", $mSkills)
+    $aLabels[$CHEZ_SOI_TAB_COLLECTION] = L10n_Get("ChezSoi_TabCollection", $mCollection)
 
     ; Les hit-rects restent indexes par onglet, seul le slot visuel change.
     Local $aOrder[2] = [$CHEZ_SOI_TAB_COLLECTION, $CHEZ_SOI_TAB_COMPETENCES]

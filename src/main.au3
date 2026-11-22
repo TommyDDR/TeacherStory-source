@@ -2571,6 +2571,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Mode photo de developpement, touche F7 (issue #1413) : apres tous les modules
 ; dont il pose les scenes.
 #include "PhotoMode.au3"
+; Langue du jeu et changement a chaud (issue #1415) : en dernier, il rafraichit
+; les definitions et les caches de tous les modules ci-dessus.
+#include "Language.au3"
+#include "LanguageSelector.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -2640,7 +2644,9 @@ Func Room_FormatRemainingTime()
 EndFunc
 
 Func Game_Init()
-    L10n_Init("fr")
+    ; Francais d'abord, pour les messages d'erreur du demarrage ; la langue du
+    ; joueur est posee des que la sauvegarde est ouverte (issue #1415).
+    L10n_Init($L10N_DEFAULT_LOCALE)
     _GDIPlus_Startup()
     Game_SetTimerPrecision(True)
     State_Init()
@@ -2652,6 +2658,9 @@ Func Game_Init()
     Log_Open(Game_UserDataPath($GAME_LOGS_DIR_NAME))
     Game_LogSessionHeader()
     Game_OpenSave(Game_UserDataPath($GAME_SAVE_FILE_NAME))
+    ; Langue du joueur, et donnees de reference traduites avant que les
+    ; definitions ci-dessous ne les lisent (issue #1415).
+    Language_InitAtStartup()
     If Not Items_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
@@ -5949,6 +5958,11 @@ Func Input_HandleMouse()
             $bEnterDown = $bEnterNow
             Return
         EndIf
+        ; Selecteur de langue (issue #1415), meme rangee et meme visibilite.
+        If $bLeftPressed And Not Mission_ShouldChooseOffer() And LanguageSelector_HandleClick($iUiMouseX, $iUiMouseY) Then
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
         ; Bouton « Signaler un bug » (issue #1096), sur la meme rangee et avec la
         ; meme visibilite. La fenetre est modale : le clic s'arrete la.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsReportBugButtonHit($iUiMouseX, $iUiMouseY) Then
@@ -6740,6 +6754,8 @@ Func Render_Frame()
     ; Infobulle du bouton « Zoom » grise (issue #1338) : chaque frame, elle
     ; deborde sur la vue de jeu qui vient d'etre redessinee.
     If Not Mission_ShouldChooseOffer() Then WindowZoom_DrawTip($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Infobulle du selecteur de langue (issue #1415), meme principe.
+    If Not Mission_ShouldChooseOffer() Then LanguageSelector_DrawTip($g_tEngine[$ENGINE_LOGICAL_GFX])
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_VOLUME)
     Perf_Begin($PERF_SECTION_PRESENT)
     Render_Present()

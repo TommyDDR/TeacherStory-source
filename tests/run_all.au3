@@ -17,6 +17,7 @@
 #include "test_bug_report.au3"
 #include "test_localization.au3"
 #include "test_l10n_usage.au3"
+#include "test_languages.au3"
 #include "test_save_serialize.au3"
 #include "test_hittest.au3"
 #include "test_skill_hop_curve.au3"
@@ -137,6 +138,7 @@ Test_Launcher()
 Test_BugReport()
 Test_Localization()
 Test_L10nUsage()
+Test_Languages()
 Test_SaveSerialize()
 Test_HitTest()
 Test_SkillHopCurve()
@@ -228,6 +230,7 @@ Test_PhotoModeRules()
 ; Suites adossees a la base seedee.
 Test_SeedDb()
 Test_SaveDatabases()
+Test_ReferenceTranslations()
 Test_SaveMigrations()
 Test_SaveIntegrity()
 Test_ItemsPacks()

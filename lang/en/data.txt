@@ -1,0 +1,2443 @@
+﻿# Traductions des donnees de reference (en) - genere par tools\dump_l10n_data.au3
+# Format : table.id.colonne=texte. Le commentaire au-dessus de chaque cle donne
+# le texte francais du seed (src\SaveSchema.au3).
+# Une valeur vide n'est pas encore traduite : le jeu affiche le francais.
+# Relancer l'outil apres un changement du seed : les traductions sont gardees.
+
+# --- items ---
+# Verre de Batoit
+items.0.name=
+# Vous récupérez ::OBJHEAL:: points de self-control.
+items.0.desc=
+# Un petit verre d'eau pétillante Batoit, ça fait du bien.
+items.0.flavor=
+# Bouteille de Batoit
+items.1.name=
+# Vous récupérez ::OBJHEAL:: points de self-control.
+items.1.desc=
+# Une bouteille de Batoit, et ça repart !
+items.1.flavor=
+# Jerrican de Batoit
+items.2.name=
+# Vous récupérez ::OBJHEAL:: points de self-control.
+items.2.desc=
+# Pour moi la Batoit, c'est cul sec !
+items.2.flavor=
+# Eponge
+items.3.name=
+# L'élève ciblé perd tous ses états critiques et négatifs, et 2 {boredom}
+items.3.desc=
+# Toujours en pleine poire.
+items.3.flavor=
+# Twinoïde
+items.4.name=
+# +2 {life} sur votre prochaine action de dégâts directs.
+items.4.desc=
+# Twinoïde vitaminée
+items.5.name=
+# +2 {life} sur votre prochaine action de dégâts directs, puis +1 {life} à la suivante.
+items.5.desc=
+
+# --- collection_items ---
+# Alligator Dundee
+collection_items.1.name=
+# Alligator Dundee, une figurine en latex du jeu de récré Labrute.
+collection_items.1.desc=
+# Anneau de la table du milieu
+collection_items.2.name=
+# Un anneau en plastique doré. Il vient probablement de la table du milieu...
+collection_items.2.desc=
+# Appareil photo
+collection_items.3.name=
+# C'est un appareil photo P-Skool pour enfant.
+collection_items.3.desc=
+# Appareil photo jetable
+collection_items.4.name=
+# C'est un appareil photo jetable pour enfant.
+collection_items.4.desc=
+# Arbalète en papier
+collection_items.5.name=
+# Une arbalète en papier... Le pire, c'est qu'elle fonctionne très bien.
+collection_items.5.desc=
+# Badge de la Nuit
+collection_items.6.name=
+# Un badge sombre on dirait que les yeux et la bouche brillent dans le noir.
+collection_items.6.desc=
+# Badge Evolution
+collection_items.7.name=
+# Un badge smiley avec trois yeux.
+collection_items.7.desc=
+# Badge Happy
+collection_items.8.name=
+# Un badge smiley particulièrement heureux.
+collection_items.8.desc=
+# Badge pirate
+collection_items.9.name=
+# Un badge smiley pirate borgne.
+collection_items.9.desc=
+# Badge rose
+collection_items.10.name=
+# Un badge rose,
+collection_items.10.desc=
+# Badge Smiley Original
+collection_items.11.name=
+# C'est la mode, les smileys. Ce sont des badges, mais un jour ils changeront de support et révolutionneront le monde de la communication.
+collection_items.11.desc=
+# Badge Watcher
+collection_items.12.name=
+# Un badge smiley avec une petite éclaboussure de sang. Fausse, bien sûr !
+collection_items.12.desc=
+# Balle de baseball
+collection_items.13.name=
+# Une balle de Baseball. Ça... ça peut faire mal. Vraiment mal.
+collection_items.13.desc=
+# Balle de ping-pong blanche
+collection_items.14.name=
+# Une balle de ping-pong blanche trois étoiles.
+collection_items.14.desc=
+# Balle de ping-pong orange
+collection_items.15.name=
+# Une balle de ping-pong orange trois étoiles.
+collection_items.15.desc=
+# Balle de tennis
+collection_items.16.name=
+# Une balle de tennis. Ça vous rappelle que vous avez un match ce week-end à Roland Garros.
+collection_items.16.desc=
+# Balle rebondissante
+collection_items.17.name=
+# Une balle rebondissante. Elle n'était pas facile à attraper !
+collection_items.17.desc=
+# Balle rebondissante géante
+collection_items.18.name=
+# Une grosse balle rebondissante. C'est très tentant de la balancer très fort contre le mur.
+collection_items.18.desc=
+# Barre chocolatée Janvier
+collection_items.19.name=
+# Un Janvier, et ça repart !
+collection_items.19.desc=
+# Baton de colle OUHOU
+collection_items.20.name=
+# De la colle. Tout le monde en a de la comme ça.
+collection_items.20.desc=
+# Bille abeille
+collection_items.21.name=
+# C'est une bille abeille.
+collection_items.21.desc=
+# Bille araignée bleue
+collection_items.22.name=
+# C'est une bille araignée bleue.
+collection_items.22.desc=
+# Bille araignée orange
+collection_items.23.name=
+# C'est une bille araignée orange.
+collection_items.23.desc=
+# Bille araignée verte
+collection_items.24.name=
+# C'est une bille araignée verte
+collection_items.24.desc=
+# Bille météorite
+collection_items.25.name=
+# C'est une bille météorite du plus bel effet !
+collection_items.25.desc=
+# Bille orque
+collection_items.26.name=
+# C'est une bille orque.
+collection_items.26.desc=
+# Bille pétrole
+collection_items.27.name=
+# C'est une bille pétrole.
+collection_items.27.desc=
+# Bille tortue
+collection_items.28.name=
+# C'est une bille tortue.
+collection_items.28.desc=
+# Blague Kissmar
+collection_items.29.name=
+# Petite devinette : Tu connais l'histoire de la feuille de papier ? - Non. - Elle déchire !
+collection_items.29.desc=
+# Blague Kissmar
+collection_items.30.name=
+# Attention, blague jaune : Où les super héros vont-ils faire leurs courses ? Au super-marché !
+collection_items.30.desc=
+# Blague Kissmar
+collection_items.31.name=
+# Julien a une bonne idée pour sécher l'école : - Allô, c'est la maîtresse? Je vous téléphone pour vous dire que Julien est malade. - Et qui est à l'appareil ? - C'est mon papa !... On me l'a fait 7 fois cette semaine, celle-là... Et c'était pas censé être des blagues.
+collection_items.31.desc=
+# Blague Kissmar
+collection_items.32.name=
+# Houla, blague rouge... Attention, c'est du lourd : Comment s'appelle la femelle du hamster ? Amsterdam (hamster-dame)
+collection_items.32.desc=
+# Blueprint de Gort – Mark I
+collection_items.33.name=
+# On dirait le plan industriel d'un robot humanoïde nommé Gort. Il est signé "Kevin Norray", et "ideée de chariotte" a été rajouté au crayon.
+collection_items.33.desc=
+# Boule de Cristal
+collection_items.34.name=
+# Une boule de cristal... en plastique. Probablement pour essayer de deviner la note de leur prochain devoir.
+collection_items.34.desc=
+# Bowie
+collection_items.35.name=
+# Un couteau australien... Il y a de quoi tuer un crocodile marin.
+collection_items.35.desc=
+# Bras droit de Gort
+collection_items.36.name=
+# Le bras droit d'un robot. On dirait qu'il peut s'enclencher dans une autre partie.
+collection_items.36.desc=
+# Bras gauche de Gort
+collection_items.37.name=
+# C'est le bras gauche d'un robot.
+collection_items.37.desc=
+# Bras gauche Mark II
+collection_items.38.name=
+# Le bouclier de Capitaine Etats-Unis a été fixé sur l'avant bras. Ce n'est qu'une boucle de ceinture, mais l'effet est réussi.
+collection_items.38.desc=
+# Brutor le Cruel
+collection_items.39.name=
+# C'est une figurine Labrute en latex. Celle-ci représente Brutor Le Cruel.
+collection_items.39.desc=
+# Capuchon bleu
+collection_items.40.name=
+# Beurk, un capuchon tout mordillé... Celui-ci est bleu.
+collection_items.40.desc=
+# Capuchon noir
+collection_items.41.name=
+# C'est un capuchon de stylo noir.
+collection_items.41.desc=
+# Capuchon rouge
+collection_items.42.name=
+# Un capuchon tout mordillé... Celui-ci est rouge, et... Ho ! Il reste même un peu de salive dedans !
+collection_items.42.desc=
+# Capuchon vert
+collection_items.43.name=
+# C'est un capuchon de stylo vert.
+collection_items.43.desc=
+# Cartes de basket
+collection_items.44.name=
+# La collection complète des logos des clubs de basket américains ! Quelle chance !
+collection_items.44.desc=
+# Catacomb Raider 2
+collection_items.45.name=
+# La suite des aventures de la célèbre Lara Drift. Cette fois, l'histoire commence à Venise et se termine en Chine, en passant par les fonds marins. Le jeu tient sur une belle paire de CD.
+collection_items.45.desc=
+# Catgirl
+collection_items.46.name=
+# Une autre figurine Labrute officielle. Elle ne tient pas debout,,, En fait c'est pire : elle tient debout, mais seulement quelques secondes. C'est énervant !
+collection_items.46.desc=
+# Chuck Maurice
+collection_items.47.name=
+# C'est la figurine de Chuck Maurice du jeu Labrute. Presque aussi puissant que le vrai.
+collection_items.47.desc=
+# Chupi Chupa à la fraise
+collection_items.48.name=
+# Une sucette à la fraise.
+collection_items.48.desc=
+# Chupi Chupa à la pomme
+collection_items.49.name=
+# Une sucette à la pomme. C'est bon la pomme. Mais pourquoi est-elle gelée ?
+collection_items.49.desc=
+# Chupi Chupa à l'orange
+collection_items.50.name=
+# Une sucette à l'orange. Un classique.
+collection_items.50.desc=
+# Chupi Chupa au chocolat
+collection_items.51.name=
+# Une sucette au chocolat. Plutôt étrange comme parfum pour une sucette.
+collection_items.51.desc=
+# Chupi Chupa au coca
+collection_items.52.name=
+# Une sucette au coca, c'est toujours celle-là qu'on veut. Celle-ci est glacée. Etrange...
+collection_items.52.desc=
+# colle OUHOU Magik
+collection_items.53.name=
+# La version "Magik" du célèbre baton de colle. Il y a un colorant pour voir où on applique la colle. On dirait du rouge à lèvres... Ca pourrait être un bon piège pour les bavardes. Il suffirait juste de changer l'étiquette.
+collection_items.53.desc=
+# Compas
+collection_items.54.name=
+# Un compas doré. Certains n'ont pas de problème de budget on dirait...
+collection_items.54.desc=
+# Corps de Gort
+collection_items.55.name=
+# On dirait le tronc d'un robot. Il manque les bras, les jambes, et la tête.
+collection_items.55.desc=
+# Corps Mark II
+collection_items.56.name=
+# L'écusson des Transformateurs a été fixé sur le plastron du robot. Il représente l'alliance entre les entités robotiques autonomes et les humains dans leur combat pour la Justice et la Liberté.
+collection_items.56.desc=
+# Dentier du Doyen
+collection_items.57.name=
+# Mais comment ont-ils réussi à avoir ça ?... Il y a encore un grain de riz collé dessus.
+collection_items.57.desc=
+# Dents de vampire
+collection_items.58.name=
+# Un dentier de vampire. Un grain de riz y est coincé, sûrement de la cantine.
+collection_items.58.desc=
+# Disque D'Euler
+collection_items.59.name=
+# La composition de ce disque lui permet de tourner comme une pièce pendant trois minutes. Il s'arrête à cause du frottement sur le socle. Il produit un son bizarre à la fin, c'est flippant.
+collection_items.59.desc=
+# Dolly Pocket Forêt Enchantée
+collection_items.60.name=
+# Quand on ouvre cette boîte, les arbres se déplient. Attention de ne pas faire tomber les minuscules personnages à l'intérieur.
+collection_items.60.desc=
+# Dolly Pocket Pop Star
+collection_items.61.name=
+# Un jouet pour fille. On dirait la scène d'une émission télévisée de nouvelles stars, en tout petit.
+collection_items.61.desc=
+# Dolly Pocket Salon de Coiffure
+collection_items.62.name=
+# C'est comme une boîte avec un petit monde à l'intérieur. Il y a aussi de minuscules figurines. Ca a l'air fragile.
+collection_items.62.desc=
+# Double pistolets à eau
+collection_items.63.name=
+# Deux pistolets à eau pour le prix d'un ! Ca sera utile dans quelques années, quand Hordes sera sorti.
+collection_items.63.desc=
+# Elastique
+collection_items.64.name=
+# Un élastique. Il a fait mal celui-là... Ça pique encore.
+collection_items.64.desc=
+# Enjoliveur
+collection_items.65.name=
+# Un enjoliveur de voiture. Probablement trouvé sur le bord du trottoir.
+collection_items.65.desc=
+# Equerre
+collection_items.66.name=
+# Une équerre en or. Il me semble qu'il y a un compas qui va avec.
+collection_items.66.desc=
+# Fifi Brin de Titane
+collection_items.67.name=
+# Une figurine Labrute en latex. Elle en a pris des gnons, celle-là.
+collection_items.67.desc=
+# Flash
+collection_items.68.name=
+# C'est un flash pour appareil photo P-Skool.
+collection_items.68.desc=
+# Fourchette
+collection_items.69.name=
+# Une fourchette en inox... N'importe quoi.
+collection_items.69.desc=
+# Gameboite
+collection_items.70.name=
+# C'est une Gameboite, la toute nouvelle console portable. Elle n'a plus de pile...
+collection_items.70.desc=
+# Gamjir
+collection_items.71.name=
+# C'est une console portable, la célèbre Gamjir ! Elle est noire, mais la couleur est à l'intérieur.
+collection_items.71.desc=
+# Garde d'épée
+collection_items.72.name=
+# Une garde d'épée. Il y a un oeil de saumon collé qui a été peint en rouge... Pouah, ça pue !
+collection_items.72.desc=
+# gigot mette
+collection_items.73.name=
+# Si mes souvenirs sont exacts, ceci est sensé représenter un gigomètre, un appareil d'analyse spectrale. Celui-ci a été construit avec une moitié de valise de secours, des boites d'allumettes, et des puces.
+collection_items.73.desc=
+# Grenouille en papier
+collection_items.74.name=
+# Une petite grenouille en papier. Elle saute pour de vrai quand on appuie à l'arrière et qu'on relâche.
+collection_items.74.desc=
+# Grenouille en papier millimétré
+collection_items.75.name=
+# Une petite grenouille en papier. Celle-ci est faite avec du papier millimétré... Bah, c'est de la géométrie en 3D, après tout.
+collection_items.75.desc=
+# Grenouille en papier quadrillé
+collection_items.76.name=
+# Une petite grenouille en papier. Celle-ci est faite avec du papier quadrillé, probablement d'un bloc-notes.
+collection_items.76.desc=
+# Grenouille turbo
+collection_items.77.name=
+# Une petite grenouille faite avec du transparent de rétro-projecteur. Cette matière plastifiée très rigide lui permet de faire des bonds de plusieurs mètres. Impressionnant !
+collection_items.77.desc=
+# Grobra
+collection_items.78.name=
+# Venu du nulle part c'est Grooobra ! Plus vif que le serpent c'est Grooobra ! Personne ne l'aperçoit c'est Grooobra ! Mais il est toujours là, c'est Grobra...
+collection_items.78.desc=
+# Gyroscope
+collection_items.79.name=
+# Si on le lance, il tournera pendant des heures sans tenir compte de la gravité ou de la rotation de la planète.
+collection_items.79.desc=
+# Insigne Assassin's Craie
+collection_items.80.name=
+# C'est un arrache-agrafes... On dirait l'insigne d'une célèbre société secrète.
+collection_items.80.desc=
+# Jambe de Bonaparte
+collection_items.81.name=
+# C'est la jambe du squelette de la salle d'histoire-géo.
+collection_items.81.desc=
+# Jambe droite de Gort
+collection_items.82.name=
+# C'est une jambe de robot. La droite.
+collection_items.82.desc=
+# Jambe gauche de Gort
+collection_items.83.name=
+# C'est la jambe gauche d'un robot.
+collection_items.83.desc=
+# Kazou Boy
+collection_items.84.name=
+# Une figurine Labrute en latex. Le personnage est sensé taper avec un kazou géant.
+collection_items.84.desc=
+# Lance-pierres
+collection_items.85.name=
+# Un lance-pierres qui lance des pierres.
+collection_items.85.desc=
+# L'Arbitre
+collection_items.86.name=
+# L'Arbitre du jeu Labrute en figurine de latex. Il ne s'est jamais battu, mais c'est lui qui a dû se prendre le plus de coups.
+collection_items.86.desc=
+# Laser pointeur bleu
+collection_items.87.name=
+# Un laser pointeur bleu. On dirait presque un sabre laser, la classe.
+collection_items.87.desc=
+# Laser pointeur orange
+collection_items.88.name=
+# Un laser pointeur orange. C'est une longueur d'onde plutôt rare pour un laser.
+collection_items.88.desc=
+# Laser pointeur rouge
+collection_items.89.name=
+# Un laser pointeur rouge. On peut changer l'embout. Celui-ci projette "SOS".
+collection_items.89.desc=
+# Laser pointeur vert
+collection_items.90.name=
+# Un laser pointeur vert. Avec un peu de poussière de craie, on voit très bien le faisceau.
+collection_items.90.desc=
+# Licorne gonflable
+collection_items.91.name=
+# C'est un ballon de plage gonflable en forme de licorne.
+collection_items.91.desc=
+# Luke Logan
+collection_items.92.name=
+# C'est une figurine articulée de Luke Logan, une superstar du catch.
+collection_items.92.desc=
+# Machette anti-zombies
+collection_items.93.name=
+# Un anti-zombies sous forme de machette pour application locale.
+collection_items.93.desc=
+# Main collante bleue
+collection_items.94.name=
+# Une main gluante bleue. Il y a des miettes collées dessus, c'est vaiment dégueu...
+collection_items.94.desc=
+# Main collante jaune
+collection_items.95.name=
+# Une main collante jaune toute crasseuse... mais qui a envie de confisquer ça ?
+collection_items.95.desc=
+# Main collante rose
+collection_items.96.name=
+# Une main collante rose. Enfin, rose-gris-jaune-poussière plutôt.
+collection_items.96.desc=
+# Main collante verte
+collection_items.97.name=
+# Une main collante verte qu'on claque contre le mur. Ou contre ses voisins...
+collection_items.97.desc=
+# Maman poney
+collection_items.98.name=
+# Un poney rose avec une crinière mauve.
+collection_items.98.desc=
+# Marteau
+collection_items.99.name=
+# Un marteau. N'importe quoi... Au moins, celui-ci ne me cassera plus la tête.
+collection_items.99.desc=
+# Maximan
+collection_items.100.name=
+# Un petit gladiateur en latex du jeu Labrute.
+collection_items.100.desc=
+# Merkaba Pierre de Lune
+collection_items.101.name=
+# C'est une Merkaba en Pierre de Lune. Une roche spirituelle taillée en forme de deux tétraèdres imbriqués l'un dans l'autre. Mais où ont-ils trouvé ça ?
+collection_items.101.desc=
+# Mister V
+collection_items.102.name=
+# La figurine de Mister V, un combattant de Labrute très puissant en fin de partie. C'est vraiment... la dernière chance, au dernier moment !
+collection_items.102.desc=
+# Mitraillette en papier
+collection_items.103.name=
+# Une mitraillette à l'échelle 1/1, faite entièrement en papier... Il y a presque de quoi être fier.
+collection_items.103.desc=
+# Moon Patrouille
+collection_items.104.name=
+# La disquette 5 pouces 1/4 d'un super jeu vidéo ! On controle un véhicule sur un terrain accidenté en tirant des projectiles devant pour detruire les obstacles, et en haut pour tuer les ennemis.
+collection_items.104.desc=
+# Morceau de lame
+collection_items.105.name=
+# On dirait une lame en plastique. Il est écrit "La lame s'allume en". La suite doit être sur un autre morceau. C'est étrange, on dirait qu'elle sent le poisson...
+collection_items.105.desc=
+# Morceau de lame
+collection_items.106.name=
+# Un morceau de lame en plastique. Il est écrit "vert quand un". Le reste doit être sur d'autres morceaux.
+collection_items.106.desc=
+# Morceau de lame
+collection_items.107.name=
+# Un morceau de lame en plastique. Il est écrit "prof est proche.". Le début doit être sur un autre morceau.
+collection_items.107.desc=
+# Moto Tracer
+collection_items.108.name=
+# Un des meilleurs jeu de moto avec Hang Off et Motocross Sadness.
+collection_items.108.desc=
+# Motus Turbo Challenge 2
+collection_items.109.name=
+# Un jeu de course qui ressemble beaucoup à Outfun. La musique est composée par le célèbre Barry Leitch. Do not copy this game !
+collection_items.109.desc=
+# Mysterious Pablo
+collection_items.110.name=
+# Un jouet représentant Mysterious Pablo, une superstar du catch. Il a été champion en 1986. Mystérieusement, bien sûr.
+collection_items.110.desc=
+# Objectif
+collection_items.111.name=
+# Un objectif renforcé de caoutchouc pour pouvoir être manipulé en toute sécurité.
+collection_items.111.desc=
+# Oeil de chat blanc
+collection_items.112.name=
+# C'est une bille oeil de chat blanc.
+collection_items.112.desc=
+# Oeil de chat bleu
+collection_items.113.name=
+# C'est une bille oeil de chat bleu.
+collection_items.113.desc=
+# Oeil de chat jaune
+collection_items.114.name=
+# C'est une bille oeil de chat jaune, Il y a de l'orange aussi.
+collection_items.114.desc=
+# One Dollar Man
+collection_items.115.name=
+# Une figurine articulée d'une superstar du catch. Lui, c'est One Dollar Man. Un sacré frimeur celui-là.
+collection_items.115.desc=
+# P.A.D.
+collection_items.116.name=
+# Planet After Death, un jeu de course futuriste sur une planète du futur détruite par un virus du futur.
+collection_items.116.desc=
+# pac a poltron
+collection_items.117.name=
+# Des bouteilles de lait, un tuyau d'arrosage, et un vinyle scotchés ensemble. Il est écrit dessus "pac a poltron". Ca doit sûrement être un "pack à protons".
+collection_items.117.desc=
+# Paquet de Kurli
+collection_items.118.name=
+# Un paquet de Kurli coupable de beaucoup de bruit. Il est vide... dommage...
+collection_items.118.desc=
+# pécaheu
+collection_items.119.name=
+# Deux crayons plantés dans une boite d'allumettes scotchée sur une truelle. Sans doute une réplique d'un PKE.
+collection_items.119.desc=
+# pécto lunnettes
+collection_items.120.name=
+# "Ecto lunettes" sans doute... Des rouleaux de papier WC scotchés sur des lunettes noires en plastique.
+collection_items.120.desc=
+# Peluche Chevalier Moutarde
+collection_items.121.name=
+# C'est le Chevalier Moutarde de Swapou 2 en peluche.
+collection_items.121.desc=
+# Peluche de Cerbère le poney
+collection_items.122.name=
+# La peluche de Cerbère le Poney. C'était risqué de confisquer ça à une gamine...
+collection_items.122.desc=
+# Peluche de mouton
+collection_items.123.name=
+# Une peluche de mouton. On dirait qu'elle vient de Majority. Il y a un nom écrit au feutre sur l'étiquette : "Silvertiger".
+collection_items.123.desc=
+# Peluche Gomola
+collection_items.124.name=
+# Une grosse mouche bleue en peluche. Pardon, pas une mouche, une tzongre.
+collection_items.124.desc=
+# Peluche Igor
+collection_items.125.name=
+# La peluche d'Igor, le héros des Cavernes de Hammerfest. Drôle de nom pour un bonhomme de neige.
+collection_items.125.desc=
+# Peluche lapin bleu
+collection_items.126.name=
+# Un lapin bleu. Vous aviez le même autrefois.
+collection_items.126.desc=
+# Peluche Pioupiou
+collection_items.127.name=
+# Une peluche Pioupiou, fabriquée en France. C'est bon pour l'économie ça !
+collection_items.127.desc=
+# Peluche Rototo
+collection_items.128.name=
+# Une peluche représentant une étrange créature...
+collection_items.128.desc=
+# Pendule
+collection_items.129.name=
+# Un pendule artisanal fabriqué avec un bout de verre, une ficelle, et un boulon. Ca leur serait utile pour retrouver leurs objets perdus. Dommage qu'ils l'aient perdu aussi.
+collection_items.129.desc=
+# Petit poney
+collection_items.130.name=
+# C'est un petit poney rose pâle avec une crinière verte bleutée.
+collection_items.130.desc=
+# Petit poney licorne
+collection_items.131.name=
+# Un petit poney bleu. Celui-ci possède une corne frontale, probablement pour éventrer ses ennemis. Quelle violence...
+collection_items.131.desc=
+# piaige a feNthome
+collection_items.132.name=
+# Une poignée de casserole fixée sur une boite de chaussures. Mmm... Vu l'orthographe et l'ingéniosité, je crois savoir qui a fabriqué ça.
+collection_items.132.desc=
+# Pierre précieuse
+collection_items.133.name=
+# C'est un faux diamant en plastique. Vu son indice de réfraction de 1.491, c'est de l'acrylique sans aucun doute.
+collection_items.133.desc=
+# Pierre précieuse jaune
+collection_items.134.name=
+# Une topaze impériale ! Sa double réfraction et ses index réfringents confirment son authenticité.
+collection_items.134.desc=
+# Pierre précieuse rouge
+collection_items.135.name=
+# C'est un faux rubis en plastique. Son reflet à la lumière du soleil ne correspond pas, ça crève les yeux.
+collection_items.135.desc=
+# Pierre précieuse verte
+collection_items.136.name=
+# C'est une grossière imitation d'émeraude en plastique... C'est gravé "Made in Taiwan".
+collection_items.136.desc=
+# Pierre précieuse violette
+collection_items.137.name=
+# Une fausse améthyste en acrylique... Ca n'a aucune valeur.
+collection_items.137.desc=
+# Pistolet à eau
+collection_items.138.name=
+# Un pistolet à eau. Comme tous les pistolets à eau, il fuit... Evidemment...
+collection_items.138.desc=
+# Plan de Gort
+collection_items.139.name=
+# On dirait le plan d'un robot humanoide... Il est signé "chariottte". Pas de doute, c'est bien à elle.
+collection_items.139.desc=
+# Poignée d'épée
+collection_items.140.name=
+# Un morceau d'épée. C'est la poignée, il faut récupérer les autres bouts.
+collection_items.140.desc=
+# Pointe de lame
+collection_items.141.name=
+# Une pointe de lame en plastique. Heureusement, elle est complètement inoffensive. Il doit y avoir le reste quelque part.
+collection_items.141.desc=
+# Pomme
+collection_items.142.name=
+# Une pomme. Mordez une fois dedans pour la "norriser", elle aura bien plus de valeur !
+collection_items.142.desc=
+# Poney pégase
+collection_items.143.name=
+# Un petit poney jaune. Il possède des ailes, ça doit lui permettre de voler... Voyons ça.
+collection_items.143.desc=
+# Pot de colle
+collection_items.144.name=
+# Le fameux pot de colle qu'il faut étaler avec la palette. Ils sont tous dingues de l'odeur... snif... C'est vrai que ça sent bon... snnnnnnnif !!!
+collection_items.144.desc=
+# Pozg
+collection_items.145.name=
+# Des Pozg authentiques à l'effigie de Frutiparc. Kaluga, Swapou... Il y a même les logos de Burning Kiwi !
+collection_items.145.desc=
+# Prehista
+collection_items.146.name=
+# Une figurine Labrute en latex. On dirait une fille préhistorique avec des cheveux roses, des tongues en bois, et un os... Ils font vraiment n'importe quoi les designers...
+collection_items.146.desc=
+# Puce noire démoniaque
+collection_items.147.name=
+# La puce noire démoniaque ! Ce n'est pas trop tôt. Depuis le temps que vous rêviez de mettre la main dessus...
+collection_items.147.desc=
+# Puce rose
+collection_items.148.name=
+# Une puce rose... Heureusement, celle-ci est hors d'état de nuire.
+collection_items.148.desc=
+# Puce verte
+collection_items.149.name=
+# Une de ces satanées puces... Au moins, celle-ci ne vous embêtera plus.
+collection_items.149.desc=
+# Schmoll bleu
+collection_items.150.name=
+# C'est un Schmoll bleu malpoli qui tire la langue.
+collection_items.150.desc=
+# Schmoll cyan
+collection_items.151.name=
+# Un nouveau Schmoll, il doit faire partie d'une nouvelle collection. Il est vraiment très cyan celui là.
+collection_items.151.desc=
+# Schmoll jaune
+collection_items.152.name=
+# Quel beau sourire...
+collection_items.152.desc=
+# Schmoll orange
+collection_items.153.name=
+# Un Schmoll orange. Il a l'air complètement débile.
+collection_items.153.desc=
+# Schmoll phosphorescent
+collection_items.154.name=
+# C'est le Schmoll vert version fluorescent.
+collection_items.154.desc=
+# Schmoll phosphorescent
+collection_items.155.name=
+# Le Schmoll jaune version qui brille dans le noir.
+collection_items.155.desc=
+# Schmoll phosphorescent
+collection_items.156.name=
+# Un Schmoll phosphorescent, il brille dans le noir. Ils m'en ont fait voir de toutes les couleurs ces trucs là...
+collection_items.156.desc=
+# Schmoll phosphorescent
+collection_items.157.name=
+# C'est le Schmoll orange débile, on le reconnait bien.
+collection_items.157.desc=
+# Schmoll phosphorescent
+collection_items.158.name=
+# C'est le Schmoll rose. Sauf qu'il n'est pas rose et qu'il brille dans le noir.
+collection_items.158.desc=
+# Schmoll phosphorescent
+collection_items.159.name=
+# Un Schmoll lumineux. Beurk, on dirait qu'il a truc sur la tête...
+collection_items.159.desc=
+# Schmoll phosphorescent
+collection_items.160.name=
+# C'est la version fluo du Schmoll pourpre mystérieux qui ressemble à une tentacule. Mais où est-ce que je l'ai déjà vu ce truc ?
+collection_items.160.desc=
+# Schmoll phosphorescent
+collection_items.161.name=
+# ... Il a un vraie tête d'illuminé celui-là.
+collection_items.161.desc=
+# Schmoll phosphorescent
+collection_items.162.name=
+# Ce Schmoll est beaucoup moins cyan que son homologue coloré.
+collection_items.162.desc=
+# Schmoll pourpre
+collection_items.163.name=
+# Ce Schmoll me fait penser à quelque chose, mais je n'arrive pas à mettre le doigt dessus...
+collection_items.163.desc=
+# Schmoll rose
+collection_items.164.name=
+# C'est un truc rose sans cheveux avec un ruban dans les cheveux.
+collection_items.164.desc=
+# Schmoll rouge
+collection_items.165.name=
+# Un schmoll rouge. On dirait une espèce de bernard l'hermite débile. Un Schmollusque quoi.
+collection_items.165.desc=
+# Schmoll vert
+collection_items.166.name=
+# Un petit truc vert qui tire la langue.
+collection_items.166.desc=
+# Schmoll vert
+collection_items.167.name=
+# Encore un Schmoll. Il a l'air d'avoir un sérieux problème mental celui-là.
+collection_items.167.desc=
+# Scoubidou
+collection_items.168.name=
+# Un scoubidou rouge et jaune. Un classique de forme carrée avec deux fils.
+collection_items.168.desc=
+# Scoubidou bleu
+collection_items.169.name=
+# Un scoubidou bleu et blanc.
+collection_items.169.desc=
+# Stunts 5D
+collection_items.170.name=
+# La disquette HD (haute densité) d'un jeu de course en 5 dimensions ! C'est incroyable ! En plus, on peut créer ses propres circuits avec des tremplins, des loopings, des virages levés... Par contre, la musique saoule rapidement... Surtout en PC Speaker.
+collection_items.170.desc=
+# Super Warrior
+collection_items.171.name=
+# La figurine de Super Warrior, une star du catch extrêmement célèbre.
+collection_items.171.desc=
+# Taille crayon chat
+collection_items.172.name=
+# C'est un taille crayon en forme de chat.
+collection_items.172.desc=
+# Talkie-walkie des Forces Spéciales
+collection_items.173.name=
+# Un vrai talkie-walkie militaire. Il est lourd !
+collection_items.173.desc=
+# Tamagochi
+collection_items.174.name=
+# C'est un vrai Tamagochi. Il sonne !... Il faut aller le promener. C'est le truc qu'il ne fallait surtout pas confisquer...
+collection_items.174.desc=
+# Tanka le barbare
+collection_items.175.name=
+# Encore une figurine Labrute en latex. C'est Tanka le barbare, la mascotte du jeu.
+collection_items.175.desc=
+# Télécran
+collection_items.176.name=
+# C'est un écran rempli de sable. On peut dessiner des trucs en tournant les molettes !
+collection_items.176.desc=
+# Téléphone portable
+collection_items.177.name=
+# C'est un téléphone portable rose avec un petit troll accroché dessus.
+collection_items.177.desc=
+# Tête de Barbibi
+collection_items.178.name=
+# C'est une tête de poupée. Elle sourit encore.
+collection_items.178.desc=
+# Tête de Gort
+collection_items.179.name=
+# C'est la tête d'un robot. Il faudrait trouver le reste.
+collection_items.179.desc=
+# Tête de Kon
+collection_items.180.name=
+# La tête d'une poupée appelée Kon, le copain de la célèbre Barbibi.
+collection_items.180.desc=
+# Tête Mark II
+collection_items.181.name=
+# Quelqu'un a ajouté un bandeau en tissu avec un coeur dessiné... Ca ne va pas du tout avec le reste !
+collection_items.181.desc=
+# The Griffon
+collection_items.182.name=
+# The Griffon, mon catcheur préféré ! Il était formidable dans son match contre Super Warrior pour le titre mondial en 1988.
+collection_items.182.desc=
+# The Unbelievable Machine
+collection_items.183.name=
+# C'est la disquette d'un jeu vidéo, une sorte de puzzle. On doit déclencher un mécanisme en plaçant différents objets aux effets divers pour qu'une réaction en chaine se produise jusqu'à l'objectif.
+collection_items.183.desc=
+# Total Inhalation
+collection_items.184.name=
+# C'est un formidable jeu de stratégie, à couper le souffle.
+collection_items.184.desc=
+# Totoche bleue
+collection_items.185.name=
+# Une totoche bleue.
+collection_items.185.desc=
+# Totoche jaune
+collection_items.186.name=
+# Une totoche jaune. C'est la mode en ce moment, les totoches.
+collection_items.186.desc=
+# Totoche noire des Enfers
+collection_items.187.name=
+# Une totoche noire des Enfers super rare ! Quelle chance !
+collection_items.187.desc=
+# Totoche rose
+collection_items.188.name=
+# Tiens, une totoche rose. Vous ne l'aviez pas celle-là...
+collection_items.188.desc=
+# Totoche verte
+collection_items.189.name=
+# Une totoche verte. C'est joli le vert. Ca rappelle Frutiparc.
+collection_items.189.desc=
+# Toupie de combat bleue
+collection_items.190.name=
+# Une toupie de combat bleue. Ça ne plaisante plus à la récré !
+collection_items.190.desc=
+# Toupie de combat Titan
+collection_items.191.name=
+# Une grosse toupie de combat. Elle doit faire mal celle-là.
+collection_items.191.desc=
+# Toupie de combat verte
+collection_items.192.name=
+# Une toupie de combat. Celle-ci est verte.
+collection_items.192.desc=
+# Toupie lumineuse
+collection_items.193.name=
+# Une toupie de combat. Elle est petite, mais elle génère de la lumière quand elle tourne.
+collection_items.193.desc=
+# Toupie Nébuleuse
+collection_items.194.name=
+# La légendaire toupie Nébuleuse. La puissance de l'Univers entre vos mains !
+collection_items.194.desc=
+# Troll aux cheveux bleus
+collection_items.195.name=
+# Un petit troll en plastique avec des cheveux bleus.
+collection_items.195.desc=
+# Troll aux cheveux jaunes
+collection_items.196.name=
+# Un petit troll en plastique avec des cheveux jaunes.
+collection_items.196.desc=
+# Troll aux cheveux mauves
+collection_items.197.name=
+# Un petit troll en plastique avec des cheveux mauves.
+collection_items.197.desc=
+# Troll aux cheveux orange
+collection_items.198.name=
+# Un petit troll en plastique avec des cheveux orange.
+collection_items.198.desc=
+# Troll aux cheveux roses
+collection_items.199.name=
+# Un petit troll en plastique avec des cheveux roses. Il a une sale tête celui-là...
+collection_items.199.desc=
+# Troll aux cheveux verts
+collection_items.200.name=
+# Un petit troll en plastique avec des cheveux verts.
+collection_items.200.desc=
+# Tube de colle
+collection_items.201.name=
+# La colle liquide des travaux de bricolage. Ils s'en mettent volontairement sur les doigts pour ensuite la décoller comme de la peau... N'importe quoi.
+collection_items.201.desc=
+# Yoyo bleu
+collection_items.202.name=
+# Un yoyo bleu. Il fonctionne bien, et ne s'emmêle pas.
+collection_items.202.desc=
+# Yoyo sonore
+collection_items.203.name=
+# Un yoyo rouge et jaune. Il fait un son bizarre quand il remonte.
+collection_items.203.desc=
+# Boite de chocolats
+collection_items.204.name=
+# Une boite de Boules Praliné.
+collection_items.204.desc=
+# Boule de neige
+collection_items.205.name=
+# Une boule de neige. Ça va pas être facile de la restituer à la fin de l'année scolaire...
+collection_items.205.desc=
+# Boule de Noël
+collection_items.206.name=
+# Une boule de Noël. Elle a l'air fragile, c'est étonnant qu'elle en soit arrivée là en vie.
+collection_items.206.desc=
+# Branche de sapin
+collection_items.207.name=
+# Une arme redoutable ! Une fois plantées, les épines se détachent de la branche, comme le dard d'une abeille.
+collection_items.207.desc=
+# Cadeau
+collection_items.208.name=
+# Un cadeau. Pas de bruit, pas de tic-tac suspect... Mais alors, pourquoi est-il arrivé jusque ici sans avoir été ouvert ? Il faut noter qu'il est très laid avec son ruban adhésif marron pour cartons...
+collection_items.208.desc=
+# Etoile de Noël
+collection_items.209.name=
+# Une étoile de sapin de Noël qu'on place en haut du sapin. C'est une réprsentation de l'étoile Sirius que les rois mages ont suivi. Eux, ils représentent les trois étoiles de la ceinture d'Orion.
+collection_items.209.desc=
+# Peluche de Jésus
+collection_items.210.name=
+# Une peluche du petit Jésus. Quand on appuie dessus, il crie. Pour une fois, la position raide des bras d'une peluche est justifiée.
+collection_items.210.desc=
+# Peluche de Moïse
+collection_items.211.name=
+# La peluche de Moïse, un des premiers X-Man de l'humanité.
+collection_items.211.desc=
+# Franc Masson
+collection_items.212.name=
+# L'équerre et le compas en or, enfin réunis. Il ne manque plus qu'une loge.
+collection_items.212.desc=
+# Appareil photo numérique
+collection_items.213.name=
+# Le boîtier, le flash et l'objectif P-Skool enfin assemblés : l'appareil photo est complet.
+collection_items.213.desc=
+# Collection de Chupi Chupa
+collection_items.214.name=
+# Les cinq parfums réunis : chocolat, coca, fraise, orange et pomme.
+collection_items.214.desc=
+
+# --- valeurs ---
+# shérif
+valeurs.1.metier=
+# John Norray
+valeurs.1.nom=
+# L'autorité
+valeurs.1.titre=
+# Né en 1864, disparu à cheval le 21 décembre 1901 à Groom Lake.
+valeurs.1.description=
+# capitaine
+valeurs.2.metier=
+# Jack Mc Norroy
+valeurs.2.nom=
+# La découverte
+valeurs.2.titre=
+# Né en 1702, disparu en mer le 21 décembre 1740 au nord-ouest de Porto Rico.
+valeurs.2.description=
+# templier
+valeurs.3.metier=
+# Jean de Nauret
+valeurs.3.nom=
+# Le devoir
+valeurs.3.titre=
+# Né en 1410, disparu mystérieusement le 21 décembre 1482 au pic de Bugarach.
+valeurs.3.description=
+# général
+valeurs.4.metier=
+# Julius Norius
+valeurs.4.nom=
+# Le respect
+valeurs.4.titre=
+# Né en -52 av JC, disparu la nuit du 21 décembre en 0 pendant JC dans l'archipel de Santorin.
+valeurs.4.description=
+# architecte
+valeurs.5.metier=
+# Noris
+valeurs.5.nom=
+# Le savoir
+valeurs.5.titre=
+# Né aux environs de -7000 av JC, disparu mystérieusement un 21 décembre sur le plateau de Gizeh.
+valeurs.5.description=
+# grand prêtre
+valeurs.6.metier=
+# Naruhatl
+valeurs.6.nom=
+# La loyauté
+valeurs.6.titre=
+# Né aux environs de -12000 av JC, disparu mystérieusement un 21 décembre à Puma Punku.
+valeurs.6.description=
+# chasseur
+valeurs.7.metier=
+# Noru'k
+valeurs.7.nom=
+# Le partage
+valeurs.7.titre=
+# Apparu mystérieusement au Crétacé il y a 65 millions d'années dans le Yucatan.
+valeurs.7.description=
+# 
+valeurs.8.metier=
+# James Norray
+valeurs.8.nom=
+# La patience
+valeurs.8.titre=
+# 
+valeurs.8.description=
+# 
+valeurs.9.metier=
+# Séleste
+valeurs.9.nom=
+# L'amour
+valeurs.9.titre=
+# Tu resteras à jamais gravée dans mon coeur <3
+valeurs.9.description=
+
+# --- ranking_teachers ---
+# Einstein
+ranking_teachers.1.name=
+# En fin de carrière
+ranking_teachers.1.profile=
+# Monsieur Ledru
+ranking_teachers.2.name=
+# Régulier
+ranking_teachers.2.profile=
+# Peggy Douz
+ranking_teachers.3.name=
+# Jeune ambitieuse
+ranking_teachers.3.profile=
+# Monsieur Nuke
+ranking_teachers.4.name=
+# En dents de scie
+ranking_teachers.4.profile=
+# Eddy Throttle
+ranking_teachers.5.name=
+# Fumiste
+ranking_teachers.5.profile=
+
+# --- assistants ---
+# Monsieur Dwayne
+assistants.0.name=
+# le surveillant
+assistants.0.short_name=
+# Surveille une table tirée au hasard. Les élèves assis là gagnent +1 à leur note quand ils sont battus.
+assistants.0.description=
+# Eddy Throttle
+assistants.1.name=
+# Eddy
+assistants.1.short_name=
+# Chances de résister aux dégâts des élèves améliorée de 15%.
+assistants.1.description=
+# Mme Muzot, directrice
+assistants.2.name=
+# Mme Muzot
+assistants.2.short_name=
+# Avance dans les rangs à chaque tour. Quand elle arrive, la directrice supprime un état négatif sur un élève du rang.
+assistants.2.description=
+# Monsieur Nuke
+assistants.3.name=
+# M. Nuke
+assistants.3.short_name=
+# Si vous battez plusieurs élèves en même temps, +1 {life} à votre prochaine action de dégâts directs.
+assistants.3.description=
+# Peggy Douz
+assistants.4.name=
+# Peggy
+assistants.4.short_name=
+# Si vous battez plusieurs élèves en même temps, vous gagnez 2 points d'xp au lieu d'un par élève.
+assistants.4.description=
+# L'inspecteur d'académie
+assistants.5.name=
+# l'inspecteur
+assistants.5.short_name=
+# Avance dans les rangs à chaque tour. Les élèves battus dans le rang de l'inspecteur gagnent +0.5 à leur note.
+assistants.5.description=
+# Tippex le chien
+assistants.6.name=
+# Tippex
+assistants.6.short_name=
+# Avance dans les rangs à chaque tour. +20% de chances d'obtenir un coup critique dans le rang de Tippex le chien.
+assistants.6.description=
+# Tizoc le pigeon trilingue
+assistants.7.name=
+# Tizoc
+assistants.7.short_name=
+# Si vous perdez tout votre self-control, Tizoc le pigeon vous en rend 3 points pour vous sauver. Il quitte ensuite la classe.
+assistants.7.description=
+
+# --- etats ---
+# Endormi
+etats.0.name=
+# Insensible à tout. On ne peut pas intéragir avec l'élève tant qu'il est endormi.
+etats.0.desc=
+# Mort de rire
+etats.1.name=
+# Tant qu'il rigole, vous perdez un point de self-control par tour.
+etats.1.desc=
+# Dissipé
+etats.2.name=
+# A chaque gain de savoir, l'élève dissipé vous fait perdre du self-control.
+etats.2.desc=
+# Débile
+etats.3.name=
+# Les dégâts reçus par l'élève sont réduits de 1 point.
+etats.3.desc=
+# Accélération
+etats.4.name=
+# L'élève agit plus souvent.
+etats.4.desc=
+# Tétanisé
+etats.5.name=
+# Etat critique ! Insensible à tout.
+etats.5.desc=
+# KO
+etats.6.name=
+# Etat critique ! Insensible à tout.
+etats.6.desc=
+# Enervé
+etats.7.name=
+# +1 aux dégâts de l'élève. Agit plus souvent.
+etats.7.desc=
+# Boude
+etats.8.name=
+# +1 {boredom} à chaque tour.
+etats.8.desc=
+# Invisible
+etats.9.name=
+# Impossible à cibler. Peut se déplacer sans être vu.
+etats.9.desc=
+# Mastication
+etats.10.name=
+# Tant qu'il mâche, vous perdez un point de self-control par tour.
+etats.10.desc=
+# Clone
+etats.11.name=
+# Etat critique ! L'élève reproduit les actions d'un autre élève.
+etats.11.desc=
+# Copiage
+etats.12.name=
+# L'élève prend le même caractère qu'un autre élève. Il peut agir comme lui.
+etats.12.desc=
+# Amoureux
+etats.13.name=
+# Etat critique ! S'il est à côté de son amoureux, l'élève est insensible à l'enseignement. S'il n'est pas à côté, il s'ennuie..
+etats.13.desc=
+# Coeur brisé
+etats.14.name=
+# Etat critique ! L'élève résiste énormément à l'enseignement.
+etats.14.desc=
+# Note +1
+etats.15.name=
+# +1 à sa note quand cet élève sera battu.
+etats.15.desc=
+# Note +1
+etats.16.name=
+# +1 à sa note quand cet élève sera battu.
+etats.16.desc=
+# Inoffensif
+etats.17.name=
+# Les dégâts de l'élève sont réduits à 0.
+etats.17.desc=
+# Largué
+etats.18.name=
+# Ne comprend rien. Les dégâts reçus sont inversés !
+etats.18.desc=
+# Chouchou
+etats.19.name=
+# Votre chouchou vous fait profiter de son action spéciale tant qu'il est actif.
+etats.19.desc=
+# Illumination
+etats.20.name=
+# Le prochain gain de savoir de cet élève sera doublé.
+etats.20.desc=
+# Discute
+etats.21.name=
+# Tant qu'il discute, l'élève résiste beaucoup à l'enseignement.
+etats.21.desc=
+# Attentif
+etats.22.name=
+# +1 {life} au prochain gain de savoir de cet élève.
+etats.22.desc=
+# Très attentif
+etats.23.name=
+# +2 {life} au prochain gain de savoir de cet élève.
+etats.23.desc=
+# Dans la lune
+etats.24.name=
+# +1 {boredom} à chaque tour.
+etats.24.desc=
+# Travail personnel
+etats.25.name=
+# Pris dans son travail, l'élève perd 1 {life} par tour et ne peut plus être ciblé.
+etats.25.desc=
+# Critérium
+etats.26.name=
+# "Tic tic tic tic..." Vous perdez 1 point de self-control à chaque tour.
+etats.26.desc=
+# Chantonne
+etats.27.name=
+# Chantonne le dernier refrain à la mode. Vous perdez 1 point de self-control à chaque tour.
+etats.27.desc=
+# Supplice vaudou
+etats.28.name=
+# Une poupée pleine d'aiguilles ! ? Vous perdez 2 points de self-control à chaque tour. Aïe !
+etats.28.desc=
+# Démotivant
+etats.29.name=
+# A chaque tour, cet élève ajoute 1 {boredom} à un de ses camarades.
+etats.29.desc=
+# Bombe 3
+etats.30.name=
+# L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
+etats.30.desc=
+# Bombe 2
+etats.31.name=
+# L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
+etats.31.desc=
+# Bombe 1
+etats.32.name=
+# L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
+etats.32.desc=
+# Transfert vital
+etats.33.name=
+# A chaque tour, cet élève vous fait gagner un point de self-control par élève actif autour de lui.
+etats.33.desc=
+# Enragé
+etats.34.name=
+# Va vous agresser violemment au prochain tour.
+etats.34.desc=
+# Mal au crâne
+etats.35.name=
+# L'élève n'agit plus. Le mal au crâne disparait en 4 tours, ou avant si l'élève reçoit des dégâts.
+etats.35.desc=
+# Ramollo
+etats.36.name=
+# Les dégâts de l'élève sont réduits de 1.
+etats.36.desc=
+# Au coin
+etats.37.name=
+# L'élève est envoyé au coin pendant 3 tours. Il ne peut plus agir ni être ciblé, puis revient inoffensif.
+etats.37.desc=
+# Exercice
+etats.38.name=
+# L'élève passe les 2 prochains tours à faire un exercice et perd 1 {life} par tour.
+etats.38.desc=
+# Réflexion
+etats.39.name=
+# L'élève réfléchit pendant 3 tours, perd 1 {boredom} par tour puis devient 'Très attentif'.
+etats.39.desc=
+# Réconfort
+etats.40.name=
+# James gagne 1 point de self-control à chaque tour pendant 3 tours.
+etats.40.desc=
+
+# --- skills ---
+# Enseigner
+skills.0.name=
+# Tous les élèves de la table perdent 2 {life}.
+skills.0.desc=
+# Donner la parole
+skills.1.name=
+# Donne la parole à l'élève ciblé qui lève le doigt.
+skills.1.desc=
+# Répondre
+skills.2.name=
+# Répondre à l'élève.
+skills.2.desc=
+# Concentration !
+skills.3.name=
+# Retire 5 {boredom} aux élèves de la table. Si un seul élève ciblé a des {boredom}, il reçoit l'état 'Attentif'.
+skills.3.desc=
+# Pointe de sagesse
+skills.4.name=
+# L'élève ciblé perd 2 {life2}. Ce savoir passe à travers ses points d'ennui {boredom}.
+skills.4.desc=
+# Hurler le cours
+skills.5.name=
+# Les élèves de la colonne ciblée perdent 2 {life}.
+skills.5.desc=
+# Objets
+skills.6.name=
+# Utilise un objet.
+skills.6.desc=
+# Changement de place
+skills.7.name=
+# Deux élèves ciblés changent de place.
+skills.7.desc=
+# Rappel à l'ordre
+skills.8.name=
+# L'élève perd un état négatif et 1 {boredom}.
+skills.8.desc=
+# Interroger
+skills.9.name=
+# L'élève ciblé perd 4 {life}.
+skills.9.desc=
+# Ramasser
+skills.10.name=
+# Ramasser un objet par terre.
+skills.10.desc=
+# Acheter
+skills.11.name=
+# Acheter un objet
+skills.11.desc=
+# Choisir un chouchou
+skills.12.name=
+# Choisissez un élève pour récupérer son action spéciale. Vous pourrez l'utiliser tant que l'élève est disponible.
+skills.12.desc=
+# Plus de choix
+skills.13.name=
+# Débloque 2 actions supplémentaires pour ce tour de jeu.
+skills.13.desc=
+# Interroger
+skills.14.name=
+# L'élève ciblé perd 5 {life}.
+skills.14.desc=
+# Interroger
+skills.15.name=
+# L'élève ciblé perd 4 {life}. S'il est battu, ses voisins de table deviennent 'attentifs'.
+skills.15.desc=
+# Concentration !
+skills.16.name=
+# Retire 5 {boredom} aux élèves de la table. Si un seul élève ciblé a des {boredom}, il reçoit l'état 'Attentif'.
+skills.16.desc=
+# Concentration !
+skills.17.name=
+# Retire 5 {boredom} aux élèves de la table et leur donne l'état 'Attentif'.
+skills.17.desc=
+# Hurler le cours
+skills.18.name=
+# Les élèves de la colonne ciblée perdent 2 {life}.
+skills.18.desc=
+# Hurler le cours
+skills.19.name=
+# Les élèves de la colonne ciblée perdent 2 {life}. Le premier élève touché en perd 3 {life}.
+skills.19.desc=
+# Rappel à l'ordre
+skills.20.name=
+# L'élève perd un état négatif et 1 {boredom}. Vous gagnez 3 points de self-control.
+skills.20.desc=
+# Rappel à l'ordre
+skills.21.name=
+# Chaque élève de la table perd un état négatif et 1 {boredom}.
+skills.21.desc=
+# Au tableau !
+skills.22.name=
+# L'élève ciblé perd tous ses {boredom}. Il perd ensuite 2 {life}.
+skills.22.desc=
+# Exercice
+skills.23.name=
+# Tous les élèves passent les 2 prochains tours à faire un exercice. Chaque élève perd 1 {life} à chaque tour.
+skills.23.desc=
+# Réfléchis un peu !
+skills.24.name=
+# L'élève ciblé perd 1 {boredom} pendant les 3 prochains tours. Il reçoit ensuite l'état 'très attentif'.
+skills.24.desc=
+# Punition générale
+skills.25.name=
+# Tous les élèves perdent un état négatif. Chaque élève a 25% de chance de gagner 1 {boredom}.
+skills.25.desc=
+# Un peu de sérieux !
+skills.26.name=
+# Les élèves de la table perdent 3 {life}. Si un élève a un état négatif, le savoir passe à travers ses points d'ennui {boredom}.
+skills.26.desc=
+# Contre attaque
+skills.27.name=
+# Si l'élève ciblé vient de vous faire des dégâts, vous lui infligez le double des dégâts reçus.
+skills.27.desc=
+# Sacrifice
+skills.28.name=
+# L'élève ciblé perd 3 {life}. Ce savoir passe au travers des points d'ennui {boredom} pour un point de self-control par {boredom} traversé.
+skills.28.desc=
+# Travail personnel
+skills.29.name=
+# L'élève ciblé travaille seul jusqu'à la fin du cours. Il perd 1 {life} à chaque tour et ne peut plus être ciblé.
+skills.29.desc=
+# Assistant étranger
+skills.30.name=
+# L'assistant étranger prend les dégâts à votre place. Sa résistance physique dépend des jours...
+skills.30.desc=
+# Anecdote captivante
+skills.31.name=
+# Chaque élève de la table ciblée perd 2 {life}. Ce savoir passe au travers des points d'ennui.
+skills.31.desc=
+# La bosse des maths
+skills.32.name=
+# L'élève ciblé devient KO. Pour chacun de ses points d'ennui {boredom}, un élève de la classe reçoit l'état 'attentif'.
+skills.32.desc=
+# Grand nettoyage
+skills.33.name=
+# Les élèves de la colonne ciblée perdent un état négatif et 1 {boredom}.
+skills.33.desc=
+# Documentaire
+skills.34.name=
+# Tous les élèves de la classe perdent 2 {boredom}.
+skills.34.desc=
+# Debout là-dedans !
+skills.35.name=
+# Tous les élèves de la rangée ciblée deviennent 'attentifs'.
+skills.35.desc=
+# Coup de pouce
+skills.36.name=
+# L'élève ciblé perd 3 {life}. S'il est battu, il reçoit +0.5 point à sa note.
+skills.36.desc=
+# Apprentissage avancé
+skills.37.name=
+# Tous les élèves de la table perdent 3 {life}.
+skills.37.desc=
+# Inculquer
+skills.38.name=
+# Les élèves de la colonne ciblée perdent 3 {life}.
+skills.38.desc=
+# Rafale de savoir
+skills.39.name=
+# Tous les élèves de la rangée ciblée perdent 2 {life}.
+skills.39.desc=
+# Hypnotisme
+skills.40.name=
+# L'élève ciblé perd 4 {boredom} et reçoit l'état "Très attentif".
+skills.40.desc=
+# Explication apaisante
+skills.41.name=
+# L'élève ciblé perd 3 {life}. Pour chaque {life2} perdu vous gagnez 1 point de self-control.
+skills.41.desc=
+# Grand ménage
+skills.42.name=
+# Chaque élève du rang ciblé perd un état négatif et 1 {boredom}.
+skills.42.desc=
+# Pichenette éducative
+skills.43.name=
+# L'élève ciblé perd 1 {life}. S'il est battu, il gagne +1.5 à sa note.
+skills.43.desc=
+# Bombe académique
+skills.44.name=
+# L'élève ciblé perd 1 {life} pendant les 3 prochains tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
+skills.44.desc=
+# Transfert vital
+skills.45.name=
+# Pendant 3 tours, l'élève ciblé vous fait gagner 1 point de self-control par élève actif de sa table.
+skills.45.desc=
+# Question vicieuse
+skills.46.name=
+# L'élève ciblé perd 4 {life}. S'il est battu, ses voisins de table deviennent 'attentifs'.
+skills.46.desc=
+# Hyper concentration
+skills.47.name=
+# Retire 5 {boredom} aux élèves de la table. Chaque élève qui avait des {boredom} reçoit l'état 'attentif'.
+skills.47.desc=
+# Volonté de fer
+skills.48.name=
+# Vous gagnez 1 point de self-control.
+skills.48.desc=
+# Coup de coude
+skills.49.name=
+# L'élève ciblé perd 1 {boredom}.
+skills.49.desc=
+# Méditation
+skills.50.name=
+# L'élève ciblé reçoit 1 {boredom}, vous gagnez 2 points de self-control.
+skills.50.desc=
+# Explications
+skills.51.name=
+# L'élève ciblé perd 1 {life}.
+skills.51.desc=
+# Valium
+skills.52.name=
+# L'élève ciblé reçoit l'état 'Inoffensif'.
+skills.52.desc=
+# Fusil hypodermique
+skills.53.name=
+# L'élève ciblé reçoit l'état 'Ramollo'.
+skills.53.desc=
+# Alzheimer
+skills.54.name=
+# Nouveau tirage des actions.
+skills.54.desc=
+# Gourdin
+skills.55.name=
+# L'élève ciblé reçoit l'état 'Mal au crâne'.
+skills.55.desc=
+# Sonnerie
+skills.56.name=
+# Réveille tous les élèves endormis et les rend 'attentifs'.
+skills.56.desc=
+# Gros cerveau
+skills.57.name=
+# L'élève ciblé reçoit l'état 'Très attentif'.
+skills.57.desc=
+# Electrochoc
+skills.58.name=
+# L'élève ciblé perd tous ses états critiques.
+skills.58.desc=
+# Meneur
+skills.59.name=
+# Les élèves se déplacent jusqu'à occuper toutes les places vides devant.
+skills.59.desc=
+# Antisèche
+skills.60.name=
+# L'élève ciblé obtiendra +1 à sa note quand il sera battu.
+skills.60.desc=
+# Synergie
+skills.61.name=
+# L'élève ciblé perd 2 {life}. S'il est battu, vous recevez 1 point d'xp supplémentaire.
+skills.61.desc=
+# Chatouilles
+skills.62.name=
+# L'élève ciblé perd tous ses points d'ennui. Il reçoit l'état 'énervé'.
+skills.62.desc=
+# Déménageur
+skills.63.name=
+# La table ciblée est avancée d'un cran s'il y a une place libre.
+skills.63.desc=
+# Réconfort
+skills.64.name=
+# Vous gagnez 1 point de self-control à chaque tour. Dure 3 tours.
+skills.64.desc=
+# Exclusion
+skills.65.name=
+# L'élève est exclu. Le cours peut se finir sans lui.
+skills.65.desc=
+# Transfert
+skills.66.name=
+# L'élève ciblé perd ses {boredom}. La moitié est partagée entre ses voisins de table.
+skills.66.desc=
+# Même pas drôle
+skills.67.name=
+# Les élèves de la table ciblée perdent l'état 'Mort de rire'.
+skills.67.desc=
+# Chut !
+skills.68.name=
+# Les élèves de la table ciblée perdent 2 états négatifs mais gagnent 1 {boredom}.
+skills.68.desc=
+# Au coin !
+skills.69.name=
+# L'élève ciblé va au coin pendant 3 tours. Il perd tous ses {boredom} et revient avec l'état 'Inoffensif'.
+skills.69.desc=
+# Se détendre un peu
+skills.70.name=
+# Récupérer ::FREEHEAL:: points de self-control.
+skills.70.desc=
+# Partager son expérience
+skills.71.name=
+# Gagner ::XPBONUS:: xp.
+skills.71.desc=
+# Aller en cours
+skills.72.name=
+# Commencer le cours suivant.
+skills.72.desc=
+# Corriger des exercices
+skills.73.name=
+# La note des élèves vaincus au cours précédent augmente de 0.5 point immédiatement.
+skills.73.desc=
+# Action supplémentaire
+skills.74.name=
+# Débloquez cet emplacement grâce à votre première dépense de budget. Il sera acquis à vie !
+skills.74.desc=
+# Changer les assistants
+skills.75.name=
+# Nouveau tirage des assistants disponibles pour ce cours.
+skills.75.desc=
+# Changer les assistants
+skills.76.name=
+# Nouveau tirage des assistants disponibles pour ce cours.
+skills.76.desc=
+# Choisir un assistant
+skills.77.name=
+# Choisir un assistant pour le prochain cours.
+skills.77.desc=
+# Partager son expérience
+skills.78.name=
+# Gagner ::XPBONUS:: xp.
+skills.78.desc=
+# Corriger des exercices
+skills.79.name=
+# La note des élèves vaincus au cours précédent augmente de 0.5 point immédiatement.
+skills.79.desc=
+# Se détendre un peu
+skills.80.name=
+# Récupérer ::FREEHEAL:: points de self-control.
+skills.80.desc=
+# Aller en cours
+skills.81.name=
+# Commencer le cours suivant.
+skills.81.desc=
+# Se mettre en arrêt-maladie
+skills.82.name=
+# Récupérer jusqu'à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.
+skills.82.desc=
+# Se mettre en arrêt-maladie
+skills.83.name=
+# Récupérer jusqu'à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.
+skills.83.desc=
+# Ouvrir un cadeau
+skills.84.name=
+# Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.
+skills.84.desc=
+# Ouvrir un cadeau
+skills.85.name=
+# Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.
+skills.85.desc=
+
+# --- passive_skills ---
+# Coup critique amélioré
+passive_skills.0.name=
+# Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
+passive_skills.0.desc=
+# Coup critique amélioré niv 2
+passive_skills.1.name=
+# Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
+passive_skills.1.desc=
+# Coup critique amélioré niv 3
+passive_skills.2.name=
+# Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
+passive_skills.2.desc=
+# Self-control amélioré
+passive_skills.3.name=
+# Votre total de self-control augmente de 3 points.
+passive_skills.3.desc=
+# Self-control amélioré niv 2
+passive_skills.4.name=
+# Votre total de self-control augmente de 3 points.
+passive_skills.4.desc=
+# Self-control amélioré niv 3
+passive_skills.5.name=
+# Votre total de self-control augmente de 3 points.
+passive_skills.5.desc=
+# Self-control amélioré niv 4
+passive_skills.6.name=
+# Votre total de self-control augmente de 3 points.
+passive_skills.6.desc=
+# Self-control amélioré niv 5
+passive_skills.7.name=
+# Votre total de self-control augmente de 3 points.
+passive_skills.7.desc=
+# Crainte
+passive_skills.9.name=
+# Les états 'Mort de rire', 'Dissipé' et 'Largué' ont plus de chance de disparaître à chaque tour.
+passive_skills.9.desc=
+# Fin gourmet
+passive_skills.10.name=
+# Vos objets de soin sont 10% plus efficaces.
+passive_skills.10.desc=
+# Fin gourmet niv 2
+passive_skills.11.name=
+# Vos objets de soin sont 10% plus efficaces.
+passive_skills.11.desc=
+# Orateur
+passive_skills.12.name=
+# Répondre à une question d'un élève vous coûte 1 point de self-control en moins (avec un minimum de 1).
+passive_skills.12.desc=
+# Acheteur redouté
+passive_skills.13.name=
+# Le prix d'achat des objets est réduit de 5%.
+passive_skills.13.desc=
+# Acheteur redouté niv 2
+passive_skills.14.name=
+# Le prix d'achat des objets est réduit de 5%.
+passive_skills.14.desc=
+# Détente améliorée
+passive_skills.15.name=
+# Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
+passive_skills.15.desc=
+# Détente améliorée niv 2
+passive_skills.16.name=
+# Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
+passive_skills.16.desc=
+# Détente améliorée niv 3
+passive_skills.17.name=
+# Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
+passive_skills.17.desc=
+# Twinoïde vitaminée
+passive_skills.18.name=
+# Vos Twinoïdes agissent pendant 2 tours : +2 points de dégâts le premier tour, +1 point de dégât le second.
+passive_skills.18.desc=
+# Potion de soin améliorée
+passive_skills.19.name=
+# Vos verres de Batoit deviennent des bouteilles de Batoit, plus efficaces.
+passive_skills.19.desc=
+# Potion de soin améliorée niv 2
+passive_skills.20.name=
+# Vos bouteilles de Batoit deviennent des jerrycans de Batoit, plus efficaces.
+passive_skills.20.desc=
+# Horloge trafiquée
+passive_skills.21.name=
+# Un tour de jeu supplémentaire à chaque cours.
+passive_skills.21.desc=
+# Horloge trafiquée niv 2
+passive_skills.22.name=
+# Un tour de jeu supplémentaire à chaque cours.
+passive_skills.22.desc=
+# Bonne mémoire
+passive_skills.23.name=
+# Une action supplémentaire tirée au hasard à chaque tour.
+passive_skills.23.desc=
+# Bonne mémoire niv 2
+passive_skills.24.name=
+# Une action supplémentaire tirée au hasard à chaque tour.
+passive_skills.24.desc=
+# Classe supplémentaire
+passive_skills.25.name=
+# +1 classe disponible quand vous choisissez une nouvelle mission
+passive_skills.25.desc=
+# Classe supplémentaire niv 2
+passive_skills.26.name=
+# +1 classe disponible quand vous choisissez une nouvelle mission
+passive_skills.26.desc=
+# Dossiers du psy
+passive_skills.27.name=
+# Les informations de 2 élèves sont révélées lors de la sélection de mission.
+passive_skills.27.desc=
+# Dossiers du psy niv 2
+passive_skills.28.name=
+# Les informations de 3 élèves supplémentaires sont révélées lors de la sélection de mission.
+passive_skills.28.desc=
+# Dossiers du psy niv 3
+passive_skills.29.name=
+# Les informations de 3 élèves supplémentaires sont révélées lors de la sélection de mission.
+passive_skills.29.desc=
+# Dossiers du psy niv 4
+passive_skills.30.name=
+# Les informations de tous les  élèves sont révélées lors de la sélection de mission.
+passive_skills.30.desc=
+# Résistance améliorée
+passive_skills.31.name=
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.31.desc=
+# Résistance améliorée niv 2
+passive_skills.32.name=
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.32.desc=
+# Résistance améliorée niv 3
+passive_skills.33.name=
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.33.desc=
+# Résistance améliorée niv 4
+passive_skills.34.name=
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.34.desc=
+# Résistance améliorée niv 5
+passive_skills.35.name=
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.35.desc=
+# Résistance améliorée niv 6
+passive_skills.36.name=
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.36.desc=
+# Magnétisme
+passive_skills.37.name=
+# +15% de chance que les élèves apportent des objets en cours.
+passive_skills.37.desc=
+# Magnétisme niv 2
+passive_skills.38.name=
+# +15% de chance que les élèves apportent des objets en cours.
+passive_skills.38.desc=
+# Assistant bonus
+passive_skills.39.name=
+# Un assistant supplémentaire disponible en inter-cours.
+passive_skills.39.desc=
+
+# --- characters ---
+# Appareil dentaire
+characters.0.name=
+# Elocution difficile.
+characters.0.desc=
+# Appliqué
+characters.1.name=
+# Bon élève.
+characters.1.desc=
+# Brutal
+characters.2.name=
+# Pulsions destructrices. Prudence.
+characters.2.desc=
+# Bruyant
+characters.3.name=
+# Fait beaucoup de bruit en classe.
+characters.3.desc=
+# Casse-pied
+characters.4.name=
+# Fait du bruit.
+characters.4.desc=
+# Coeur tendre
+characters.5.name=
+# Tombe amoureux en sursaut.
+characters.5.desc=
+# Collectionneur
+characters.6.name=
+# Adore apporter des trucs à l'école.
+characters.6.desc=
+# Cruel
+characters.7.name=
+# Aime faire souffrir.
+characters.7.desc=
+# Curieux
+characters.8.name=
+# Aime poser des questions.
+characters.8.desc=
+# Démoniaque
+characters.9.name=
+# Pouvoirs surnaturels probables.
+characters.9.desc=
+# Energique
+characters.10.name=
+# Doit faire des efforts de comportement.
+characters.10.desc=
+# Farceur
+characters.11.name=
+# Obsédé des farces et attrapes. Elève dangereux !
+characters.11.desc=
+# Fourbe
+characters.12.name=
+# Elève retors.
+characters.12.desc=
+# Fragile
+characters.13.name=
+# Pas très solide.
+characters.13.desc=
+# Gourmand
+characters.14.name=
+# Excellent appétit.
+characters.14.desc=
+# Gros dormeur
+characters.15.name=
+# Dort tout le temps.
+characters.15.desc=
+# Gros fan
+characters.16.name=
+# Connait toutes les chansons, a tous les goodies.
+characters.16.desc=
+# Hyperactif
+characters.17.name=
+# Elève très actif, difficulté à se concentrer.
+characters.17.desc=
+# Incontinent
+characters.18.name=
+# Va souvent aux toilettes.
+characters.18.desc=
+# Influençable
+characters.19.name=
+# Copie le caractère de ses voisins.
+characters.19.desc=
+# Insolent
+characters.20.name=
+# Toujours sur la corde raide.
+characters.20.desc=
+# Insomniaque
+characters.21.name=
+# Ne dort jamais. Ses notes s'en ressentent.
+characters.21.desc=
+# Insupportable
+characters.22.name=
+# On n'entend que lui.
+characters.22.desc=
+# Intello
+characters.23.name=
+# Comprend vite et bien. Attention à l'ego.
+characters.23.desc=
+# Intéressé
+characters.24.name=
+# Elève sérieux... la plupart du temps.
+characters.24.desc=
+# Jovial
+characters.25.name=
+# Content d'être là.
+characters.25.desc=
+# Lent
+characters.26.name=
+# Apprend trèèès lentement.
+characters.26.desc=
+# Loquace
+characters.27.name=
+# Sérieux dans l'ensemble, se dissipe vite.
+characters.27.desc=
+# Manipulateur
+characters.28.name=
+# Esprit tortueux, apprécie la torture mentale.
+characters.28.desc=
+# Musqué
+characters.29.name=
+# Cet élève sent parfois bizarre.
+characters.29.desc=
+# Nul
+characters.30.name=
+# Beaucoup de travail en perspective.
+characters.30.desc=
+# Oeil de lynx
+characters.31.name=
+# Bon tireur. Prudence.
+characters.31.desc=
+# Pas doué
+characters.32.name=
+# Des difficultés d'apprentissage
+characters.32.desc=
+# Rêveur
+characters.33.name=
+# Toujours dans la lune.
+characters.33.desc=
+# Rigolo
+characters.34.name=
+# Toujours prêt pour la rigolade.
+characters.34.desc=
+# Sans gêne
+characters.35.name=
+# Aucune considération pour les autres.
+characters.35.desc=
+# Sorcier
+characters.36.name=
+# Elève étrange. A surveiller.
+characters.36.desc=
+# Tapageur
+characters.37.name=
+# Aime mettre le bazar.
+characters.37.desc=
+# Timide
+characters.38.name=
+# Qui ça ?
+characters.38.desc=
+# Tout mou
+characters.39.name=
+# Manque d'entrain, capacités mal exploitées.
+characters.39.desc=
+# Très bavard
+characters.40.name=
+# Bavarde tout le temps.
+characters.40.desc=
+# Très sérieux
+characters.41.name=
+# Ne rit pas.
+characters.41.desc=
+# Violent
+characters.42.name=
+# Elève à surveiller.
+characters.42.desc=
+
+# --- student_attacks ---
+# Ahahah
+student_attacks.0.name=
+# Ardoise de l'au-delà
+student_attacks.1.name=
+# Aura de débilité
+student_attacks.2.name=
+# Avion en papier
+student_attacks.3.name=
+# Bagarre
+student_attacks.4.name=
+# Bâillement
+student_attacks.5.name=
+# Berceuse
+student_attacks.6.name=
+# Bombe
+student_attacks.7.name=
+# Bonne blague
+student_attacks.8.name=
+# Boude
+student_attacks.9.name=
+# Boulette en papier
+student_attacks.10.name=
+# Bruit strident
+student_attacks.11.name=
+# Calomnie
+student_attacks.12.name=
+# Cape d'invisibilité
+student_attacks.13.name=
+# Chuchotement
+student_attacks.14.name=
+# Clonage
+student_attacks.15.name=
+# Concert privé
+student_attacks.16.name=
+# Coup de foudre
+student_attacks.17.name=
+# Coussin péteur
+student_attacks.18.name=
+# Craquements de doigts
+student_attacks.19.name=
+# Crise de timidité
+student_attacks.20.name=
+# Critérium de l'enfer
+student_attacks.21.name=
+# Dans la lune
+student_attacks.22.name=
+# Débile
+student_attacks.23.name=
+# Dégâts collatéraux
+student_attacks.24.name=
+# Démotivation
+student_attacks.25.name=
+# Disparition !
+student_attacks.26.name=
+# Dissipé
+student_attacks.27.name=
+# Eclair
+student_attacks.28.name=
+# Effluves
+student_attacks.29.name=
+# Elastique meurtrier
+student_attacks.30.name=
+# Endormi
+student_attacks.31.name=
+# Enervé
+student_attacks.32.name=
+# Ennui
+student_attacks.33.name=
+# Ennui
+student_attacks.34.name=
+# Explosion
+student_attacks.35.name=
+# Fredonne
+student_attacks.36.name=
+# Gaz hilarant
+student_attacks.37.name=
+# Grimace
+student_attacks.38.name=
+# Harpon
+student_attacks.39.name=
+# Insulte
+student_attacks.40.name=
+# La barbe...
+student_attacks.41.name=
+# Lancé de voisin
+student_attacks.42.name=
+# Lance-pierre
+student_attacks.43.name=
+# Largué
+student_attacks.44.name=
+# Lève la main
+student_attacks.45.name=
+# Mâchouillage
+student_attacks.46.name=
+# Malaise vagal
+student_attacks.47.name=
+# Missile téléguidé
+student_attacks.48.name=
+# Morphée
+student_attacks.49.name=
+# Mort de rire
+student_attacks.50.name=
+# Nuage gazeux
+student_attacks.51.name=
+# Odeur déplaisante
+student_attacks.52.name=
+# Odeurs de cantine
+student_attacks.53.name=
+# Ouin !
+student_attacks.54.name=
+# Papote
+student_attacks.55.name=
+# Passe un truc
+student_attacks.56.name=
+# Pavé de la Sorbonne
+student_attacks.57.name=
+# Pétard super mammouth
+student_attacks.58.name=
+# Petit creux
+student_attacks.59.name=
+# Petit génie
+student_attacks.60.name=
+# 'pique'
+student_attacks.61.name=
+# Postillons
+student_attacks.62.name=
+# Prendre exemple
+student_attacks.63.name=
+# Prête son goûter
+student_attacks.64.name=
+# Punaises
+student_attacks.65.name=
+# Question de l'enfer
+student_attacks.66.name=
+# Raclement de chaise
+student_attacks.67.name=
+# Rage
+student_attacks.68.name=
+# Redoublants tourmenteurs
+student_attacks.69.name=
+# Regard obsédant
+student_attacks.70.name=
+# Rire sardonique
+student_attacks.71.name=
+# Ronflement
+student_attacks.72.name=
+# Rupture
+student_attacks.73.name=
+# Sale Chouchou
+student_attacks.74.name=
+# Sonnerie de la mort
+student_attacks.75.name=
+# Supersonique
+student_attacks.76.name=
+# Supplice vaudou
+student_attacks.77.name=
+# Tic tic tic
+student_attacks.78.name=
+# Tornade
+student_attacks.79.name=
+# Tu m'expliques ?
+student_attacks.80.name=
+# Tube de l'été
+student_attacks.81.name=
+# Vaninahahaaah !
+student_attacks.82.name=
+# Lève la main
+student_attacks.83.name=
+# Lève la main
+student_attacks.84.name=
+# Lève la main
+student_attacks.85.name=
+# Débile
+student_attacks.86.name=
+# Dans la lune
+student_attacks.87.name=
+
+# --- prenoms ---
+# Adam
+prenoms.0.name=
+# Adele
+prenoms.1.name=
+# Agathe
+prenoms.2.name=
+# Aïcha
+prenoms.3.name=
+# Alexandre
+prenoms.4.name=
+# Alexis
+prenoms.5.name=
+# Alice
+prenoms.6.name=
+# Alizée
+prenoms.7.name=
+# Amandine
+prenoms.8.name=
+# Anaïs
+prenoms.9.name=
+# Andress
+prenoms.10.name=
+# Angélique
+prenoms.11.name=
+# Anna
+prenoms.12.name=
+# Antoine
+prenoms.13.name=
+# Apolline
+prenoms.14.name=
+# Arthur
+prenoms.15.name=
+# Athanase
+prenoms.16.name=
+# Aurélien
+prenoms.17.name=
+# Barbara
+prenoms.18.name=
+# Barnabé
+prenoms.19.name=
+# Béatrice
+prenoms.20.name=
+# Benjamin
+prenoms.21.name=
+# Caïn
+prenoms.22.name=
+# Camille
+prenoms.23.name=
+# Céleste
+prenoms.24.name=
+# Chaima
+prenoms.25.name=
+# Charles-Edouard
+prenoms.26.name=
+# Charlotte
+prenoms.27.name=
+# Chloe
+prenoms.28.name=
+# Claire
+prenoms.29.name=
+# Clara
+prenoms.30.name=
+# Clément
+prenoms.31.name=
+# Constance
+prenoms.32.name=
+# David
+prenoms.33.name=
+# Diego
+prenoms.34.name=
+# Domitille
+prenoms.35.name=
+# Eglantine
+prenoms.36.name=
+# Eleonore
+prenoms.37.name=
+# Eliott
+prenoms.38.name=
+# Elise
+prenoms.39.name=
+# Elsa
+prenoms.40.name=
+# Emilie
+prenoms.41.name=
+# Emma
+prenoms.42.name=
+# Enzo
+prenoms.43.name=
+# Esteban
+prenoms.44.name=
+# Fanchon
+prenoms.45.name=
+# Fanny
+prenoms.46.name=
+# Félicie
+prenoms.47.name=
+# Félix
+prenoms.48.name=
+# François
+prenoms.49.name=
+# Gaetan
+prenoms.50.name=
+# Georgette
+prenoms.51.name=
+# Henri
+prenoms.52.name=
+# Hugo
+prenoms.53.name=
+# Imane
+prenoms.54.name=
+# Inaya
+prenoms.55.name=
+# Inès
+prenoms.56.name=
+# Jean
+prenoms.57.name=
+# Jean-Baptiste
+prenoms.58.name=
+# Jeanne
+prenoms.59.name=
+# Joachim
+prenoms.60.name=
+# Jonathan
+prenoms.61.name=
+# Joseph
+prenoms.62.name=
+# Joshua
+prenoms.63.name=
+# Judas
+prenoms.64.name=
+# Julie
+prenoms.65.name=
+# Justin
+prenoms.66.name=
+# Kenza
+prenoms.67.name=
+# Kevin
+prenoms.68.name=
+# Kimberley
+prenoms.69.name=
+# Lenny
+prenoms.70.name=
+# Léon
+prenoms.71.name=
+# Lili
+prenoms.72.name=
+# Loïc
+prenoms.73.name=
+# Lou
+prenoms.74.name=
+# Louis
+prenoms.75.name=
+# Louise
+prenoms.76.name=
+# Louna
+prenoms.77.name=
+# Lucas
+prenoms.78.name=
+# Maélys
+prenoms.79.name=
+# Margot
+prenoms.80.name=
+# Marie
+prenoms.81.name=
+# Marie-Charlotte
+prenoms.82.name=
+# Marie-Lou
+prenoms.83.name=
+# Marine
+prenoms.84.name=
+# Marius
+prenoms.85.name=
+# Mathieu
+prenoms.86.name=
+# Mathilde
+prenoms.87.name=
+# Maxime
+prenoms.88.name=
+# Maya
+prenoms.89.name=
+# Mehdi
+prenoms.90.name=
+# Melinda
+prenoms.91.name=
+# Mélissa
+prenoms.92.name=
+# Mia
+prenoms.93.name=
+# Mohamed
+prenoms.94.name=
+# Myriam
+prenoms.95.name=
+# Naomie
+prenoms.96.name=
+# Nathan
+prenoms.97.name=
+# Nicolas
+prenoms.98.name=
+# Oscar
+prenoms.99.name=
+# Paul
+prenoms.100.name=
+# Pauline
+prenoms.101.name=
+# Philippine
+prenoms.102.name=
+# Pierre
+prenoms.103.name=
+# Raoul
+prenoms.104.name=
+# Raphael
+prenoms.105.name=
+# Rémi
+prenoms.106.name=
+# Robin
+prenoms.107.name=
+# Romeo
+prenoms.108.name=
+# Rose
+prenoms.109.name=
+# Samuel
+prenoms.110.name=
+# Sébastien
+prenoms.111.name=
+# Sofia
+prenoms.112.name=
+# Stella
+prenoms.113.name=
+# Suzette
+prenoms.114.name=
+# Tess
+prenoms.115.name=
+# Théo
+prenoms.116.name=
+# Thomas
+prenoms.117.name=
+# Tiago
+prenoms.118.name=
+# Tom
+prenoms.119.name=
+# Valentin
+prenoms.120.name=
+# Valentine
+prenoms.121.name=
+# Victoria
+prenoms.122.name=
+# Vincent
+prenoms.123.name=
+# Violette
+prenoms.124.name=
+# Yann
+prenoms.125.name=
+# Yasmine
+prenoms.126.name=
+# Yassine
+prenoms.127.name=
+# Zlatan
+prenoms.128.name=
+# Zoé
+prenoms.129.name=
+
+# --- noms ---
+# Allanzot
+noms.0.name=
+# Barichet
+noms.1.name=
+# Béluchon
+noms.2.name=
+# Blake
+noms.3.name=
+# Blondin
+noms.4.name=
+# Boulagne
+noms.5.name=
+# Boulanger
+noms.6.name=
+# Boulay
+noms.7.name=
+# Boulet
+noms.8.name=
+# Boulon
+noms.9.name=
+# Boussion
+noms.10.name=
+# Bragoche
+noms.11.name=
+# Breloque
+noms.12.name=
+# Cajoux
+noms.13.name=
+# Carmack
+noms.14.name=
+# Chelou
+noms.15.name=
+# Chérasse
+noms.16.name=
+# Chikiboum
+noms.17.name=
+# Collet
+noms.18.name=
+# D'Argentot
+noms.19.name=
+# Dechavalle
+noms.20.name=
+# Delaporte
+noms.21.name=
+# Dervoire
+noms.22.name=
+# Duflot
+noms.23.name=
+# Dugenoux
+noms.24.name=
+# Dugland
+noms.25.name=
+# Du Gouellec
+noms.26.name=
+# Dulnet
+noms.27.name=
+# Dumas
+noms.28.name=
+# Farinoux
+noms.29.name=
+# Fasol
+noms.30.name=
+# Glandu
+noms.31.name=
+# Gordon
+noms.32.name=
+# Grolard
+noms.33.name=
+# Gromeau
+noms.34.name=
+# Gromelin
+noms.35.name=
+# Gromollard
+noms.36.name=
+# Humbert
+noms.37.name=
+# Ingénu
+noms.38.name=
+# Labute
+noms.39.name=
+# Lebrun
+noms.40.name=
+# Legaffeur
+noms.41.name=
+# Lemol
+noms.42.name=
+# Leroux
+noms.43.name=
+# Malfait
+noms.44.name=
+# Marcelin
+noms.45.name=
+# Molart
+noms.46.name=
+# Molasse
+noms.47.name=
+# Monsallot
+noms.48.name=
+# Pagny
+noms.49.name=
+# Poulolo
+noms.50.name=
+# Ratinier
+noms.51.name=
+# Renaud
+noms.52.name=
+# Soulard
+noms.53.name=
+# Strauss
+noms.54.name=
+# Van Damme
+noms.55.name=
+# Yahiaoui
+noms.56.name=

@@ -1,0 +1,1787 @@
+﻿# Grammaire de generation procedurale - genere par tools/convert_resources.py
+# 'nom:' demarre un groupe ; lignes indentees = entrees.
+# %groupe% = expansion recursive ; ::token:: = parametre runtime.
+
+for:
+	Dela
+	De
+	Du
+
+last:
+	borde
+	porte
+	pont
+
+m_name:
+	Abreu
+	Acevedo
+	Acosta
+	Acuña
+	Adame
+	Adorno
+	Agosto
+	Aguayo
+	Águilar
+	Aguilera
+	Aguirre
+	Alarcón
+	Alba
+	Alcalá
+	Alcántara
+	Alcaraz
+	Alemán
+	Alfaro
+	Almanza
+	Almonte
+	Alonso
+	Alonzo
+	Altamirano
+	Alva
+	Alvarado
+	Álvarez
+	Amador
+	Amaya
+	Anaya
+	Anguiano
+	Angulo
+	Aparicio
+	Aponte
+	Aragón
+	Araña
+	Aranda
+	Arce
+	Archuleta
+	Arellano
+	Arenas
+	Arévalo
+	Arguello
+	Arias
+	Armas
+	Armendáriz
+	Armenta
+	Armijo
+	Arredondo
+	Arriaga
+	Arroyo
+	Arteaga
+	Atencio
+	Ávalos
+	Ávila
+	Avilés
+	Ayala
+	Baca
+	Badillo
+	Báez
+	Baeza
+	Bahena
+	Balderas
+	Ballesteros
+	Banda
+	Bañuelos
+	Barajas
+	Barela
+	Barragán
+	Barraza
+	Barrera
+	Barreto
+	Barrientos
+	Barrios
+	Batista
+	Becerra
+	Beltrán
+	Benavides
+	Benavídez
+	Benítez
+	Bermúdez
+	Bernal
+	Berríos
+	Bétancourt
+	Blanco
+	Bonilla
+	Borrego
+	Botello
+	Bravo
+	Briones
+	Briseño
+	Brito
+	Bueno
+	Burgos
+	Bustamante
+	Bustos
+	Caballero
+	Cabán
+	Cabrera
+	Cadena
+	Caldera
+	Calderón
+	Calvillo
+	Camacho
+	Camarillo
+	Campos
+	Canales
+	Candelaria
+	Cano
+	Cantú
+	Caraballo
+	Carbajal
+	Cardenas
+	Cardona
+	Carmona
+	Carranza
+	Carrasco
+	Carrasquillo
+	Carreón
+	Carrera
+	Carrero
+	Carrillo
+	Carrion
+	Carvajal
+	Casanova
+	Casares
+	Casárez
+	Casas
+	Casillas
+	Castañeda
+	Castellanos
+	Castillo
+	Castro
+	Cavazos
+	Cazares
+	Ceballos
+	Cedillo
+	Ceja
+	Centeno
+	Cepeda
+	Cerda
+	Cervantes
+	Cervántez
+	Chacón
+	Chapa
+	Chavarría
+	Chávez
+	Cintrón
+	Cisneros
+	Collado
+	Collazo
+	Colón
+	Colunga
+	Concepción
+	Contreras
+	Cordero
+	Córdova
+	Cornejo
+	Corona
+	Coronado
+	Corral
+	Corrales
+	Correa
+	Cortés
+	Cortez
+	Cotto
+	Covarrubias
+	Crespo
+	Cruz
+	Cuéllar
+	Curiel
+	Dávila
+	de Anda
+	de Jesús
+	Delacrúz
+	Delgadillo
+	Delgado
+	Díaz
+	Domínguez
+	Duarte
+	Dueñas
+	Durán
+	Echevarría
+	Elizondo
+	Enríquez
+	Escalante
+	Escamilla
+	Escobar
+	Escobedo
+	Esparza
+	Espinal
+	Espino
+	Espinosa
+	Espinoza
+	Esquibel
+	Esquivel
+	Estévez
+	Estrada
+	Fajardo
+	Farías
+	Feliciano
+	Fernández
+	Ferrer
+	Fierro
+	Figueroa
+	Flores
+	Flórez
+	Fonseca
+	Franco
+	Frías
+	Fuentes
+	Gaitán
+	Galarza
+	Galindo
+	Gallardo
+	Gallegos
+	Galván
+	Gálvez
+	Gamboa
+	Gamez
+	Gaona
+	Garay
+	García
+	Garibay
+	Garica
+	Garrido
+	Garza
+	Gastélum
+	Gaytán
+	Gil
+	Girón
+	Godínez
+	Godoy
+	Gómez
+	Gonzales
+	González
+	Gracia
+	Granado
+	Granados
+	Griego
+	Grijalva
+	Guajardo
+	Guardado
+	Guerra
+	Guerrero
+	Guevara
+	Guillén
+	Gutiérrez
+	Guzmán
+	Haro
+	Henríquez
+	Heredia
+	Hernádez
+	Hernandes
+	Hernández
+	Herrera
+	Hidalgo
+	Hinojosa
+	Holguín
+	Huerta
+	Hurtado
+	Ibarra
+	Iglesias
+	Irizarry
+	Jaime
+	Jaimes
+	Jáquez
+	Jaramillo
+	Jasso
+	Jiménez
+	Jimínez
+	Juárez
+	Jurado
+	Laboy
+	Lara
+	Laureano
+	Leal
+	Lebrón
+	Ledesma
+	Leiva
+	Lemus
+	León
+	Lerma
+	Leyva
+	Limón
+	Linares
+	Lira
+	Llamas
+	Loera
+	Lomeli
+	Longoria
+	López
+	Lovato
+	Loya
+	Lozada
+	Lozano
+	Lucero
+	Lucio
+	Luevano
+	Lugo
+	Luján
+	Luna
+	Macías
+	Madera
+	Madrid
+	Madrigal
+	Maestas
+	Magaña
+	Malave
+	Maldonado
+	Manzanares
+	Mares
+	Marín
+	Márquez
+	Marrero
+	Marroquín
+	Martínez
+	Mascareñas
+	Mata
+	Mateo
+	Matías
+	Matos
+	Maya
+	Mayorga
+	Medina
+	Medrano
+	Mejía
+	Meléndez
+	Melgar
+	Mena
+	Menchaca
+	Méndez
+	Mendoza
+	Menéndez
+	Meraz
+	Mercado
+	Merino
+	Mesa
+	Meza
+	Miramontes
+	Miranda
+	Mireles
+	Mojica
+	Molina
+	Mondragón
+	Monroy
+	Montalvo
+	Montañez
+	Montaño
+	Montemayor
+	Montenegro
+	Montero
+	Montes
+	Montez
+	Montoya
+	Mora
+	Morales
+	Moreno
+	Mota
+	Moya
+	Munguía
+	Muñiz
+	Muñoz
+	Murillo
+	Muro
+	Nájera
+	Naranjo
+	Narváez
+	Nava
+	Navarrete
+	Navarro
+	Nazario
+	Negrete
+	Negrón
+	Nieto
+	Nieves
+	Niño
+	Noriega
+	Núñez
+	Ocampo
+	Ocasio
+	Ochoa
+	Ojeda
+	Olivares
+	Olivas
+	Olivera
+	Olivo
+	Olmos
+	Olvera
+	Ontiveros
+	Oquendo
+	Ordóñez
+	Orellana
+	Ornelas
+	Orozco
+	Orta
+	Ortega
+	Ortiz
+	Osorio
+	Otero
+	Ozuna
+	Pabón
+	Pacheco
+	Padilla
+	Padrón
+	Páez
+	Pagan
+	Palacios
+	Palomino
+	Palomo
+	Pantoja
+	Paredes
+	Parra
+	Partida
+	Patiño
+	Paz
+	Pedraza
+	Pedroza
+	Pelayo
+	Peña
+	Perales
+	Peralta
+	Perea
+	Peres
+	Pérez
+	Pichardo
+	Piña
+	Pineda
+	Pizarro
+	Polanco
+	Ponce
+	Porras
+	Portillo
+	Posada
+	Prado
+	Preciado
+	Prieto
+	Puente
+	Puga
+	Pulido
+	Quesada
+	Quezada
+	Quiñónez
+	Quintana
+	Quintanilla
+	Quintero
+	Quiroz
+	Rael
+	Ramírez
+	Ramón
+	Ramos
+	Rangel
+	Rascón
+	Raya
+	Razo
+	Regalado
+	Rendón
+	Rentería
+	Reséndez
+	Reyes
+	Reyna
+	Reynoso
+	Rico
+	Rincón
+	Riojas
+	Ríos
+	Rivas
+	Rivera
+	Rivero
+	Robledo
+	Robles
+	Rocha
+	Rodarte
+	Rodrígez
+	Rodríguez
+	Rodríquez
+	Rojas
+	Rojo
+	Roldán
+	Rolón
+	Romero
+	Romo
+	Roque
+	Rosado
+	Rosales
+	Rosario
+	Rosas
+	Roybal
+	Rubio
+	Ruelas
+	Ruiz
+	Ruvalcaba
+	Saavedra
+	Sáenz
+	Saiz
+	Salas
+	Salazar
+	Salcedo
+	Salcido
+	Saldaña
+	Saldivar
+	Salgado
+	Salinas
+	Samaniego
+	Sanabria
+	Sanches
+	Sánchez
+	Sandoval
+	Santacruz
+	Santana
+	Santiago
+	Santillán
+	Sarabia
+	Sauceda
+	Saucedo
+	Sedillo
+	Segovia
+	Segura
+	Sepúlveda
+	Serna
+	Serrano
+	Serrato
+	Sevilla
+	Sierra
+	Sisneros
+	Smith
+	Solano
+	Solís
+	Solorio
+	Solorzano
+	Soria
+	Sosa
+	Sotelo
+	Soto
+	Suárez
+	Tafoya
+	Tamayo
+	Tamez
+	Tapia
+	Tejada
+	Tejeda
+	Téllez
+	Tello
+	Terán
+	Terrazas
+	Tijerina
+	Tirado
+	Toledo
+	Toro
+	Torres
+	Tórrez
+	Tovar
+	Trejo
+	Treviño
+	Trujillo
+	Ulibarri
+	Ulloa
+	Urbina
+	Ureña
+	Urías
+	Uribe
+	Urrutia
+	Vaca
+	Valadez
+	Valdés
+	Valdivia
+	Valencia
+	Valentín
+	Valenzuela
+	Valladares
+	Valle
+	Vallejo
+	Valles
+	Valverde
+	Vanegas
+	Varela
+	Vargas
+	Vásquez
+	Vázquez
+	Vega
+	Vela
+	Velasco
+	Velásquez
+	Velázquez
+	Vélez
+	Véliz
+	Venegas
+	Vera
+	Verdugo
+	Verduzco
+	Vergara
+	Viera
+	Vigil
+	Villa
+	Villagómez
+	Villalobos
+	Villalpando
+	Villanueva
+	Villareal
+	Villarreal
+	Villaseñor
+	Villegas
+	Yáñez
+	Ybarra
+	Zambrano
+	Zamora
+	Zamudio
+	Zapata
+	Zaragoza
+	Zarate
+	Zavala
+	Zayas
+	Zelaya
+	Zepeda
+	Zúñiga
+
+m_sit:
+	Podéis tomar asiento.
+	Tomad asiento.
+	Podéis sentaros.
+
+langue:
+	ruso
+	latín
+	chino
+	japonés
+	klingon
+	hebreo
+
+mathsign:
+	una suma
+	una multiplicación
+	una resta
+	una división
+
+digit:
+	1
+	2
+	3
+	4
+	5
+	6
+	7
+	8
+	9
+
+page:
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%%digit%
+	%digit%%digit%%digit%
+	%digit%%digit%%digit%
+	1%digit%%digit%%digit%
+
+badfaction:
+	los orcos de Mordor
+	los X-Men
+	los clones del Imperio
+	llos 4 fantásticos
+	los Jedi
+	los Templarios
+	los pitufos
+
+scientific:
+	Anthony Hopkins
+	Albert Frankenstein
+	Leonardo di Caprio
+
+planet:
+	Cybertron
+	Tatooine
+	Vega
+	Naboo
+	Corneria
+	Namek
+	Melmac
+	Mogo
+	Omicron Persei 8
+	Magrathea
+	Sha Ka Ree
+
+hero:
+	Chuck Norris
+	Zlatan Ibrahimovic
+	Rambo
+	Arnold Schwarzenegger
+	Jean Claude Van Damme
+	Bruce Willis
+	Cristiano Ronaldo
+	Will Smith
+	El Chapulín Colorado
+	Jackie Chan
+	Harry Potter
+	Iron Man
+	Hulk
+	Thor
+	La Roca
+	Vin Diesel
+	Indiana Jones
+	Russell Crowe
+	Bruce Lee
+	Jet Li
+	Robocop
+
+year:
+	1980
+	1983
+	1987
+	1990
+	1992
+
+assassin:
+	El Caballero Oscuro
+	Altaïr
+	Darth Vader
+	Gokú
+	Hannibal Lecter
+	El Pingüino
+	Tony Montana
+	Jisaw
+	Freddy Kruegger
+	Jason Voorhees
+	Jack el Destripador
+	Sauron
+	Tony Montana
+	El Jinete sin Cabeza
+	Darth Sidiuos
+	Predator
+	Saruman
+	el Alien Xenobita
+	Lex Luthor
+	El Cráneo Rojo
+	El Duende Verde
+
+murdered:
+	Lincoln
+	Napoléon
+	Kennedy
+	Lenon
+	el Che
+	Julio César
+	Aquiles
+	José de San Martin
+	Gandhi
+	García Lorca
+	Luther King
+	Sócrates
+	Abel
+
+interro:
+	World of Warcraft
+	MineCraft
+	los RPG
+	los dibujos animados
+	los Pokémon
+	las razas de Dinos de DiniRPG
+	las aventuras de Spiderman
+	los enemigos de Batman
+	Agallas, el perro cobarde
+	Futurama
+	Los Simpson
+	Bob Esponja
+	American Dad
+
+rockband:
+	Metallica
+	Anthrax
+	DragonForce
+	Demoniac
+	Black Sabbath
+	Iron Maiden
+	Motorhead
+	Judas Priest
+	Slayer
+	Megadeth
+	Motorhead
+	Pantera
+	Sepultura
+	Ozzy Osbourne
+	Van Halen
+	Alice in Chains
+	Motley Crue
+	Annihilator
+
+nanar:
+	Maximum Overdrive
+	Bionic Ninja
+	Kung-Fu Contra Yoga
+	Decapitron
+	Mortal Kombat: La película
+	Braindead
+	Super Riders
+	Devil Rider
+	Las Máquinas del Diablo
+	Los Angeles 2013
+	Hellriders
+	Motor Killer
+	Mad Mutilator
+	Aerobic Killer
+	Clash Commando
+	Blood Freak
+	Ultime combat
+	Virus Cannibale
+	Jaguar Force
+	Samurai Cop
+	2020 Texas Gladiators
+	Metalstorm
+	Crocodile Fury
+	Circuitry Man
+	Creepozoids
+	Hologram Man
+	Carnosaur 2
+	2001 La Odisea del Espacio
+	Arac Attack
+
+book:
+	Cien Años de Soledad
+	El Conde de Montecristo
+	Don Quijote de la Mancha
+	Germinal
+	El Diario de Anne Frank
+	El Viejo y el Mar
+	Los Tres Cerditos
+	La Odisea
+	El Libro Gordo de Petete
+	El Libro de Baldor
+	Superpop
+	"It" de Stephen King
+	Don Miki
+	En Busca del Unicornio
+
+myAnimal:
+	Mi perro
+	Mi perrito
+	Mi gato
+	Mi gatito
+	Mi conejo
+	Mi pez dorado
+	Mi lorito
+	Mi cocodrilo
+	Mi piraña
+	Mi tarántula
+	Mi tortuga
+	Mi chimpancé
+	Mi abuela
+
+myFamilyMember:
+	mi hermanito
+	mi hermanita
+	mi primo
+	mi tio
+	mi tia
+
+kidnappers:
+	Unos aliens
+	Unos ninjas
+	Unos zombies
+	Los extraterrestres
+	Unos gremlins
+	Unos pingüinos salvajes
+	Una jauría de lobos
+	Unos monstruos horribles
+
+didBadThing:
+	se comió a %myFamilyMember%
+	ha atacado a %myFamilyMember%
+	se comió mi despertador
+	ha llorado toda la noche
+	se escapó anoche
+	se tragó mi tarea
+
+mathSubject:
+	%mathSubject1% %mathSubject2%
+
+mathSubject1:
+	el paralelismo
+	las ecuaciones
+	la solución de un problema
+	el análisis
+	las probabilidades cíclicas
+	el triángulo cuadrado
+	el apotema
+	las medianas del triángulo
+	el plano cartesiano
+	el paralelepípedo
+	los poliedros conjugados
+	los ángulos suplementarios
+	el teorema de Pitágoras
+	los teoremas de incompletitud
+	la axiomatización explícita
+	la suma de los coeficientes
+	cómo cambiar una bombilla
+	el tetraedro del fuego
+	la matriz isótropa de vectores de Buckminster Fuller
+	los sólidos de Platón
+	el hipercubo
+	la ecuación de Drake
+	el teorema de %platon%
+	el axioma de Euclides
+	el axioma de Arquímedes
+
+platon:
+	Pitágoras
+	Bayes
+	muestreo de Nyquist-Shannon
+	incompletitud de Gödel
+	límite central
+	los números primos
+	la divergencia
+	Bell
+	Stokes
+	Tales
+	los ceros de Hilbert
+	Frobenius
+	Pierre de Fermat
+	de Morley
+
+mathSubject2:
+	en un cuadrante especial
+	en las matrices inversas
+	según la física nuclear
+	según mi tia Ruperta
+	en la Ciudad de la Furia
+	en un mundo parelelo
+	con una pizca de cápsicum limens
+	en un espacio maradoniano
+	en la octava dimensión
+	en una noche estrellada
+	en álgebra cuántica
+	en la trigonometría exponencial
+	de un barquito de papel
+	del pan con mantequilla
+	de una noche estrellada
+
+nativeSubject:
+	%nativeSubject1% %nativeSubject2%
+
+nativeSubject1:
+	la paradoja del pasado del subjuntivo
+	la pluralidad de los mundos
+	la composición del fraseo
+	la retórica
+	la temporalidad del verbo
+	el pleonasmo
+	la conjugación
+	la yuxtaposición
+	la falacia
+	los constituyentes sintáxicos
+	las expresiones latinas
+
+nativeSubject2:
+	en la lengua de Cervantes
+	con una semántica cruzada
+	en el sentido inverso
+	del nosequé
+	usando el alfabeto griego
+	de la neosemántica
+	en esperanto
+	del hip-hop
+	del rap
+	en el reggaeton
+	del mosquito
+
+brianPlace:
+	in the kitchen
+	on the table
+	in the pool
+	in Onyxia's lair
+	under the truck
+	behind the tree
+	on Coruscant
+
+intro:
+	Cof-cof...
+	Bueno, bueno...
+	Bueno...
+	Ejem...
+	Muy bien.
+	Ok.
+	Silencio por favor.
+	Y dice así...
+
+m_start_native:
+	%intro% Vayamos a la página %page% de "%book%".
+	%intro% Abramos "%book%" en la página %page%.
+	%intro% Página %page%, estudiaremos %nativeSubject%.
+	%intro% En "%book%", estudiaremos %nativeSubject%.
+	%intro% Abramos la página %page% del libro para estudiar "%nativeSubject%".
+	%intro% Hoy estudiaremos %nativeSubject%.
+	%intro% Abramos en libro de gramática. Página %page%.
+
+m_native:
+	Félix Lope de Vega y Carpio fue uno de los más importantes poetas y dramaturgos del Siglo de Oro español...
+	... siglos después, gracias Harry Potter, nadie compra sus libros de él.
+	En el campo léxico, la teoría de los sustantivos, adjetivos y verbos perteneces a una misma categoría sintáxica...
+	... Un epíteto es un adjetivo o participio, que resalta las características intrínsecas de un sustantivo...
+	... "Vivere memento" decía mi abuelo...
+	... llevaba escrito "Sine amicitia, vita esse nullam"
+	... y por eso el análisis sintáctico nos puede salvar la vida.
+	... para medir versos hay que llevar siempre una regla encima.
+	... Y dadas sus ganas de ser caballero, el Cid buscó a un aldeano llamado Sancho Panza. ¿dijeSancho Panza?
+
+m_start_maths:
+	%intro% Ahora vamos al libro de matemáticas. Página %page%.
+	%intro% Hoy aprenderemos %mathSubject%.
+	%intro% Hoy estudiaremos %mathSubject%.
+
+m_maths:
+	... la raíz cúbica de Z, elevado a la quinta potencia, mmmh...
+	... 8 por 3, 24, llevo 2...
+	... 5 por 9... ehh, 5 por 9, ah si, 45.
+	... y le restamos 8, así nos ahorramos algo...
+	... para luego dividirlo entre 6...
+	... 2 y 2 son 4, 4 y 2 son 6... lalala-lalala...
+	... un elefante, dos elefantes, tres...
+	... de tin marín...
+	... de do pingüé...
+	... Uno, dos, Freddy viene por ti...
+	... Uno, dos, canta a viva voz...
+	... por la raíz cuadrada de 2546...
+	... el valor de X es igual a la suma de...
+	... en este caso 2+2 puede ser 5.
+	¡Por qué se suicidó el libro de matemáticas? ¡Porque tenía muchos problemas!
+	Cuando se multiplica 142.857 por cualquier numero del 1 al 6...
+	... dividido entre cero es igual a...
+	Hay 2 tipos de personas, las que comprenden binario y las que no.
+	... más la raíz cúbica de 687429...
+	... 1, 2, 3, un pasito pa'lante María...
+	... mmmmh, ¿cómo era esto?
+	... también tengo ojos en la nuca muchacho, te ví.
+	... esta formulita no la resuelve ni Einstein.
+	... agregamos una coma por aquí, un + por allá.
+	... Después veremos las raíces cuadradas de los números negativos.
+	... Si Juanito tiene 7 piruletas y Pablo le arrebata 3, la masa del Sol es...
+	... El teorema de Pitágoras, nada más y nada menos.
+	... Si el 20 por ciento de las personas muere a causa del tabaco...
+	Por ejemplo, esta fórmula no os servirá nunca en la vida...
+	La secuencia para bailar el Gangnam Style es: 1,2,1,2,1,1,2...
+	Y si multiplicamos la base hexagesimal por la base decimal de este rombo...
+	... si me como 3 manzanas entonces me queda...
+	¡La pizarra está aquí niños, no en la ventana!
+	Un elefante se balanceaba sobre la tela de una araña...
+
+m_start_history:
+	%intro% Vayamos al libro de historia. Página %page%.
+	%intro% Hoy toca mi curso favorito, historia. Página %page%, por favor.
+
+heroic:
+	continúan a proteger a la Humanidad
+	son nuestros poderosos guardianes
+
+badside:
+	à la corruption du pouvoir
+	à la cupidité
+	au coté obscur
+
+tool:
+	pinzas
+	hachas
+	macanas
+	abejas asesinas
+	barras de hierro al rojo vivo
+	látigos
+	chile picante
+
+mars:
+	ce qui a engendré une guerre suivie de l'extinction de l'epèce dominante de la Terre : les dinosaures.
+	laissant derrière eux une planète en ruines.
+
+m_history:
+	... y fue así que el comandante Neil Armstrong fue el primer ser humano en...
+	... entonces. Colón y su huevo, visitaron los palacios reales...
+	...	las siete Maravillas del Mundo antiguo son...
+	... y entonces llegaron %badfaction% ...
+	... En 1428 la Guerra de los Cien Años cumplía noventa y un años, y estaba más o menos igualada...
+	... Tras haber conquistado el norte de Italia, Bonaparte se lanza a la conquista de Egipto...
+	... Abraham Lincoln fue asesinado en los últimos días de la guerra civil...
+	... de pronto una manzana cayó sobre la cabeza de Isaac Newton...
+	... Entonces, Galileo se vio obligado a negar que la tierra era redonda...
+	... En 1456, el papa Calixto III excomulgó al cometa Halley por considerarlo un emisario del mal...
+	... fue en México y mas específicamente en el pueblo de Chicxulub, donde cayo aquel meteorito que...
+	... por eso, cada rey de las cartas representa a un gran rey de la historia...
+	... ¡En realidad Thomas Alva Edison le temía a la oscuridad! Ja,ja,ja.
+	... además de ser un genio, Leonardo da Vinci fue descrito como "el hombre más bello que vivió jamás"...
+	... según el estudio, las pinturas rupestres fueron realizadas bajo efectos alucinógenos...
+	... en el siglo III a.C., el filósofo griego Crisipo murió de un ataque de risa.
+	... Aquella guerra duró 45 minutos y es considerada la guerra más corta de la historia...
+	... ese mismo año, Lucien Laurent marcó el primer gol de la historia de los Mundiales...
+	... en esa época, los profesores amenazaban a sus alumnos con %tool%.
+	... y así fue que %badfaction% fueron aniquilados, queridos alumnos.
+	¿Qué de interesante hay que la ventana? La pizarra está aquí, niños.
+	Si estos niños son el futuro, menudo futuro nos espera...
+	Un día como hoy... Mambrú se fue a la guerra. Qué dolor, qué pena.
+	... y ese es el secreto de cómo construyeron las pirámides de Egipto.
+	¿Fernando de Aragón? ¡Ja! La que mandaba era Isabel de Castilla...
+	Resumiendo, aquella guerra fue así: ¡Puf, puf, pum, pum, ahh, mi cabezaa, 2, 3, granadaaaaa!
+	La palabra MAFIA proviene de: Morte All Francia Italia Anella...
+	Érase una vez un planeta triste y oscuro...
+	...y según documentos ocultos, el asesino de Kennedy fue...
+	Los aliens persuadieron a Napoleón para dejarse ganar en Trafalgar, pero...
+	... y así los alienígenas ayudaron a los mayas a construir su civilización.
+	... y recordamos esa fecha como el día en que casi capturan a Jack Sparrow.
+	... y eso fue el mismo día en que salió Mush. ¡Oh wait...!
+	... Nuevas investigadores creen que Luke era hijo de Anakin y hermano de Leia.
+	... Érase un hombre a una nariz pegado...
+	... pero entonces la Nación del Fuego atacó...
+	... ¿alguien se ha dado cuenta que en los relojes aparece "IIII" y no "IV"?
+	... desde entonces el rey se divierte matando elefantes.
+	... ese día, los extraterrestres se fueron de la Tierra.
+	Unidad, deber y destino, entonces...
+	Porfirio festejaba su cumpleaños durante dos días.
+	... entonces, Neptuno descubrió el Area 51.
+	... Como decía, Constantinopla fue tomada en 1453 por los turcos...
+	... así, los babilonios construyeron los platillos volantes que ahora se fotografían.
+	... el Mar Muerto está a 416,5 metros bajo el nivel del mar.
+	... se sabe que los molinos giran al contrario de las agujas del reloj, excepto en Irlanda...
+	¿Alguien sabe dónde queda Loompalandia?
+	Y eso que todavía no le he contado como empieza la Guerra Z.
+	... y el reactor explotó, matando a los 40 habitantes.
+	Y cuando todo parecía perdido el ejército bárbaro liberó a una bestia...
+	... hasta que gritó: ¡Freeeeedooooom!
+	... para luego regresar a su planeta.
+	Y colorín colorado...
+	No, Sócrates no fue un jugador de fútbol... bueno, en realidad sí...
+	... de pronto, René Higuita hizo el espectacular "Escorpión".
+	... a eso se le llama "La Mano de Dios".
+	... y entonces Plutón dejo de ser un planeta.
+	... y así Dovahkiin mató al dragón que le había salvado la vida tiempo atrás...
+	Cuando Kratos venció a Ares y se convirtió en el dios de la guerra...
+	Por eso un mono es nuestro ancestro común.
+	Y pasaron cientos de años antes de que salga Mush en español.
+	Sí, el Colspe era el mejor equipo de la ciudad en 1964...
+	¿Quién creó la piramide de Chichen Itza?
+	¡El anillo! ¡Por culpa de ese dichoso anillo!
+
+pupil:
+	Roberto
+
+m_start_science:
+	%intro% Hoy estudiaremos las consecuencias de la inversión de los polos de la Tierra.
+	%intro% Vayamos a la página %page% del libro de Ciencias.
+
+m_science:
+	... pudo constatar que chuparse el codo era imposible...
+	... así, las cucarachas pueden vivir 9 días sin su cabeza, antes de morir de hambre, claro,...
+	... hasta que los Cazadores de Mitos comprobaron que el cuac-cuac de un pato sí hace eco...
+	... la altura de la pirámide de Keops multiplicada por X corresponde a la distancia entre la Tierra y el Sol...
+	... y eso es lo que hay en la cara oculta de la luna.
+	... La luz tardaría 0,13 segundos en dar una vuelta a la Tierra...
+	... por eso, uno de cada 2 mil bebés nace con un diente.
+	... la aceleración de una pulga es 20 veces superior a la de un trasbordador espacial.
+	... Para diferenciar un animal predador de un herbívoro veamos la posición de sus ojos...
+	... razón por la cual, el bostezo es contagioso...
+	... si consideramos que el ojo del avestruz es mas grande que su cerebro...
+	... Y por esa razón se extinguieron los Gnomos.
+	... y luego mezclamos todos esos ingredientes para obtener el elixir de la vida.
+	Y este esta es la famosa fórmula de la Coca Cola: ...
+	... pues el batir de las alas de una mariposa puede provocar un terremoto en otra parte del mundo
+	... y por eso el significado del universo y la vida es 42...
+	... aunque cepillos de cabello de camello son hechos de colas de ardillas.
+	... por cierto, los búhos son las únicas aves que pueden ver el color azul.
+	... son plantados por ardillas que olvidaron donde escondieron sus nueces.
+	... por eso no olvidemos cuidar el planeta, muchachos.
+	... este es el plano de un Stargate, señores.
+	... Los vampiros sufren de porfiria por eso evitan el sol y huyen de los ajos.
+	Así es, todos somos polvo estelar...
+	Así se arma una Funtendo Zii...
+	... a eso le agregamos un pelo de nariz y tenemos la poción de la juventud.
+	Ese es el bellísimo baile de la materia y la antimateria antes de aniquilarse...
+	Hasta hoy, solo Doraemon puede manipular la cuarta dimensión...
+	Sí, la esposa de Albert Einstein tenia un buen físico.
+	Próximo ejercicio: Poner un Menthos en una botella de CocaCola...
+
+m_start_foreign:
+	Please open your book, page %page%.
+
+m_foreign:
+	My tailor is rich.
+	With great powers, comes great responsibility.
+	Where is Brian?
+	Brian is %brianPlace%.
+	Let's make a sentence.
+	It's time to kick ass and chew bubble gum... and I'm all outta gum.
+	... They call it a Royale with cheese.
+	... The Terminator's an infiltration unit. Part man, part machine...
+	... I know you want me. You know I want cha
+
+m_eddy:
+	¿Pero qué música es esa? Voy a tener pesadillas...
+	¿Mmmmm?
+	Mmmmmmm... ¿Qué hora es?
+	¿Escuchaste Atreyu? ¿No? Deberías
+	Está bien, corregiré eso mañana...
+	¡Hey!, ¿tienes una aspirina por ahí?
+	¿No tendrás un Twinoid que te sobre?
+	¿Nos echamos un trago?
+	A mí esos muchachos me están sacando de quicio.
+	Oye brother, ¿me prestas unas monedas?
+	Hey, pssssst... ¿qué me cuentas?
+	Aquí lo que falta es un poco de Roooooock.
+	¿Ya fuiste a un concierto de %rockband%?
+	Tengo un alumno que se llama Justin Baby, Bieber, o algo así... Ya me está hartando.
+	Sí, a mi también me gusta pinchar en la cara de la gente...
+	¿Y si pintamos las paredes de negro y el techo de rojo? Uuuuuuf...
+	¿Qué, quién, cuándo, dónde?...
+	Ese viejito me contó que fue estrella de rooock. Mortal, man...
+	Oye, creo que el abuelo ya está jugando tiempo suplementario.
+	¡Todos estos jueguillos por aquí no están nada mal!
+	¿Ya viste mi moto? ¿Qué te parece, mortaaaaaal, verdad?
+	A veces esos monstruos son buena onda, a veces, digo.
+	Ya me hacen falta unas buenas vacaciones...
+	Ayer soñé que yo era tú, y que tú eres también tú... ¡alucina eso!
+	Yo siempre quise trabajar en un videojuego, ¿y tú?
+	Tu tienes cara de llorar viendo Titanic. Jua, jua.
+	¿Qué me miras, te gusto?
+	Piriririririuu Bauum bauummm. ¿Qué tal mi cion-ca?
+	Ayer inventé un nuevo género: ¡El Power-electro-delirium-metal!
+	Hoy en Geografía, enseñaré a los muchachos, la historia de las giras de %rockband%.
+	Más tarde tomaré un examen sobre %rockband%. ¡Más vale que hayan estudiado!
+	Anoche vi "%nanar%". Me cambió la vida, man.
+	Ayer creí estar viendo doble, pero era un par de gemelos en mi clase.
+	¿Charlotte? Esa mocosa tiene futuro en una banda de trash metal...
+	¿Oye, dónde nació esa Charlotte? ¿En Hiroshima?
+	Yo man.
+	Se mueve el piso man, se mueeeve...
+	Pfff... Estoy más perdido que Adán en el Día de la Madre... ¿Tú no?
+	Oye, me parece que el abuelo está iluminado. ¿Será un Maestro Shao Lin?
+	¡%rockband% es la luuuuuuz!
+
+m_eddyend:
+	Oye, déjame.
+	Bueno, ¿ya acabaste de hacer clic sobre mi?
+	Grmmmbl...
+	Ya déjame, me haces cosquillas.
+
+gouter:
+	Pastel de chocolate
+	Mousse de chocolate
+	Arroz con leche
+	Tarta de limón
+	Natilla con moras
+	Brownies
+	Banana split
+	Flan
+	Gelatina de fresa
+	Magdalenas con Natillas de Chocolate
+
+prepareGouter:
+	¡Qué tal un delicioso postre!
+	¡Ya terminé de preparar la merienda!
+	Ah, la merienda, veamos... ¡ya sé!
+
+m_peggy:
+	¡Buenos días Señor Norray! Se le ve muy bien hoy.
+	¡Qué tal, Profesor Norray! Suerte para hoy.
+	¡Buenos días Profesor Norray! ¿Cómo le va con sus alumnos?
+	¿Se enteró del niño que se fugó de la escuela?... ¡Qué horror!
+	¡Ayer, viendo la telenovela, vi un actor muy parecido a usted, todo un galán...
+	¡%prepareGouter%, %gouter%! ¡Le esperamos en la sala de profesores!
+	¡Ah! No sabe lo que preparé ayer. ¡%gouter%!
+	¿Un olor, dice usted? ¡Ah! es el postre que acabo de preparar. ¡%gouter%!
+	Pprofesor Norray, ¿podría darme su receta de buñuelos? La última vez le quedaron deliciosos.
+	No recuerdo la última vez que disfruté tanto de una comida...
+	quizá una tarta de chocolate... o aquel flan de huevo...
+	... Cho-co-la-ti-na, quiero, quiero...
+	¿No tendrá por ahí unos bocadillos?
+	¡A ver cuándo nos vamos a comer unos burritos!
+	¡Y unos chipirones, ¿no le provoca?
+	La paella de ayer, ¡estuvo para chuparse los dedos!
+
+m_peggyend:
+	Disculpe profesor Norray pero debo ir a prepararme algo de comer.
+	¡Hasta luego profesor Norray, que le vaya bien hoy!
+	Oh, el tiempo se pasó volando, vaya a clases. ¡Cuídese!
+
+m_einstein:
+	Todos somos muy ignorantes. Lo que ocurre es que no todos ignoramos las mismas cosas.
+	Nunca consideres el estudio como una obligación, sino como una oportunidad...
+	Si buscas resultados distintos, no hagas siempre lo mismo.
+	La vida es muy peligrosa. Sobretodo para quienes se sientan a ver lo que pasa.
+	Hay 2 cosas infinitas: el Universo y la estupidez humana. Del Universo no estoy seguro...
+	Tengo una pregunta que a veces me tortura: ¿estoy loco yo o los locos son los demás?
+	E=MC2. Encontré esa fórmula haciendo garabatos en una servilleta.
+	Veo tu futuro... alumnos maravillosos... serás un héroe.
+	La palabra progreso no tiene ningún sentido mientras haya niños infelices.
+	En los momentos de crisis, sólo la imaginación es más importante que el conocimiento.
+	Cada día sabemos más y entendemos menos.
+	No entiendes realmente algo a menos que seas capaz de explicarselo a tu abuela.
+	La memoria es la inteligencia de los tontos.
+	El talento es lo de menos, lo importante es ser curioso.
+	Lo importante es no dejar de hacerse preguntas.
+	En mis tiempos los alumnos nos respetaban. Cof-cof.
+	Te voy a dar el secreto para lograr tu misión: Lo que ZZzzzzzz...
+	Cuando lo inventé no pensé que lo usarían para eso.
+
+m_skully:
+	Al fin un poco de calma. ¡Pero qué niños!
+	Creo que el próximo año busco trabajo en un asilo para ancianos.
+	¿Sabes? Soy estrella de cine. Mi último trabajo fue en una película de terror.
+	Pfiuuu, ¡vaya día! Me duelen hasta los huesos...
+	*cof-cof*... Todo ese polvo de tiza... no es bueno para mis bronquios.
+	¡Huesos! ¡Huesos! Tú eres sólo huesos, unidos por muy poca piel...
+	Olvidado, en un rincón, otra vez...
+	*suspiros*...
+	Doctor, tengo un problema: ¡Veo gente viva!
+	¡Cuidado, me puedes desarmar!
+	¡Que ya sea verano para irme de vacaciones a Ibiza!
+	¡Qué banda de salvajes, van a acabar de dislocarme un brazo!
+	¡Mueve las caderas, mueve el esternón, mueve el esqueleto, aprovecha la ocasión!
+	¡Profesor Norray! ¿Quiere saber qué se siente que los niños le torturen?...
+	¡Un dia me matarán del susto!
+	...vaya diablos... me dejaron en los huesos.
+	Ahora que nadie me ve...
+	Chúmbala cachúmbala cachuumbaala...
+	Suena, suena, suena mi esqueleto, suena al bailar...
+
+m_cafejames:
+	Muy bueno... Pero el café no tiene efectos sobre mi.
+	Mmmm, el buen café colombiano.
+	What else?
+	"Vitaminas A, B y C. Hierro y Fósforo". Yo solo quería café...
+	Espero que no haya cámaras como en las series de televisión...
+	Estos muchachos de Motion Twin, sí que saben hacer café.
+	Mmmmhh... Este café está delicioso.
+	"Café del Mongo". Esto sabe a agua sucia, puajjj.
+	Esta maquinilla no distribuye refrescos, qué lata.
+	::user::, si un día mi puntería falla, ¡te regalaré 10000 Créditos!
+	Mmm... café con vainilla.
+
+m_noMoreCoffee:
+	Ya he bebido demasiado.
+	Voy a dejar un poco para los demás
+	Ya no tengo sed.
+	Esta vez no me provoca.
+	Uno solo es suficiente.
+	No, gracias.
+	Mejor no, luego no podré dormir.
+
+m_sleep:
+	Grmmmbl...
+	¿Mmmmm?
+	Mmmmmmm...
+	Rflflf...
+
+m_mister:
+	¿Profesor?
+	¡Profesor!
+	¡Profe!
+	¡Por favor, Sr. Norray!
+
+m_out:
+	¿Puedo ir al baño?
+	Quiero ir al baño
+	Ya me hago, ¿puedo ir al baño?
+	¡Permiso para ir al baño, profesor!
+	Profesor, ¡quiero hacer pipí!
+	Profe, ya me hago. ¿Puedo ir al baño?
+	Pro'esó', ¡quiero ir al baño a liberar a Willy!
+	Profeee, ¡me urge ir al trono!
+	Profesor, ¡me urge ir al baño!
+	¡Baño-baño-bañooooo!
+	Tengo que cambiar el agua...
+	Tengo que ir al servicio, el mundo necesita a Batman.
+	¿Puedo ir al baño? La última vez se me cayó el móvil.
+	¡Tengo que enviar un fax al Rey!
+	¡Tengo que despedir un amigo!
+	Tengo que ir a estacionar el trailer.
+	¿Puedo salir a ver si llueve?
+	Necesito tomar aire...
+	Debo salir un momento. ¡Olvidé apagar la estufa!
+
+m_retard:
+	¡Peggy se comió mi tarea!
+	Un ovni se estrelló en mi puerta... Pasé 2h esperando a la grúa.
+	Un huracán destruyó mi casa.
+	Capturado por seres extraterrestres. Llegar a la escuela fue toda una odisea.
+	Tuve que salvar a un gatito atrapado en un árbol.
+	%myAnimal% %didBadThing%.
+	%myAnimal% %didBadThing%.
+	%kidnappers% me secuestraron. ¡Tuve que armar una bomba con un chicle y un alfiler!
+	%kidnappers% me perseguían, hasta que me desperté.
+	Mi abuelita se volvió a morir.
+	Por fabor, perdone husted hesta tardansa de mi anjelito: Papa.
+	El doctor me recomendó un examen de sangre y me pasé la noche estudiando.
+	El Triángulo de las Bermudas se desplazó a su casa por culpa del  calentamiento global.
+	Me crucé con un tipo que decía ser mi tataranieto proveniente del futuro.
+	Un carnaval sorpresa se cruzó en mi camino y terminé bailando a 20km de aquí.
+	Tuve un Campeonato de Clanes en DinoRPG.
+	El autobús se transformó en un inmenso robot y tuvo que ayudarle a salvar la Tierra.
+	Su PC se recalentó y le echó agua.
+	He visto cosas increíbles: Naves ardiendo más allá de Orión...
+	Un dominguero saltó de los arbustos y me retó a un combate.
+	Tenia que salvar la tierra de los malvados F.U.R.I de Alphabounce
+	Fui al Mounstrohotel de mi primo y casi me come un Gelatino.
+	Amanecí de cabeza y mis pies no pensaban.
+	Estuve coordinando el salto con la Meta de Zombinoia.
+	Estaba esperando a mi papá, dijo que iba a la tienda hace dos días.
+	El presidente me encomendó una misión Top Secret.
+	Perdón señor maestro. Le seré sincero, me dormí.
+	¡Perdone usted, profe, pero mi casa fue tomada por otakus terroristas!
+	Lo siento profesor, me desterraron de mi pueblo.
+	¡El Harlem Shake en el bus fue interminaaaable!
+	Llegué demasiado temprano y me volvi a casa a esperar.
+	Quedé atrapado en un MMORPG junto a otros 9999 jugadores.
+	Enchufé una consola antigua y me vi atrapado en un mundo de 16 bits.
+	Crucé un portal a otra dimensión.
+	Me caí en una alcantarilla.
+	Estaba derribando Hunters en el Daedalus.
+	1 litro de leche, 1 kg de azúcar, huevos, chorizos, ...
+	Un charizard me atacó en el camino.
+	La cama no quería soltarme, en serio.
+	Estuve buscando un Kabuki en DinoRPG
+	¡De noche soy Batman!
+	El acelerador de partículas se averió y me llamaron para repararlo.
+	Fui al doctor porque estaba infectado con el Mush.
+	Pensé que hoy era Viernes 13.
+
+m_endGameLose:
+	Pfff...
+	Este no era mi día...
+	Vaya día...
+	Uno de mis peores días.
+	Esto no se va a quedar así.
+	Esos niños me las van a pagar.
+	Se maestro decían, es fácil decían.
+	Perdí. ¡Y no fue un bug!
+	La vida de un profesor es muy dura.
+	¡En mis tiempos no pasaban estas cosas!
+	En realidad quería ser tragafuegos.
+	Esta juventud está perdida.
+	Cómo serán de grandes...
+	Pfff... ¿Quién los aguanta?
+	Niños, niños, niños...
+	Pobres padres.
+	Por eso el mundo está como está.
+	Y yo sigo ganando una miseria.
+	Cómo me duele el cuerpo.
+
+m_endGameWin:
+	Soy invencible.
+	YOU WIN
+	Otra victoria para mi.
+	Gané otra vez.
+	No fue tan difícil.
+	Hasta la vista, babies.
+	No sentí ni cosquillas.
+	Piece of cake!
+	¡Aquí mando yo!
+	Veni, vidi, vici.
+	Y ahora a conquistar el mundo.
+	Dilo, ¿quién es el mejor?
+	Flawless victory
+	Soy un Maestro.
+	Tengo que contárselo a mi madre...
+	¡Estoy On Fire!
+	Soy el mejor, lo se.
+	Para que nunca te olvides de mi.
+	¡JA! ¡Estoy para un Mortal Kombat!
+	¡Y que ahora vengan los malos!
+	¡Nadie se burla de mi!
+	¡Soy el amo del juego!
+
+m_pickUpObject:
+	¡Esto va para mi colección!
+	Esto se queda conmigo.
+	¡Confiscado!
+	Mmm... justo lo que necesitaba.
+	Dile adiós a esto.
+	¡Ahora es mío!
+	¡Lo que me faltaba!
+	Uno más para mi colección.
+	Ay, me encontré algo.
+	¡Lo encontré y ahora es mío!
+	Muy bonito, me lo quedo.
+	Justo lo que quería.
+	¡Esto se queda conmigo!
+
+m_deliver1:
+	¡Buenos días! Aquí está su paquete.
+	Buenos días, su paquete, Sr. Norray.
+	Un paquete para usted, Sr. Norray.
+	Su pedido, Sr. Norray.
+
+m_deliver2:
+	¡Buenos días! Un paquete para el Sr. Norray.
+	Buenos días, ¿Sr. Norray? Aquí tiene un paquete.
+
+m_deliver3:
+	Hola James, ¡qué tal? Tengo un paquete para ti.
+
+m_deliver4:
+	Hola James, ¿todo bien? Un paquete para ti.
+	Hola James. Un paquete para ti... ¿Cómo te va con esos alumnos?
+
+m_taunt:
+	¡Estoy harto de este curso!
+	¡Ya quiero que termine!
+	¡No aguanto más esta clase!
+	¿Cuánto falta para el recreo?
+
+temp:
+	49,7
+	46,2
+	45,3
+	42,6
+
+fever:
+	Veamos su temperatura...
+	Vamos a tomarle la temperatura...
+	Veamos esa fiebre...
+
+m_medic1:
+	%fever% %temp%. Creo que va a necesitar reposo Sr. Norray.
+	%fever% 46 grados. Usted ha estado un poco estresado.
+	%fever% %temp%. Tch-Tch No está cuidando su salud.
+	%fever% %temp%. Parece que ha estado estresándose mucho.
+	%fever% %temp%. No es tan grave, otros profesores murieron con síntomas peores.
+
+m_medic2:
+	Le recomiendo unas horas de descanso. ¡Y sobretodo no beba Fresh Kool!
+	Unas horas de reposo absoluto, y nada de beber Fresh Kool.
+	Dieta blanda sin refrescos, y sobretodo, ¡reposo absoluto!
+	Le voy a poner una inyección de AutoControl. Reposo y nada de refrescos.
+	Voy a colocarle una perfusión de AutoControl por unas horas. Mientras tanto, nada de Fresh Kool.
+
+m_medicbye:
+	Hasta luego Sr. Norray. ¡Que descanse bien!
+	Hasta luego Sr. Norray. ¡Que se mejore!
+	Hasta luego Sr. Norray. ¡Suerte con esos niños!
+
+m_superjames:
+	¡Yo soy James Norray, el inmortal!
+	¿Pero qué me sucedió? ¡Yo soy James Norray!
+	De pie, ¡y a luchar por la justicia!
+	¡Y ahora... a trabajar!
+	¡Me siento mejor!
+	¡Listo para la acción!
+	Ahí voy, aún no he terminado mi misión
+	¡Siempre al pie del cañón!
+	¡Nadie va a burlarse de mi!
+
+player:
+	Azuron
+	Xiwangchan
+	Terabyte3000
+	dunedain33
+	Tutti
+	Mazda78
+	Yaotecatl
+	Chabli
+
+itemDelirium:
+	vacas
+	brujas
+	dentaduras
+	arañas
+
+game:
+	Majority
+	DinoRPG
+	El Bruto
+	MonstruHotel
+	Arkadeo
+	Zombinoia
+
+demon:
+	Baal
+	demonio
+	Pazuzu
+	diablo
+	Andariel
+	Tal Rasha
+
+m_agony:
+	Aaarrgh...
+	Ve-veo alumnos... por todas partes...
+	Doooormiiiir...
+	¿Voy a morir? Veo una luz allá en el fondo... Ah no, es mi PC...
+	Mi cama, cuánto te he extrañado.
+	Solo falta que empiece a ver cerdos voladores...
+	Si mis ancestros me vieran...
+	... ¡Hola Tyrael! Hombre, ¿cómo te va?...
+	Por fin un poco de calma...
+	Necesito unas habichuelas mágicas...
+	Oh poderosa Pachamama, perdóname... he fallado...
+	Oh Huitzilopochtli, dios de la guerra, ten piedad de mi, esos niños son muy poderosos...
+	Oh gran Kamehameha I, no he sido digno de ti...
+	Tal vez deba cambiar de oficio... ¡Moderador en DinoRPG!...
+	Profe... Quiero hacer pipí...
+	Ña-ña-ña "no entiendo profe" Ña-ña-ñaaa... niños pa' brutos...
+	Jarvis, necesito que Mark XII esté operativo mañana... ¿Entendiste?... ¿Jarvis?
+	¿Es grave, doctor?...
+	Dejadme moriiiiiir...
+	¡Prefiero enfrentarme al mismísmo %demon%, antes que volver a ver a esos engendros!
+	¡¡Fuera, Vade retro, criaturas del demonio!!
+	Dígame la verdad doctor... Voy a morir, ¿es eso?
+	... ¿Es verdad? ¿Ya no hay bugs en DinoRPG?
+	I'm a poooor lonesome cowbooooy...
+	¡¡Gooooooool de Meeeeeessiiiiii!!
+	¡Los atraparé, los atraparé, aunque sea lo último que haga, lo último que haga!
+	Hasta la vista, *cof-cof* baby.
+	Alfred, prepara el auto... ¿Alfred? ¿Estás ahí?...
+	Dígame que usted también ve esos unicornios rosados...
+	¡Waaahhhhh, unicornios rosados!
+	Soy Aragorn hijo de Arathorn y me llaman Elessar, pero puedes llamarme Pepito...
+	Blblbl... Grrrrmmbl... Matar a todos los humanos... Blblblbl...
+	¡Ya me tienes hasta la coronilla, fuera de mi vista!
+	Juaaa-juaaaa... Bllblblblblb... Buuuuuuu...
+	¡Goooooooool del Barça!
+	¡Goooooooool del Real Madrid!
+	Mi Kabuki, mi precioso Kabuki...
+	ZZzzz... Veo... veo niños... ¡VIVOS!
+	Mamá, ¿¿eres tú??
+	... Veo la luuuuuuz, la luuuuuuz...
+	Por el futuro de Gohan, del Milk y los habitantes de Namekusein no debo darme por vencido...
+	Veo %itemDelirium%, ¡y hablan!
+	El juego está en mantenimiento, vuelva más tarde...
+	¡Cuidado %player%! Tienes un niño detrás de ti...
+	Sálvate tú, ¡corre!
+	¡Maldición! ¡Maldición! ¡MALDICIÓN!
+	... %player%, solo tú puedes ayudarme...
+	ZZZzz... James Norray está ausente... Deje su mensaje después del bip... BIIIIIIIP
+	Zzzzz... No me lleves, pelaaao, noooo... Zzzzz...
+	Siempre digo la verdad, incluso cuando miento digo la verdad...
+	Con tu permiso me voy a casa, a tener un ataque al corazón...
+	Hágase digno Ryan, hágase digno de todo cuanto se ha hecho por usted hoy...
+	Soy el rey del mundooooooo-ooooooooooooo-ooooooooooooo-oo *cof-cof*
+	¡CORRE, FORREST, CORRE!
+	Cuidado, se me va a salir lo medieval contigo...
+	Tu contraseña es incorrecta, incorrecta, incorrecta...
+	El matrimonio es como un ataúd, y cada hijo es otro clavo...
+	Soy paciente, razonable y muy apuesto, pero hasta yo tengo mis limites.
+	Zzzz... Vengo de Ganímedes, llévame con tu líder... ZZzz...
+	ZZzzz... Debo conectarme a %game%, sino, moriré...
+	Nooo, que no se caiga %game%, nooooo...
+	Por lo que más quieras... Haz clic en el botón rojo, allí, justo sobre mi despertador...
+	Hazme un favorcito... Haz clic en el botón "Levantarse", yo no alcanzo...
+	Oye tú, detrás de la pantalla... Sí, tú... haz clic en el botón rojo, ¿vale?
+	Ya que estás ahí, presiona el botón rojo aquí sobre el despertador...
+	¿Y si en vez de quedarte mirando, presionaras el botón "Levantarse"?...
+	A ver, el primero que presione el botón "Levantarse" gana, ¿vale? Uno, dos y.... ¡tres!
+	Ayer vi a Einstein en mi armario... parecia enfadado.
+	El sentido de la vida... es 42. Siempre ha sido y será 42.
+	ZZzz... Me vengaré en el próximo exámen... ¡lo juro!
+	Si esos niños fueran Pokémon serían Zubat, ¡hay muchos y nadie los quiere!
+	Zzzz... ¡Pikachu, yo... yo te elijo a ti!
+	Enfermera, enfermera... alumnos, alumnos; alumnos everywhere...
+	¡Devuélveme mi nariz, tío Al!
+	Charrada, charrada, zurrón de chivo y albarca, albarca...
+	39087 ovejas, 39088 ovejas...
+	ZZzzz... Mamá, nooo, no quierooooo...
+	...a veces creo que medio mundo me odia...
+	¿Sabemos cuando volamos? ¿Morimos cuando nos vamos?
+	¡Arceus, ayúdame!
+	Me convertiré en un Mush, ¿verdad?
+	Tipo hada confirmado, ¡huid, Dragones!
+	ZZzzz... Darkay llevame contigo...
+	Zzzz... ¡Soy un gran actor en un mundo de perros!
+	¡Camarero un cafecito por favor!
+	Me pareció ver un lindo dinito...
+	Not the bees! AHHHHHHH!
+	¡Por el poder de GraySchool!
+	Aserejé-ja-de-je...
+	¿Qué me miras? ¿Esperas que diga algo ridículo?
+	Trololololo, lololo, lololooo... Trolololoooool...
+	¡Golaaaaaazo de Ronaldooooo!
+	Sí, con patatas fritas y salsa picante por favor...
+	¡Es un pájaro! ¡Es un avión! No, es... ¡POTRAMAN!
+	Luke, yo soy tu alumno... ¡NOOOOOO!
+	¿Desde cuándo hay buitres volando sobre mi techo?
+	¡Te odio! Debiste comprar Fresh Kool cuando lo necesitaba.
+	Debí ser plomero, esos juegos son más fáciles.
+	¡Ayúdame Jebús!
+	Si muero quiero que sepas que... yo siempre...
+	¡MAMÁ! ¡UN TITÁN!
+	Tokyo-3 está en peligro, ¡yo pilotaré la unidad 01!
+
+m_endOfDay:
+	Otro día que termina.
+	Ahora sí, a descansar.
+	A ponerse cómodo.
+	Mmm... ¡por fin!
+
+m_deliriumNameReplacement:
+	Cosa monstruosa
+	La cosa
+	Cosa rara
+	Avión de papel
+	Bola de papel
+	Liga
+	Esponja
+	Pluma de pato
+	Poción de la Bruja Lola
+	Espora de Mush
+
+m_deliriumDescReplacement:
+	¿Para qué sirve esto?
+	Raaaaah...
+	Donde... ¿Dónde estoy?
+	¿Hay alguien ahí?
+	¿Qué sucede?
+	No sabía que tenía eso...
+
+m_skipStaffRoom:
+	¡Ahora es mi turno!
+	Yo les voy a enseñar a esos monstruos...
+	¡Allá voy, bola de ignorantes!
+	¡Allá voy, panda de ignorantes!
+	¡Ahora van a vérselas conmigo!
+	Ahora me van a escuchar...
+	¡Luchar o morir!
+	¡Allá vamos de nuevo!
+
+m_mpfShort:
+	Mm
+	mM
+	pf
+	m
+	mf
+
+m_mpfLong:
+	mmMmM
+	Mmpf
+	mmMMmf
+	mmPpf
+	mMmm
+	mmfmMm
+	mMMpf
+	mMMm
+
+m_hat:
+	¡Me encanta su sombrero, Profesor Norray!
+	¡Qué bonito sombrero, Profesor Norray!
+	¡Le queda muy bien ese sombrero, Profesor Norray!
+	Profesor, ¿qué es eso que lleva en la cabeza?...
+	¿Y ese sombrero?
+
+stock:
+	No ::pupil::, Anthony Hopkins no es un famoso científico... ¡el científico se llama Stephen Hawking!
+	¡No ::pupil::, Albert Frankenstein no desarrolló la teoría de la relatividad!
+	No ::pupil::, Leonardo di Caprio no pintó la Mona Lisa en un crucero... Ese es... ¡olvídalo!
+	No ::pupil::, ¡por Dios! ¡El conejo de Duracell no fue el primero en llegar a la cima del Everest!
+	No ::pupil::, Scrat no fue el causante del fin de la Era de Hielo, ¡y esa es solo una pe-li-cu-la!
+	No ::pupil::, %planet% no forma parte del sistema solar...
+	¡No ::pupil::, %hero% no es el héroe máximo de nuestra historia!
+	No ::pupil::, %murdered% no fue asesinado por %assassin%...
+	No ::pupil:: esto no es un reality show, ¡es una escuela real!
+	No ::pupil::, no te estoy diciendo una adivinanza, ¡es una pregunta seria!
+	No ::pupil::, no es %langue% lo que lees, es "%mathsign%"...
+	::pupil::, ¿en realidad le sacaste la lengua a tu compañero? ¡Vamos, devuélvesela!
+	::pupil::, entiende por favor, 2x1 no es una promoción, es una multiplicación.
+	::pupil::, deja de buscarle botones a la pizarra, no es una pantalla....
+	::pupil:: entiende de una vez que... ¡los números primos, no lloran si los divides!
+	¿Qué dices ::pupil::? ¿Qué entre los derechos del niño está el derecho a ser ignorante?
+	¡No ::pupil::! ¡Donkey Kong no es la capital de China!
+	Ehh... Sí ::pupil::, se puede decir que los dinosaurios fueron "trolleados" por la naturaleza...
+	No ::pupil::... Los Super Sayayines no tienen nada que ver con la energía nuclear...
+	::pupil::, make a sentence, please.
+	No ::pupil::, una monografía no es un dibujo hecho por un mono...
+	¡No ::pupil::, los Reyes Católicos no fueron Melchor, Gaspar y Baltazar!
+	No ::pupil::, David no atropelló a Goliat con una moto...
+	Ya ::pupil::, deja de llorar, el examen de mañana no es de sangre...
+	¡Tranquilos niños, o llamo a los monstruos de MonstruHotel!
+	Ya te vi ::pupil::, no intentes lanzarme nada, recuerda, soy el héroe en este juego.
+	Huele muy raro, ¿fuiste tú ::pupil::?
+	¿Alguien trajo huevos podridos? ¿O has sido otra vez tú, ::pupil::?
+	Por qué... ¿por qué me odian tanto?... Ah si, ya me acuerdo.
+

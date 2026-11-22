@@ -1,7 +1,7 @@
 #include-once
 #include "engine\GamePaths.au3"
 
-; Localisation (i18n) - socle (issue #469).
+; Localisation (i18n) - socle (issue #469), plusieurs langues (issue #1415).
 ;
 ; Charge les fichiers de langue lang/<locale>/ UNE SEULE FOIS au demarrage dans
 ; des Maps natives (lookup O(1)) : aucun parsing par frame (cf. lecon perf #242).
@@ -11,9 +11,16 @@
 ;   L10n_Get("T_What", __L10n_P("name", "Charlotte"))  ; -> "Oui Charlotte ?"
 ;   L10n_Random("m_eddy")                   ; pioche + expansion de grammaire
 ;
-; Deux familles de contenu :
+; Trois familles de contenu par locale (lang/<locale>/) :
 ;   ui.txt     cle=valeur          (textes UI/dialogues, ::param:: runtime)
 ;   random.txt groupes nommes      (generation procedurale : %groupe% recursif)
+;   data.txt   table.id.colonne=x  (textes des donnees de reference : noms et
+;                                   descriptions des skills, objets, etats...)
+;
+; Le francais est la langue de reference : toute cle, tout groupe absent de la
+; locale active retombe sur lang/fr/. Les donnees de reference sont semees en
+; francais (SaveSchema.au3) ; data.txt ne contient que leurs traductions, posees
+; par Save_ApplyReferenceTranslations (issue #1415).
 ;
 ; ::param:: = substitue a l'execution via le parametre $mParams (Map cle->valeur).
 ; %groupe%  = expanse recursivement depuis random.txt au moment du tirage.
@@ -23,31 +30,85 @@ Global $g_mL10nUi[]              ; locale active   : cle -> texte
 Global $g_mL10nUiFallback[]      ; repli "fr"      : cle -> texte
 Global $g_mL10nRandom[]          ; locale active   : groupe -> tableau d'entrees
 Global $g_mL10nRandomFallback[]  ; repli "fr"      : groupe -> tableau d'entrees
+Global $g_mL10nData[]            ; locale active   : table.id.colonne -> texte
 
 Const $L10N_MAX_EXPAND_DEPTH = 12
+
+; Langue de reference et langues jouables (issue #1415), dans l'ordre du
+; selecteur de langue. Le francais doit rester la premiere : c'est le repli.
+Global Const $L10N_DEFAULT_LOCALE = "fr"
+Global Const $L10N_LOCALES = "fr|en|es"
 
 ; --- API publique -----------------------------------------------------------
 
 ; Charge la locale active (+ repli "fr" si differente). Retourne True si le
 ; fichier ui de la locale active a ete charge avec au moins une entree.
-Func L10n_Init($sLocale = "fr")
+; Rappelable a chaud : un changement de langue en cours de partie recharge tout
+; (issue #1415). Une locale non jouable est ramenee au francais.
+Func L10n_Init($sLocale = $L10N_DEFAULT_LOCALE)
+    $sLocale = L10n_NormalizeLocale($sLocale)
     $g_sL10nLocale = $sLocale
 
-    Local $mU[], $mR[], $mUf[], $mRf[]
+    Local $mU[], $mR[], $mUf[], $mRf[], $mD[]
     $g_mL10nUi = $mU
     $g_mL10nRandom = $mR
     $g_mL10nUiFallback = $mUf
     $g_mL10nRandomFallback = $mRf
+    $g_mL10nData = $mD
 
     Local $iUi = __L10n_LoadUi($sLocale, $g_mL10nUi)
     __L10n_LoadRandom($sLocale, $g_mL10nRandom)
+    __L10n_LoadUi($sLocale, $g_mL10nData, "data.txt")
 
-    If $sLocale <> "fr" Then
-        __L10n_LoadUi("fr", $g_mL10nUiFallback)
-        __L10n_LoadRandom("fr", $g_mL10nRandomFallback)
+    If $sLocale <> $L10N_DEFAULT_LOCALE Then
+        __L10n_LoadUi($L10N_DEFAULT_LOCALE, $g_mL10nUiFallback)
+        __L10n_LoadRandom($L10N_DEFAULT_LOCALE, $g_mL10nRandomFallback)
     EndIf
 
     Return ($iUi > 0)
+EndFunc
+
+; Langues jouables, dans l'ordre du selecteur.
+Func L10n_GetLocales()
+    Return StringSplit($L10N_LOCALES, "|", 2)
+EndFunc
+
+; True si $sLocale est une langue jouable.
+Func L10n_IsSupportedLocale($sLocale)
+    Local $sClean = StringLower(StringStripWS(String($sLocale), 3))
+    If $sClean = "" Then Return False
+    Return StringInStr("|" & $L10N_LOCALES & "|", "|" & $sClean & "|") > 0
+EndFunc
+
+; Code de locale nettoye (minuscules), ou le francais si la langue n'est pas jouable.
+Func L10n_NormalizeLocale($sLocale)
+    Local $sClean = StringLower(StringStripWS(String($sLocale), 3))
+    If L10n_IsSupportedLocale($sClean) Then Return $sClean
+    Return $L10N_DEFAULT_LOCALE
+EndFunc
+
+; Locale jouable deduite d'un code de langue Windows ($sOsLang au format de
+; @OSLang, ex. "040C"), ou "" si la langue du systeme n'est pas jouable. Seul
+; l'octet de poids faible compte : c'est la langue, l'autre octet est le pays
+; (fr-FR 040C, fr-BE 080C, en-GB 0809, es-MX 080A...).
+Func L10n_LocaleFromOsLang($sOsLang = @OSLang)
+    Local $sHex = StringRight(StringStripWS(String($sOsLang), 3), 2)
+    If Not StringRegExp($sHex, "^[0-9A-Fa-f]{2}$") Then Return ""
+    Switch Dec($sHex)
+        Case 0x0C
+            Return "fr"
+        Case 0x09
+            Return "en"
+        Case 0x0A
+            Return "es"
+    EndSwitch
+    Return ""
+EndFunc
+
+; Traductions des donnees de reference de la locale active : Map
+; "table.id.colonne" -> texte (entrees non vides de data.txt).
+Func L10n_GetDataMap()
+    Return $g_mL10nData
 EndFunc
 
 ; Retourne le texte UI pour $sKey, parametres ::x:: substitues depuis $mParams.
@@ -123,9 +184,33 @@ EndFunc
 
 ; Marque de pluriel a passer dans le placeholder ::s:: d'un libelle compte :
 ;   MissionEnd_ConfiscatedPoints=+::point:: pt::s::
-; Renvoie "s" au-dela de un, "" sinon (le francais laisse zero au singulier).
+; Renvoie "s" au pluriel, "" sinon. Le francais laisse zero au singulier ;
+; l'anglais et l'espagnol mettent au pluriel tout ce qui n'est pas un.
 Func L10n_PluralMark($iCount)
+    If $g_sL10nLocale = "en" Or $g_sL10nLocale = "es" Then
+        Return (Int($iCount) <> 1 ? "s" : "")
+    EndIf
     Return (Int($iCount) > 1 ? "s" : "")
+EndFunc
+
+; Nom precede de l'article defini de la locale active :
+;   fr  "le shérif" / "l'architecte" (elision devant une voyelle)
+;   en  "the sheriff"
+;   es  "el sheriff"
+Func L10n_WithDefiniteArticle($sNoun)
+    $sNoun = String($sNoun)
+    If $sNoun = "" Then Return ""
+    Switch $g_sL10nLocale
+        Case "en"
+            Return "the " & $sNoun
+        Case "es"
+            Return "el " & $sNoun
+    EndSwitch
+    Local $sFirst = StringLower(StringLeft($sNoun, 1))
+    If StringInStr("aeiouyàâäéèêëîïôöûü", $sFirst, 2) > 0 Then
+        Return "l'" & $sNoun
+    EndIf
+    Return "le " & $sNoun
 EndFunc
 
 ; --- Interne : formatage et grammaire ---------------------------------------
@@ -181,9 +266,11 @@ Func __L10n_Path($sLocale, $sFile)
     Return Game_ProjectPath("lang/" & $sLocale & "/" & $sFile)
 EndFunc
 
-; Parse ui.txt (cle=valeur) dans $mOut. Retourne le nb d'entrees, -1 si absent.
-Func __L10n_LoadUi($sLocale, ByRef $mOut)
-    Local $sPath = __L10n_Path($sLocale, "ui.txt")
+; Parse un fichier cle=valeur (ui.txt, data.txt) dans $mOut. Une valeur vide
+; est ignoree : c'est une traduction pas encore faite, la cle retombe sur le
+; francais. Retourne le nb d'entrees, -1 si le fichier est absent.
+Func __L10n_LoadUi($sLocale, ByRef $mOut, $sFile = "ui.txt")
+    Local $sPath = __L10n_Path($sLocale, $sFile)
     If Not FileExists($sPath) Then Return -1
 
     Local $aLines = __L10n_ReadLines($sPath)
@@ -198,7 +285,9 @@ Func __L10n_LoadUi($sLocale, ByRef $mOut)
 
         Local $sKey = StringStripWS(StringLeft($sLine, $iEq - 1), 3)
         If $sKey = "" Then ContinueLoop
-        $mOut[$sKey] = StringMid($sLine, $iEq + 1)
+        Local $sValue = StringMid($sLine, $iEq + 1)
+        If $sValue = "" Then ContinueLoop
+        $mOut[$sKey] = $sValue
         $iCount += 1
     Next
     Return $iCount

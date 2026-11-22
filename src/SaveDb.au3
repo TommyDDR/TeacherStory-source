@@ -62,6 +62,9 @@ Func Save_OpenDatabases($sSavePath, $bVerifyIntegrity = False)
     EndIf
 
     Save_EnsureBasicDatas()
+    ; Nouvelle base de reference : le releve du francais du seed est a refaire
+    ; avant d'y poser une traduction (issue #1415).
+    Save_ResetReferenceTranslations()
 
     ; Chemin en litteral SQL : une apostrophe (nom d'utilisateur Windows) doit
     ; etre doublee.

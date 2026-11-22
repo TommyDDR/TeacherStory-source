@@ -65,10 +65,9 @@ Mission_ResetOffers()
 
 Func Mission_Reset()
     $g_tMission[$MISSION_ID] = -1
-    ; Defaut transitoire (Mission_Reset est appele au chargement du module, avant
-    ; L10n_Init) : litteral volontaire, ecrase par un vrai niveau localise avant
-    ; tout affichage (cf. Mission_GetClassLevelNameByTeacherGrade).
-    $g_tMission[$MISSION_CLASS_LEVEL] = "Quatrième"
+    ; Niveau de classe = cle i18n, resolue a l'affichage (Mission_FormatClassName,
+    ; issue #1415) : il suit ainsi la langue du joueur.
+    $g_tMission[$MISSION_CLASS_LEVEL] = "ClassLevel_Quatrieme"
     $g_tMission[$MISSION_CLASS_LETTER] = "A"
     $g_tMission[$MISSION_COURSE_TYPE] = $COURSE_TYPE_MATHS
     $g_tMission[$MISSION_OBJECTIVE_MIN_GRADE] = 10
@@ -626,7 +625,16 @@ Func Mission_SyncStudentsFromClass()
 EndFunc
 
 Func Mission_GetClassDisplayName()
-    Return String($g_tMission[$MISSION_CLASS_LEVEL]) & " " & String($g_tMission[$MISSION_CLASS_LETTER])
+    Return Mission_FormatClassName($g_tMission[$MISSION_CLASS_LEVEL], $g_tMission[$MISSION_CLASS_LETTER])
+EndFunc
+
+; Nom affiche d'une classe (« Quatrieme B »). Le niveau est une cle i18n
+; (ClassLevel_*) depuis l'issue #1415 ; une sauvegarde plus ancienne y garde le
+; texte francais deja resolu, affiche tel quel.
+Func Mission_FormatClassName($sLevel, $sLetter)
+    $sLevel = String($sLevel)
+    If StringLeft($sLevel, 11) = "ClassLevel_" And L10n_Has($sLevel) Then $sLevel = L10n_Get($sLevel)
+    Return $sLevel & " " & String($sLetter)
 EndFunc
 
 Func Mission_GetCourseTypeName($iCourseType)
@@ -872,16 +880,18 @@ Func Mission_GetDifficulty()
     Return $iDifficulty
 EndFunc
 
+; Cle i18n du niveau de classe (stockee telle quelle dans la mission et en
+; sauvegarde, resolue a l'affichage par Mission_FormatClassName, issue #1415).
 Func Mission_GetClassLevelNameByTeacherGrade($iTeacherGrade)
     Switch Int($iTeacherGrade)
         Case 1, 2
-            Return L10n_Get("ClassLevel_Sixieme")
+            Return "ClassLevel_Sixieme"
         Case 3, 4
-            Return L10n_Get("ClassLevel_Cinquieme")
+            Return "ClassLevel_Cinquieme"
         Case 5, 6
-            Return L10n_Get("ClassLevel_Quatrieme")
+            Return "ClassLevel_Quatrieme"
         Case Else
-            Return L10n_Get("ClassLevel_Troisieme")
+            Return "ClassLevel_Troisieme"
     EndSwitch
 EndFunc
 
