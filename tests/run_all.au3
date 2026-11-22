@@ -82,6 +82,7 @@
 #include "test_career_stats.au3"
 #include "test_forum_rules.au3"
 #include "test_screen_nav_rules.au3"
+#include "test_gamepad_rules.au3"
 #include "test_photo_mode_rules.au3"
 #include "test_music_rules.au3"
 #include "test_bestiary_rules.au3"
@@ -250,6 +251,7 @@ Test_CelebrationRules()
 Test_CareerStats()
 Test_ForumRules()
 Test_ScreenNavRules()
+Test_GamepadRules()
 Test_MusicRules()
 Test_BestiaryRules()
 

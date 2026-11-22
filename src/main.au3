@@ -161,6 +161,9 @@
 ; Habillage des bulles de dialogue (issue #1309, tests/test_bubble_style_rules.au3).
 #include "BubbleStyleRules.au3"
 #include "GameTipRules.au3"
+; Manette : boutons, sticks, cadences et navigation spatiale (issue #1421,
+; tests/test_gamepad_rules.au3).
+#include "GamepadRules.au3"
 
 Opt("GUIOnEventMode", 1)
 Opt("MustDeclareVars", 1)
@@ -243,6 +246,9 @@ Global Const $COLOR_BRAND_TEAL_FADED = 0x33258695  ; teal de marque ~20% (fond d
 Global Const $COLOR_POPUP_BG = 0xFF1F2129          ; fond de popup
 Global Const $COLOR_POPUP_BORDER = 0xFF535463      ; bordure de popup
 Global Const $COLOR_POPUP_WARNING_BG = 0xFF5B2632  ; fond de popup d'alerte (fin de cours)
+; Cadre de la cible selectionnee a la manette et son lisere (issue #1421).
+Global Const $COLOR_PAD_FOCUS = $COLOR_BRAND_YELLOW
+Global Const $COLOR_PAD_FOCUS_SHADOW = 0xFF1A1A1A
 ; Marge interne partagee par toutes les popups (haut / bas / gauche / droite) :
 ; largeur, hauteur et choix de l'ancre (au-dessus / en dessous) en decoulent, donc
 ; changer cette seule valeur resserre ou aere toutes les popups d'un coup.
@@ -2562,6 +2568,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; les definitions et les caches de tous les modules ci-dessus.
 #include "Language.au3"
 #include "LanguageSelector.au3"
+; Manette (issue #1421) : en dernier, ses cibles relisent les hit-rects de tous
+; les ecrans ci-dessus.
+#include "PadFocus.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -5168,6 +5177,12 @@ Func Input_Handle()
         Return
     EndIf
     Input_RefreshKeyboardState()
+    ; Manette (issue #1421) : lue avant toute saisie, elle pose le pointeur
+    ; virtuel que lit Input_HandleMouse. Select ouvre le signalement de bug,
+    ; fenetre modale : la saisie de cette frame s'arrete a sa fermeture.
+    If PadFocus_HandleFrame() Then
+        Return
+    EndIf
     ; Signalement de bug (issue #1096) : F12, en dev comme en release, avant les
     ; editeurs qui captent le clavier. Sa fenetre est modale : la saisie de cette
     ; frame s'arrete a sa fermeture.
@@ -5239,6 +5254,8 @@ EndFunc
 Func Input_UpdateMouseCursor()
     Static $iAppliedCursor = $MCID_ARROW
     Local $iCursor = (RenderOutGameUi_IsMissionChoiceClickableHovered() ? $MCID_HAND : $MCID_ARROW)
+    ; Mode manette (issue #1421) : curseur cache, la selection est encadree.
+    If PadFocus_IsActive() Then $iCursor = $MCID_NONE
     If $iCursor = $iAppliedCursor Then
         Return
     EndIf
@@ -5410,7 +5427,8 @@ EndFunc
 Func Input_HandleMouse()
     Static $bMouseRightDown = False
 
-    Local $aCursor = GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
+    ; Souris, ou pointeur virtuel de la manette (issue #1421).
+    Local $aCursor = PadFocus_GetCursorInfo()
     If IsArray($aCursor) Then
         Local $iUiMouseX = Int($aCursor[0] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
         Local $iUiMouseY = Int($aCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE])
@@ -6977,8 +6995,12 @@ Func Render_Present()
 
     ; Pixel pour pixel (issue #1338) : le zoom ne grossit que la zone de jeu, au
     ; rendu. Le buffer n'est jamais plus petit que la zone cliente.
+    ; Cadre de la selection a la manette (issue #1421) : pose juste pour la
+    ; copie a l'ecran, puis les pixels recouverts sont rendus au buffer.
+    Local $bPadOverlay = PadFocus_BeginPresentOverlay()
     _WinAPI_BitBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
             $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $SRCCOPY)
+    If $bPadOverlay Then PadFocus_EndPresentOverlay()
 
     ; Brosses partagees evincees du cache pendant la frame : detruites seulement
     ; maintenant, tous les draws ayant ete emis (cf. Render_GetSolidBrush).
