@@ -2366,6 +2366,21 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     $g_iOutUiHoveredSendStudent = Mission_HasActive() ? RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY) : 0
     $g_iOutUiHoveredMissionBoxReward = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
     $g_iOutUiHoveredMissionBoxObjective = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
+    ; Cadre « Objectif bonus » d'un eleve recu (issue #1429) : meme survol que sa
+    ; ligne dans la liste (fleche au-dessus de la tete, ligne surlignee).
+    If $g_iOutUiHoveredStudent < 0 Then $g_iOutUiHoveredStudent = BonusStudent_GetStudentIndex($g_iOutUiHoveredBonus)
+EndFunc
+
+; Eleve vise par un clic dans le panneau de gauche (issue #1429) : ligne de la
+; liste de classe sous la souris, sinon eleve recu du cadre « Objectif bonus »
+; sous la souris, -1 si aucun. Relu sous la souris : hors classe, le survol de la
+; liste reste a -1 alors que le detail s'ouvre dans toutes les scenes.
+Func RenderOutGameUi_GetClickedStudent($iMouseX, $iMouseY)
+    If Mission_ShouldChooseOffer() Then Return -1
+    Local $iStudent = RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
+    If $iStudent >= 0 Then Return $iStudent
+    If Not Mission_HasActive() Then Return -1
+    Return BonusStudent_GetStudentIndex(RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY))
 EndFunc
 
 ; Survol du bouton « Envoyer un eleve » (rect renseigne par

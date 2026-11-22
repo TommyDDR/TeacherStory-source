@@ -5824,8 +5824,16 @@ Func Input_HandleMouse()
                 If RenderOutGameUi_HandleClassListGradeDebugClick($iUiMouseX, $iUiMouseY, 1) Then
                     ; Ajustement de note en debug : on garde le detail eventuel ouvert.
                 Else
-                    RenderOutGameUi_HandleLeftClick($iUiMouseX, $iUiMouseY)
-                    $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                    ; Clic gauche sur un eleve de la liste ou sur le cadre
+                    ; « Objectif bonus » d'un eleve recu : meme bascule du detail
+                    ; que le clic droit (issue #1429).
+                    Local $iClickedStudent = RenderOutGameUi_GetClickedStudent($iUiMouseX, $iUiMouseY)
+                    If $iClickedStudent >= 0 Then
+                        StudentInfo_ToggleDetailFromList($iClickedStudent)
+                    Else
+                        RenderOutGameUi_HandleLeftClick($iUiMouseX, $iUiMouseY)
+                        $g_tEngine[$ENGINE_DETAIL_STUDENT] = -1
+                    EndIf
                 EndIf
             ElseIf $bRightPressed Then
                 ; Mode F1 : clic droit sur la note d'un eleve (panneau gauche) = -1 (issue #343).
@@ -5833,10 +5841,10 @@ Func Input_HandleMouse()
                     ; Ajustement de note en debug : on n'ouvre pas le detail.
                 Else
                     ; jsCall("studentinfo") : detail de l'eleve de la liste, le
-                    ; meme eleve le referme (issue #1315). Ligne relue sous la
-                    ; souris : hors classe, le survol de la liste reste a -1.
-                    Local $iListStudent = RenderOutGameUi_GetHoveredClassListStudent($iUiMouseX, $iUiMouseY)
-                    If $iListStudent >= 0 And Not Mission_ShouldChooseOffer() Then StudentInfo_ToggleDetailFromList($iListStudent)
+                    ; meme eleve le referme (issue #1315). Le cadre « Objectif
+                    ; bonus » d'un eleve recu fait de meme (issue #1429).
+                    Local $iListStudent = RenderOutGameUi_GetClickedStudent($iUiMouseX, $iUiMouseY)
+                    If $iListStudent >= 0 Then StudentInfo_ToggleDetailFromList($iListStudent)
                 EndIf
             EndIf
         ElseIf Scene_IsSchool() Then
