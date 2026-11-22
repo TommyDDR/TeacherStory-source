@@ -438,6 +438,7 @@ OutUi_TimelineHerePopup=Estás aquí
 OutUi_TimelineLimitPopupTitle=Límite del objetivo
 OutUi_TimelineLimitPopupSingular=Te queda ::n:: clase.
 OutUi_TimelineLimitPopupPlural=Te quedan ::n:: clases.
+OutUi_TimelineLimitPopupLost=Bonus perdido
 OutUi_BudgetPopupTitle=¡Tu presupuesto!
 OutUi_BudgetPopupBody=¡Esta versión no es pay2win!
 OutUi_ChooseClass=¡Elige una **nueva clase** que salvar en cuanto estés listo para volver a clase!

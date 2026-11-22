@@ -397,16 +397,29 @@ Func RenderOutGameUi_GetTimelineRemainingCourses()
     Return $iRemaining
 EndFunc
 
-; « Limite d'objectif » en jaune orange, « Il vous reste X cours. » en blanc.
+; Limite d'objectif depassee : la case active est au-dela du marqueur, donc un
+; cours joue apres le dernier. La pause qui suit le dernier cours (case juste
+; avant le marqueur) reste dans les temps.
+Func RenderOutGameUi_IsTimelineLimitPassed()
+    Return RenderOutGameUi_GetActiveTimelineCell() >= Mission_GetTotalCoursesPlayed() * 2
+EndFunc
+
+; « Limite d'objectif » en jaune orange, puis en blanc « Il vous reste X
+; cours. », ou « Bonus perdu » une fois la limite depassee.
 Func RenderOutGameUi_DrawTimelineLimitPopup($hGraphics)
     If Not $g_iOutUiHoveredTimelineLimit Then Return
     Local $iX = 0, $iY = 0, $iW = 0, $iH = 0
     If Not RenderOutGameUi_GetTimelineLimitScreenRect($iX, $iY, $iW, $iH) Then Return
     Local $iAnchorX = $iX + Int($iW / 2)
     Local $iAnchorY = $iY
-    Local $iRemaining = RenderOutGameUi_GetTimelineRemainingCourses()
-    Local $sText = "[0xFFC400]" & L10n_Get("OutUi_TimelineLimitPopupTitle") & @LF & "[0xFFFFFF]" & _
-            L10n_Get(($iRemaining > 1 ? "OutUi_TimelineLimitPopupPlural" : "OutUi_TimelineLimitPopupSingular"), __L10n_P("n", $iRemaining))
+    Local $sBody
+    If RenderOutGameUi_IsTimelineLimitPassed() Then
+        $sBody = L10n_Get("OutUi_TimelineLimitPopupLost")
+    Else
+        Local $iRemaining = RenderOutGameUi_GetTimelineRemainingCourses()
+        $sBody = L10n_Get(($iRemaining = 1 ? "OutUi_TimelineLimitPopupSingular" : "OutUi_TimelineLimitPopupPlural"), __L10n_P("n", $iRemaining))
+    EndIf
+    Local $sText = "[0xFFC400]" & L10n_Get("OutUi_TimelineLimitPopupTitle") & @LF & "[0xFFFFFF]" & $sBody
     ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
     Local $sKey = $sText & "|" & $iAnchorX & "|" & $iAnchorY
     If PopupAnim_ReuseLayer($hGraphics, "timeline_limit", $sKey, False) Then Return
