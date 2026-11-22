@@ -230,14 +230,7 @@ Global Const $COLOR_BRAND_BUTTON_HOVER = 0xFF004B5E ; fond des boutons au survol
 ; et libelle.
 Global Const $COLOR_BUTTON_DISABLED = 0xFF8A9499
 Global Const $COLOR_BUTTON_DISABLED_TEXT = 0xFFD8DDDE
-; Drapeaux du selecteur de langue du hub (issue #1415) : couleurs officielles
-; et voile des langues inactives.
-Global Const $COLOR_FLAG_FR_BLUE = 0xFF002395
-Global Const $COLOR_FLAG_FR_RED = 0xFFED2939
-Global Const $COLOR_FLAG_UK_BLUE = 0xFF012169
-Global Const $COLOR_FLAG_UK_RED = 0xFFC8102E
-Global Const $COLOR_FLAG_ES_RED = 0xFFAA151B
-Global Const $COLOR_FLAG_ES_YELLOW = 0xFFF1BF00
+; Voile des drapeaux des langues inactives du selecteur du hub (issue #1415).
 Global Const $COLOR_FLAG_INACTIVE_VEIL = 0x8CFFFFFF
 Global Const $COLOR_BRAND_ORANGE = 0xFFEF6F32      ; orange d'accent (titres, en-tetes)
 Global Const $COLOR_BRAND_YELLOW = 0xFFFFD35B      ; jaune de marque (cadre de jeu, bouton Aide)
@@ -1481,6 +1474,9 @@ Global Enum _
     $ASSET_WWW_VICTORY_1, _
     $ASSET_WWW_VICTORY_2, _
     $ASSET_WWW_COIN, _
+    $ASSET_WWW_FLAG_FR, _
+    $ASSET_WWW_FLAG_US, _
+    $ASSET_WWW_FLAG_ES, _
     $ASSET_WWW_POINT, _
     $ASSET_WWW_ICON_WHAT, _
     $ASSET_WWW_ICON_WHAT_FULL, _
@@ -3652,6 +3648,10 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_VICTORY_1] = Render_LoadImage("assets/images/www/victory1.png")
     $g_aAssets[$ASSET_WWW_VICTORY_2] = Render_LoadImage("assets/images/www/victory2.png")
     $g_aAssets[$ASSET_WWW_COIN] = Render_LoadImage("assets/images/www/coin.png")
+    ; Drapeaux du selecteur de langue (issue #1415), ceux du site d'origine.
+    $g_aAssets[$ASSET_WWW_FLAG_FR] = Render_LoadImage("assets/images/www/flags/fr.png")
+    $g_aAssets[$ASSET_WWW_FLAG_US] = Render_LoadImage("assets/images/www/flags/us.png")
+    $g_aAssets[$ASSET_WWW_FLAG_ES] = Render_LoadImage("assets/images/www/flags/es.png")
     $g_aAssets[$ASSET_WWW_POINT] = Render_LoadImage("assets/images/www/point.png")
     $g_aAssets[$ASSET_WWW_ICON_WHAT] = Render_LoadImage("assets/images/www/icons/What.png")
     $g_aAssets[$ASSET_WWW_ICON_WHAT_FULL] = Render_LoadImage("assets/images/www/icons/WhatFull.png")

@@ -3,7 +3,7 @@
 ; ============================================================================
 ; Selecteur de langue du hub (issue #1415)
 ; ----------------------------------------------------------------------------
-; Trois drapeaux (France, Royaume-Uni, Espagne) sur la rangee des boutons du bas
+; Trois drapeaux (France, Etats-Unis, Espagne) sur la rangee des boutons du bas
 ; du hub, cales a GAUCHE de la zone de jeu (les boutons Zoom, Signaler un bug,
 ; Musique et Sons restent a droite). Meme visibilite que ces boutons : masques
 ; pendant le choix de mission. La langue active est encadree d'orange ; les
@@ -11,15 +11,16 @@
 ; aussitot (Language_Set). Au survol, une infobulle donne le nom de la langue
 ; dans cette langue.
 ;
-; Les drapeaux sont dessines en GDI+ (aplats et bandes), sans image : celui
-; de l'Espagne est simplifie, sans ses armoiries.
+; Les drapeaux sont ceux du site d'origine (docs/*.bmp, convertis en PNG dans
+; assets/images/www/flags), a leur taille native.
 ;
 ; Comme les autres boutons du bas, ils ne sont dessines qu'avec l'UI hors-jeu :
 ; leur etat entre dans RenderOutGameUi_BuildVolumeButtonsKey.
 ; ============================================================================
 
-Global Const $LANGUAGE_FLAG_W = 24
-Global Const $LANGUAGE_FLAG_H = 16
+; Taille native des drapeaux (assets/images/www/flags).
+Global Const $LANGUAGE_FLAG_W = 14
+Global Const $LANGUAGE_FLAG_H = 11
 Global Const $LANGUAGE_FLAG_GAP = 8
 ; Marge cliquable autour de chaque drapeau.
 Global Const $LANGUAGE_FLAG_HIT_PAD = 3
@@ -54,7 +55,7 @@ Func LanguageSelector_Draw($hGraphics, $iLeftX, $iY, $iH)
     Local $iX = $iLeftX + $LANGUAGE_FLAG_HIT_PAD
 
     For $i = 0 To UBound($aLocales) - 1
-        LanguageSelector_DrawFlag($hGraphics, $aLocales[$i], $iX, $iFlagY, $LANGUAGE_FLAG_W, $LANGUAGE_FLAG_H)
+        Render_DrawAssetScreenToGraphics($hGraphics, LanguageSelector_GetFlagAsset($aLocales[$i]), $iX, $iFlagY, 1)
 
         Local $bActive = ($aLocales[$i] = L10n_Locale())
         If $bActive Then
@@ -76,51 +77,16 @@ Func LanguageSelector_Draw($hGraphics, $iLeftX, $iY, $iH)
     Return $iX - $LANGUAGE_FLAG_GAP + $LANGUAGE_FLAG_HIT_PAD
 EndFunc
 
-; Drapeau du pays d'une langue dans le rectangle donne.
-Func LanguageSelector_DrawFlag($hGraphics, $sLocale, $iX, $iY, $iW, $iH)
+; Asset du drapeau d'une langue (drapeaux du site d'origine : l'anglais y
+; avait celui des Etats-Unis).
+Func LanguageSelector_GetFlagAsset($sLocale)
     Switch $sLocale
-        Case "fr"
-            ; Trois bandes verticales egales : bleu, blanc, rouge.
-            Local $iThird = Int($iW / 3)
-            RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iThird, $iH, $COLOR_FLAG_FR_BLUE)
-            RenderOutGameUi_FillRect($hGraphics, $iX + $iThird, $iY, $iW - 2 * $iThird, $iH, $COLOR_WHITE)
-            RenderOutGameUi_FillRect($hGraphics, $iX + $iW - $iThird, $iY, $iThird, $iH, $COLOR_FLAG_FR_RED)
         Case "en"
-            __LanguageSelector_DrawUnionJack($hGraphics, $iX, $iY, $iW, $iH)
+            Return $ASSET_WWW_FLAG_US
         Case "es"
-            ; Rouge, jaune (double hauteur), rouge.
-            Local $iBand = Int($iH / 4)
-            RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, $COLOR_FLAG_ES_YELLOW)
-            RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iBand, $COLOR_FLAG_ES_RED)
-            RenderOutGameUi_FillRect($hGraphics, $iX, $iY + $iH - $iBand, $iW, $iBand, $COLOR_FLAG_ES_RED)
+            Return $ASSET_WWW_FLAG_ES
     EndSwitch
-EndFunc
-
-; Union Jack : fond bleu, sautoirs blanc puis rouge, croix blanche puis rouge.
-; Les diagonales sont des traits epais decoupes au rectangle du drapeau.
-Func __LanguageSelector_DrawUnionJack($hGraphics, $iX, $iY, $iW, $iH)
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, $COLOR_FLAG_UK_BLUE)
-
-    _GDIPlus_GraphicsSetClipRect($hGraphics, $iX, $iY, $iW, $iH)
-    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 2)
-    Local $hWhite = _GDIPlus_PenCreate($COLOR_WHITE, $iH * 0.2)
-    Local $hRed = _GDIPlus_PenCreate($COLOR_FLAG_UK_RED, $iH * 0.08)
-    _GDIPlus_GraphicsDrawLine($hGraphics, $iX, $iY, $iX + $iW, $iY + $iH, $hWhite)
-    _GDIPlus_GraphicsDrawLine($hGraphics, $iX, $iY + $iH, $iX + $iW, $iY, $hWhite)
-    _GDIPlus_GraphicsDrawLine($hGraphics, $iX, $iY, $iX + $iW, $iY + $iH, $hRed)
-    _GDIPlus_GraphicsDrawLine($hGraphics, $iX, $iY + $iH, $iX + $iW, $iY, $hRed)
-    _GDIPlus_PenDispose($hWhite)
-    _GDIPlus_PenDispose($hRed)
-    _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
-    _GDIPlus_GraphicsResetClip($hGraphics)
-
-    ; Croix droite : blanche (1/3 de la hauteur) puis rouge (1/5).
-    Local $iWhiteBand = Int($iH / 3)
-    Local $iRedBand = Int($iH / 5)
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY + Int(($iH - $iWhiteBand) / 2), $iW, $iWhiteBand, $COLOR_WHITE)
-    RenderOutGameUi_FillRect($hGraphics, $iX + Int(($iW - $iWhiteBand) / 2), $iY, $iWhiteBand, $iH, $COLOR_WHITE)
-    RenderOutGameUi_FillRect($hGraphics, $iX, $iY + Int(($iH - $iRedBand) / 2), $iW, $iRedBand, $COLOR_FLAG_UK_RED)
-    RenderOutGameUi_FillRect($hGraphics, $iX + Int(($iW - $iRedBand) / 2), $iY, $iRedBand, $iH, $COLOR_FLAG_UK_RED)
+    Return $ASSET_WWW_FLAG_FR
 EndFunc
 
 ; Infobulle au survol : nom de la langue survolee, dans cette langue. Dessinee
