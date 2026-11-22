@@ -106,7 +106,7 @@ EndFunc
 Func Celebration_MarkSeen()
     $g_bCelebrationSeen = True
     If $g_hSaveDb = 0 Then Return
-    _SQLite_Exec($g_hSaveDb, "INSERT OR REPLACE INTO save.records (record_key, value) VALUES (" & _
+    Save_Exec("INSERT OR REPLACE INTO save.records (record_key, value) VALUES (" & _
             Save_Quote($CELEB_SEEN_RECORD_KEY) & ", 1)")
 EndFunc
 

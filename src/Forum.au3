@@ -157,7 +157,7 @@ Func Forum_ConsumePending($iPick)
             Next
             $n += 1
         ElseIf $g_hSaveDb <> 0 Then
-            _SQLite_Exec($g_hSaveDb, "DELETE FROM forum_pending WHERE event = " & Save_Quote($sEvent))
+            Save_Exec("DELETE FROM forum_pending WHERE event = " & Save_Quote($sEvent))
         EndIf
     Next
     $g_aForumPending = $aKept
@@ -255,14 +255,14 @@ Func Forum_MarkThreadRead($iThread)
     If $iThread < 0 Or $iThread >= UBound($g_aForumThreads) Then Return
     If $g_aForumThreads[$iThread][$FORUM_THREAD_READ] Then Return
     $g_aForumThreads[$iThread][$FORUM_THREAD_READ] = True
-    If $g_hSaveDb <> 0 Then _SQLite_Exec($g_hSaveDb, "UPDATE forum_threads SET is_read = 1 WHERE id = " & Int($g_aForumThreads[$iThread][$FORUM_THREAD_ID]))
+    If $g_hSaveDb <> 0 Then Save_Exec("UPDATE forum_threads SET is_read = 1 WHERE id = " & Int($g_aForumThreads[$iThread][$FORUM_THREAD_ID]))
     Forum_RefreshUnread()
 EndFunc
 
 Func Forum_MarkTipRead($iTipId)
     If Forum_IsTipRead($iTipId) Then Return
     $g_mForumTipsRead[String(Int($iTipId))] = True
-    If $g_hSaveDb <> 0 Then _SQLite_Exec($g_hSaveDb, "INSERT OR IGNORE INTO forum_tips_read (tip_id) VALUES (" & Int($iTipId) & ")")
+    If $g_hSaveDb <> 0 Then Save_Exec("INSERT OR IGNORE INTO forum_tips_read (tip_id) VALUES (" & Int($iTipId) & ")")
     Forum_RefreshUnread()
 EndFunc
 
@@ -297,7 +297,7 @@ Func Forum_NoteEvent($sEvent, $sKey, $mParams)
     $g_aForumPending[$iRow][$FORUM_PENDING_PARAMS] = $mParams
     ; Ecrit aussitot : un rechargement avant la validation de la mission le relit.
     If $g_hSaveDb <> 0 Then
-        _SQLite_Exec($g_hSaveDb, "REPLACE INTO forum_pending (event, event_key, params) VALUES (" & _
+        Save_Exec("REPLACE INTO forum_pending (event, event_key, params) VALUES (" & _
                 Save_Quote($sEvent) & ", " & Save_Quote($sKey) & ", " & Save_Quote(ForumRules_SerializeParams($mParams)) & ")")
     EndIf
 EndFunc
@@ -375,14 +375,17 @@ Func Forum_OnMissionValidated()
         Next
     EndIf
     Local $sEvent = $g_aForumPending[$iPick][$FORUM_PENDING_EVENT]
+    ; Evenement consomme, fil ajoute et elagage : un seul lot (issue #1411).
+    Save_BeginTx()
     Forum_ConsumePending($iPick)
 
-    _SQLite_Exec($g_hSaveDb, "INSERT INTO forum_threads (template_id, mission_number, params, is_read) VALUES (" & _
+    Save_Exec("INSERT INTO forum_threads (template_id, mission_number, params, is_read) VALUES (" & _
             $iTemplate & ", " & (Save_GetCompletedMissionCount() + 1) & ", " & Save_Quote(ForumRules_SerializeParams($mParams)) & ", 0)")
     Local $iPrune = ForumRules_GetPruneCount(UBound($g_aForumThreads) + 1, $FORUM_MAX_THREADS)
     If $iPrune > 0 Then
-        _SQLite_Exec($g_hSaveDb, "DELETE FROM forum_threads WHERE id IN (SELECT id FROM forum_threads ORDER BY id ASC LIMIT " & $iPrune & ")")
+        Save_Exec("DELETE FROM forum_threads WHERE id IN (SELECT id FROM forum_threads ORDER BY id ASC LIMIT " & $iPrune & ")")
     EndIf
+    Save_CommitTx()
     Forum_LoadThreads()
     Forum_RefreshUnread()
     Log_Info("Forum : nouveau fil (" & $sEvent & ", modele " & $iTemplate & ")")

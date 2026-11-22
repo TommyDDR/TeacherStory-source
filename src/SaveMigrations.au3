@@ -83,9 +83,14 @@ Func Save_ExecuteMigrationBatch(ByRef $aSql, $iTargetVersion)
             Return False
         EndIf
     Next
-    If _SQLite_Exec($g_hSaveDb, "PRAGMA save.user_version = " & Int($iTargetVersion) & ";") <> $SQLITE_OK Or _
+    ; Schema change : signature recalculee sur le contenu migre, dans la meme
+    ; transaction (issue #1411).
+    SaveIntegrity_Reset()
+    If Not SaveIntegrity_Sign($g_hSaveDb) Or _
+            _SQLite_Exec($g_hSaveDb, "PRAGMA save.user_version = " & Int($iTargetVersion) & ";") <> $SQLITE_OK Or _
             _SQLite_Exec($g_hSaveDb, "COMMIT;") <> $SQLITE_OK Then
         _SQLite_Exec($g_hSaveDb, "ROLLBACK;")
+        SaveIntegrity_Reset()
         Return False
     EndIf
     Return True

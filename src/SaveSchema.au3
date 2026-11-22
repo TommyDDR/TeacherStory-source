@@ -298,6 +298,12 @@ Func Save_EnsureSchema()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.app_settings (" & _
             "key TEXT PRIMARY KEY, " & _
             "value TEXT NOT NULL)")
+
+    ; Signature du contenu de la sauvegarde (SaveIntegrity.au3, issue #1411) :
+    ; une seule ligne, recalculee a chaque ecriture, seule table hors signature.
+    _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS save.integrity (" & _
+            "slot INTEGER PRIMARY KEY CHECK (slot = 1), " & _
+            "sig TEXT NOT NULL)")
 EndFunc
 
 ; Donnees de reference (skills, personnages, objets, regles de progression...),

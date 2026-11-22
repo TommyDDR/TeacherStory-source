@@ -69,15 +69,18 @@ Func CareerStats_Flush()
 
     Local $bOk = True
     Local $aKeys = MapKeys($g_mCareerStatsDirty)
+    ; Un seul lot, une seule signature de la sauvegarde (issue #1411).
+    Save_BeginTx()
     For $i = 0 To UBound($aKeys) - 1
         Local $sKey = String($aKeys[$i])
-        If _SQLite_Exec($g_hSaveDb, "REPLACE INTO records (record_key, value) VALUES (" & __CareerStats_Quote($sKey) & _
+        If Save_Exec("REPLACE INTO records (record_key, value) VALUES (" & __CareerStats_Quote($sKey) & _
                 ", " & __CareerStats_SqlNumber(__CareerStats_GetStored($sKey)) & ")") = $SQLITE_OK Then
             MapRemove($g_mCareerStatsDirty, $sKey)
         Else
             $bOk = False
         EndIf
     Next
+    If Not Save_CommitTx() Then $bOk = False
     Return $bOk
 EndFunc
 

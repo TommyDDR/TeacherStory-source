@@ -11,6 +11,7 @@ CREATE TABLE forum_threads (id INTEGER PRIMARY KEY AUTOINCREMENT, template_id IN
 CREATE TABLE forum_tips_read (tip_id INTEGER PRIMARY KEY);
 CREATE TABLE hats_unlocked (chapeau TEXT PRIMARY KEY);
 CREATE TABLE honor_roll (id INTEGER PRIMARY KEY AUTOINCREMENT, mission_id INTEGER NOT NULL, first_name TEXT NOT NULL, last_name TEXT NOT NULL DEFAULT '', character_id INTEGER NOT NULL, class_name TEXT NOT NULL, grade REAL NOT NULL);
+CREATE TABLE integrity (slot INTEGER PRIMARY KEY CHECK (slot = 1), sig TEXT NOT NULL);
 CREATE TABLE mission_bonus_students (id INTEGER PRIMARY KEY AUTOINCREMENT, mission_id INTEGER NOT NULL, slot INTEGER NOT NULL, student_index INTEGER NOT NULL, target_grade INTEGER NOT NULL, gift INTEGER NOT NULL DEFAULT -1, entry_pending INTEGER NOT NULL DEFAULT 0, status INTEGER NOT NULL DEFAULT 0, reward_budget INTEGER NOT NULL DEFAULT 0, reward_item_id INTEGER NOT NULL DEFAULT -1, FOREIGN KEY(mission_id) REFERENCES missions(id));
 CREATE TABLE mission_objectives (mission_id INTEGER PRIMARY KEY, min_grade INTEGER NOT NULL, required_student_count INTEGER NOT NULL, FOREIGN KEY(mission_id) REFERENCES missions(id));
 CREATE TABLE mission_offer_objectives (offer_id INTEGER PRIMARY KEY, min_grade INTEGER NOT NULL, required_student_count INTEGER NOT NULL, FOREIGN KEY(offer_id) REFERENCES mission_offers(id));

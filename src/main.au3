@@ -2750,12 +2750,28 @@ EndFunc
 ; refus arrivent avant la creation de la fenetre : message en MsgBox, pas en
 ; ErrorOverlay. Une sauvegarde non versionnee (anterieure a la 1re release) est
 ; archivee en savegame.v0.bak apres avertissement, puis une partie neuve commence.
+; Une sauvegarde modifiee hors du jeu (release seulement, issue #1411) est
+; refusee : le joueur choisit une partie neuve (ancienne archivee en
+; savegame.modified.bak) ou de quitter.
 Func Game_OpenSave($sSavePath)
-    Local $iStatus = Save_Init($sSavePath)
+    Local $iStatus = Save_Init($sSavePath, $GAME_IS_RELEASE)
     If $iStatus = $SAVE_OPEN_UNVERSIONED Then
         Log_Warn("Sauvegarde non versionnee : archivee en " & Log_FileName(Save_GetBackupPath($sSavePath, 0)) & ", nouvelle partie")
         MsgBox(48, $GAME_TITLE, L10n_Get("SaveUnversionedReset"))
         $iStatus = Save_ArchiveAndRecreate($sSavePath, 0)
+    ElseIf $iStatus = $SAVE_OPEN_TAMPERED Then
+        ; 4 = Oui / Non, 48 = avertissement ; 6 = Oui.
+        If MsgBox(4 + 48, $GAME_TITLE, L10n_Get("SaveTamperedReset")) <> 6 Then
+            Log_Warn("Sauvegarde modifiee hors du jeu : le joueur quitte")
+            ; Sortie volontaire, sans erreur : code 0, pas de rapport de crash.
+            Save_Shutdown()
+            _GDIPlus_Shutdown()
+            Game_SetTimerPrecision(False)
+            Log_Close()
+            Exit 0
+        EndIf
+        Log_Warn("Sauvegarde modifiee hors du jeu : archivee en " & Log_FileName(Save_GetTamperedBackupPath($sSavePath)) & ", nouvelle partie")
+        $iStatus = Save_ArchiveToAndRecreate($sSavePath, Save_GetTamperedBackupPath($sSavePath))
     EndIf
 
     Switch $iStatus
