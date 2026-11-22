@@ -1123,9 +1123,13 @@ EndFunc
 
 ; Abri de bus : dessine par frame apres le bg_street/wall_street (issue #670),
 ; comme le bus/voleur/skateur/passant qui s'appuient dessus pour leur
-; profondeur (issues #309/#662/#664/#666).
+; profondeur (issues #309/#662/#664/#666). Coin de l'abri depuis la salle 3,
+; repris par le mode photo (issue #1413).
+Global Const $STREET_ABRI_OFFSET_X = 324
+Global Const $STREET_ABRI_OFFSET_Y = 70
+
 Func Render_DrawAbriToGraphics($hGraphics, $iRoom3X, $iRoom3Y)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + 324, $iRoom3Y + 70)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_ABRI, $iRoom3X + $STREET_ABRI_OFFSET_X, $iRoom3Y + $STREET_ABRI_OFFSET_Y)
 EndFunc
 
 Func Render_DrawRoomPlanOtherCorridor2FixedToGraphics($hGraphics, $iRoom1X, $iRoom1Y)

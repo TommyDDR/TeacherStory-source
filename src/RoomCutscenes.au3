@@ -1446,36 +1446,16 @@ EndFunc
 ; (SceneScore_AddPart) : ils tombent pendant que James continue.
 ; Les coords ci-dessous sont volontairement locales a la fonction pour etre
 ; retouchees facilement.
-; Camera de la cinematique d'arrivee : le cadrage du tableau, dont se deduisent
-; l'ouverture (decalee a droite) et le passage du scooter. tweenScroll(RWID *
-; 0.7, scroll.cy, 1500) : le petit traveling bas-droite qui montre la rue au
-; passage du scooter (issue #701). Le mode photo (issue #1413) reprend ce
-; cadrage pour la photo du scooter.
-Global Const $ARRIVAL_CAMERA_INTRO_DX = 42
-Global Const $ARRIVAL_CAMERA_SCOOTER_DX = 40
-Global Const $ARRIVAL_CAMERA_SCOOTER_DY = 20
-
-Func School_GetArrivalCameraBase(ByRef $iX, ByRef $iY)
-    Local $iViewWidth = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH]
-    If $iViewWidth <= 0 Then
-        $iViewWidth = $GAME_VIEW_WIDTH
-    EndIf
-    $iX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($iViewWidth / $WORLD_RENDER_SCALE) / 2) + 12
-    $iY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
-EndFunc
-
-Func School_GetArrivalScooterCamera(ByRef $iX, ByRef $iY)
-    School_GetArrivalCameraBase($iX, $iY)
-    $iX += $ARRIVAL_CAMERA_INTRO_DX + $ARRIVAL_CAMERA_SCOOTER_DX
-    $iY += $ARRIVAL_CAMERA_SCOOTER_DY
-EndFunc
-
 Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $bMorning = Mission_IsMorningCourse()
     Local $bCrash = $bMorning And ArrivalRules_IsCrash(Random(0, 99, 1))
 
-    Local $iBaseCameraX = 0, $iBaseCameraY = 0
-    School_GetArrivalCameraBase($iBaseCameraX, $iBaseCameraY)
+    Local $iViewWidth = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH]
+    If $iViewWidth <= 0 Then
+        $iViewWidth = $GAME_VIEW_WIDTH
+    EndIf
+    Local $iBaseCameraX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($iViewWidth / $WORLD_RENDER_SCALE) / 2) + 12
+    Local $iBaseCameraY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
 
     Local $iFadeInMs = 800
     Local $iCameraTravelMs = 2000
@@ -1485,14 +1465,16 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $sStartSay = L10n_Random(ArrivalRules_StartSayGroup($g_tMission[$MISSION_COURSE_TYPE]))
     Local $iStartSayMs = TeacherCutscene_SayDurationMs($sStartSay)
 
-    Local $iCameraIntroX = $iBaseCameraX + $ARRIVAL_CAMERA_INTRO_DX
+    Local $iCameraIntroX = $iBaseCameraX + 42
     Local $iCameraIntroY = $iBaseCameraY
     Local $iCameraDoorX = $iBaseCameraX - 70
     Local $iCameraDoorY = $iBaseCameraY - 19
     Local $iCameraBoardX = $iBaseCameraX
     Local $iCameraBoardY = $iBaseCameraY
-    Local $iCameraScooterX = 0, $iCameraScooterY = 0
-    School_GetArrivalScooterCamera($iCameraScooterX, $iCameraScooterY)
+    ; tweenScroll(RWID * 0.7, scroll.cy, 1500) : le petit traveling bas-droite
+    ; qui montre la rue au passage du scooter (issue #701).
+    Local $iCameraScooterX = $iCameraIntroX + 40
+    Local $iCameraScooterY = $iCameraIntroY + 20
     Local $iScooterCamTravelMs = 1500
 
     Local $iJamesCorridorStartX = NavClass_SpotFeetX($NAV_SPOT_CORRIDOR)

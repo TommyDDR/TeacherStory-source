@@ -795,7 +795,10 @@ Func Render_DrawStaffRoomMeetingBlockToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $STAFF_ROOM_RENDER_X + 139, $STAFF_ROOM_RENDER_Y + 56)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
+    ; Photo de la salle des profs (mode photo, issue #1413) : sans les copies.
+    If Not PhotoMode_HidesStaffCopies() Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
+    EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 106, $STAFF_ROOM_RENDER_Y + 103)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL, $STAFF_ROOM_RENDER_X + 77, $STAFF_ROOM_RENDER_Y + 103)
@@ -807,6 +810,7 @@ Func Render_DrawStaffRoomMeetingPaperGlowToGraphics($hGraphics)
     If Not Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
         Return
     EndIf
+    If PhotoMode_HidesStaffCopies() Then Return
     Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, 80, _
             ($g_iStaffRoomHoverKind = $SR_HIT_COPIES))
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)

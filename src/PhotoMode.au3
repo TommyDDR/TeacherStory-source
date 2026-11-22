@@ -96,8 +96,9 @@ Func PhotoMode_Stage($iScene)
         Case $PHOTO_SCENE_CLASS_BOARD
             PhotoMode_EnterScene($SCENE_TYPE_SCHOOL)
             PhotoMode_EnterClassroom()
-            ; Au tableau, James ecrit (Teacher_StopSpecialAnimation).
-            PhotoMode_PlaceTeacher(NavClass_SpotFeetX($NAV_SPOT_BOARD), NavClass_SpotFeetY($NAV_SPOT_BOARD))
+            ; Au tableau, James ecrit (Teacher_StopSpecialAnimation), tourne a
+            ; gauche : la feuille le montre tourne a droite, on la retourne.
+            PhotoMode_PlaceTeacher(NavClass_SpotFeetX($NAV_SPOT_BOARD), NavClass_SpotFeetY($NAV_SPOT_BOARD), True)
             $g_hPhotoModeSettleTimer = TimerInit()
         Case $PHOTO_SCENE_STAFF_CHAIR
             PhotoMode_EnterScene($SCENE_TYPE_STAFF_ROOM)
@@ -153,14 +154,14 @@ Func PhotoMode_EnterClassroom()
     NavClass_Invalidate()
 EndFunc
 
-; Pose James debout, de face, sur un point du sol.
-Func PhotoMode_PlaceTeacher($iWorldX, $iWorldY)
+; Pose James debout, de face, sur un point du sol ; $bFlip : feuille retournee.
+Func PhotoMode_PlaceTeacher($iWorldX, $iWorldY, $bFlip = False)
     NavClass_TeacherCancel()
     ScenePath_ClearCurrentPath()
     $g_tScene[$SCENE_PROF_X] = $iWorldX
     $g_tScene[$SCENE_PROF_Y] = $iWorldY
     $g_tScene[$SCENE_PROF_FACING_BACK] = False
-    $g_tScene[$SCENE_PROF_FLIP_X] = False
+    $g_tScene[$SCENE_PROF_FLIP_X] = $bFlip
     Teacher_StopSpecialAnimation()
 EndFunc
 
@@ -183,13 +184,24 @@ Func PhotoMode_StartSofaCutscene()
     TeacherCutscene_Start($aSteps, $PHOTO_CUTSCENE_CALLBACK)
 EndFunc
 
-; Passage du scooter de l'arrivee du matin, cadre comme dans la cinematique
-; d'arrivee, photographie de bout en bout.
+; Camera centree sur l'abri de bus (Render_DrawAbriToGraphics) : le scooter
+; passe devant.
+Func PhotoMode_GetBusStopCamera(ByRef $iX, ByRef $iY)
+    Local $iViewWidth = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH]
+    If $iViewWidth <= 0 Then $iViewWidth = $GAME_VIEW_WIDTH
+    Local $iAbriX = Int($g_tScene[$SCENE_ROOM_3_X]) + $STREET_ABRI_OFFSET_X + Int(Render_GetAssetWidth($ASSET_ABRI) / 2)
+    Local $iAbriY = Int($g_tScene[$SCENE_ROOM_3_Y]) + $STREET_ABRI_OFFSET_Y + Int(Render_GetAssetHeight($ASSET_ABRI) / 2)
+    $iX = $iAbriX - Int(($iViewWidth / $WORLD_RENDER_SCALE) / 2)
+    $iY = $iAbriY - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2)
+EndFunc
+
+; Passage du scooter de l'arrivee du matin devant l'abri de bus, photographie
+; de bout en bout.
 Func PhotoMode_StartScooterCutscene()
     If TeacherCutscene_IsRunningWithCallback($PHOTO_CUTSCENE_CALLBACK) Then TeacherCutscene_Stop()
     JamesScooter_Reset()
     Local $iCameraX = 0, $iCameraY = 0
-    School_GetArrivalScooterCamera($iCameraX, $iCameraY)
+    PhotoMode_GetBusStopCamera($iCameraX, $iCameraY)
     Local $aSteps[10][$TCS_COLS]
     Local $iRow = 0
     SceneScore_AddStep($aSteps, $iRow, $TCS_CAMERA_JUMP, $iCameraX, $iCameraY)
@@ -227,6 +239,11 @@ EndFunc
 
 Func PhotoMode_HidesHomeTrophy()
     Return $g_iPhotoModeScene = $PHOTO_SCENE_HOME_SOFA
+EndFunc
+
+; Photo de la salle des profs : sans les copies a corriger du bloc reunion.
+Func PhotoMode_HidesStaffCopies()
+    Return $g_iPhotoModeScene = $PHOTO_SCENE_STAFF_CHAIR
 EndFunc
 
 ; ============================================================================

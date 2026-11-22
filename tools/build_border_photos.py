@@ -12,7 +12,10 @@ les captures (vue de jeu logique), un bloc de 2x2.
 Pour chaque photo, le script :
   1. lit l'ancien contenu sous la decoupe (blocs 4x4, ramenes a 1 pixel) ;
   2. cherche, parmi toutes les images de la rafale de la scene, l'image et la
-     position qui lui ressemblent le plus (ecart quadratique masque, par FFT) ;
+     position qui lui ressemblent le plus (ecart quadratique masque, par FFT).
+     L'ancienne photo peut montrer la scene en miroir (celle du scooter) : les
+     deux sens sont essayes, mais la nouvelle photo montre toujours la scene
+     telle que le jeu la dessine ;
   3. ecrit, dans le dossier de sortie :
        <photo>_x1.png    le rectangle droit qui contient la decoupe, 1 pixel
                          par pixel du jeu ;
@@ -55,7 +58,6 @@ FRAME_MARGIN_BOTTOM = 60
 # repere de la photo), en pixels de l'image de fond, releves sur les images
 # d'origine. Ordre de la liste = ordre des scenes du mode photo.
 #   folder   : sous-dossier de la rafale (PhotoModeRules_SceneFolder) ;
-#   mirror   : la photo montre la scene en miroir ;
 #   covered_by : photo dont le polaroid recouvre celle-ci.
 PHOTOS = [
     {
@@ -63,7 +65,6 @@ PHOTOS = [
         "folder": "1_canape",
         "bg": "bg_top_right.png",
         "corners": [(30.3, 229.3), (229.7, 194.1), (265.0, 394.2), (65.6, 429.4)],
-        "mirror": False,
         "covered_by": None,
     },
     {
@@ -71,7 +72,6 @@ PHOTOS = [
         "folder": "2_tableau",
         "bg": "bg_top_right.png",
         "corners": [(70.3, 45.2), (273.7, 27.5), (291.3, 230.7), (88.0, 248.3)],
-        "mirror": False,
         "covered_by": "photo_canape",
     },
     {
@@ -79,7 +79,6 @@ PHOTOS = [
         "folder": "3_salle_des_profs",
         "bg": "bg_top_left.png",
         "corners": [(120.0, 36.0), (324.0, 36.0), (324.0, 240.0), (120.0, 240.0)],
-        "mirror": False,
         "covered_by": "photo_scooter",
     },
     {
@@ -87,7 +86,6 @@ PHOTOS = [
         "folder": "4_scooter",
         "bg": "bg_top_left.png",
         "corners": [(177.8, 186.3), (374.5, 238.8), (321.8, 436.2), (125.1, 383.8)],
-        "mirror": True,
         "covered_by": None,
     },
 ]
@@ -245,18 +243,22 @@ def build_photo(photo, photos_dir, out_dir):
 
     best = None
     for path in frames:
-        for phase, art in capture_variants(path, photo["mirror"]):
-            found = best_offset(art, ref, weight)
-            if found and (best is None or found[0] < best[0]):
-                best = (found[0], found[1], found[2], path, phase, art)
+        for mirror in (False, True):
+            for phase, art in capture_variants(path, mirror):
+                found = best_offset(art, ref, weight)
+                if found and (best is None or found[0] < best[0]):
+                    best = (found[0], found[1], found[2], path, phase, art, mirror)
     if best is None:
         print("  %s : captures plus petites que la photo" % photo["name"])
         return None
 
-    rms, x, y, path, phase, art = best
+    rms, x, y, path, phase, art, mirror = best
     ah, aw = ref.shape[:2]
     crop = np.clip(np.round(art[y:y + ah, x:x + aw]), 0, 255).astype(np.uint8)
-    x1 = Image.fromarray(crop, "RGB")
+    if mirror:
+        # Trouvee en miroir : rendue telle que le jeu la montre.
+        crop = crop[:, ::-1]
+    x1 = Image.fromarray(np.ascontiguousarray(crop), "RGB")
     x4 = x1.resize((aw * BG_BLOCK, ah * BG_BLOCK), Image.NEAREST)
     x1.save(os.path.join(out_dir, photo["name"] + "_x1.png"))
     x4.save(os.path.join(out_dir, photo["name"] + "_x4.png"))
@@ -269,8 +271,8 @@ def build_photo(photo, photos_dir, out_dir):
     cadre.paste(placed, (0, 0), alpha)
     cadre.save(os.path.join(out_dir, photo["name"] + "_cadre.png"))
 
-    print("  %s : %s, phase %s, position (%d, %d), ecart moyen %.1f" % (
-        photo["name"], os.path.basename(path), phase, x, y, rms))
+    print("  %s : %s%s, phase %s, position (%d, %d), ecart moyen %.1f" % (
+        photo["name"], os.path.basename(path), " (miroir)" if mirror else "", phase, x, y, rms))
     return cadre
 
 
