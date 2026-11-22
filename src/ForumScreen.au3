@@ -21,6 +21,8 @@
 Global Enum $FORUM_TAB_THREADS = 0, $FORUM_TAB_TIPS, $FORUM_TAB_NPCS, $FORUM_TAB_STUDENTS, $FORUM_TAB_COUNT
 
 Global Const $FORUM_TAB_H = 30
+; Pas d'un cran de molette, en x1 (multiplie par le zoom de la page, #1407).
+Global Const $FORUM_WHEEL_STEP = 48
 Global Const $FORUM_TAB_GAP = 8
 Global Const $FORUM_BOX_PAD = 10
 Global Const $FORUM_EXTRA_BOTTOM_SCROLL = 100
@@ -722,9 +724,9 @@ EndFunc
 Func ForumScreen_HandleScroll($iWheelDelta)
     If Not $g_bForumScreenActive Then Return False
     If $iWheelDelta > 0 Then
-        $g_iForumScrollY -= 48
+        $g_iForumScrollY -= $FORUM_WHEEL_STEP * ZoomedPage_GetZoom()
     Else
-        $g_iForumScrollY += 48
+        $g_iForumScrollY += $FORUM_WHEEL_STEP * ZoomedPage_GetZoom()
     EndIf
     ForumScreen_ClampScroll()
     ; Les lignes ont bouge sous la souris : le survol sera recalcule au prochain

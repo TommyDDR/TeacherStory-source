@@ -960,9 +960,9 @@ Func SkillChoice_HandleScroll($iWheelDelta)
     Local $iNotches = Int(Abs($iWheelDelta) / 120)
     If $iNotches < 1 Then $iNotches = 1
     If $iWheelDelta < 0 Then
-        $g_iSkillChoiceScrollY += $SKILL_CHOICE_SCROLL_STEP * $iNotches
+        $g_iSkillChoiceScrollY += $SKILL_CHOICE_SCROLL_STEP * ZoomedPage_GetZoom() * $iNotches
     Else
-        $g_iSkillChoiceScrollY -= $SKILL_CHOICE_SCROLL_STEP * $iNotches
+        $g_iSkillChoiceScrollY -= $SKILL_CHOICE_SCROLL_STEP * ZoomedPage_GetZoom() * $iNotches
     EndIf
     SkillChoice_ClampScroll()
     Return True

@@ -18,6 +18,8 @@ Global Enum _
         $CHEZ_SOI_TAB_COLLECTION
 ; Défilement supplémentaire autorisé sous le bas du contenu.
 Global Const $CHEZ_SOI_EXTRA_BOTTOM_SCROLL = 100
+; Pas d'un cran de molette, en x1 (multiplie par le zoom de la page, #1407).
+Global Const $CHEZ_SOI_WHEEL_STEP = 48
 ; Encarts a icones de la colonne de gauche (« Chapeaux », « Assistants »,
 ; issue #1267) : cadre jaune, titre, grille d'icones de 40 px.
 Global Const $CHEZ_SOI_ICON_BLOCK_PAD = 10
@@ -1200,7 +1202,7 @@ Func ChezSoi_HandleScroll($iWheelDelta)
     If Not $g_bChezSoiActive Then
         Return False
     EndIf
-    Local $iStep = 48
+    Local $iStep = $CHEZ_SOI_WHEEL_STEP * ZoomedPage_GetZoom()
     If $iWheelDelta > 0 Then
         $g_iChezSoiScrollY -= $iStep
     Else

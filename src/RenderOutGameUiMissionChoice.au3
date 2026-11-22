@@ -621,9 +621,9 @@ Func RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta)
     Local $iNotches = Int(Abs($iWheelDelta) / 120)
     If $iNotches < 1 Then $iNotches = 1
     If $iWheelDelta < 0 Then
-        $g_iOutUiMissionChoiceScrollY += $OUT_UI_MISSION_CHOICE_SCROLL_STEP * $iNotches
+        $g_iOutUiMissionChoiceScrollY += $OUT_UI_MISSION_CHOICE_SCROLL_STEP * ZoomedPage_GetZoom() * $iNotches
     Else
-        $g_iOutUiMissionChoiceScrollY -= $OUT_UI_MISSION_CHOICE_SCROLL_STEP * $iNotches
+        $g_iOutUiMissionChoiceScrollY -= $OUT_UI_MISSION_CHOICE_SCROLL_STEP * ZoomedPage_GetZoom() * $iNotches
     EndIf
 
     RenderOutGameUi_ClampMissionChoiceScroll()
