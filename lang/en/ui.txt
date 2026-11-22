@@ -465,7 +465,6 @@ OutUi_GradePopupDesc=Your grade is the number of school years you have completed
 OutUi_MaxLevelPopup=[0xFFFFFF]You have reached the maximum level, it's time to move on to [0xFFC400]a new school year!
 OutUi_MaxLevelYearPopup=[0xFFFFFF]You have reached the maximum level for this school year
 OutUi_BonusObjectivePopupL1=[0xFFFFFF]A bonus objective means an [0xFFC400]extra game turn[0xFFFFFF] in every class, an [0xFFC400]extra class[0xFFFFFF] to finish your mission, and a [0xFFC400]surprise reward[0xFFFFFF] if you succeed!
-OutUi_BonusObjectivePopupL2=Ask a friend to send you a pupil to unlock this bonus objective!
 OutUi_ObjectivesTitle=Objectives
 OutUi_Help=Help
 OutUi_SendStudent=Send a pupil
