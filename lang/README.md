@@ -20,10 +20,11 @@ Le français n'a pas de `data.txt` : ses données sont dans le seed
 
 ## Ce qui vient de l'original
 
-`tools/convert_resources.py` génère la première partie de `ui.txt` et tout
+`tools/convert_resources.py` génère la première partie de `ui.txt` et de
 `random.txt` à partir des textes du jeu d'origine (`docs/textes/`). Le relancer
-ne perd rien : la section `# ENTREES MANUELLES` et les traductions déjà faites
-sont gardées.
+ne perd rien : la section `# ENTREES MANUELLES` de `ui.txt`, la section
+`# GROUPES MANUELS` de `random.txt` et les traductions déjà faites sont
+gardées.
 
 ```
 python tools/convert_resources.py          # fr, en et es
@@ -41,6 +42,8 @@ python tools/convert_resources.py en       # une seule langue
 
 2. Clés d'interface : recopier la ligne de `lang/fr/ui.txt` dans la section
    `# ENTREES MANUELLES` de la langue, puis traduire le texte après le `=`.
+   Groupe de tirage absent : le recopier dans la section `# GROUPES MANUELS`
+   de `random.txt`.
 3. Données : remplir la valeur vide après le `=` dans `data.txt`.
 4. Relancer l'audit. Il doit finir sans « jetons différents du français ».
 
@@ -55,8 +58,9 @@ python tools/convert_resources.py en       # une seule langue
 
 ### À éviter
 
-Les polices du jeu n'ont ni guillemets typographiques (`‘ ’ “ ”`) ni caractère
-de points de suspension (`…`). Utiliser `'`, `"` et `...`.
+Les polices du jeu n'ont ni guillemets typographiques (`‘ ’ “ ”`), ni
+caractère de points de suspension (`…`), ni `º`, ni fractions (`¼`). Utiliser
+`'`, `"`, `...`, `°` (« n.° ») et des chiffres.
 
 ## Après une modification du seed
 

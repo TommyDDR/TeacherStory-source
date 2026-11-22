@@ -1345,3 +1345,40 @@ stock:
 	No ::pupil::, the triceratops was not an ancestor of the unicorn...
 	Today, you lose, but that doesn't mean to say you should be happy about it.
 
+# ============================================================================
+# GROUPES MANUELS (issue #1415)
+# Groupes absents des textes de l'original pour cette langue, traduits a la
+# main : NON regeneres par tools/convert_resources.py.
+# ============================================================================
+
+einsteinOld:
+	Without myfftery, power iv nothing.
+	E=MF². I found thif fheet with the formula in thif claffroom. Iv it yourv?
+	I fee your future... marvellouf quivvev... You will become the moft refpected TV prefenter, young man.
+	I fee your future, young man... I fee... a man with blond hair... dark glaffef... and... Oh!!! No, not her!
+	Orange, pink and green interverenfef are diffturbing my brain wavef...
+	I fee... a Korean... dark glaffef... World conqueft...
+	Patienfe iv the mother of fafety. You will need it here.
+	Imavination iv more important than knowledge.
+	The cult of perfonality alwayf feemf unvuftified to me. Exfept for you, of courfe.
+	Teaching fhould be fuch that what iv offered iv received af a valuable vift and not af a hard duty.
+	It iv the fupreme art of the teacher to awaken voy in creative expreffion and knowledge.
+	Moral value cannot be replafed by intelligenfe and, I fhould add, thank God!
+	If A iv fucfeff in life, then A = x plus y plus z, where x iv work, y iv play and z iv keeping your mouth fhut.
+	Try not to become a man of fucfeff. Rather become a man of value.
+	The only fourfe of knowledge iv experienfe, the reft iv juft information. When you have enough, come back and fee me.
+	I don't fleep for long, but I fleep faft. Not like Eddy...
+	The moft incomprehenfible thing about the world iv that it iv comprehenfible.
+	Perfection of meanf and confufion of goalf feem to charafterive our age.
+	Only two thingf are infinite, the univerfe and human ftupidity... and I'm not fure about the univerfe.
+	There are only two wayf to live your life: one af though nothing iv a miracle, the other on Twinoid.
+	Do not worry about your difficultief in mathf. I can affure you mine are ftill greater!
+	Not everything that countf can be counted, and not everything that can be counted countf.
+	I like to think the moon iv there even if I am not looking at it... Huh? It ifn't there?... Oh well...
+	A problem without a folution iv a problem badly pofed.
+	The diftinction between paft, prefent and future iv only a ftubbornly perfiftent illufion.
+	Make everything af fimple af poffible, but not fimpler.
+	If you can't explain a confept to a fix-year-old, you don't underftand it yourfelf.
+	If the factf don't fit the theory, change the factf.
+	The only abfolute thing in a world like ourf iv humour.
+	It'f not that I'm fo fmart, it'f juft that I ftay with problemf longer.

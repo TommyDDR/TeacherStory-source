@@ -19,7 +19,8 @@ Produit, pour chaque locale :
 
 Le fichier existant n'est jamais perdu :
     - la section « # ENTREES MANUELLES » de ui.txt (textes ajoutes au portage)
-      est recopiee telle quelle a la fin ;
+      et la section « # GROUPES MANUELS » de random.txt (groupes traduits a la
+      main) sont recopiees telles quelles a la fin ;
     - une cle de la section generee absente de la source (ajout manuel) est
       gardee, a la suite de la cle qui la precedait ;
     - une cle deplacee dans la section manuelle n'est plus regeneree.
@@ -42,6 +43,7 @@ LANG_DIR = os.path.join(ROOT, "lang")
 
 BOM = "﻿"
 MANUAL_MARKER = "# ENTREES MANUELLES"
+RANDOM_MANUAL_MARKER = "# GROUPES MANUELS"
 
 LOCALES = ("fr", "en", "es")
 
@@ -240,7 +242,29 @@ def write_ui(path, pairs, manual):
     return len(pairs)
 
 
+def read_existing_random_manual(path):
+    """Section « # GROUPES MANUELS » d'un random.txt existant (texte brut, "" si absente)."""
+    if not os.path.exists(path):
+        return ""
+    with open(path, "r", encoding="utf-8-sig") as f:
+        lines = f.read().replace("\r\n", "\n").split("\n")
+    for i, line in enumerate(lines):
+        if line.startswith(RANDOM_MANUAL_MARKER):
+            start = i - 1 if i > 0 and lines[i - 1].startswith("# ====") else i
+            return "\n".join(lines[start:]).rstrip("\n") + "\n"
+    return ""
+
+
+def manual_random_groups(manual):
+    return set(re.findall(r"^(\w+)\s*:\s*$", manual, re.M))
+
+
 def write_random(path, groups):
+    # Groupes ajoutes a la main (traductions absentes de la source) : gardes en
+    # fin de fichier, et plus regeneres depuis la source s'ils y apparaissent.
+    manual = read_existing_random_manual(path)
+    in_manual = manual_random_groups(manual)
+    groups = [(n, e) for n, e in groups if n not in in_manual]
     lines = [
         "# Grammaire de generation procedurale - genere par tools/convert_resources.py",
         "# 'nom:' demarre un groupe ; lignes indentees = entrees.",
@@ -252,7 +276,7 @@ def write_random(path, groups):
         for e in entries:
             lines.append("\t" + e)
         lines.append("")
-    write_file(path, "\n".join(lines) + "\n")
+    write_file(path, "\n".join(lines) + "\n" + manual)
     return sum(len(e) for _, e in groups), len(groups)
 
 

@@ -453,8 +453,8 @@ Func Save_GetReferenceFrenchText($sCell)
 EndFunc
 
 ; Cellules traduisibles, dans l'ordre des tables puis des lignes du seed :
-; tableau de "table.id.colonne". Les valeurs NULL du seed n'en font pas partie
-; (rien a traduire).
+; tableau de "table.id.colonne". Les valeurs NULL ou vides du seed n'en font
+; pas partie (rien a traduire).
 Func Save_GetReferenceL10nCells()
     Local $aOut[0]
     If $g_hSaveDb = 0 Then Return $aOut
@@ -471,6 +471,7 @@ Func Save_GetReferenceL10nCells()
             For $c = 0 To UBound($aCols) - 1
                 Local $sCell = $aDef[0] & "." & Int($aRes[$r][0]) & "." & $aCols[$c]
                 If MapExists($g_mSaveL10nFrenchNull, $sCell) Then ContinueLoop
+                If $g_mSaveL10nFrench[$sCell] == "" Then ContinueLoop
                 ReDim $aOut[UBound($aOut) + 1]
                 $aOut[UBound($aOut) - 1] = $sCell
             Next

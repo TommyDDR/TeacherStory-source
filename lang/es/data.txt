@@ -6,2438 +6,2432 @@
 
 # --- items ---
 # Verre de Batoit
-items.0.name=
+items.0.name=Vaso de Fresh Kool
 # Vous récupérez ::OBJHEAL:: points de self-control.
-items.0.desc=
+items.0.desc=Recuperas ::OBJHEAL:: puntos de AutoControl.
 # Un petit verre d'eau pétillante Batoit, ça fait du bien.
-items.0.flavor=
+items.0.flavor=Un vasito de agua con gas Fresh Kool, sienta de maravilla.
 # Bouteille de Batoit
-items.1.name=
+items.1.name=Botella de Fresh Kool
 # Vous récupérez ::OBJHEAL:: points de self-control.
-items.1.desc=
+items.1.desc=Recuperas ::OBJHEAL:: puntos de AutoControl.
 # Une bouteille de Batoit, et ça repart !
-items.1.flavor=
+items.1.flavor=¡Una botella de Fresh Kool, y como nuevo!
 # Jerrican de Batoit
-items.2.name=
+items.2.name=Bidón de Fresh Kool
 # Vous récupérez ::OBJHEAL:: points de self-control.
-items.2.desc=
+items.2.desc=Recuperas ::OBJHEAL:: puntos de AutoControl.
 # Pour moi la Batoit, c'est cul sec !
-items.2.flavor=
+items.2.flavor=¡El Fresh Kool, yo me lo bebo de un trago!
 # Eponge
-items.3.name=
+items.3.name=Esponja
 # L'élève ciblé perd tous ses états critiques et négatifs, et 2 {boredom}
-items.3.desc=
+items.3.desc=El alumno elegido pierde todos sus estados críticos y negativos, y 2 {boredom}
 # Toujours en pleine poire.
-items.3.flavor=
+items.3.flavor=Siempre en toda la cara.
 # Twinoïde
-items.4.name=
+items.4.name=Twinoide
 # +2 {life} sur votre prochaine action de dégâts directs.
-items.4.desc=
+items.4.desc=+2 {life} en tu próxima acción de daño directo.
 # Twinoïde vitaminée
-items.5.name=
+items.5.name=Twinoide vitaminado
 # +2 {life} sur votre prochaine action de dégâts directs, puis +1 {life} à la suivante.
-items.5.desc=
+items.5.desc=+2 {life} en tu próxima acción de daño directo, y luego +1 {life} en la siguiente.
 
 # --- collection_items ---
 # Alligator Dundee
-collection_items.1.name=
+collection_items.1.name=Alligator Dundee
 # Alligator Dundee, une figurine en latex du jeu de récré Labrute.
-collection_items.1.desc=
+collection_items.1.desc=Alligator Dundee, una figura de látex del juego de recreo El Bruto.
 # Anneau de la table du milieu
-collection_items.2.name=
+collection_items.2.name=Anillo de la mesa del medio
 # Un anneau en plastique doré. Il vient probablement de la table du milieu...
-collection_items.2.desc=
+collection_items.2.desc=Un anillo de plástico dorado. Seguramente viene de la mesa del medio...
 # Appareil photo
-collection_items.3.name=
+collection_items.3.name=Cámara de fotos
 # C'est un appareil photo P-Skool pour enfant.
-collection_items.3.desc=
+collection_items.3.desc=Es una cámara de fotos P-Skool para niños.
 # Appareil photo jetable
-collection_items.4.name=
+collection_items.4.name=Cámara desechable
 # C'est un appareil photo jetable pour enfant.
-collection_items.4.desc=
+collection_items.4.desc=Es una cámara de fotos desechable para niños.
 # Arbalète en papier
-collection_items.5.name=
+collection_items.5.name=Ballesta de papel
 # Une arbalète en papier... Le pire, c'est qu'elle fonctionne très bien.
-collection_items.5.desc=
+collection_items.5.desc=Una ballesta de papel... Lo peor es que funciona muy bien.
 # Badge de la Nuit
-collection_items.6.name=
+collection_items.6.name=Chapa de la Noche
 # Un badge sombre on dirait que les yeux et la bouche brillent dans le noir.
-collection_items.6.desc=
+collection_items.6.desc=Una chapa oscura, parece que los ojos y la boca brillan en la oscuridad.
 # Badge Evolution
-collection_items.7.name=
+collection_items.7.name=Chapa Evolution
 # Un badge smiley avec trois yeux.
-collection_items.7.desc=
+collection_items.7.desc=Una chapa de smiley con tres ojos.
 # Badge Happy
-collection_items.8.name=
+collection_items.8.name=Chapa Happy
 # Un badge smiley particulièrement heureux.
-collection_items.8.desc=
+collection_items.8.desc=Una chapa de smiley especialmente feliz.
 # Badge pirate
-collection_items.9.name=
+collection_items.9.name=Chapa pirata
 # Un badge smiley pirate borgne.
-collection_items.9.desc=
+collection_items.9.desc=Una chapa de smiley pirata tuerto.
 # Badge rose
-collection_items.10.name=
+collection_items.10.name=Chapa rosa
 # Un badge rose,
-collection_items.10.desc=
+collection_items.10.desc=Una chapa rosa.
 # Badge Smiley Original
-collection_items.11.name=
+collection_items.11.name=Chapa Smiley Original
 # C'est la mode, les smileys. Ce sont des badges, mais un jour ils changeront de support et révolutionneront le monde de la communication.
-collection_items.11.desc=
+collection_items.11.desc=Los smileys están de moda. Ahora son chapas, pero algún día cambiarán de soporte y revolucionarán el mundo de la comunicación.
 # Badge Watcher
-collection_items.12.name=
+collection_items.12.name=Chapa Watcher
 # Un badge smiley avec une petite éclaboussure de sang. Fausse, bien sûr !
-collection_items.12.desc=
+collection_items.12.desc=Una chapa de smiley con una pequeña salpicadura de sangre. ¡Falsa, claro!
 # Balle de baseball
-collection_items.13.name=
+collection_items.13.name=Pelota de béisbol
 # Une balle de Baseball. Ça... ça peut faire mal. Vraiment mal.
-collection_items.13.desc=
+collection_items.13.desc=Una pelota de béisbol. Eso... eso puede hacer daño. Mucho daño.
 # Balle de ping-pong blanche
-collection_items.14.name=
+collection_items.14.name=Pelota de ping-pong blanca
 # Une balle de ping-pong blanche trois étoiles.
-collection_items.14.desc=
+collection_items.14.desc=Una pelota de ping-pong blanca de tres estrellas.
 # Balle de ping-pong orange
-collection_items.15.name=
+collection_items.15.name=Pelota de ping-pong naranja
 # Une balle de ping-pong orange trois étoiles.
-collection_items.15.desc=
+collection_items.15.desc=Una pelota de ping-pong naranja de tres estrellas.
 # Balle de tennis
-collection_items.16.name=
+collection_items.16.name=Pelota de tenis
 # Une balle de tennis. Ça vous rappelle que vous avez un match ce week-end à Roland Garros.
-collection_items.16.desc=
+collection_items.16.desc=Una pelota de tenis. Te recuerda que este fin de semana tienes un partido en Roland Garros.
 # Balle rebondissante
-collection_items.17.name=
+collection_items.17.name=Pelota saltarina
 # Une balle rebondissante. Elle n'était pas facile à attraper !
-collection_items.17.desc=
+collection_items.17.desc=Una pelota saltarina. ¡No ha sido fácil atraparla!
 # Balle rebondissante géante
-collection_items.18.name=
+collection_items.18.name=Pelota saltarina gigante
 # Une grosse balle rebondissante. C'est très tentant de la balancer très fort contre le mur.
-collection_items.18.desc=
+collection_items.18.desc=Una pelota saltarina grande. Dan muchas ganas de lanzarla con fuerza contra la pared.
 # Barre chocolatée Janvier
-collection_items.19.name=
+collection_items.19.name=Chocolatina Enero
 # Un Janvier, et ça repart !
-collection_items.19.desc=
+collection_items.19.desc=¡Una Enero, y como nuevo!
 # Baton de colle OUHOU
-collection_items.20.name=
+collection_items.20.name=Barra de pegamento OUHOU
 # De la colle. Tout le monde en a de la comme ça.
-collection_items.20.desc=
+collection_items.20.desc=Pegamento. Todo el mundo tiene uno así.
 # Bille abeille
-collection_items.21.name=
+collection_items.21.name=Canica abeja
 # C'est une bille abeille.
-collection_items.21.desc=
+collection_items.21.desc=Es una canica abeja.
 # Bille araignée bleue
-collection_items.22.name=
+collection_items.22.name=Canica araña azul
 # C'est une bille araignée bleue.
-collection_items.22.desc=
+collection_items.22.desc=Es una canica araña azul.
 # Bille araignée orange
-collection_items.23.name=
+collection_items.23.name=Canica araña naranja
 # C'est une bille araignée orange.
-collection_items.23.desc=
+collection_items.23.desc=Es una canica araña naranja.
 # Bille araignée verte
-collection_items.24.name=
+collection_items.24.name=Canica araña verde
 # C'est une bille araignée verte
-collection_items.24.desc=
+collection_items.24.desc=Es una canica araña verde.
 # Bille météorite
-collection_items.25.name=
+collection_items.25.name=Canica meteorito
 # C'est une bille météorite du plus bel effet !
-collection_items.25.desc=
+collection_items.25.desc=¡Es una canica meteorito de lo más espectacular!
 # Bille orque
-collection_items.26.name=
+collection_items.26.name=Canica orca
 # C'est une bille orque.
-collection_items.26.desc=
+collection_items.26.desc=Es una canica orca.
 # Bille pétrole
-collection_items.27.name=
+collection_items.27.name=Canica petróleo
 # C'est une bille pétrole.
-collection_items.27.desc=
+collection_items.27.desc=Es una canica petróleo.
 # Bille tortue
-collection_items.28.name=
+collection_items.28.name=Canica tortuga
 # C'est une bille tortue.
-collection_items.28.desc=
+collection_items.28.desc=Es una canica tortuga.
 # Blague Kissmar
-collection_items.29.name=
+collection_items.29.name=Chiste Kissmar
 # Petite devinette : Tu connais l'histoire de la feuille de papier ? - Non. - Elle déchire !
-collection_items.29.desc=
+collection_items.29.desc=Adivinanza: ¿Qué le dijo un libro de matemáticas a otro? - No sé. - ¡Tengo muchos problemas!
 # Blague Kissmar
-collection_items.30.name=
+collection_items.30.name=Chiste Kissmar
 # Attention, blague jaune : Où les super héros vont-ils faire leurs courses ? Au super-marché !
-collection_items.30.desc=
+collection_items.30.desc=Cuidado, chiste amarillo: ¿Dónde hacen la compra los superhéroes? ¡En el supermercado!
 # Blague Kissmar
-collection_items.31.name=
+collection_items.31.name=Chiste Kissmar
 # Julien a une bonne idée pour sécher l'école : - Allô, c'est la maîtresse? Je vous téléphone pour vous dire que Julien est malade. - Et qui est à l'appareil ? - C'est mon papa !... On me l'a fait 7 fois cette semaine, celle-là... Et c'était pas censé être des blagues.
-collection_items.31.desc=
+collection_items.31.desc=Julián tiene una gran idea para faltar a clase: - ¿Hola, es la maestra? Llamo para decirle que Julián está enfermo. - ¿Y quién habla? - ¡Es mi papá!... Me lo han hecho 7 veces esta semana... Y no se suponía que fueran chistes.
 # Blague Kissmar
-collection_items.32.name=
+collection_items.32.name=Chiste Kissmar
 # Houla, blague rouge... Attention, c'est du lourd : Comment s'appelle la femelle du hamster ? Amsterdam (hamster-dame)
-collection_items.32.desc=
+collection_items.32.desc=Uy, chiste rojo... Cuidado, que es fuerte: ¿Qué hace una abeja en el gimnasio? ¡Zumba!
 # Blueprint de Gort – Mark I
-collection_items.33.name=
+collection_items.33.name=Plano de Gort - Mark I
 # On dirait le plan industriel d'un robot humanoïde nommé Gort. Il est signé "Kevin Norray", et "ideée de chariotte" a été rajouté au crayon.
-collection_items.33.desc=
+collection_items.33.desc=Parece el plano industrial de un robot humanoide llamado Gort. Está firmado "Kevin Norray", y alguien ha añadido a lápiz "idea de chariotte".
 # Boule de Cristal
-collection_items.34.name=
+collection_items.34.name=Bola de cristal
 # Une boule de cristal... en plastique. Probablement pour essayer de deviner la note de leur prochain devoir.
-collection_items.34.desc=
+collection_items.34.desc=Una bola de cristal... de plástico. Seguramente para intentar adivinar la nota de su próximo examen.
 # Bowie
-collection_items.35.name=
+collection_items.35.name=Bowie
 # Un couteau australien... Il y a de quoi tuer un crocodile marin.
-collection_items.35.desc=
+collection_items.35.desc=Un cuchillo australiano... Como para matar a un cocodrilo marino.
 # Bras droit de Gort
-collection_items.36.name=
+collection_items.36.name=Brazo derecho de Gort
 # Le bras droit d'un robot. On dirait qu'il peut s'enclencher dans une autre partie.
-collection_items.36.desc=
+collection_items.36.desc=El brazo derecho de un robot. Parece que puede encajarse en otra pieza.
 # Bras gauche de Gort
-collection_items.37.name=
+collection_items.37.name=Brazo izquierdo de Gort
 # C'est le bras gauche d'un robot.
-collection_items.37.desc=
+collection_items.37.desc=Es el brazo izquierdo de un robot.
 # Bras gauche Mark II
-collection_items.38.name=
+collection_items.38.name=Brazo izquierdo Mark II
 # Le bouclier de Capitaine Etats-Unis a été fixé sur l'avant bras. Ce n'est qu'une boucle de ceinture, mais l'effet est réussi.
-collection_items.38.desc=
+collection_items.38.desc=Han fijado el escudo del Capitán Estados Unidos en el antebrazo. Solo es una hebilla de cinturón, pero el efecto es logrado.
 # Brutor le Cruel
-collection_items.39.name=
+collection_items.39.name=Brutor el Cruel
 # C'est une figurine Labrute en latex. Celle-ci représente Brutor Le Cruel.
-collection_items.39.desc=
+collection_items.39.desc=Es una figura de látex de El Bruto. Esta representa a Brutor el Cruel.
 # Capuchon bleu
-collection_items.40.name=
+collection_items.40.name=Capuchón azul
 # Beurk, un capuchon tout mordillé... Celui-ci est bleu.
-collection_items.40.desc=
+collection_items.40.desc=Puaj, un capuchón todo mordisqueado... Este es azul.
 # Capuchon noir
-collection_items.41.name=
+collection_items.41.name=Capuchón negro
 # C'est un capuchon de stylo noir.
-collection_items.41.desc=
+collection_items.41.desc=Es un capuchón de bolígrafo negro.
 # Capuchon rouge
-collection_items.42.name=
+collection_items.42.name=Capuchón rojo
 # Un capuchon tout mordillé... Celui-ci est rouge, et... Ho ! Il reste même un peu de salive dedans !
-collection_items.42.desc=
+collection_items.42.desc=Un capuchón todo mordisqueado... Este es rojo, y... ¡Uy! ¡Hasta le queda un poco de saliva dentro!
 # Capuchon vert
-collection_items.43.name=
+collection_items.43.name=Capuchón verde
 # C'est un capuchon de stylo vert.
-collection_items.43.desc=
+collection_items.43.desc=Es un capuchón de bolígrafo verde.
 # Cartes de basket
-collection_items.44.name=
+collection_items.44.name=Cromos de baloncesto
 # La collection complète des logos des clubs de basket américains ! Quelle chance !
-collection_items.44.desc=
+collection_items.44.desc=¡La colección completa de escudos de los clubes de baloncesto americanos! ¡Qué suerte!
 # Catacomb Raider 2
-collection_items.45.name=
+collection_items.45.name=Catacomb Raider 2
 # La suite des aventures de la célèbre Lara Drift. Cette fois, l'histoire commence à Venise et se termine en Chine, en passant par les fonds marins. Le jeu tient sur une belle paire de CD.
-collection_items.45.desc=
+collection_items.45.desc=La continuación de las aventuras de la famosa Lara Drift. Esta vez la historia empieza en Venecia y termina en China, pasando por el fondo del mar. El juego ocupa un bonito par de CD.
 # Catgirl
-collection_items.46.name=
+collection_items.46.name=Catgirl
 # Une autre figurine Labrute officielle. Elle ne tient pas debout,,, En fait c'est pire : elle tient debout, mais seulement quelques secondes. C'est énervant !
-collection_items.46.desc=
+collection_items.46.desc=Otra figura oficial de El Bruto. No se tiene en pie... En realidad es peor: se tiene en pie, pero solo unos segundos. ¡Qué rabia!
 # Chuck Maurice
-collection_items.47.name=
+collection_items.47.name=Chuck Maurice
 # C'est la figurine de Chuck Maurice du jeu Labrute. Presque aussi puissant que le vrai.
-collection_items.47.desc=
+collection_items.47.desc=Es la figura de Chuck Maurice del juego El Bruto. Casi tan potente como el de verdad.
 # Chupi Chupa à la fraise
-collection_items.48.name=
+collection_items.48.name=Chupi Chupa de fresa
 # Une sucette à la fraise.
-collection_items.48.desc=
+collection_items.48.desc=Una piruleta de fresa.
 # Chupi Chupa à la pomme
-collection_items.49.name=
+collection_items.49.name=Chupi Chupa de manzana
 # Une sucette à la pomme. C'est bon la pomme. Mais pourquoi est-elle gelée ?
-collection_items.49.desc=
+collection_items.49.desc=Una piruleta de manzana. La manzana está rica. Pero ¿por qué está congelada?
 # Chupi Chupa à l'orange
-collection_items.50.name=
+collection_items.50.name=Chupi Chupa de naranja
 # Une sucette à l'orange. Un classique.
-collection_items.50.desc=
+collection_items.50.desc=Una piruleta de naranja. Un clásico.
 # Chupi Chupa au chocolat
-collection_items.51.name=
+collection_items.51.name=Chupi Chupa de chocolate
 # Une sucette au chocolat. Plutôt étrange comme parfum pour une sucette.
-collection_items.51.desc=
+collection_items.51.desc=Una piruleta de chocolate. Un sabor bastante raro para una piruleta.
 # Chupi Chupa au coca
-collection_items.52.name=
+collection_items.52.name=Chupi Chupa de cola
 # Une sucette au coca, c'est toujours celle-là qu'on veut. Celle-ci est glacée. Etrange...
-collection_items.52.desc=
+collection_items.52.desc=Una piruleta de cola, siempre es la que todos quieren. Esta está helada. Qué raro...
 # colle OUHOU Magik
-collection_items.53.name=
+collection_items.53.name=Pegamento OUHOU Magik
 # La version "Magik" du célèbre baton de colle. Il y a un colorant pour voir où on applique la colle. On dirait du rouge à lèvres... Ca pourrait être un bon piège pour les bavardes. Il suffirait juste de changer l'étiquette.
-collection_items.53.desc=
+collection_items.53.desc=La versión "Magik" de la famosa barra de pegamento. Lleva un colorante para ver dónde se aplica. Parece un pintalabios... Podría ser una buena trampa para las charlatanas. Bastaría con cambiar la etiqueta.
 # Compas
-collection_items.54.name=
+collection_items.54.name=Compás
 # Un compas doré. Certains n'ont pas de problème de budget on dirait...
-collection_items.54.desc=
+collection_items.54.desc=Un compás dorado. Parece que algunos no tienen problemas de presupuesto...
 # Corps de Gort
-collection_items.55.name=
+collection_items.55.name=Cuerpo de Gort
 # On dirait le tronc d'un robot. Il manque les bras, les jambes, et la tête.
-collection_items.55.desc=
+collection_items.55.desc=Parece el tronco de un robot. Faltan los brazos, las piernas y la cabeza.
 # Corps Mark II
-collection_items.56.name=
+collection_items.56.name=Cuerpo Mark II
 # L'écusson des Transformateurs a été fixé sur le plastron du robot. Il représente l'alliance entre les entités robotiques autonomes et les humains dans leur combat pour la Justice et la Liberté.
-collection_items.56.desc=
+collection_items.56.desc=Han fijado el emblema de los Transformadores en el pecho del robot. Representa la alianza entre las entidades robóticas autónomas y los humanos en su lucha por la Justicia y la Libertad.
 # Dentier du Doyen
-collection_items.57.name=
+collection_items.57.name=Dentadura del Decano
 # Mais comment ont-ils réussi à avoir ça ?... Il y a encore un grain de riz collé dessus.
-collection_items.57.desc=
+collection_items.57.desc=¿Cómo han conseguido esto?... Todavía tiene un grano de arroz pegado.
 # Dents de vampire
-collection_items.58.name=
+collection_items.58.name=Dientes de vampiro
 # Un dentier de vampire. Un grain de riz y est coincé, sûrement de la cantine.
-collection_items.58.desc=
+collection_items.58.desc=Una dentadura de vampiro. Tiene un grano de arroz atascado, seguramente del comedor.
 # Disque D'Euler
-collection_items.59.name=
+collection_items.59.name=Disco de Euler
 # La composition de ce disque lui permet de tourner comme une pièce pendant trois minutes. Il s'arrête à cause du frottement sur le socle. Il produit un son bizarre à la fin, c'est flippant.
-collection_items.59.desc=
+collection_items.59.desc=La composición de este disco le permite girar como una moneda durante tres minutos. Se para por el rozamiento con la base. Al final hace un ruido raro, da miedo.
 # Dolly Pocket Forêt Enchantée
-collection_items.60.name=
+collection_items.60.name=Dolly Pocket Bosque Encantado
 # Quand on ouvre cette boîte, les arbres se déplient. Attention de ne pas faire tomber les minuscules personnages à l'intérieur.
-collection_items.60.desc=
+collection_items.60.desc=Al abrir esta caja, los árboles se despliegan. Cuidado con no tirar los diminutos personajes de dentro.
 # Dolly Pocket Pop Star
-collection_items.61.name=
+collection_items.61.name=Dolly Pocket Pop Star
 # Un jouet pour fille. On dirait la scène d'une émission télévisée de nouvelles stars, en tout petit.
-collection_items.61.desc=
+collection_items.61.desc=Un juguete de niña. Parece el escenario de un concurso de nuevos talentos de la tele, en miniatura.
 # Dolly Pocket Salon de Coiffure
-collection_items.62.name=
+collection_items.62.name=Dolly Pocket Peluquería
 # C'est comme une boîte avec un petit monde à l'intérieur. Il y a aussi de minuscules figurines. Ca a l'air fragile.
-collection_items.62.desc=
+collection_items.62.desc=Es como una caja con un pequeño mundo dentro. También hay figuras diminutas. Parece frágil.
 # Double pistolets à eau
-collection_items.63.name=
+collection_items.63.name=Pistolas de agua dobles
 # Deux pistolets à eau pour le prix d'un ! Ca sera utile dans quelques années, quand Hordes sera sorti.
-collection_items.63.desc=
+collection_items.63.desc=¡Dos pistolas de agua por el precio de una! Serán útiles dentro de unos años, cuando salga Zombinoia.
 # Elastique
-collection_items.64.name=
+collection_items.64.name=Goma elástica
 # Un élastique. Il a fait mal celui-là... Ça pique encore.
-collection_items.64.desc=
+collection_items.64.desc=Una goma elástica. Esa dolió... Todavía escuece.
 # Enjoliveur
-collection_items.65.name=
+collection_items.65.name=Tapacubos
 # Un enjoliveur de voiture. Probablement trouvé sur le bord du trottoir.
-collection_items.65.desc=
+collection_items.65.desc=Un tapacubos de coche. Seguramente encontrado al borde de la acera.
 # Equerre
-collection_items.66.name=
+collection_items.66.name=Escuadra
 # Une équerre en or. Il me semble qu'il y a un compas qui va avec.
-collection_items.66.desc=
+collection_items.66.desc=Una escuadra de oro. Me parece que hay un compás a juego.
 # Fifi Brin de Titane
-collection_items.67.name=
+collection_items.67.name=Pippi Calzas de Titanio
 # Une figurine Labrute en latex. Elle en a pris des gnons, celle-là.
-collection_items.67.desc=
+collection_items.67.desc=Una figura de látex de El Bruto. Esa se ha llevado unos cuantos golpes.
 # Flash
-collection_items.68.name=
+collection_items.68.name=Flash
 # C'est un flash pour appareil photo P-Skool.
-collection_items.68.desc=
+collection_items.68.desc=Es un flash para cámara de fotos P-Skool.
 # Fourchette
-collection_items.69.name=
+collection_items.69.name=Tenedor
 # Une fourchette en inox... N'importe quoi.
-collection_items.69.desc=
+collection_items.69.desc=Un tenedor de acero inoxidable... Qué tontería.
 # Gameboite
-collection_items.70.name=
+collection_items.70.name=Gamecaja
 # C'est une Gameboite, la toute nouvelle console portable. Elle n'a plus de pile...
-collection_items.70.desc=
+collection_items.70.desc=Es una Gamecaja, la nueva consola portátil. Se ha quedado sin pilas...
 # Gamjir
-collection_items.71.name=
+collection_items.71.name=Gamjir
 # C'est une console portable, la célèbre Gamjir ! Elle est noire, mais la couleur est à l'intérieur.
-collection_items.71.desc=
+collection_items.71.desc=¡Es una consola portátil, la famosa Gamjir! Es negra, pero el color está dentro.
 # Garde d'épée
-collection_items.72.name=
+collection_items.72.name=Guarda de espada
 # Une garde d'épée. Il y a un oeil de saumon collé qui a été peint en rouge... Pouah, ça pue !
-collection_items.72.desc=
+collection_items.72.desc=Una guarda de espada. Tiene pegado un ojo de salmón pintado de rojo... ¡Puaj, apesta!
 # gigot mette
-collection_items.73.name=
+collection_items.73.name=jigómetro
 # Si mes souvenirs sont exacts, ceci est sensé représenter un gigomètre, un appareil d'analyse spectrale. Celui-ci a été construit avec une moitié de valise de secours, des boites d'allumettes, et des puces.
-collection_items.73.desc=
+collection_items.73.desc=Si no me falla la memoria, esto representa un gigámetro, un aparato de análisis espectral. Este está hecho con media maleta de primeros auxilios, cajas de cerillas y pulgas.
 # Grenouille en papier
-collection_items.74.name=
+collection_items.74.name=Rana de papel
 # Une petite grenouille en papier. Elle saute pour de vrai quand on appuie à l'arrière et qu'on relâche.
-collection_items.74.desc=
+collection_items.74.desc=Una ranita de papel. Salta de verdad si le aprietas la parte de atrás y la sueltas.
 # Grenouille en papier millimétré
-collection_items.75.name=
+collection_items.75.name=Rana de papel milimetrado
 # Une petite grenouille en papier. Celle-ci est faite avec du papier millimétré... Bah, c'est de la géométrie en 3D, après tout.
-collection_items.75.desc=
+collection_items.75.desc=Una ranita de papel. Esta está hecha con papel milimetrado... Bah, al fin y al cabo es geometría en 3D.
 # Grenouille en papier quadrillé
-collection_items.76.name=
+collection_items.76.name=Rana de papel cuadriculado
 # Une petite grenouille en papier. Celle-ci est faite avec du papier quadrillé, probablement d'un bloc-notes.
-collection_items.76.desc=
+collection_items.76.desc=Una ranita de papel. Esta está hecha con papel cuadriculado, seguramente de un bloc de notas.
 # Grenouille turbo
-collection_items.77.name=
+collection_items.77.name=Rana turbo
 # Une petite grenouille faite avec du transparent de rétro-projecteur. Cette matière plastifiée très rigide lui permet de faire des bonds de plusieurs mètres. Impressionnant !
-collection_items.77.desc=
+collection_items.77.desc=Una ranita hecha con una transparencia de retroproyector. Ese plástico tan rígido le permite saltar varios metros. ¡Impresionante!
 # Grobra
-collection_items.78.name=
+collection_items.78.name=Grobra
 # Venu du nulle part c'est Grooobra ! Plus vif que le serpent c'est Grooobra ! Personne ne l'aperçoit c'est Grooobra ! Mais il est toujours là, c'est Grobra...
-collection_items.78.desc=
+collection_items.78.desc=¡Salido de la nada, es Grooobra! ¡Más rápido que la serpiente, es Grooobra! ¡Nadie lo ve, es Grooobra! Pero siempre está ahí, es Grobra...
 # Gyroscope
-collection_items.79.name=
+collection_items.79.name=Giroscopio
 # Si on le lance, il tournera pendant des heures sans tenir compte de la gravité ou de la rotation de la planète.
-collection_items.79.desc=
+collection_items.79.desc=Si lo lanzas, girará durante horas sin hacer caso de la gravedad ni de la rotación del planeta.
 # Insigne Assassin's Craie
-collection_items.80.name=
+collection_items.80.name=Insignia Assassin's Tiza
 # C'est un arrache-agrafes... On dirait l'insigne d'une célèbre société secrète.
-collection_items.80.desc=
+collection_items.80.desc=Es un quitagrapas... Parece la insignia de una famosa sociedad secreta.
 # Jambe de Bonaparte
-collection_items.81.name=
+collection_items.81.name=Pierna de Bonaparte
 # C'est la jambe du squelette de la salle d'histoire-géo.
-collection_items.81.desc=
+collection_items.81.desc=Es la pierna del esqueleto del aula de historia y geografía.
 # Jambe droite de Gort
-collection_items.82.name=
+collection_items.82.name=Pierna derecha de Gort
 # C'est une jambe de robot. La droite.
-collection_items.82.desc=
+collection_items.82.desc=Es una pierna de robot. La derecha.
 # Jambe gauche de Gort
-collection_items.83.name=
+collection_items.83.name=Pierna izquierda de Gort
 # C'est la jambe gauche d'un robot.
-collection_items.83.desc=
+collection_items.83.desc=Es la pierna izquierda de un robot.
 # Kazou Boy
-collection_items.84.name=
+collection_items.84.name=Kazoo Boy
 # Une figurine Labrute en latex. Le personnage est sensé taper avec un kazou géant.
-collection_items.84.desc=
+collection_items.84.desc=Una figura de látex de El Bruto. Se supone que el personaje golpea con un kazoo gigante.
 # Lance-pierres
-collection_items.85.name=
+collection_items.85.name=Tirachinas
 # Un lance-pierres qui lance des pierres.
-collection_items.85.desc=
+collection_items.85.desc=Un tirachinas que tira chinas.
 # L'Arbitre
-collection_items.86.name=
+collection_items.86.name=El Árbitro
 # L'Arbitre du jeu Labrute en figurine de latex. Il ne s'est jamais battu, mais c'est lui qui a dû se prendre le plus de coups.
-collection_items.86.desc=
+collection_items.86.desc=El Árbitro del juego El Bruto en figura de látex. Nunca ha luchado, pero seguramente es el que más golpes se ha llevado.
 # Laser pointeur bleu
-collection_items.87.name=
+collection_items.87.name=Puntero láser azul
 # Un laser pointeur bleu. On dirait presque un sabre laser, la classe.
-collection_items.87.desc=
+collection_items.87.desc=Un puntero láser azul. Casi parece un sable láser, qué estilo.
 # Laser pointeur orange
-collection_items.88.name=
+collection_items.88.name=Puntero láser naranja
 # Un laser pointeur orange. C'est une longueur d'onde plutôt rare pour un laser.
-collection_items.88.desc=
+collection_items.88.desc=Un puntero láser naranja. Es una longitud de onda bastante rara para un láser.
 # Laser pointeur rouge
-collection_items.89.name=
+collection_items.89.name=Puntero láser rojo
 # Un laser pointeur rouge. On peut changer l'embout. Celui-ci projette "SOS".
-collection_items.89.desc=
+collection_items.89.desc=Un puntero láser rojo. Se le puede cambiar la punta. Esta proyecta "SOS".
 # Laser pointeur vert
-collection_items.90.name=
+collection_items.90.name=Puntero láser verde
 # Un laser pointeur vert. Avec un peu de poussière de craie, on voit très bien le faisceau.
-collection_items.90.desc=
+collection_items.90.desc=Un puntero láser verde. Con un poco de polvo de tiza, se ve muy bien el haz.
 # Licorne gonflable
-collection_items.91.name=
+collection_items.91.name=Unicornio hinchable
 # C'est un ballon de plage gonflable en forme de licorne.
-collection_items.91.desc=
+collection_items.91.desc=Es una pelota de playa hinchable con forma de unicornio.
 # Luke Logan
-collection_items.92.name=
+collection_items.92.name=Luke Logan
 # C'est une figurine articulée de Luke Logan, une superstar du catch.
-collection_items.92.desc=
+collection_items.92.desc=Es una figura articulada de Luke Logan, una superestrella del pressing catch.
 # Machette anti-zombies
-collection_items.93.name=
+collection_items.93.name=Machete antizombis
 # Un anti-zombies sous forme de machette pour application locale.
-collection_items.93.desc=
+collection_items.93.desc=Un antizombis en forma de machete para aplicación local.
 # Main collante bleue
-collection_items.94.name=
+collection_items.94.name=Mano pegajosa azul
 # Une main gluante bleue. Il y a des miettes collées dessus, c'est vaiment dégueu...
-collection_items.94.desc=
+collection_items.94.desc=Una mano pegajosa azul. Tiene migas pegadas, da mucho asco...
 # Main collante jaune
-collection_items.95.name=
+collection_items.95.name=Mano pegajosa amarilla
 # Une main collante jaune toute crasseuse... mais qui a envie de confisquer ça ?
-collection_items.95.desc=
+collection_items.95.desc=Una mano pegajosa amarilla toda mugrienta... pero ¿quién quiere confiscar esto?
 # Main collante rose
-collection_items.96.name=
+collection_items.96.name=Mano pegajosa rosa
 # Une main collante rose. Enfin, rose-gris-jaune-poussière plutôt.
-collection_items.96.desc=
+collection_items.96.desc=Una mano pegajosa rosa. Bueno, más bien rosa-gris-amarillo-polvo.
 # Main collante verte
-collection_items.97.name=
+collection_items.97.name=Mano pegajosa verde
 # Une main collante verte qu'on claque contre le mur. Ou contre ses voisins...
-collection_items.97.desc=
+collection_items.97.desc=Una mano pegajosa verde que se lanza contra la pared. O contra los compañeros...
 # Maman poney
-collection_items.98.name=
+collection_items.98.name=Mamá poni
 # Un poney rose avec une crinière mauve.
-collection_items.98.desc=
+collection_items.98.desc=Un poni rosa con la crin malva.
 # Marteau
-collection_items.99.name=
+collection_items.99.name=Martillo
 # Un marteau. N'importe quoi... Au moins, celui-ci ne me cassera plus la tête.
-collection_items.99.desc=
+collection_items.99.desc=Un martillo. Qué tontería... Por lo menos este ya no me romperá la cabeza.
 # Maximan
-collection_items.100.name=
+collection_items.100.name=Maximan
 # Un petit gladiateur en latex du jeu Labrute.
-collection_items.100.desc=
+collection_items.100.desc=Un pequeño gladiador de látex del juego El Bruto.
 # Merkaba Pierre de Lune
-collection_items.101.name=
+collection_items.101.name=Merkaba de Piedra Luna
 # C'est une Merkaba en Pierre de Lune. Une roche spirituelle taillée en forme de deux tétraèdres imbriqués l'un dans l'autre. Mais où ont-ils trouvé ça ?
-collection_items.101.desc=
+collection_items.101.desc=Es una Merkaba de Piedra Luna. Una roca espiritual tallada en forma de dos tetraedros encajados. Pero ¿dónde han encontrado esto?
 # Mister V
-collection_items.102.name=
+collection_items.102.name=Mister V
 # La figurine de Mister V, un combattant de Labrute très puissant en fin de partie. C'est vraiment... la dernière chance, au dernier moment !
-collection_items.102.desc=
+collection_items.102.desc=La figura de Mister V, un luchador de El Bruto muy potente al final de la partida. Es de verdad... ¡la última oportunidad, en el último momento!
 # Mitraillette en papier
-collection_items.103.name=
+collection_items.103.name=Metralleta de papel
 # Une mitraillette à l'échelle 1/1, faite entièrement en papier... Il y a presque de quoi être fier.
-collection_items.103.desc=
+collection_items.103.desc=Una metralleta a escala 1/1, hecha enteramente de papel... Casi es para estar orgulloso.
 # Moon Patrouille
-collection_items.104.name=
+collection_items.104.name=Moon Patrulla
 # La disquette 5 pouces 1/4 d'un super jeu vidéo ! On controle un véhicule sur un terrain accidenté en tirant des projectiles devant pour detruire les obstacles, et en haut pour tuer les ennemis.
-collection_items.104.desc=
+collection_items.104.desc=¡El disquete de 5 pulgadas y 1/4 de un videojuego genial! Se conduce un vehículo por un terreno accidentado disparando hacia delante para destruir obstáculos, y hacia arriba para matar enemigos.
 # Morceau de lame
-collection_items.105.name=
+collection_items.105.name=Trozo de hoja
 # On dirait une lame en plastique. Il est écrit "La lame s'allume en". La suite doit être sur un autre morceau. C'est étrange, on dirait qu'elle sent le poisson...
-collection_items.105.desc=
+collection_items.105.desc=Parece una hoja de plástico. Pone "La hoja se ilumina en". El resto debe de estar en otro trozo. Qué raro, parece que huele a pescado...
 # Morceau de lame
-collection_items.106.name=
+collection_items.106.name=Trozo de hoja
 # Un morceau de lame en plastique. Il est écrit "vert quand un". Le reste doit être sur d'autres morceaux.
-collection_items.106.desc=
+collection_items.106.desc=Un trozo de hoja de plástico. Pone "verde cuando un". El resto debe de estar en otros trozos.
 # Morceau de lame
-collection_items.107.name=
+collection_items.107.name=Trozo de hoja
 # Un morceau de lame en plastique. Il est écrit "prof est proche.". Le début doit être sur un autre morceau.
-collection_items.107.desc=
+collection_items.107.desc=Un trozo de hoja de plástico. Pone "profesor está cerca.". El principio debe de estar en otro trozo.
 # Moto Tracer
-collection_items.108.name=
+collection_items.108.name=Moto Tracer
 # Un des meilleurs jeu de moto avec Hang Off et Motocross Sadness.
-collection_items.108.desc=
+collection_items.108.desc=Uno de los mejores juegos de motos, junto con Hang Off y Motocross Sadness.
 # Motus Turbo Challenge 2
-collection_items.109.name=
+collection_items.109.name=Motus Turbo Challenge 2
 # Un jeu de course qui ressemble beaucoup à Outfun. La musique est composée par le célèbre Barry Leitch. Do not copy this game !
-collection_items.109.desc=
+collection_items.109.desc=Un juego de carreras que se parece mucho a Outfun. La música es del famoso Barry Leitch. Do not copy this game!
 # Mysterious Pablo
-collection_items.110.name=
+collection_items.110.name=Mysterious Pablo
 # Un jouet représentant Mysterious Pablo, une superstar du catch. Il a été champion en 1986. Mystérieusement, bien sûr.
-collection_items.110.desc=
+collection_items.110.desc=Un juguete de Mysterious Pablo, una superestrella del pressing catch. Fue campeón en 1986. Misteriosamente, claro.
 # Objectif
-collection_items.111.name=
+collection_items.111.name=Objetivo
 # Un objectif renforcé de caoutchouc pour pouvoir être manipulé en toute sécurité.
-collection_items.111.desc=
+collection_items.111.desc=Un objetivo reforzado con goma para poder manipularlo con total seguridad.
 # Oeil de chat blanc
-collection_items.112.name=
+collection_items.112.name=Ojo de gato blanco
 # C'est une bille oeil de chat blanc.
-collection_items.112.desc=
+collection_items.112.desc=Es una canica ojo de gato blanca.
 # Oeil de chat bleu
-collection_items.113.name=
+collection_items.113.name=Ojo de gato azul
 # C'est une bille oeil de chat bleu.
-collection_items.113.desc=
+collection_items.113.desc=Es una canica ojo de gato azul.
 # Oeil de chat jaune
-collection_items.114.name=
+collection_items.114.name=Ojo de gato amarillo
 # C'est une bille oeil de chat jaune, Il y a de l'orange aussi.
-collection_items.114.desc=
+collection_items.114.desc=Es una canica ojo de gato amarilla. También tiene algo de naranja.
 # One Dollar Man
-collection_items.115.name=
+collection_items.115.name=One Dollar Man
 # Une figurine articulée d'une superstar du catch. Lui, c'est One Dollar Man. Un sacré frimeur celui-là.
-collection_items.115.desc=
+collection_items.115.desc=Una figura articulada de una superestrella del pressing catch. Este es One Dollar Man. Menudo fanfarrón.
 # P.A.D.
-collection_items.116.name=
+collection_items.116.name=P.A.D.
 # Planet After Death, un jeu de course futuriste sur une planète du futur détruite par un virus du futur.
-collection_items.116.desc=
+collection_items.116.desc=Planet After Death, un juego de carreras futurista en un planeta del futuro destruido por un virus del futuro.
 # pac a poltron
-collection_items.117.name=
+collection_items.117.name=pac de protonez
 # Des bouteilles de lait, un tuyau d'arrosage, et un vinyle scotchés ensemble. Il est écrit dessus "pac a poltron". Ca doit sûrement être un "pack à protons".
-collection_items.117.desc=
+collection_items.117.desc=Botellas de leche, una manguera y un disco de vinilo pegados con cinta. Pone "pac de protonez". Seguramente es un "pack de protones".
 # Paquet de Kurli
-collection_items.118.name=
+collection_items.118.name=Bolsa de Kurli
 # Un paquet de Kurli coupable de beaucoup de bruit. Il est vide... dommage...
-collection_items.118.desc=
+collection_items.118.desc=Una bolsa de Kurli culpable de mucho ruido. Está vacía... qué pena...
 # pécaheu
-collection_items.119.name=
+collection_items.119.name=pecaheu
 # Deux crayons plantés dans une boite d'allumettes scotchée sur une truelle. Sans doute une réplique d'un PKE.
-collection_items.119.desc=
+collection_items.119.desc=Dos lápices clavados en una caja de cerillas pegada a una paleta de albañil. Sin duda una réplica de un PKE.
 # pécto lunnettes
-collection_items.120.name=
+collection_items.120.name=ecto gafaz
 # "Ecto lunettes" sans doute... Des rouleaux de papier WC scotchés sur des lunettes noires en plastique.
-collection_items.120.desc=
+collection_items.120.desc="Ecto gafas", supongo... Rollos de papel higiénico pegados con cinta a unas gafas negras de plástico.
 # Peluche Chevalier Moutarde
-collection_items.121.name=
+collection_items.121.name=Peluche Caballero Mostaza
 # C'est le Chevalier Moutarde de Swapou 2 en peluche.
-collection_items.121.desc=
+collection_items.121.desc=Es el Caballero Mostaza de Swapou 2 en peluche.
 # Peluche de Cerbère le poney
-collection_items.122.name=
+collection_items.122.name=Peluche de Cerbero el poni
 # La peluche de Cerbère le Poney. C'était risqué de confisquer ça à une gamine...
-collection_items.122.desc=
+collection_items.122.desc=El peluche de Cerbero el Poni. Confiscárselo a una niña era arriesgado...
 # Peluche de mouton
-collection_items.123.name=
+collection_items.123.name=Peluche de oveja
 # Une peluche de mouton. On dirait qu'elle vient de Majority. Il y a un nom écrit au feutre sur l'étiquette : "Silvertiger".
-collection_items.123.desc=
+collection_items.123.desc=Un peluche de oveja. Parece que viene de Majority. Hay un nombre escrito con rotulador en la etiqueta: "Silvertiger".
 # Peluche Gomola
-collection_items.124.name=
+collection_items.124.name=Peluche Gomola
 # Une grosse mouche bleue en peluche. Pardon, pas une mouche, une tzongre.
-collection_items.124.desc=
+collection_items.124.desc=Una gran mosca azul de peluche. Perdón, no es una mosca, es una tzongre.
 # Peluche Igor
-collection_items.125.name=
+collection_items.125.name=Peluche Igor
 # La peluche d'Igor, le héros des Cavernes de Hammerfest. Drôle de nom pour un bonhomme de neige.
-collection_items.125.desc=
+collection_items.125.desc=El peluche de Igor, el héroe de las Cavernas de Hammerfest. Curioso nombre para un muñeco de nieve.
 # Peluche lapin bleu
-collection_items.126.name=
+collection_items.126.name=Peluche conejo azul
 # Un lapin bleu. Vous aviez le même autrefois.
-collection_items.126.desc=
+collection_items.126.desc=Un conejo azul. Tú tenías uno igual hace tiempo.
 # Peluche Pioupiou
-collection_items.127.name=
+collection_items.127.name=Peluche Pioupiou
 # Une peluche Pioupiou, fabriquée en France. C'est bon pour l'économie ça !
-collection_items.127.desc=
+collection_items.127.desc=Un peluche Pioupiou, fabricado en Francia. ¡Eso es bueno para la economía!
 # Peluche Rototo
-collection_items.128.name=
+collection_items.128.name=Peluche Rototo
 # Une peluche représentant une étrange créature...
-collection_items.128.desc=
+collection_items.128.desc=Un peluche que representa a una extraña criatura...
 # Pendule
-collection_items.129.name=
+collection_items.129.name=Péndulo
 # Un pendule artisanal fabriqué avec un bout de verre, une ficelle, et un boulon. Ca leur serait utile pour retrouver leurs objets perdus. Dommage qu'ils l'aient perdu aussi.
-collection_items.129.desc=
+collection_items.129.desc=Un péndulo casero hecho con un trozo de cristal, un cordel y un tornillo. Les serviría para encontrar sus objetos perdidos. Lástima que también lo hayan perdido.
 # Petit poney
-collection_items.130.name=
+collection_items.130.name=Pequeño poni
 # C'est un petit poney rose pâle avec une crinière verte bleutée.
-collection_items.130.desc=
+collection_items.130.desc=Es un pequeño poni rosa pálido con la crin verde azulada.
 # Petit poney licorne
-collection_items.131.name=
+collection_items.131.name=Pequeño poni unicornio
 # Un petit poney bleu. Celui-ci possède une corne frontale, probablement pour éventrer ses ennemis. Quelle violence...
-collection_items.131.desc=
+collection_items.131.desc=Un pequeño poni azul. Este tiene un cuerno en la frente, seguramente para destripar a sus enemigos. Qué violencia...
 # piaige a feNthome
-collection_items.132.name=
+collection_items.132.name=trampa de fantasmaz
 # Une poignée de casserole fixée sur une boite de chaussures. Mmm... Vu l'orthographe et l'ingéniosité, je crois savoir qui a fabriqué ça.
-collection_items.132.desc=
+collection_items.132.desc=El mango de una cacerola fijado a una caja de zapatos. Mmm... Por la ortografía y el ingenio, creo que sé quién ha fabricado esto.
 # Pierre précieuse
-collection_items.133.name=
+collection_items.133.name=Piedra preciosa
 # C'est un faux diamant en plastique. Vu son indice de réfraction de 1.491, c'est de l'acrylique sans aucun doute.
-collection_items.133.desc=
+collection_items.133.desc=Es un diamante falso de plástico. Con su índice de refracción de 1,491, es acrílico sin duda.
 # Pierre précieuse jaune
-collection_items.134.name=
+collection_items.134.name=Piedra preciosa amarilla
 # Une topaze impériale ! Sa double réfraction et ses index réfringents confirment son authenticité.
-collection_items.134.desc=
+collection_items.134.desc=¡Un topacio imperial! Su doble refracción y sus índices refractivos confirman su autenticidad.
 # Pierre précieuse rouge
-collection_items.135.name=
+collection_items.135.name=Piedra preciosa roja
 # C'est un faux rubis en plastique. Son reflet à la lumière du soleil ne correspond pas, ça crève les yeux.
-collection_items.135.desc=
+collection_items.135.desc=Es un rubí falso de plástico. Su reflejo a la luz del sol no corresponde, salta a la vista.
 # Pierre précieuse verte
-collection_items.136.name=
+collection_items.136.name=Piedra preciosa verde
 # C'est une grossière imitation d'émeraude en plastique... C'est gravé "Made in Taiwan".
-collection_items.136.desc=
+collection_items.136.desc=Es una burda imitación de esmeralda de plástico... Lleva grabado "Made in Taiwan".
 # Pierre précieuse violette
-collection_items.137.name=
+collection_items.137.name=Piedra preciosa violeta
 # Une fausse améthyste en acrylique... Ca n'a aucune valeur.
-collection_items.137.desc=
+collection_items.137.desc=Una amatista falsa de acrílico... No vale nada.
 # Pistolet à eau
-collection_items.138.name=
+collection_items.138.name=Pistola de agua
 # Un pistolet à eau. Comme tous les pistolets à eau, il fuit... Evidemment...
-collection_items.138.desc=
+collection_items.138.desc=Una pistola de agua. Como todas las pistolas de agua, gotea... Evidentemente...
 # Plan de Gort
-collection_items.139.name=
+collection_items.139.name=Plano de Gort
 # On dirait le plan d'un robot humanoide... Il est signé "chariottte". Pas de doute, c'est bien à elle.
-collection_items.139.desc=
+collection_items.139.desc=Parece el plano de un robot humanoide... Está firmado "chariottte". Sin duda, es suyo.
 # Poignée d'épée
-collection_items.140.name=
+collection_items.140.name=Empuñadura de espada
 # Un morceau d'épée. C'est la poignée, il faut récupérer les autres bouts.
-collection_items.140.desc=
+collection_items.140.desc=Un trozo de espada. Es la empuñadura, hay que encontrar los demás trozos.
 # Pointe de lame
-collection_items.141.name=
+collection_items.141.name=Punta de hoja
 # Une pointe de lame en plastique. Heureusement, elle est complètement inoffensive. Il doit y avoir le reste quelque part.
-collection_items.141.desc=
+collection_items.141.desc=Una punta de hoja de plástico. Por suerte, es completamente inofensiva. El resto debe de estar en algún sitio.
 # Pomme
-collection_items.142.name=
+collection_items.142.name=Manzana
 # Une pomme. Mordez une fois dedans pour la "norriser", elle aura bien plus de valeur !
-collection_items.142.desc=
+collection_items.142.desc=Una manzana. Dale un mordisco para "norrizarla", ¡valdrá mucho más!
 # Poney pégase
-collection_items.143.name=
+collection_items.143.name=Poni pegaso
 # Un petit poney jaune. Il possède des ailes, ça doit lui permettre de voler... Voyons ça.
-collection_items.143.desc=
+collection_items.143.desc=Un pequeño poni amarillo. Tiene alas, debe de poder volar... Veamos.
 # Pot de colle
-collection_items.144.name=
+collection_items.144.name=Bote de cola
 # Le fameux pot de colle qu'il faut étaler avec la palette. Ils sont tous dingues de l'odeur... snif... C'est vrai que ça sent bon... snnnnnnnif !!!
-collection_items.144.desc=
+collection_items.144.desc=El famoso bote de cola que se extiende con la paleta. Les vuelve locos el olor... snif... Es verdad que huele bien... ¡¡¡snnnnnnnif!!!
 # Pozg
-collection_items.145.name=
+collection_items.145.name=Pozg
 # Des Pozg authentiques à l'effigie de Frutiparc. Kaluga, Swapou... Il y a même les logos de Burning Kiwi !
-collection_items.145.desc=
+collection_items.145.desc=Pozg auténticos con la imagen de Frutiparc. Kaluga, Swapou... ¡Hasta están los logos de Burning Kiwi!
 # Prehista
-collection_items.146.name=
+collection_items.146.name=Prehista
 # Une figurine Labrute en latex. On dirait une fille préhistorique avec des cheveux roses, des tongues en bois, et un os... Ils font vraiment n'importe quoi les designers...
-collection_items.146.desc=
+collection_items.146.desc=Una figura de látex de El Bruto. Parece una chica prehistórica con el pelo rosa, chanclas de madera y un hueso... Los diseñadores hacen cualquier cosa...
 # Puce noire démoniaque
-collection_items.147.name=
+collection_items.147.name=Pulga negra demoníaca
 # La puce noire démoniaque ! Ce n'est pas trop tôt. Depuis le temps que vous rêviez de mettre la main dessus...
-collection_items.147.desc=
+collection_items.147.desc=¡La pulga negra demoníaca! Ya era hora. Llevabas mucho tiempo soñando con echarle el guante...
 # Puce rose
-collection_items.148.name=
+collection_items.148.name=Pulga rosa
 # Une puce rose... Heureusement, celle-ci est hors d'état de nuire.
-collection_items.148.desc=
+collection_items.148.desc=Una pulga rosa... Por suerte, esta ya no puede hacer daño.
 # Puce verte
-collection_items.149.name=
+collection_items.149.name=Pulga verde
 # Une de ces satanées puces... Au moins, celle-ci ne vous embêtera plus.
-collection_items.149.desc=
+collection_items.149.desc=Una de esas malditas pulgas... Por lo menos esta ya no te molestará.
 # Schmoll bleu
-collection_items.150.name=
+collection_items.150.name=Schmoll azul
 # C'est un Schmoll bleu malpoli qui tire la langue.
-collection_items.150.desc=
+collection_items.150.desc=Es un Schmoll azul maleducado que saca la lengua.
 # Schmoll cyan
-collection_items.151.name=
+collection_items.151.name=Schmoll cian
 # Un nouveau Schmoll, il doit faire partie d'une nouvelle collection. Il est vraiment très cyan celui là.
-collection_items.151.desc=
+collection_items.151.desc=Un nuevo Schmoll, debe de ser de una nueva colección. Este es muy, muy cian.
 # Schmoll jaune
-collection_items.152.name=
+collection_items.152.name=Schmoll amarillo
 # Quel beau sourire...
-collection_items.152.desc=
+collection_items.152.desc=Qué sonrisa más bonita...
 # Schmoll orange
-collection_items.153.name=
+collection_items.153.name=Schmoll naranja
 # Un Schmoll orange. Il a l'air complètement débile.
-collection_items.153.desc=
+collection_items.153.desc=Un Schmoll naranja. Tiene pinta de completamente tonto.
 # Schmoll phosphorescent
-collection_items.154.name=
+collection_items.154.name=Schmoll fosforito
 # C'est le Schmoll vert version fluorescent.
-collection_items.154.desc=
+collection_items.154.desc=Es el Schmoll verde en versión fluorescente.
 # Schmoll phosphorescent
-collection_items.155.name=
+collection_items.155.name=Schmoll fosforito
 # Le Schmoll jaune version qui brille dans le noir.
-collection_items.155.desc=
+collection_items.155.desc=La versión del Schmoll amarillo que brilla en la oscuridad.
 # Schmoll phosphorescent
-collection_items.156.name=
+collection_items.156.name=Schmoll fosforito
 # Un Schmoll phosphorescent, il brille dans le noir. Ils m'en ont fait voir de toutes les couleurs ces trucs là...
-collection_items.156.desc=
+collection_items.156.desc=Un Schmoll fosforescente, brilla en la oscuridad. Estos bichos me han hecho pasar de todo...
 # Schmoll phosphorescent
-collection_items.157.name=
+collection_items.157.name=Schmoll fosforito
 # C'est le Schmoll orange débile, on le reconnait bien.
-collection_items.157.desc=
+collection_items.157.desc=Es el Schmoll naranja tonto, se le reconoce bien.
 # Schmoll phosphorescent
-collection_items.158.name=
+collection_items.158.name=Schmoll fosforito
 # C'est le Schmoll rose. Sauf qu'il n'est pas rose et qu'il brille dans le noir.
-collection_items.158.desc=
+collection_items.158.desc=Es el Schmoll rosa. Salvo que no es rosa y que brilla en la oscuridad.
 # Schmoll phosphorescent
-collection_items.159.name=
+collection_items.159.name=Schmoll fosforito
 # Un Schmoll lumineux. Beurk, on dirait qu'il a truc sur la tête...
-collection_items.159.desc=
+collection_items.159.desc=Un Schmoll luminoso. Puaj, parece que tiene algo en la cabeza...
 # Schmoll phosphorescent
-collection_items.160.name=
+collection_items.160.name=Schmoll fosforito
 # C'est la version fluo du Schmoll pourpre mystérieux qui ressemble à une tentacule. Mais où est-ce que je l'ai déjà vu ce truc ?
-collection_items.160.desc=
+collection_items.160.desc=Es la versión fluorescente del misterioso Schmoll púrpura que parece un tentáculo. ¿Dónde he visto yo antes esa cosa?
 # Schmoll phosphorescent
-collection_items.161.name=
+collection_items.161.name=Schmoll fosforito
 # ... Il a un vraie tête d'illuminé celui-là.
-collection_items.161.desc=
+collection_items.161.desc=... Este sí que tiene cara de iluminado.
 # Schmoll phosphorescent
-collection_items.162.name=
+collection_items.162.name=Schmoll fosforito
 # Ce Schmoll est beaucoup moins cyan que son homologue coloré.
-collection_items.162.desc=
+collection_items.162.desc=Este Schmoll es mucho menos cian que su homólogo de color.
 # Schmoll pourpre
-collection_items.163.name=
+collection_items.163.name=Schmoll púrpura
 # Ce Schmoll me fait penser à quelque chose, mais je n'arrive pas à mettre le doigt dessus...
-collection_items.163.desc=
+collection_items.163.desc=Este Schmoll me recuerda a algo, pero no consigo saber a qué...
 # Schmoll rose
-collection_items.164.name=
+collection_items.164.name=Schmoll rosa
 # C'est un truc rose sans cheveux avec un ruban dans les cheveux.
-collection_items.164.desc=
+collection_items.164.desc=Es una cosa rosa sin pelo con un lazo en el pelo.
 # Schmoll rouge
-collection_items.165.name=
+collection_items.165.name=Schmoll rojo
 # Un schmoll rouge. On dirait une espèce de bernard l'hermite débile. Un Schmollusque quoi.
-collection_items.165.desc=
+collection_items.165.desc=Un Schmoll rojo. Parece una especie de cangrejo ermitaño tonto. Un Schmolusco, vaya.
 # Schmoll vert
-collection_items.166.name=
+collection_items.166.name=Schmoll verde
 # Un petit truc vert qui tire la langue.
-collection_items.166.desc=
+collection_items.166.desc=Una cosita verde que saca la lengua.
 # Schmoll vert
-collection_items.167.name=
+collection_items.167.name=Schmoll verde
 # Encore un Schmoll. Il a l'air d'avoir un sérieux problème mental celui-là.
-collection_items.167.desc=
+collection_items.167.desc=Otro Schmoll más. Este parece tener un problema mental serio.
 # Scoubidou
-collection_items.168.name=
+collection_items.168.name=Scoubidou
 # Un scoubidou rouge et jaune. Un classique de forme carrée avec deux fils.
-collection_items.168.desc=
+collection_items.168.desc=Un scoubidou rojo y amarillo. Un clásico de forma cuadrada con dos hilos.
 # Scoubidou bleu
-collection_items.169.name=
+collection_items.169.name=Scoubidou azul
 # Un scoubidou bleu et blanc.
-collection_items.169.desc=
+collection_items.169.desc=Un scoubidou azul y blanco.
 # Stunts 5D
-collection_items.170.name=
+collection_items.170.name=Stunts 5D
 # La disquette HD (haute densité) d'un jeu de course en 5 dimensions ! C'est incroyable ! En plus, on peut créer ses propres circuits avec des tremplins, des loopings, des virages levés... Par contre, la musique saoule rapidement... Surtout en PC Speaker.
-collection_items.170.desc=
+collection_items.170.desc=¡El disquete HD (alta densidad) de un juego de carreras en 5 dimensiones! ¡Increíble! Además, puedes crear tus propios circuitos con rampas, rizos, curvas peraltadas... Eso sí, la música cansa enseguida... Sobre todo con el PC Speaker.
 # Super Warrior
-collection_items.171.name=
+collection_items.171.name=Super Warrior
 # La figurine de Super Warrior, une star du catch extrêmement célèbre.
-collection_items.171.desc=
+collection_items.171.desc=La figura de Super Warrior, una estrella del pressing catch muy famosa.
 # Taille crayon chat
-collection_items.172.name=
+collection_items.172.name=Sacapuntas gato
 # C'est un taille crayon en forme de chat.
-collection_items.172.desc=
+collection_items.172.desc=Es un sacapuntas con forma de gato.
 # Talkie-walkie des Forces Spéciales
-collection_items.173.name=
+collection_items.173.name=Walkie-talkie de las Fuerzas Especiales
 # Un vrai talkie-walkie militaire. Il est lourd !
-collection_items.173.desc=
+collection_items.173.desc=Un walkie-talkie militar de verdad. ¡Pesa mucho!
 # Tamagochi
-collection_items.174.name=
+collection_items.174.name=Tamagochi
 # C'est un vrai Tamagochi. Il sonne !... Il faut aller le promener. C'est le truc qu'il ne fallait surtout pas confisquer...
-collection_items.174.desc=
+collection_items.174.desc=Es un Tamagochi de verdad. ¡Está sonando!... Hay que sacarlo a pasear. Era justo lo que no había que confiscar...
 # Tanka le barbare
-collection_items.175.name=
+collection_items.175.name=Tanka el bárbaro
 # Encore une figurine Labrute en latex. C'est Tanka le barbare, la mascotte du jeu.
-collection_items.175.desc=
+collection_items.175.desc=Otra figura de látex de El Bruto. Es Tanka el bárbaro, la mascota del juego.
 # Télécran
-collection_items.176.name=
+collection_items.176.name=Telesketch
 # C'est un écran rempli de sable. On peut dessiner des trucs en tournant les molettes !
-collection_items.176.desc=
+collection_items.176.desc=Es una pantalla llena de arena. ¡Se pueden dibujar cosas girando las ruedas!
 # Téléphone portable
-collection_items.177.name=
+collection_items.177.name=Teléfono móvil
 # C'est un téléphone portable rose avec un petit troll accroché dessus.
-collection_items.177.desc=
+collection_items.177.desc=Es un teléfono móvil rosa con un pequeño troll colgando.
 # Tête de Barbibi
-collection_items.178.name=
+collection_items.178.name=Cabeza de Barbibi
 # C'est une tête de poupée. Elle sourit encore.
-collection_items.178.desc=
+collection_items.178.desc=Es la cabeza de una muñeca. Todavía sonríe.
 # Tête de Gort
-collection_items.179.name=
+collection_items.179.name=Cabeza de Gort
 # C'est la tête d'un robot. Il faudrait trouver le reste.
-collection_items.179.desc=
+collection_items.179.desc=Es la cabeza de un robot. Habría que encontrar el resto.
 # Tête de Kon
-collection_items.180.name=
+collection_items.180.name=Cabeza de Kon
 # La tête d'une poupée appelée Kon, le copain de la célèbre Barbibi.
-collection_items.180.desc=
+collection_items.180.desc=La cabeza de un muñeco llamado Kon, el novio de la famosa Barbibi.
 # Tête Mark II
-collection_items.181.name=
+collection_items.181.name=Cabeza Mark II
 # Quelqu'un a ajouté un bandeau en tissu avec un coeur dessiné... Ca ne va pas du tout avec le reste !
-collection_items.181.desc=
+collection_items.181.desc=Alguien le ha añadido una cinta de tela con un corazón dibujado... ¡No pega nada con el resto!
 # The Griffon
-collection_items.182.name=
+collection_items.182.name=The Griffon
 # The Griffon, mon catcheur préféré ! Il était formidable dans son match contre Super Warrior pour le titre mondial en 1988.
-collection_items.182.desc=
+collection_items.182.desc=¡The Griffon, mi luchador favorito! Estuvo genial en su combate contra Super Warrior por el título mundial en 1988.
 # The Unbelievable Machine
-collection_items.183.name=
+collection_items.183.name=The Unbelievable Machine
 # C'est la disquette d'un jeu vidéo, une sorte de puzzle. On doit déclencher un mécanisme en plaçant différents objets aux effets divers pour qu'une réaction en chaine se produise jusqu'à l'objectif.
-collection_items.183.desc=
+collection_items.183.desc=Es el disquete de un videojuego, una especie de puzle. Hay que activar un mecanismo colocando distintos objetos con efectos diversos para que una reacción en cadena llegue hasta el objetivo.
 # Total Inhalation
-collection_items.184.name=
+collection_items.184.name=Total Inhalation
 # C'est un formidable jeu de stratégie, à couper le souffle.
-collection_items.184.desc=
+collection_items.184.desc=Es un juego de estrategia formidable, que quita el aliento.
 # Totoche bleue
-collection_items.185.name=
+collection_items.185.name=Tazo azul
 # Une totoche bleue.
-collection_items.185.desc=
+collection_items.185.desc=Un tazo azul.
 # Totoche jaune
-collection_items.186.name=
+collection_items.186.name=Tazo amarillo
 # Une totoche jaune. C'est la mode en ce moment, les totoches.
-collection_items.186.desc=
+collection_items.186.desc=Un tazo amarillo. Los tazos están de moda ahora mismo.
 # Totoche noire des Enfers
-collection_items.187.name=
+collection_items.187.name=Tazo negro del Infierno
 # Une totoche noire des Enfers super rare ! Quelle chance !
-collection_items.187.desc=
+collection_items.187.desc=¡Un tazo negro del Infierno superraro! ¡Qué suerte!
 # Totoche rose
-collection_items.188.name=
+collection_items.188.name=Tazo rosa
 # Tiens, une totoche rose. Vous ne l'aviez pas celle-là...
-collection_items.188.desc=
+collection_items.188.desc=Vaya, un tazo rosa. Ese no lo tenías...
 # Totoche verte
-collection_items.189.name=
+collection_items.189.name=Tazo verde
 # Une totoche verte. C'est joli le vert. Ca rappelle Frutiparc.
-collection_items.189.desc=
+collection_items.189.desc=Un tazo verde. El verde es bonito. Recuerda a Frutiparc.
 # Toupie de combat bleue
-collection_items.190.name=
+collection_items.190.name=Peonza de combate azul
 # Une toupie de combat bleue. Ça ne plaisante plus à la récré !
-collection_items.190.desc=
+collection_items.190.desc=Una peonza de combate azul. ¡En el recreo ya no se juega!
 # Toupie de combat Titan
-collection_items.191.name=
+collection_items.191.name=Peonza de combate Titán
 # Une grosse toupie de combat. Elle doit faire mal celle-là.
-collection_items.191.desc=
+collection_items.191.desc=Una peonza de combate grande. Esa debe de hacer daño.
 # Toupie de combat verte
-collection_items.192.name=
+collection_items.192.name=Peonza de combate verde
 # Une toupie de combat. Celle-ci est verte.
-collection_items.192.desc=
+collection_items.192.desc=Una peonza de combate. Esta es verde.
 # Toupie lumineuse
-collection_items.193.name=
+collection_items.193.name=Peonza luminosa
 # Une toupie de combat. Elle est petite, mais elle génère de la lumière quand elle tourne.
-collection_items.193.desc=
+collection_items.193.desc=Una peonza de combate. Es pequeña, pero genera luz cuando gira.
 # Toupie Nébuleuse
-collection_items.194.name=
+collection_items.194.name=Peonza Nebulosa
 # La légendaire toupie Nébuleuse. La puissance de l'Univers entre vos mains !
-collection_items.194.desc=
+collection_items.194.desc=La legendaria peonza Nebulosa. ¡El poder del Universo en tus manos!
 # Troll aux cheveux bleus
-collection_items.195.name=
+collection_items.195.name=Troll de pelo azul
 # Un petit troll en plastique avec des cheveux bleus.
-collection_items.195.desc=
+collection_items.195.desc=Un pequeño troll de plástico con el pelo azul.
 # Troll aux cheveux jaunes
-collection_items.196.name=
+collection_items.196.name=Troll de pelo amarillo
 # Un petit troll en plastique avec des cheveux jaunes.
-collection_items.196.desc=
+collection_items.196.desc=Un pequeño troll de plástico con el pelo amarillo.
 # Troll aux cheveux mauves
-collection_items.197.name=
+collection_items.197.name=Troll de pelo malva
 # Un petit troll en plastique avec des cheveux mauves.
-collection_items.197.desc=
+collection_items.197.desc=Un pequeño troll de plástico con el pelo malva.
 # Troll aux cheveux orange
-collection_items.198.name=
+collection_items.198.name=Troll de pelo naranja
 # Un petit troll en plastique avec des cheveux orange.
-collection_items.198.desc=
+collection_items.198.desc=Un pequeño troll de plástico con el pelo naranja.
 # Troll aux cheveux roses
-collection_items.199.name=
+collection_items.199.name=Troll de pelo rosa
 # Un petit troll en plastique avec des cheveux roses. Il a une sale tête celui-là...
-collection_items.199.desc=
+collection_items.199.desc=Un pequeño troll de plástico con el pelo rosa. Este tiene mala cara...
 # Troll aux cheveux verts
-collection_items.200.name=
+collection_items.200.name=Troll de pelo verde
 # Un petit troll en plastique avec des cheveux verts.
-collection_items.200.desc=
+collection_items.200.desc=Un pequeño troll de plástico con el pelo verde.
 # Tube de colle
-collection_items.201.name=
+collection_items.201.name=Tubo de pegamento
 # La colle liquide des travaux de bricolage. Ils s'en mettent volontairement sur les doigts pour ensuite la décoller comme de la peau... N'importe quoi.
-collection_items.201.desc=
+collection_items.201.desc=El pegamento líquido de las manualidades. Se lo ponen a propósito en los dedos para luego despegarlo como si fuera piel... Qué tontería.
 # Yoyo bleu
-collection_items.202.name=
+collection_items.202.name=Yoyó azul
 # Un yoyo bleu. Il fonctionne bien, et ne s'emmêle pas.
-collection_items.202.desc=
+collection_items.202.desc=Un yoyó azul. Funciona bien y no se enreda.
 # Yoyo sonore
-collection_items.203.name=
+collection_items.203.name=Yoyó sonoro
 # Un yoyo rouge et jaune. Il fait un son bizarre quand il remonte.
-collection_items.203.desc=
+collection_items.203.desc=Un yoyó rojo y amarillo. Hace un ruido raro cuando sube.
 # Boite de chocolats
-collection_items.204.name=
+collection_items.204.name=Caja de bombones
 # Une boite de Boules Praliné.
-collection_items.204.desc=
+collection_items.204.desc=Una caja de Bolas Praliné.
 # Boule de neige
-collection_items.205.name=
+collection_items.205.name=Bola de nieve
 # Une boule de neige. Ça va pas être facile de la restituer à la fin de l'année scolaire...
-collection_items.205.desc=
+collection_items.205.desc=Una bola de nieve. No va a ser fácil devolverla al final del curso...
 # Boule de Noël
-collection_items.206.name=
+collection_items.206.name=Bola de Navidad
 # Une boule de Noël. Elle a l'air fragile, c'est étonnant qu'elle en soit arrivée là en vie.
-collection_items.206.desc=
+collection_items.206.desc=Una bola de Navidad. Parece frágil, es sorprendente que haya llegado hasta aquí entera.
 # Branche de sapin
-collection_items.207.name=
+collection_items.207.name=Rama de abeto
 # Une arme redoutable ! Une fois plantées, les épines se détachent de la branche, comme le dard d'une abeille.
-collection_items.207.desc=
+collection_items.207.desc=¡Un arma temible! Una vez clavadas, las agujas se desprenden de la rama, como el aguijón de una abeja.
 # Cadeau
-collection_items.208.name=
+collection_items.208.name=Regalo
 # Un cadeau. Pas de bruit, pas de tic-tac suspect... Mais alors, pourquoi est-il arrivé jusque ici sans avoir été ouvert ? Il faut noter qu'il est très laid avec son ruban adhésif marron pour cartons...
-collection_items.208.desc=
+collection_items.208.desc=Un regalo. Ni ruido, ni tic-tac sospechoso... Entonces, ¿por qué ha llegado hasta aquí sin abrir? Hay que decir que es muy feo con su cinta adhesiva marrón de embalar...
 # Etoile de Noël
-collection_items.209.name=
+collection_items.209.name=Estrella de Navidad
 # Une étoile de sapin de Noël qu'on place en haut du sapin. C'est une réprsentation de l'étoile Sirius que les rois mages ont suivi. Eux, ils représentent les trois étoiles de la ceinture d'Orion.
-collection_items.209.desc=
+collection_items.209.desc=Una estrella que se coloca en lo alto del árbol de Navidad. Representa la estrella Sirio que siguieron los Reyes Magos. Ellos representan las tres estrellas del cinturón de Orión.
 # Peluche de Jésus
-collection_items.210.name=
+collection_items.210.name=Peluche del Niño Jesús
 # Une peluche du petit Jésus. Quand on appuie dessus, il crie. Pour une fois, la position raide des bras d'une peluche est justifiée.
-collection_items.210.desc=
+collection_items.210.desc=Un peluche del Niño Jesús. Cuando lo aprietas, chilla. Por una vez, la postura rígida de los brazos de un peluche está justificada.
 # Peluche de Moïse
-collection_items.211.name=
+collection_items.211.name=Peluche de Moisés
 # La peluche de Moïse, un des premiers X-Man de l'humanité.
-collection_items.211.desc=
+collection_items.211.desc=El peluche de Moisés, uno de los primeros X-Men de la humanidad.
 # Franc Masson
-collection_items.212.name=
+collection_items.212.name=Franco Masón
 # L'équerre et le compas en or, enfin réunis. Il ne manque plus qu'une loge.
-collection_items.212.desc=
+collection_items.212.desc=La escuadra y el compás de oro, por fin reunidos. Solo falta una logia.
 # Appareil photo numérique
-collection_items.213.name=
+collection_items.213.name=Cámara de fotos digital
 # Le boîtier, le flash et l'objectif P-Skool enfin assemblés : l'appareil photo est complet.
-collection_items.213.desc=
+collection_items.213.desc=El cuerpo, el flash y el objetivo P-Skool por fin montados: la cámara de fotos está completa.
 # Collection de Chupi Chupa
-collection_items.214.name=
+collection_items.214.name=Colección de Chupi Chupa
 # Les cinq parfums réunis : chocolat, coca, fraise, orange et pomme.
-collection_items.214.desc=
+collection_items.214.desc=Los cinco sabores juntos: chocolate, cola, fresa, naranja y manzana.
 
 # --- valeurs ---
 # shérif
-valeurs.1.metier=
+valeurs.1.metier=sheriff
 # John Norray
-valeurs.1.nom=
+valeurs.1.nom=John Norray
 # L'autorité
-valeurs.1.titre=
+valeurs.1.titre=La autoridad
 # Né en 1864, disparu à cheval le 21 décembre 1901 à Groom Lake.
-valeurs.1.description=
+valeurs.1.description=Nacido en 1864, desaparecido a caballo el 21 de diciembre de 1901 en Groom Lake.
 # capitaine
-valeurs.2.metier=
+valeurs.2.metier=capitán
 # Jack Mc Norroy
-valeurs.2.nom=
+valeurs.2.nom=Jack McNorroy
 # La découverte
-valeurs.2.titre=
+valeurs.2.titre=El descubrimiento
 # Né en 1702, disparu en mer le 21 décembre 1740 au nord-ouest de Porto Rico.
-valeurs.2.description=
+valeurs.2.description=Nacido en 1702, desaparecido en el mar el 21 de diciembre de 1740 al noroeste de Puerto Rico.
 # templier
-valeurs.3.metier=
+valeurs.3.metier=templario
 # Jean de Nauret
-valeurs.3.nom=
+valeurs.3.nom=Jean de Nauret
 # Le devoir
-valeurs.3.titre=
+valeurs.3.titre=El deber
 # Né en 1410, disparu mystérieusement le 21 décembre 1482 au pic de Bugarach.
-valeurs.3.description=
+valeurs.3.description=Nacido en 1410, desaparecido misteriosamente el 21 de diciembre de 1482 en el pico de Bugarach.
 # général
-valeurs.4.metier=
+valeurs.4.metier=general
 # Julius Norius
-valeurs.4.nom=
+valeurs.4.nom=Julius Norius
 # Le respect
-valeurs.4.titre=
+valeurs.4.titre=El respeto
 # Né en -52 av JC, disparu la nuit du 21 décembre en 0 pendant JC dans l'archipel de Santorin.
-valeurs.4.description=
+valeurs.4.description=Nacido en el año 52 a. C., desaparecido la noche del 21 de diciembre del año 0 en el archipiélago de Santorini.
 # architecte
-valeurs.5.metier=
+valeurs.5.metier=arquitecto
 # Noris
-valeurs.5.nom=
+valeurs.5.nom=Noris
 # Le savoir
-valeurs.5.titre=
+valeurs.5.titre=El saber
 # Né aux environs de -7000 av JC, disparu mystérieusement un 21 décembre sur le plateau de Gizeh.
-valeurs.5.description=
+valeurs.5.description=Nacido hacia el año 7000 a. C., desaparecido misteriosamente un 21 de diciembre en la meseta de Guiza.
 # grand prêtre
-valeurs.6.metier=
+valeurs.6.metier=sumo sacerdote
 # Naruhatl
-valeurs.6.nom=
+valeurs.6.nom=Naruhatl
 # La loyauté
-valeurs.6.titre=
+valeurs.6.titre=La lealtad
 # Né aux environs de -12000 av JC, disparu mystérieusement un 21 décembre à Puma Punku.
-valeurs.6.description=
+valeurs.6.description=Nacido hacia el año 12000 a. C., desaparecido misteriosamente un 21 de diciembre en Puma Punku.
 # chasseur
-valeurs.7.metier=
+valeurs.7.metier=cazador
 # Noru'k
-valeurs.7.nom=
+valeurs.7.nom=Noru'k
 # Le partage
-valeurs.7.titre=
+valeurs.7.titre=El compartir
 # Apparu mystérieusement au Crétacé il y a 65 millions d'années dans le Yucatan.
-valeurs.7.description=
-# 
-valeurs.8.metier=
+valeurs.7.description=Aparecido misteriosamente en el Cretácico, hace 65 millones de años, en el Yucatán.
 # James Norray
-valeurs.8.nom=
+valeurs.8.nom=James Norray
 # La patience
-valeurs.8.titre=
-# 
-valeurs.8.description=
-# 
-valeurs.9.metier=
+valeurs.8.titre=La paciencia
 # Séleste
-valeurs.9.nom=
+valeurs.9.nom=Séleste
 # L'amour
-valeurs.9.titre=
+valeurs.9.titre=El amor
 # Tu resteras à jamais gravée dans mon coeur <3
-valeurs.9.description=
+valeurs.9.description=Siempre te llevaré grabada en mi corazón <3
 
 # --- ranking_teachers ---
 # Einstein
-ranking_teachers.1.name=
+ranking_teachers.1.name=Einstein
 # En fin de carrière
-ranking_teachers.1.profile=
+ranking_teachers.1.profile=A punto de jubilarse
 # Monsieur Ledru
-ranking_teachers.2.name=
+ranking_teachers.2.name=Señor Ledru
 # Régulier
-ranking_teachers.2.profile=
+ranking_teachers.2.profile=Regular
 # Peggy Douz
-ranking_teachers.3.name=
+ranking_teachers.3.name=Peggy Douz
 # Jeune ambitieuse
-ranking_teachers.3.profile=
+ranking_teachers.3.profile=Joven ambiciosa
 # Monsieur Nuke
-ranking_teachers.4.name=
+ranking_teachers.4.name=Señor Nuke
 # En dents de scie
-ranking_teachers.4.profile=
+ranking_teachers.4.profile=Altibajos
 # Eddy Throttle
-ranking_teachers.5.name=
+ranking_teachers.5.name=Eddy Throttle
 # Fumiste
-ranking_teachers.5.profile=
+ranking_teachers.5.profile=Vago
 
 # --- assistants ---
 # Monsieur Dwayne
-assistants.0.name=
+assistants.0.name=Señor Dwayne
 # le surveillant
-assistants.0.short_name=
+assistants.0.short_name=el vigilante
 # Surveille une table tirée au hasard. Les élèves assis là gagnent +1 à leur note quand ils sont battus.
-assistants.0.description=
+assistants.0.description=Vigila una mesa elegida al azar. Los alumnos sentados en ella ganan +1 en su nota cuando son vencidos.
 # Eddy Throttle
-assistants.1.name=
+assistants.1.name=Eddy Throttle
 # Eddy
-assistants.1.short_name=
+assistants.1.short_name=Eddy
 # Chances de résister aux dégâts des élèves améliorée de 15%.
-assistants.1.description=
+assistants.1.description=Probabilidad de resistir el daño de los alumnos mejorada un 15%.
 # Mme Muzot, directrice
-assistants.2.name=
+assistants.2.name=Sra. Muzot, directora
 # Mme Muzot
-assistants.2.short_name=
+assistants.2.short_name=Sra. Muzot
 # Avance dans les rangs à chaque tour. Quand elle arrive, la directrice supprime un état négatif sur un élève du rang.
-assistants.2.description=
+assistants.2.description=Avanza por las filas en cada turno. Al llegar, la directora elimina un estado negativo de un alumno de la fila.
 # Monsieur Nuke
-assistants.3.name=
+assistants.3.name=Señor Nuke
 # M. Nuke
-assistants.3.short_name=
+assistants.3.short_name=Sr. Nuke
 # Si vous battez plusieurs élèves en même temps, +1 {life} à votre prochaine action de dégâts directs.
-assistants.3.description=
+assistants.3.description=Si vences a varios alumnos a la vez, +1 {life} en tu próxima acción de daño directo.
 # Peggy Douz
-assistants.4.name=
+assistants.4.name=Peggy Douz
 # Peggy
-assistants.4.short_name=
+assistants.4.short_name=Peggy
 # Si vous battez plusieurs élèves en même temps, vous gagnez 2 points d'xp au lieu d'un par élève.
-assistants.4.description=
+assistants.4.description=Si vences a varios alumnos a la vez, ganas 2 puntos de xp en lugar de uno por alumno.
 # L'inspecteur d'académie
-assistants.5.name=
+assistants.5.name=El inspector de educación
 # l'inspecteur
-assistants.5.short_name=
+assistants.5.short_name=el inspector
 # Avance dans les rangs à chaque tour. Les élèves battus dans le rang de l'inspecteur gagnent +0.5 à leur note.
-assistants.5.description=
+assistants.5.description=Avanza por las filas en cada turno. Los alumnos vencidos en la fila del inspector ganan +0,5 en su nota.
 # Tippex le chien
-assistants.6.name=
+assistants.6.name=Tippex el perro
 # Tippex
-assistants.6.short_name=
+assistants.6.short_name=Tippex
 # Avance dans les rangs à chaque tour. +20% de chances d'obtenir un coup critique dans le rang de Tippex le chien.
-assistants.6.description=
+assistants.6.description=Avanza por las filas en cada turno. +20% de probabilidad de golpe crítico en la fila de Tippex el perro.
 # Tizoc le pigeon trilingue
-assistants.7.name=
+assistants.7.name=Tizoc la paloma trilingüe
 # Tizoc
-assistants.7.short_name=
+assistants.7.short_name=Tizoc
 # Si vous perdez tout votre self-control, Tizoc le pigeon vous en rend 3 points pour vous sauver. Il quitte ensuite la classe.
-assistants.7.description=
+assistants.7.description=Si pierdes todo tu AutoControl, Tizoc la paloma te devuelve 3 puntos para salvarte. Luego se va de la clase.
 
 # --- etats ---
 # Endormi
-etats.0.name=
+etats.0.name=Dormido
 # Insensible à tout. On ne peut pas intéragir avec l'élève tant qu'il est endormi.
-etats.0.desc=
+etats.0.desc=Insensible a todo. No se puede interactuar con el alumno mientras está dormido.
 # Mort de rire
-etats.1.name=
+etats.1.name=Muerto de risa
 # Tant qu'il rigole, vous perdez un point de self-control par tour.
-etats.1.desc=
+etats.1.desc=Mientras se ría, pierdes un punto de AutoControl por turno.
 # Dissipé
-etats.2.name=
+etats.2.name=Disperso
 # A chaque gain de savoir, l'élève dissipé vous fait perdre du self-control.
-etats.2.desc=
+etats.2.desc=Cada vez que gana conocimiento, el alumno disperso te hace perder AutoControl.
 # Débile
-etats.3.name=
+etats.3.name=Atontado
 # Les dégâts reçus par l'élève sont réduits de 1 point.
-etats.3.desc=
+etats.3.desc=El daño que recibe el alumno se reduce en 1 punto.
 # Accélération
-etats.4.name=
+etats.4.name=Aceleración
 # L'élève agit plus souvent.
-etats.4.desc=
+etats.4.desc=El alumno actúa más a menudo.
 # Tétanisé
-etats.5.name=
+etats.5.name=Paralizado
 # Etat critique ! Insensible à tout.
-etats.5.desc=
+etats.5.desc=¡Estado crítico! Insensible a todo.
 # KO
-etats.6.name=
+etats.6.name=KO
 # Etat critique ! Insensible à tout.
-etats.6.desc=
+etats.6.desc=¡Estado crítico! Insensible a todo.
 # Enervé
-etats.7.name=
+etats.7.name=Enfadado
 # +1 aux dégâts de l'élève. Agit plus souvent.
-etats.7.desc=
+etats.7.desc=+1 al daño del alumno. Actúa más a menudo.
 # Boude
-etats.8.name=
+etats.8.name=Enfurruñado
 # +1 {boredom} à chaque tour.
-etats.8.desc=
+etats.8.desc=+1 {boredom} en cada turno.
 # Invisible
-etats.9.name=
+etats.9.name=Invisible
 # Impossible à cibler. Peut se déplacer sans être vu.
-etats.9.desc=
+etats.9.desc=No se puede elegir como objetivo. Puede moverse sin ser visto.
 # Mastication
-etats.10.name=
+etats.10.name=Masticando
 # Tant qu'il mâche, vous perdez un point de self-control par tour.
-etats.10.desc=
+etats.10.desc=Mientras mastique, pierdes un punto de AutoControl por turno.
 # Clone
-etats.11.name=
+etats.11.name=Clon
 # Etat critique ! L'élève reproduit les actions d'un autre élève.
-etats.11.desc=
+etats.11.desc=¡Estado crítico! El alumno reproduce las acciones de otro alumno.
 # Copiage
-etats.12.name=
+etats.12.name=Copión
 # L'élève prend le même caractère qu'un autre élève. Il peut agir comme lui.
-etats.12.desc=
+etats.12.desc=El alumno adopta el carácter de otro alumno. Puede actuar como él.
 # Amoureux
-etats.13.name=
+etats.13.name=Enamorado
 # Etat critique ! S'il est à côté de son amoureux, l'élève est insensible à l'enseignement. S'il n'est pas à côté, il s'ennuie..
-etats.13.desc=
+etats.13.desc=¡Estado crítico! Si está al lado de su amor, el alumno es insensible a la enseñanza. Si no, se aburre...
 # Coeur brisé
-etats.14.name=
+etats.14.name=Corazón roto
 # Etat critique ! L'élève résiste énormément à l'enseignement.
-etats.14.desc=
+etats.14.desc=¡Estado crítico! El alumno se resiste muchísimo a la enseñanza.
 # Note +1
-etats.15.name=
+etats.15.name=Nota +1
 # +1 à sa note quand cet élève sera battu.
-etats.15.desc=
+etats.15.desc=+1 en su nota cuando este alumno sea vencido.
 # Note +1
-etats.16.name=
+etats.16.name=Nota +1
 # +1 à sa note quand cet élève sera battu.
-etats.16.desc=
+etats.16.desc=+1 en su nota cuando este alumno sea vencido.
 # Inoffensif
-etats.17.name=
+etats.17.name=Inofensivo
 # Les dégâts de l'élève sont réduits à 0.
-etats.17.desc=
+etats.17.desc=El daño del alumno se reduce a 0.
 # Largué
-etats.18.name=
+etats.18.name=Perdido
 # Ne comprend rien. Les dégâts reçus sont inversés !
-etats.18.desc=
+etats.18.desc=No entiende nada. ¡El daño recibido se invierte!
 # Chouchou
-etats.19.name=
+etats.19.name=Favorito
 # Votre chouchou vous fait profiter de son action spéciale tant qu'il est actif.
-etats.19.desc=
+etats.19.desc=Tu alumno favorito te deja usar su acción especial mientras esté activo.
 # Illumination
-etats.20.name=
+etats.20.name=Iluminación
 # Le prochain gain de savoir de cet élève sera doublé.
-etats.20.desc=
+etats.20.desc=El próximo conocimiento que gane este alumno se duplicará.
 # Discute
-etats.21.name=
+etats.21.name=Charlando
 # Tant qu'il discute, l'élève résiste beaucoup à l'enseignement.
-etats.21.desc=
+etats.21.desc=Mientras charla, el alumno se resiste mucho a la enseñanza.
 # Attentif
-etats.22.name=
+etats.22.name=Atento
 # +1 {life} au prochain gain de savoir de cet élève.
-etats.22.desc=
+etats.22.desc=+1 {life} en el próximo conocimiento que gane este alumno.
 # Très attentif
-etats.23.name=
+etats.23.name=Muy atento
 # +2 {life} au prochain gain de savoir de cet élève.
-etats.23.desc=
+etats.23.desc=+2 {life} en el próximo conocimiento que gane este alumno.
 # Dans la lune
-etats.24.name=
+etats.24.name=En las nubes
 # +1 {boredom} à chaque tour.
-etats.24.desc=
+etats.24.desc=+1 {boredom} en cada turno.
 # Travail personnel
-etats.25.name=
+etats.25.name=Trabajo personal
 # Pris dans son travail, l'élève perd 1 {life} par tour et ne peut plus être ciblé.
-etats.25.desc=
+etats.25.desc=Absorto en su trabajo, el alumno pierde 1 {life} por turno y ya no se le puede elegir como objetivo.
 # Critérium
-etats.26.name=
+etats.26.name=Portaminas
 # "Tic tic tic tic..." Vous perdez 1 point de self-control à chaque tour.
-etats.26.desc=
+etats.26.desc="Clic clic clic clic..." Pierdes 1 punto de AutoControl en cada turno.
 # Chantonne
-etats.27.name=
+etats.27.name=Canturrea
 # Chantonne le dernier refrain à la mode. Vous perdez 1 point de self-control à chaque tour.
-etats.27.desc=
+etats.27.desc=Canturrea el último estribillo de moda. Pierdes 1 punto de AutoControl en cada turno.
 # Supplice vaudou
-etats.28.name=
+etats.28.name=Suplicio vudú
 # Une poupée pleine d'aiguilles ! ? Vous perdez 2 points de self-control à chaque tour. Aïe !
-etats.28.desc=
+etats.28.desc=¡¿Un muñeco lleno de agujas?! Pierdes 2 puntos de AutoControl en cada turno. ¡Ay!
 # Démotivant
-etats.29.name=
+etats.29.name=Desmotivador
 # A chaque tour, cet élève ajoute 1 {boredom} à un de ses camarades.
-etats.29.desc=
+etats.29.desc=En cada turno, este alumno añade 1 {boredom} a uno de sus compañeros.
 # Bombe 3
-etats.30.name=
+etats.30.name=Bomba 3
 # L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
-etats.30.desc=
+etats.30.desc=El alumno pierde 1 {life} durante 3 turnos. Si la bomba lo vence, todos los alumnos a su alrededor pierden 2 {life}.
 # Bombe 2
-etats.31.name=
+etats.31.name=Bomba 2
 # L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
-etats.31.desc=
+etats.31.desc=El alumno pierde 1 {life} durante 3 turnos. Si la bomba lo vence, todos los alumnos a su alrededor pierden 2 {life}.
 # Bombe 1
-etats.32.name=
+etats.32.name=Bomba 1
 # L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
-etats.32.desc=
+etats.32.desc=El alumno pierde 1 {life} durante 3 turnos. Si la bomba lo vence, todos los alumnos a su alrededor pierden 2 {life}.
 # Transfert vital
-etats.33.name=
+etats.33.name=Transferencia vital
 # A chaque tour, cet élève vous fait gagner un point de self-control par élève actif autour de lui.
-etats.33.desc=
+etats.33.desc=En cada turno, este alumno te hace ganar un punto de AutoControl por cada alumno activo a su alrededor.
 # Enragé
-etats.34.name=
+etats.34.name=Rabioso
 # Va vous agresser violemment au prochain tour.
-etats.34.desc=
+etats.34.desc=Te va a agredir violentamente en el próximo turno.
 # Mal au crâne
-etats.35.name=
+etats.35.name=Dolor de cabeza
 # L'élève n'agit plus. Le mal au crâne disparait en 4 tours, ou avant si l'élève reçoit des dégâts.
-etats.35.desc=
+etats.35.desc=El alumno deja de actuar. El dolor de cabeza desaparece en 4 turnos, o antes si el alumno recibe daño.
 # Ramollo
-etats.36.name=
+etats.36.name=Blandengue
 # Les dégâts de l'élève sont réduits de 1.
-etats.36.desc=
+etats.36.desc=El daño del alumno se reduce en 1.
 # Au coin
-etats.37.name=
+etats.37.name=Castigado en el rincón
 # L'élève est envoyé au coin pendant 3 tours. Il ne peut plus agir ni être ciblé, puis revient inoffensif.
-etats.37.desc=
+etats.37.desc=El alumno va al rincón durante 3 turnos. No puede actuar ni ser elegido como objetivo, y luego vuelve inofensivo.
 # Exercice
-etats.38.name=
+etats.38.name=Ejercicio
 # L'élève passe les 2 prochains tours à faire un exercice et perd 1 {life} par tour.
-etats.38.desc=
+etats.38.desc=El alumno pasa los 2 próximos turnos haciendo un ejercicio y pierde 1 {life} por turno.
 # Réflexion
-etats.39.name=
+etats.39.name=Reflexión
 # L'élève réfléchit pendant 3 tours, perd 1 {boredom} par tour puis devient 'Très attentif'.
-etats.39.desc=
+etats.39.desc=El alumno reflexiona durante 3 turnos, pierde 1 {boredom} por turno y luego pasa a estar 'Muy atento'.
 # Réconfort
-etats.40.name=
+etats.40.name=Consuelo
 # James gagne 1 point de self-control à chaque tour pendant 3 tours.
-etats.40.desc=
+etats.40.desc=James gana 1 punto de AutoControl en cada turno durante 3 turnos.
 
 # --- skills ---
 # Enseigner
-skills.0.name=
+skills.0.name=Enseñar
 # Tous les élèves de la table perdent 2 {life}.
-skills.0.desc=
+skills.0.desc=Todos los alumnos de la mesa pierden 2 {life}.
 # Donner la parole
-skills.1.name=
+skills.1.name=Dar la palabra
 # Donne la parole à l'élève ciblé qui lève le doigt.
-skills.1.desc=
+skills.1.desc=Da la palabra al alumno elegido que levanta la mano.
 # Répondre
-skills.2.name=
+skills.2.name=Responder
 # Répondre à l'élève.
-skills.2.desc=
+skills.2.desc=Responder al alumno.
 # Concentration !
-skills.3.name=
+skills.3.name=¡Concentración!
 # Retire 5 {boredom} aux élèves de la table. Si un seul élève ciblé a des {boredom}, il reçoit l'état 'Attentif'.
-skills.3.desc=
+skills.3.desc=Quita 5 {boredom} a los alumnos de la mesa. Si solo un alumno elegido tiene {boredom}, recibe el estado 'Atento'.
 # Pointe de sagesse
-skills.4.name=
+skills.4.name=Pizca de sabiduría
 # L'élève ciblé perd 2 {life2}. Ce savoir passe à travers ses points d'ennui {boredom}.
-skills.4.desc=
+skills.4.desc=El alumno elegido pierde 2 {life2}. Este conocimiento atraviesa sus puntos de aburrimiento {boredom}.
 # Hurler le cours
-skills.5.name=
+skills.5.name=Gritar la lección
 # Les élèves de la colonne ciblée perdent 2 {life}.
-skills.5.desc=
+skills.5.desc=Los alumnos de la columna elegida pierden 2 {life}.
 # Objets
-skills.6.name=
+skills.6.name=Objetos
 # Utilise un objet.
-skills.6.desc=
+skills.6.desc=Usa un objeto.
 # Changement de place
-skills.7.name=
+skills.7.name=Cambio de sitio
 # Deux élèves ciblés changent de place.
-skills.7.desc=
+skills.7.desc=Dos alumnos elegidos se cambian de sitio.
 # Rappel à l'ordre
-skills.8.name=
+skills.8.name=Llamada al orden
 # L'élève perd un état négatif et 1 {boredom}.
-skills.8.desc=
+skills.8.desc=El alumno pierde un estado negativo y 1 {boredom}.
 # Interroger
-skills.9.name=
+skills.9.name=Preguntar
 # L'élève ciblé perd 4 {life}.
-skills.9.desc=
+skills.9.desc=El alumno elegido pierde 4 {life}.
 # Ramasser
-skills.10.name=
+skills.10.name=Recoger
 # Ramasser un objet par terre.
-skills.10.desc=
+skills.10.desc=Recoger un objeto del suelo.
 # Acheter
-skills.11.name=
+skills.11.name=Comprar
 # Acheter un objet
-skills.11.desc=
+skills.11.desc=Comprar un objeto
 # Choisir un chouchou
-skills.12.name=
+skills.12.name=Elegir un favorito
 # Choisissez un élève pour récupérer son action spéciale. Vous pourrez l'utiliser tant que l'élève est disponible.
-skills.12.desc=
+skills.12.desc=Elige a un alumno para obtener su acción especial. Podrás usarla mientras el alumno esté disponible.
 # Plus de choix
-skills.13.name=
+skills.13.name=Más opciones
 # Débloque 2 actions supplémentaires pour ce tour de jeu.
-skills.13.desc=
+skills.13.desc=Desbloquea 2 acciones extra para este turno de juego.
 # Interroger
-skills.14.name=
+skills.14.name=Preguntar
 # L'élève ciblé perd 5 {life}.
-skills.14.desc=
+skills.14.desc=El alumno elegido pierde 5 {life}.
 # Interroger
-skills.15.name=
+skills.15.name=Preguntar
 # L'élève ciblé perd 4 {life}. S'il est battu, ses voisins de table deviennent 'attentifs'.
-skills.15.desc=
+skills.15.desc=El alumno elegido pierde 4 {life}. Si es vencido, sus compañeros de mesa pasan a estar 'atentos'.
 # Concentration !
-skills.16.name=
+skills.16.name=¡Concentración!
 # Retire 5 {boredom} aux élèves de la table. Si un seul élève ciblé a des {boredom}, il reçoit l'état 'Attentif'.
-skills.16.desc=
+skills.16.desc=Quita 5 {boredom} a los alumnos de la mesa. Si solo un alumno elegido tiene {boredom}, recibe el estado 'Atento'.
 # Concentration !
-skills.17.name=
+skills.17.name=¡Concentración!
 # Retire 5 {boredom} aux élèves de la table et leur donne l'état 'Attentif'.
-skills.17.desc=
+skills.17.desc=Quita 5 {boredom} a los alumnos de la mesa y les da el estado 'Atento'.
 # Hurler le cours
-skills.18.name=
+skills.18.name=Gritar la lección
 # Les élèves de la colonne ciblée perdent 2 {life}.
-skills.18.desc=
+skills.18.desc=Los alumnos de la columna elegida pierden 2 {life}.
 # Hurler le cours
-skills.19.name=
+skills.19.name=Gritar la lección
 # Les élèves de la colonne ciblée perdent 2 {life}. Le premier élève touché en perd 3 {life}.
-skills.19.desc=
+skills.19.desc=Los alumnos de la columna elegida pierden 2 {life}. El primer alumno alcanzado pierde 3 {life}.
 # Rappel à l'ordre
-skills.20.name=
+skills.20.name=Llamada al orden
 # L'élève perd un état négatif et 1 {boredom}. Vous gagnez 3 points de self-control.
-skills.20.desc=
+skills.20.desc=El alumno pierde un estado negativo y 1 {boredom}. Ganas 3 puntos de AutoControl.
 # Rappel à l'ordre
-skills.21.name=
+skills.21.name=Llamada al orden
 # Chaque élève de la table perd un état négatif et 1 {boredom}.
-skills.21.desc=
+skills.21.desc=Cada alumno de la mesa pierde un estado negativo y 1 {boredom}.
 # Au tableau !
-skills.22.name=
+skills.22.name=¡A la pizarra!
 # L'élève ciblé perd tous ses {boredom}. Il perd ensuite 2 {life}.
-skills.22.desc=
+skills.22.desc=El alumno elegido pierde todos sus {boredom}. Luego pierde 2 {life}.
 # Exercice
-skills.23.name=
+skills.23.name=Ejercicio
 # Tous les élèves passent les 2 prochains tours à faire un exercice. Chaque élève perd 1 {life} à chaque tour.
-skills.23.desc=
+skills.23.desc=Todos los alumnos pasan los 2 próximos turnos haciendo un ejercicio. Cada alumno pierde 1 {life} en cada turno.
 # Réfléchis un peu !
-skills.24.name=
+skills.24.name=¡Piénsalo un poco!
 # L'élève ciblé perd 1 {boredom} pendant les 3 prochains tours. Il reçoit ensuite l'état 'très attentif'.
-skills.24.desc=
+skills.24.desc=El alumno elegido pierde 1 {boredom} durante los 3 próximos turnos. Luego recibe el estado 'muy atento'.
 # Punition générale
-skills.25.name=
+skills.25.name=Castigo general
 # Tous les élèves perdent un état négatif. Chaque élève a 25% de chance de gagner 1 {boredom}.
-skills.25.desc=
+skills.25.desc=Todos los alumnos pierden un estado negativo. Cada alumno tiene un 25% de probabilidad de ganar 1 {boredom}.
 # Un peu de sérieux !
-skills.26.name=
+skills.26.name=¡Un poco de seriedad!
 # Les élèves de la table perdent 3 {life}. Si un élève a un état négatif, le savoir passe à travers ses points d'ennui {boredom}.
-skills.26.desc=
+skills.26.desc=Los alumnos de la mesa pierden 3 {life}. Si un alumno tiene un estado negativo, el conocimiento atraviesa sus puntos de aburrimiento {boredom}.
 # Contre attaque
-skills.27.name=
+skills.27.name=Contraataque
 # Si l'élève ciblé vient de vous faire des dégâts, vous lui infligez le double des dégâts reçus.
-skills.27.desc=
+skills.27.desc=Si el alumno elegido acaba de hacerte daño, le infliges el doble del daño recibido.
 # Sacrifice
-skills.28.name=
+skills.28.name=Sacrificio
 # L'élève ciblé perd 3 {life}. Ce savoir passe au travers des points d'ennui {boredom} pour un point de self-control par {boredom} traversé.
-skills.28.desc=
+skills.28.desc=El alumno elegido pierde 3 {life}. Este conocimiento atraviesa los puntos de aburrimiento {boredom} a cambio de un punto de AutoControl por {boredom} atravesado.
 # Travail personnel
-skills.29.name=
+skills.29.name=Trabajo personal
 # L'élève ciblé travaille seul jusqu'à la fin du cours. Il perd 1 {life} à chaque tour et ne peut plus être ciblé.
-skills.29.desc=
+skills.29.desc=El alumno elegido trabaja solo hasta el final de la clase. Pierde 1 {life} en cada turno y ya no se le puede elegir como objetivo.
 # Assistant étranger
-skills.30.name=
+skills.30.name=Asistente extranjero
 # L'assistant étranger prend les dégâts à votre place. Sa résistance physique dépend des jours...
-skills.30.desc=
+skills.30.desc=El asistente extranjero recibe el daño en tu lugar. Su resistencia física depende del día...
 # Anecdote captivante
-skills.31.name=
+skills.31.name=Anécdota cautivadora
 # Chaque élève de la table ciblée perd 2 {life}. Ce savoir passe au travers des points d'ennui.
-skills.31.desc=
+skills.31.desc=Cada alumno de la mesa elegida pierde 2 {life}. Este conocimiento atraviesa los puntos de aburrimiento.
 # La bosse des maths
-skills.32.name=
+skills.32.name=Cabeza para las mates
 # L'élève ciblé devient KO. Pour chacun de ses points d'ennui {boredom}, un élève de la classe reçoit l'état 'attentif'.
-skills.32.desc=
+skills.32.desc=El alumno elegido queda KO. Por cada uno de sus puntos de aburrimiento {boredom}, un alumno de la clase recibe el estado 'atento'.
 # Grand nettoyage
-skills.33.name=
+skills.33.name=Gran limpieza
 # Les élèves de la colonne ciblée perdent un état négatif et 1 {boredom}.
-skills.33.desc=
+skills.33.desc=Los alumnos de la columna elegida pierden un estado negativo y 1 {boredom}.
 # Documentaire
-skills.34.name=
+skills.34.name=Documental
 # Tous les élèves de la classe perdent 2 {boredom}.
-skills.34.desc=
+skills.34.desc=Todos los alumnos de la clase pierden 2 {boredom}.
 # Debout là-dedans !
-skills.35.name=
+skills.35.name=¡Arriba todos!
 # Tous les élèves de la rangée ciblée deviennent 'attentifs'.
-skills.35.desc=
+skills.35.desc=Todos los alumnos de la fila elegida pasan a estar 'atentos'.
 # Coup de pouce
-skills.36.name=
+skills.36.name=Empujoncito
 # L'élève ciblé perd 3 {life}. S'il est battu, il reçoit +0.5 point à sa note.
-skills.36.desc=
+skills.36.desc=El alumno elegido pierde 3 {life}. Si es vencido, recibe +0,5 puntos en su nota.
 # Apprentissage avancé
-skills.37.name=
+skills.37.name=Aprendizaje avanzado
 # Tous les élèves de la table perdent 3 {life}.
-skills.37.desc=
+skills.37.desc=Todos los alumnos de la mesa pierden 3 {life}.
 # Inculquer
-skills.38.name=
+skills.38.name=Inculcar
 # Les élèves de la colonne ciblée perdent 3 {life}.
-skills.38.desc=
+skills.38.desc=Los alumnos de la columna elegida pierden 3 {life}.
 # Rafale de savoir
-skills.39.name=
+skills.39.name=Ráfaga de saber
 # Tous les élèves de la rangée ciblée perdent 2 {life}.
-skills.39.desc=
+skills.39.desc=Todos los alumnos de la fila elegida pierden 2 {life}.
 # Hypnotisme
-skills.40.name=
+skills.40.name=Hipnotismo
 # L'élève ciblé perd 4 {boredom} et reçoit l'état "Très attentif".
-skills.40.desc=
+skills.40.desc=El alumno elegido pierde 4 {boredom} y recibe el estado "Muy atento".
 # Explication apaisante
-skills.41.name=
+skills.41.name=Explicación tranquilizadora
 # L'élève ciblé perd 3 {life}. Pour chaque {life2} perdu vous gagnez 1 point de self-control.
-skills.41.desc=
+skills.41.desc=El alumno elegido pierde 3 {life}. Por cada {life2} perdido ganas 1 punto de AutoControl.
 # Grand ménage
-skills.42.name=
+skills.42.name=Limpieza a fondo
 # Chaque élève du rang ciblé perd un état négatif et 1 {boredom}.
-skills.42.desc=
+skills.42.desc=Cada alumno de la fila elegida pierde un estado negativo y 1 {boredom}.
 # Pichenette éducative
-skills.43.name=
+skills.43.name=Capón educativo
 # L'élève ciblé perd 1 {life}. S'il est battu, il gagne +1.5 à sa note.
-skills.43.desc=
+skills.43.desc=El alumno elegido pierde 1 {life}. Si es vencido, gana +1,5 en su nota.
 # Bombe académique
-skills.44.name=
+skills.44.name=Bomba académica
 # L'élève ciblé perd 1 {life} pendant les 3 prochains tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
-skills.44.desc=
+skills.44.desc=El alumno elegido pierde 1 {life} durante los 3 próximos turnos. Si la bomba lo vence, todos los alumnos a su alrededor pierden 2 {life}.
 # Transfert vital
-skills.45.name=
+skills.45.name=Transferencia vital
 # Pendant 3 tours, l'élève ciblé vous fait gagner 1 point de self-control par élève actif de sa table.
-skills.45.desc=
+skills.45.desc=Durante 3 turnos, el alumno elegido te hace ganar 1 punto de AutoControl por cada alumno activo de su mesa.
 # Question vicieuse
-skills.46.name=
+skills.46.name=Pregunta con trampa
 # L'élève ciblé perd 4 {life}. S'il est battu, ses voisins de table deviennent 'attentifs'.
-skills.46.desc=
+skills.46.desc=El alumno elegido pierde 4 {life}. Si es vencido, sus compañeros de mesa pasan a estar 'atentos'.
 # Hyper concentration
-skills.47.name=
+skills.47.name=Hiperconcentración
 # Retire 5 {boredom} aux élèves de la table. Chaque élève qui avait des {boredom} reçoit l'état 'attentif'.
-skills.47.desc=
+skills.47.desc=Quita 5 {boredom} a los alumnos de la mesa. Cada alumno que tenía {boredom} recibe el estado 'atento'.
 # Volonté de fer
-skills.48.name=
+skills.48.name=Voluntad de hierro
 # Vous gagnez 1 point de self-control.
-skills.48.desc=
+skills.48.desc=Ganas 1 punto de AutoControl.
 # Coup de coude
-skills.49.name=
+skills.49.name=Codazo
 # L'élève ciblé perd 1 {boredom}.
-skills.49.desc=
+skills.49.desc=El alumno elegido pierde 1 {boredom}.
 # Méditation
-skills.50.name=
+skills.50.name=Meditación
 # L'élève ciblé reçoit 1 {boredom}, vous gagnez 2 points de self-control.
-skills.50.desc=
+skills.50.desc=El alumno elegido recibe 1 {boredom}, ganas 2 puntos de AutoControl.
 # Explications
-skills.51.name=
+skills.51.name=Explicaciones
 # L'élève ciblé perd 1 {life}.
-skills.51.desc=
+skills.51.desc=El alumno elegido pierde 1 {life}.
 # Valium
-skills.52.name=
+skills.52.name=Valium
 # L'élève ciblé reçoit l'état 'Inoffensif'.
-skills.52.desc=
+skills.52.desc=El alumno elegido recibe el estado 'Inofensivo'.
 # Fusil hypodermique
-skills.53.name=
+skills.53.name=Rifle de dardos tranquilizantes
 # L'élève ciblé reçoit l'état 'Ramollo'.
-skills.53.desc=
+skills.53.desc=El alumno elegido recibe el estado 'Blandengue'.
 # Alzheimer
-skills.54.name=
+skills.54.name=Alzheimer
 # Nouveau tirage des actions.
-skills.54.desc=
+skills.54.desc=Nuevo sorteo de acciones.
 # Gourdin
-skills.55.name=
+skills.55.name=Garrote
 # L'élève ciblé reçoit l'état 'Mal au crâne'.
-skills.55.desc=
+skills.55.desc=El alumno elegido recibe el estado 'Dolor de cabeza'.
 # Sonnerie
-skills.56.name=
+skills.56.name=Timbre
 # Réveille tous les élèves endormis et les rend 'attentifs'.
-skills.56.desc=
+skills.56.desc=Despierta a todos los alumnos dormidos y los vuelve 'atentos'.
 # Gros cerveau
-skills.57.name=
+skills.57.name=Gran cerebro
 # L'élève ciblé reçoit l'état 'Très attentif'.
-skills.57.desc=
+skills.57.desc=El alumno elegido recibe el estado 'Muy atento'.
 # Electrochoc
-skills.58.name=
+skills.58.name=Electrochoque
 # L'élève ciblé perd tous ses états critiques.
-skills.58.desc=
+skills.58.desc=El alumno elegido pierde todos sus estados críticos.
 # Meneur
-skills.59.name=
+skills.59.name=Líder
 # Les élèves se déplacent jusqu'à occuper toutes les places vides devant.
-skills.59.desc=
+skills.59.desc=Los alumnos avanzan hasta ocupar todos los sitios libres de delante.
 # Antisèche
-skills.60.name=
+skills.60.name=Chuleta
 # L'élève ciblé obtiendra +1 à sa note quand il sera battu.
-skills.60.desc=
+skills.60.desc=El alumno elegido obtendrá +1 en su nota cuando sea vencido.
 # Synergie
-skills.61.name=
+skills.61.name=Sinergia
 # L'élève ciblé perd 2 {life}. S'il est battu, vous recevez 1 point d'xp supplémentaire.
-skills.61.desc=
+skills.61.desc=El alumno elegido pierde 2 {life}. Si es vencido, recibes 1 punto de xp extra.
 # Chatouilles
-skills.62.name=
+skills.62.name=Cosquillas
 # L'élève ciblé perd tous ses points d'ennui. Il reçoit l'état 'énervé'.
-skills.62.desc=
+skills.62.desc=El alumno elegido pierde todos sus puntos de aburrimiento. Recibe el estado 'enfadado'.
 # Déménageur
-skills.63.name=
+skills.63.name=Mudanzas
 # La table ciblée est avancée d'un cran s'il y a une place libre.
-skills.63.desc=
+skills.63.desc=La mesa elegida avanza un puesto si hay un sitio libre.
 # Réconfort
-skills.64.name=
+skills.64.name=Consuelo
 # Vous gagnez 1 point de self-control à chaque tour. Dure 3 tours.
-skills.64.desc=
+skills.64.desc=Ganas 1 punto de AutoControl en cada turno. Dura 3 turnos.
 # Exclusion
-skills.65.name=
+skills.65.name=Expulsión
 # L'élève est exclu. Le cours peut se finir sans lui.
-skills.65.desc=
+skills.65.desc=El alumno es expulsado. La clase puede terminar sin él.
 # Transfert
-skills.66.name=
+skills.66.name=Transferencia
 # L'élève ciblé perd ses {boredom}. La moitié est partagée entre ses voisins de table.
-skills.66.desc=
+skills.66.desc=El alumno elegido pierde sus {boredom}. La mitad se reparte entre sus compañeros de mesa.
 # Même pas drôle
-skills.67.name=
+skills.67.name=Ni gracia tiene
 # Les élèves de la table ciblée perdent l'état 'Mort de rire'.
-skills.67.desc=
+skills.67.desc=Los alumnos de la mesa elegida pierden el estado 'Muerto de risa'.
 # Chut !
-skills.68.name=
+skills.68.name=¡Chis!
 # Les élèves de la table ciblée perdent 2 états négatifs mais gagnent 1 {boredom}.
-skills.68.desc=
+skills.68.desc=Los alumnos de la mesa elegida pierden 2 estados negativos pero ganan 1 {boredom}.
 # Au coin !
-skills.69.name=
+skills.69.name=¡Al rincón!
 # L'élève ciblé va au coin pendant 3 tours. Il perd tous ses {boredom} et revient avec l'état 'Inoffensif'.
-skills.69.desc=
+skills.69.desc=El alumno elegido va al rincón durante 3 turnos. Pierde todos sus {boredom} y vuelve con el estado 'Inofensivo'.
 # Se détendre un peu
-skills.70.name=
+skills.70.name=Relajarse un poco
 # Récupérer ::FREEHEAL:: points de self-control.
-skills.70.desc=
+skills.70.desc=Recuperar ::FREEHEAL:: puntos de AutoControl.
 # Partager son expérience
-skills.71.name=
+skills.71.name=Compartir tu experiencia
 # Gagner ::XPBONUS:: xp.
-skills.71.desc=
+skills.71.desc=Ganar ::XPBONUS:: xp.
 # Aller en cours
-skills.72.name=
+skills.72.name=Ir a clase
 # Commencer le cours suivant.
-skills.72.desc=
+skills.72.desc=Empezar la clase siguiente.
 # Corriger des exercices
-skills.73.name=
+skills.73.name=Corregir ejercicios
 # La note des élèves vaincus au cours précédent augmente de 0.5 point immédiatement.
-skills.73.desc=
+skills.73.desc=La nota de los alumnos vencidos en la clase anterior sube 0,5 puntos inmediatamente.
 # Action supplémentaire
-skills.74.name=
+skills.74.name=Acción extra
 # Débloquez cet emplacement grâce à votre première dépense de budget. Il sera acquis à vie !
-skills.74.desc=
+skills.74.desc=Desbloquea este casillero con tu primer gasto de créditos. ¡Será tuyo de por vida!
 # Changer les assistants
-skills.75.name=
+skills.75.name=Cambiar de asistentes
 # Nouveau tirage des assistants disponibles pour ce cours.
-skills.75.desc=
+skills.75.desc=Nuevo sorteo de los asistentes disponibles para esta clase.
 # Changer les assistants
-skills.76.name=
+skills.76.name=Cambiar de asistentes
 # Nouveau tirage des assistants disponibles pour ce cours.
-skills.76.desc=
+skills.76.desc=Nuevo sorteo de los asistentes disponibles para esta clase.
 # Choisir un assistant
-skills.77.name=
+skills.77.name=Elegir un asistente
 # Choisir un assistant pour le prochain cours.
-skills.77.desc=
+skills.77.desc=Elegir un asistente para la próxima clase.
 # Partager son expérience
-skills.78.name=
+skills.78.name=Compartir tu experiencia
 # Gagner ::XPBONUS:: xp.
-skills.78.desc=
+skills.78.desc=Ganar ::XPBONUS:: xp.
 # Corriger des exercices
-skills.79.name=
+skills.79.name=Corregir ejercicios
 # La note des élèves vaincus au cours précédent augmente de 0.5 point immédiatement.
-skills.79.desc=
+skills.79.desc=La nota de los alumnos vencidos en la clase anterior sube 0,5 puntos inmediatamente.
 # Se détendre un peu
-skills.80.name=
+skills.80.name=Relajarse un poco
 # Récupérer ::FREEHEAL:: points de self-control.
-skills.80.desc=
+skills.80.desc=Recuperar ::FREEHEAL:: puntos de AutoControl.
 # Aller en cours
-skills.81.name=
+skills.81.name=Ir a clase
 # Commencer le cours suivant.
-skills.81.desc=
+skills.81.desc=Empezar la clase siguiente.
 # Se mettre en arrêt-maladie
-skills.82.name=
+skills.82.name=Coger la baja
 # Récupérer jusqu'à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.
-skills.82.desc=
+skills.82.desc=Recuperar hasta dos tercios de tu AutoControl en 15 horas de descanso como máximo. Sustituye a la próxima clase.
 # Se mettre en arrêt-maladie
-skills.83.name=
+skills.83.name=Coger la baja
 # Récupérer jusqu'à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.
-skills.83.desc=
+skills.83.desc=Recuperar hasta dos tercios de tu AutoControl en 15 horas de descanso como máximo. Sustituye a la próxima clase.
 # Ouvrir un cadeau
-skills.84.name=
+skills.84.name=Abrir un regalo
 # Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.
-skills.84.desc=
+skills.84.desc=Abre uno de tus regalos de Navidad. Termina una misión para ganar un regalo.
 # Ouvrir un cadeau
-skills.85.name=
+skills.85.name=Abrir un regalo
 # Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.
-skills.85.desc=
+skills.85.desc=Abre uno de tus regalos de Navidad. Termina una misión para ganar un regalo.
 
 # --- passive_skills ---
 # Coup critique amélioré
-passive_skills.0.name=
+passive_skills.0.name=Golpe crítico mejorado
 # Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
-passive_skills.0.desc=
+passive_skills.0.desc=Más probabilidad de golpe crítico (el daño de tu acción se duplica).
 # Coup critique amélioré niv 2
-passive_skills.1.name=
+passive_skills.1.name=Golpe crítico mejorado niv. 2
 # Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
-passive_skills.1.desc=
+passive_skills.1.desc=Más probabilidad de golpe crítico (el daño de tu acción se duplica).
 # Coup critique amélioré niv 3
-passive_skills.2.name=
+passive_skills.2.name=Golpe crítico mejorado niv. 3
 # Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
-passive_skills.2.desc=
+passive_skills.2.desc=Más probabilidad de golpe crítico (el daño de tu acción se duplica).
 # Self-control amélioré
-passive_skills.3.name=
+passive_skills.3.name=AutoControl mejorado
 # Votre total de self-control augmente de 3 points.
-passive_skills.3.desc=
+passive_skills.3.desc=Tu AutoControl total aumenta 3 puntos.
 # Self-control amélioré niv 2
-passive_skills.4.name=
+passive_skills.4.name=AutoControl mejorado niv. 2
 # Votre total de self-control augmente de 3 points.
-passive_skills.4.desc=
+passive_skills.4.desc=Tu AutoControl total aumenta 3 puntos.
 # Self-control amélioré niv 3
-passive_skills.5.name=
+passive_skills.5.name=AutoControl mejorado niv. 3
 # Votre total de self-control augmente de 3 points.
-passive_skills.5.desc=
+passive_skills.5.desc=Tu AutoControl total aumenta 3 puntos.
 # Self-control amélioré niv 4
-passive_skills.6.name=
+passive_skills.6.name=AutoControl mejorado niv. 4
 # Votre total de self-control augmente de 3 points.
-passive_skills.6.desc=
+passive_skills.6.desc=Tu AutoControl total aumenta 3 puntos.
 # Self-control amélioré niv 5
-passive_skills.7.name=
+passive_skills.7.name=AutoControl mejorado niv. 5
 # Votre total de self-control augmente de 3 points.
-passive_skills.7.desc=
+passive_skills.7.desc=Tu AutoControl total aumenta 3 puntos.
 # Crainte
-passive_skills.9.name=
+passive_skills.9.name=Temor
 # Les états 'Mort de rire', 'Dissipé' et 'Largué' ont plus de chance de disparaître à chaque tour.
-passive_skills.9.desc=
+passive_skills.9.desc=Los estados 'Muerto de risa', 'Disperso' y 'Perdido' tienen más probabilidad de desaparecer en cada turno.
 # Fin gourmet
-passive_skills.10.name=
+passive_skills.10.name=Gourmet
 # Vos objets de soin sont 10% plus efficaces.
-passive_skills.10.desc=
+passive_skills.10.desc=Tus objetos de curación son un 10% más eficaces.
 # Fin gourmet niv 2
-passive_skills.11.name=
+passive_skills.11.name=Gourmet niv. 2
 # Vos objets de soin sont 10% plus efficaces.
-passive_skills.11.desc=
+passive_skills.11.desc=Tus objetos de curación son un 10% más eficaces.
 # Orateur
-passive_skills.12.name=
+passive_skills.12.name=Orador
 # Répondre à une question d'un élève vous coûte 1 point de self-control en moins (avec un minimum de 1).
-passive_skills.12.desc=
+passive_skills.12.desc=Responder a la pregunta de un alumno te cuesta 1 punto de AutoControl menos (con un mínimo de 1).
 # Acheteur redouté
-passive_skills.13.name=
+passive_skills.13.name=Comprador temido
 # Le prix d'achat des objets est réduit de 5%.
-passive_skills.13.desc=
+passive_skills.13.desc=El precio de compra de los objetos se reduce un 5%.
 # Acheteur redouté niv 2
-passive_skills.14.name=
+passive_skills.14.name=Comprador temido niv. 2
 # Le prix d'achat des objets est réduit de 5%.
-passive_skills.14.desc=
+passive_skills.14.desc=El precio de compra de los objetos se reduce un 5%.
 # Détente améliorée
-passive_skills.15.name=
+passive_skills.15.name=Descanso mejorado
 # Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
-passive_skills.15.desc=
+passive_skills.15.desc=Ganas más AutoControl y experiencia con tus acciones entre clases.
 # Détente améliorée niv 2
-passive_skills.16.name=
+passive_skills.16.name=Descanso mejorado niv. 2
 # Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
-passive_skills.16.desc=
+passive_skills.16.desc=Ganas más AutoControl y experiencia con tus acciones entre clases.
 # Détente améliorée niv 3
-passive_skills.17.name=
+passive_skills.17.name=Descanso mejorado niv. 3
 # Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
-passive_skills.17.desc=
+passive_skills.17.desc=Ganas más AutoControl y experiencia con tus acciones entre clases.
 # Twinoïde vitaminée
-passive_skills.18.name=
+passive_skills.18.name=Twinoide vitaminado
 # Vos Twinoïdes agissent pendant 2 tours : +2 points de dégâts le premier tour, +1 point de dégât le second.
-passive_skills.18.desc=
+passive_skills.18.desc=Tus Twinoides actúan durante 2 turnos: +2 puntos de daño el primer turno, +1 punto de daño el segundo.
 # Potion de soin améliorée
-passive_skills.19.name=
+passive_skills.19.name=Poción de curación mejorada
 # Vos verres de Batoit deviennent des bouteilles de Batoit, plus efficaces.
-passive_skills.19.desc=
+passive_skills.19.desc=Tus vasos de Fresh Kool se convierten en botellas de Fresh Kool, más eficaces.
 # Potion de soin améliorée niv 2
-passive_skills.20.name=
+passive_skills.20.name=Poción de curación mejorada niv. 2
 # Vos bouteilles de Batoit deviennent des jerrycans de Batoit, plus efficaces.
-passive_skills.20.desc=
+passive_skills.20.desc=Tus botellas de Fresh Kool se convierten en bidones de Fresh Kool, más eficaces.
 # Horloge trafiquée
-passive_skills.21.name=
+passive_skills.21.name=Reloj trucado
 # Un tour de jeu supplémentaire à chaque cours.
-passive_skills.21.desc=
+passive_skills.21.desc=Un turno de juego extra en cada clase.
 # Horloge trafiquée niv 2
-passive_skills.22.name=
+passive_skills.22.name=Reloj trucado niv. 2
 # Un tour de jeu supplémentaire à chaque cours.
-passive_skills.22.desc=
+passive_skills.22.desc=Un turno de juego extra en cada clase.
 # Bonne mémoire
-passive_skills.23.name=
+passive_skills.23.name=Buena memoria
 # Une action supplémentaire tirée au hasard à chaque tour.
-passive_skills.23.desc=
+passive_skills.23.desc=Una acción extra sorteada al azar en cada turno.
 # Bonne mémoire niv 2
-passive_skills.24.name=
+passive_skills.24.name=Buena memoria niv. 2
 # Une action supplémentaire tirée au hasard à chaque tour.
-passive_skills.24.desc=
+passive_skills.24.desc=Una acción extra sorteada al azar en cada turno.
 # Classe supplémentaire
-passive_skills.25.name=
+passive_skills.25.name=Clase extra
 # +1 classe disponible quand vous choisissez une nouvelle mission
-passive_skills.25.desc=
+passive_skills.25.desc=+1 clase disponible cuando eliges una nueva misión
 # Classe supplémentaire niv 2
-passive_skills.26.name=
+passive_skills.26.name=Clase extra niv. 2
 # +1 classe disponible quand vous choisissez une nouvelle mission
-passive_skills.26.desc=
+passive_skills.26.desc=+1 clase disponible cuando eliges una nueva misión
 # Dossiers du psy
-passive_skills.27.name=
+passive_skills.27.name=Informes del psicólogo
 # Les informations de 2 élèves sont révélées lors de la sélection de mission.
-passive_skills.27.desc=
+passive_skills.27.desc=La información de 2 alumnos se revela al elegir la misión.
 # Dossiers du psy niv 2
-passive_skills.28.name=
+passive_skills.28.name=Informes del psicólogo niv. 2
 # Les informations de 3 élèves supplémentaires sont révélées lors de la sélection de mission.
-passive_skills.28.desc=
+passive_skills.28.desc=La información de 3 alumnos más se revela al elegir la misión.
 # Dossiers du psy niv 3
-passive_skills.29.name=
+passive_skills.29.name=Informes del psicólogo niv. 3
 # Les informations de 3 élèves supplémentaires sont révélées lors de la sélection de mission.
-passive_skills.29.desc=
+passive_skills.29.desc=La información de 3 alumnos más se revela al elegir la misión.
 # Dossiers du psy niv 4
-passive_skills.30.name=
+passive_skills.30.name=Informes del psicólogo niv. 4
 # Les informations de tous les  élèves sont révélées lors de la sélection de mission.
-passive_skills.30.desc=
+passive_skills.30.desc=La información de todos los alumnos se revela al elegir la misión.
 # Résistance améliorée
-passive_skills.31.name=
+passive_skills.31.name=Resistencia mejorada
 # Votre chance de résister aux dégâts des élèves augmente de 2%.
-passive_skills.31.desc=
+passive_skills.31.desc=Tu probabilidad de resistir el daño de los alumnos aumenta un 2%.
 # Résistance améliorée niv 2
-passive_skills.32.name=
+passive_skills.32.name=Resistencia mejorada niv. 2
 # Votre chance de résister aux dégâts des élèves augmente de 2%.
-passive_skills.32.desc=
+passive_skills.32.desc=Tu probabilidad de resistir el daño de los alumnos aumenta un 2%.
 # Résistance améliorée niv 3
-passive_skills.33.name=
+passive_skills.33.name=Resistencia mejorada niv. 3
 # Votre chance de résister aux dégâts des élèves augmente de 2%.
-passive_skills.33.desc=
+passive_skills.33.desc=Tu probabilidad de resistir el daño de los alumnos aumenta un 2%.
 # Résistance améliorée niv 4
-passive_skills.34.name=
+passive_skills.34.name=Resistencia mejorada niv. 4
 # Votre chance de résister aux dégâts des élèves augmente de 2%.
-passive_skills.34.desc=
+passive_skills.34.desc=Tu probabilidad de resistir el daño de los alumnos aumenta un 2%.
 # Résistance améliorée niv 5
-passive_skills.35.name=
+passive_skills.35.name=Resistencia mejorada niv. 5
 # Votre chance de résister aux dégâts des élèves augmente de 2%.
-passive_skills.35.desc=
+passive_skills.35.desc=Tu probabilidad de resistir el daño de los alumnos aumenta un 2%.
 # Résistance améliorée niv 6
-passive_skills.36.name=
+passive_skills.36.name=Resistencia mejorada niv. 6
 # Votre chance de résister aux dégâts des élèves augmente de 2%.
-passive_skills.36.desc=
+passive_skills.36.desc=Tu probabilidad de resistir el daño de los alumnos aumenta un 2%.
 # Magnétisme
-passive_skills.37.name=
+passive_skills.37.name=Magnetismo
 # +15% de chance que les élèves apportent des objets en cours.
-passive_skills.37.desc=
+passive_skills.37.desc=+15% de probabilidad de que los alumnos traigan objetos a clase.
 # Magnétisme niv 2
-passive_skills.38.name=
+passive_skills.38.name=Magnetismo niv. 2
 # +15% de chance que les élèves apportent des objets en cours.
-passive_skills.38.desc=
+passive_skills.38.desc=+15% de probabilidad de que los alumnos traigan objetos a clase.
 # Assistant bonus
-passive_skills.39.name=
+passive_skills.39.name=Asistente extra
 # Un assistant supplémentaire disponible en inter-cours.
-passive_skills.39.desc=
+passive_skills.39.desc=Un asistente más disponible entre clases.
 
 # --- characters ---
 # Appareil dentaire
-characters.0.name=
+characters.0.name=Aparato dental
 # Elocution difficile.
-characters.0.desc=
+characters.0.desc=Dificultades para hablar.
 # Appliqué
-characters.1.name=
+characters.1.name=Aplicado
 # Bon élève.
-characters.1.desc=
+characters.1.desc=Buen alumno.
 # Brutal
-characters.2.name=
+characters.2.name=Bruto
 # Pulsions destructrices. Prudence.
-characters.2.desc=
+characters.2.desc=Impulsos destructivos. Prudencia.
 # Bruyant
-characters.3.name=
+characters.3.name=Ruidoso
 # Fait beaucoup de bruit en classe.
-characters.3.desc=
+characters.3.desc=Hace mucho ruido en clase.
 # Casse-pied
-characters.4.name=
+characters.4.name=Pesado
 # Fait du bruit.
-characters.4.desc=
+characters.4.desc=Hace ruido.
 # Coeur tendre
-characters.5.name=
+characters.5.name=Enamoradizo
 # Tombe amoureux en sursaut.
-characters.5.desc=
+characters.5.desc=Se enamora de repente.
 # Collectionneur
-characters.6.name=
+characters.6.name=Coleccionista
 # Adore apporter des trucs à l'école.
-characters.6.desc=
+characters.6.desc=Le encanta traer cosas al colegio.
 # Cruel
-characters.7.name=
+characters.7.name=Cruel
 # Aime faire souffrir.
-characters.7.desc=
+characters.7.desc=Le gusta hacer sufrir.
 # Curieux
-characters.8.name=
+characters.8.name=Curioso
 # Aime poser des questions.
-characters.8.desc=
+characters.8.desc=Le gusta hacer preguntas.
 # Démoniaque
-characters.9.name=
+characters.9.name=Demoníaco
 # Pouvoirs surnaturels probables.
-characters.9.desc=
+characters.9.desc=Probables poderes sobrenaturales.
 # Energique
-characters.10.name=
+characters.10.name=Enérgico
 # Doit faire des efforts de comportement.
-characters.10.desc=
+characters.10.desc=Debe esforzarse en su comportamiento.
 # Farceur
-characters.11.name=
+characters.11.name=Bromista
 # Obsédé des farces et attrapes. Elève dangereux !
-characters.11.desc=
+characters.11.desc=Obsesionado con las bromas y artículos de broma. ¡Alumno peligroso!
 # Fourbe
-characters.12.name=
+characters.12.name=Tramposo
 # Elève retors.
-characters.12.desc=
+characters.12.desc=Alumno retorcido.
 # Fragile
-characters.13.name=
+characters.13.name=Frágil
 # Pas très solide.
-characters.13.desc=
+characters.13.desc=No muy resistente.
 # Gourmand
-characters.14.name=
+characters.14.name=Glotón
 # Excellent appétit.
-characters.14.desc=
+characters.14.desc=Excelente apetito.
 # Gros dormeur
-characters.15.name=
+characters.15.name=Dormilón
 # Dort tout le temps.
-characters.15.desc=
+characters.15.desc=Duerme todo el tiempo.
 # Gros fan
-characters.16.name=
+characters.16.name=Superfán
 # Connait toutes les chansons, a tous les goodies.
-characters.16.desc=
+characters.16.desc=Se sabe todas las canciones, tiene todo el merchandising.
 # Hyperactif
-characters.17.name=
+characters.17.name=Hiperactivo
 # Elève très actif, difficulté à se concentrer.
-characters.17.desc=
+characters.17.desc=Alumno muy activo, le cuesta concentrarse.
 # Incontinent
-characters.18.name=
+characters.18.name=Incontinente
 # Va souvent aux toilettes.
-characters.18.desc=
+characters.18.desc=Va a menudo al baño.
 # Influençable
-characters.19.name=
+characters.19.name=Influenciable
 # Copie le caractère de ses voisins.
-characters.19.desc=
+characters.19.desc=Copia el carácter de sus compañeros.
 # Insolent
-characters.20.name=
+characters.20.name=Insolente
 # Toujours sur la corde raide.
-characters.20.desc=
+characters.20.desc=Siempre en la cuerda floja.
 # Insomniaque
-characters.21.name=
+characters.21.name=Insomne
 # Ne dort jamais. Ses notes s'en ressentent.
-characters.21.desc=
+characters.21.desc=Nunca duerme. Sus notas lo notan.
 # Insupportable
-characters.22.name=
+characters.22.name=Insoportable
 # On n'entend que lui.
-characters.22.desc=
+characters.22.desc=Solo se le oye a él.
 # Intello
-characters.23.name=
+characters.23.name=Empollón
 # Comprend vite et bien. Attention à l'ego.
-characters.23.desc=
+characters.23.desc=Entiende rápido y bien. Cuidado con el ego.
 # Intéressé
-characters.24.name=
+characters.24.name=Interesado
 # Elève sérieux... la plupart du temps.
-characters.24.desc=
+characters.24.desc=Alumno serio... la mayor parte del tiempo.
 # Jovial
-characters.25.name=
+characters.25.name=Jovial
 # Content d'être là.
-characters.25.desc=
+characters.25.desc=Contento de estar aquí.
 # Lent
-characters.26.name=
+characters.26.name=Lento
 # Apprend trèèès lentement.
-characters.26.desc=
+characters.26.desc=Aprende muuuy despacio.
 # Loquace
-characters.27.name=
+characters.27.name=Locuaz
 # Sérieux dans l'ensemble, se dissipe vite.
-characters.27.desc=
+characters.27.desc=Serio en general, se distrae rápido.
 # Manipulateur
-characters.28.name=
+characters.28.name=Manipulador
 # Esprit tortueux, apprécie la torture mentale.
-characters.28.desc=
+characters.28.desc=Mente retorcida, disfruta con la tortura mental.
 # Musqué
-characters.29.name=
+characters.29.name=Almizclado
 # Cet élève sent parfois bizarre.
-characters.29.desc=
+characters.29.desc=Este alumno a veces huele raro.
 # Nul
-characters.30.name=
+characters.30.name=Negado
 # Beaucoup de travail en perspective.
-characters.30.desc=
+characters.30.desc=Mucho trabajo por delante.
 # Oeil de lynx
-characters.31.name=
+characters.31.name=Ojo de lince
 # Bon tireur. Prudence.
-characters.31.desc=
+characters.31.desc=Buen tirador. Prudencia.
 # Pas doué
-characters.32.name=
+characters.32.name=Poco dotado
 # Des difficultés d'apprentissage
-characters.32.desc=
+characters.32.desc=Dificultades de aprendizaje
 # Rêveur
-characters.33.name=
+characters.33.name=Soñador
 # Toujours dans la lune.
-characters.33.desc=
+characters.33.desc=Siempre en las nubes.
 # Rigolo
-characters.34.name=
+characters.34.name=Gracioso
 # Toujours prêt pour la rigolade.
-characters.34.desc=
+characters.34.desc=Siempre listo para la juerga.
 # Sans gêne
-characters.35.name=
+characters.35.name=Descarado
 # Aucune considération pour les autres.
-characters.35.desc=
+characters.35.desc=Ninguna consideración por los demás.
 # Sorcier
-characters.36.name=
+characters.36.name=Brujo
 # Elève étrange. A surveiller.
-characters.36.desc=
+characters.36.desc=Alumno extraño. Hay que vigilarlo.
 # Tapageur
-characters.37.name=
+characters.37.name=Alborotador
 # Aime mettre le bazar.
-characters.37.desc=
+characters.37.desc=Le encanta armar jaleo.
 # Timide
-characters.38.name=
+characters.38.name=Tímido
 # Qui ça ?
-characters.38.desc=
+characters.38.desc=¿Quién?
 # Tout mou
-characters.39.name=
+characters.39.name=Blandito
 # Manque d'entrain, capacités mal exploitées.
-characters.39.desc=
+characters.39.desc=Falta de entusiasmo, capacidades mal aprovechadas.
 # Très bavard
-characters.40.name=
+characters.40.name=Muy charlatán
 # Bavarde tout le temps.
-characters.40.desc=
+characters.40.desc=Habla todo el tiempo.
 # Très sérieux
-characters.41.name=
+characters.41.name=Muy serio
 # Ne rit pas.
-characters.41.desc=
+characters.41.desc=No se ríe.
 # Violent
-characters.42.name=
+characters.42.name=Violento
 # Elève à surveiller.
-characters.42.desc=
+characters.42.desc=Alumno al que hay que vigilar.
 
 # --- student_attacks ---
 # Ahahah
-student_attacks.0.name=
+student_attacks.0.name=Jajaja
 # Ardoise de l'au-delà
-student_attacks.1.name=
+student_attacks.1.name=Pizarra del más allá
 # Aura de débilité
-student_attacks.2.name=
+student_attacks.2.name=Aura de estupidez
 # Avion en papier
-student_attacks.3.name=
+student_attacks.3.name=Avión de papel
 # Bagarre
-student_attacks.4.name=
+student_attacks.4.name=Pelea
 # Bâillement
-student_attacks.5.name=
+student_attacks.5.name=Bostezo
 # Berceuse
-student_attacks.6.name=
+student_attacks.6.name=Nana
 # Bombe
-student_attacks.7.name=
+student_attacks.7.name=Bomba
 # Bonne blague
-student_attacks.8.name=
+student_attacks.8.name=Buen chiste
 # Boude
-student_attacks.9.name=
+student_attacks.9.name=Enfurruñado
 # Boulette en papier
-student_attacks.10.name=
+student_attacks.10.name=Bolita de papel
 # Bruit strident
-student_attacks.11.name=
+student_attacks.11.name=Ruido estridente
 # Calomnie
-student_attacks.12.name=
+student_attacks.12.name=Calumnia
 # Cape d'invisibilité
-student_attacks.13.name=
+student_attacks.13.name=Capa de invisibilidad
 # Chuchotement
-student_attacks.14.name=
+student_attacks.14.name=Cuchicheo
 # Clonage
-student_attacks.15.name=
+student_attacks.15.name=Clonación
 # Concert privé
-student_attacks.16.name=
+student_attacks.16.name=Concierto privado
 # Coup de foudre
-student_attacks.17.name=
+student_attacks.17.name=Flechazo
 # Coussin péteur
-student_attacks.18.name=
+student_attacks.18.name=Cojín de pedorretas
 # Craquements de doigts
-student_attacks.19.name=
+student_attacks.19.name=Crujir de nudillos
 # Crise de timidité
-student_attacks.20.name=
+student_attacks.20.name=Ataque de timidez
 # Critérium de l'enfer
-student_attacks.21.name=
+student_attacks.21.name=Portaminas infernal
 # Dans la lune
-student_attacks.22.name=
+student_attacks.22.name=En las nubes
 # Débile
-student_attacks.23.name=
+student_attacks.23.name=Atontado
 # Dégâts collatéraux
-student_attacks.24.name=
+student_attacks.24.name=Daños colaterales
 # Démotivation
-student_attacks.25.name=
+student_attacks.25.name=Desmotivación
 # Disparition !
-student_attacks.26.name=
+student_attacks.26.name=¡Desaparición!
 # Dissipé
-student_attacks.27.name=
+student_attacks.27.name=Disperso
 # Eclair
-student_attacks.28.name=
+student_attacks.28.name=Relámpago
 # Effluves
-student_attacks.29.name=
+student_attacks.29.name=Efluvios
 # Elastique meurtrier
-student_attacks.30.name=
+student_attacks.30.name=Goma asesina
 # Endormi
-student_attacks.31.name=
+student_attacks.31.name=Dormido
 # Enervé
-student_attacks.32.name=
+student_attacks.32.name=Enfadado
 # Ennui
-student_attacks.33.name=
+student_attacks.33.name=Aburrimiento
 # Ennui
-student_attacks.34.name=
+student_attacks.34.name=Aburrimiento
 # Explosion
-student_attacks.35.name=
+student_attacks.35.name=Explosión
 # Fredonne
-student_attacks.36.name=
+student_attacks.36.name=Tararea
 # Gaz hilarant
-student_attacks.37.name=
+student_attacks.37.name=Gas de la risa
 # Grimace
-student_attacks.38.name=
+student_attacks.38.name=Mueca
 # Harpon
-student_attacks.39.name=
+student_attacks.39.name=Arpón
 # Insulte
-student_attacks.40.name=
+student_attacks.40.name=Insulto
 # La barbe...
-student_attacks.41.name=
+student_attacks.41.name=Qué rollo...
 # Lancé de voisin
-student_attacks.42.name=
+student_attacks.42.name=Lanzamiento de compañero
 # Lance-pierre
-student_attacks.43.name=
+student_attacks.43.name=Tirachinas
 # Largué
-student_attacks.44.name=
+student_attacks.44.name=Perdido
 # Lève la main
-student_attacks.45.name=
+student_attacks.45.name=Levanta la mano
 # Mâchouillage
-student_attacks.46.name=
+student_attacks.46.name=Masticando
 # Malaise vagal
-student_attacks.47.name=
+student_attacks.47.name=Desmayo
 # Missile téléguidé
-student_attacks.48.name=
+student_attacks.48.name=Misil teledirigido
 # Morphée
-student_attacks.49.name=
+student_attacks.49.name=Morfeo
 # Mort de rire
-student_attacks.50.name=
+student_attacks.50.name=Muerto de risa
 # Nuage gazeux
-student_attacks.51.name=
+student_attacks.51.name=Nube de gas
 # Odeur déplaisante
-student_attacks.52.name=
+student_attacks.52.name=Olor desagradable
 # Odeurs de cantine
-student_attacks.53.name=
+student_attacks.53.name=Olores de comedor
 # Ouin !
-student_attacks.54.name=
+student_attacks.54.name=¡Buaaa!
 # Papote
-student_attacks.55.name=
+student_attacks.55.name=Cotilleo
 # Passe un truc
-student_attacks.56.name=
+student_attacks.56.name=Pasa algo
 # Pavé de la Sorbonne
-student_attacks.57.name=
+student_attacks.57.name=Adoquín
 # Pétard super mammouth
-student_attacks.58.name=
+student_attacks.58.name=Petardo supermamut
 # Petit creux
-student_attacks.59.name=
+student_attacks.59.name=Gusanillo
 # Petit génie
-student_attacks.60.name=
+student_attacks.60.name=Pequeño genio
 # 'pique'
-student_attacks.61.name=
+student_attacks.61.name='pellizco'
 # Postillons
-student_attacks.62.name=
+student_attacks.62.name=Perdigones
 # Prendre exemple
-student_attacks.63.name=
+student_attacks.63.name=Seguir el ejemplo
 # Prête son goûter
-student_attacks.64.name=
+student_attacks.64.name=Presta su merienda
 # Punaises
-student_attacks.65.name=
+student_attacks.65.name=Chinchetas
 # Question de l'enfer
-student_attacks.66.name=
+student_attacks.66.name=Pregunta infernal
 # Raclement de chaise
-student_attacks.67.name=
+student_attacks.67.name=Chirrido de silla
 # Rage
-student_attacks.68.name=
+student_attacks.68.name=Rabia
 # Redoublants tourmenteurs
-student_attacks.69.name=
+student_attacks.69.name=Repetidores atormentadores
 # Regard obsédant
-student_attacks.70.name=
+student_attacks.70.name=Mirada obsesiva
 # Rire sardonique
-student_attacks.71.name=
+student_attacks.71.name=Risa sardónica
 # Ronflement
-student_attacks.72.name=
+student_attacks.72.name=Ronquido
 # Rupture
-student_attacks.73.name=
+student_attacks.73.name=Ruptura
 # Sale Chouchou
-student_attacks.74.name=
+student_attacks.74.name=Maldito favorito
 # Sonnerie de la mort
-student_attacks.75.name=
+student_attacks.75.name=Tono de la muerte
 # Supersonique
-student_attacks.76.name=
+student_attacks.76.name=Supersónico
 # Supplice vaudou
-student_attacks.77.name=
+student_attacks.77.name=Suplicio vudú
 # Tic tic tic
-student_attacks.78.name=
+student_attacks.78.name=Clic clic clic
 # Tornade
-student_attacks.79.name=
+student_attacks.79.name=Tornado
 # Tu m'expliques ?
-student_attacks.80.name=
+student_attacks.80.name=¿Me lo explicas?
 # Tube de l'été
-student_attacks.81.name=
+student_attacks.81.name=Canción del verano
 # Vaninahahaaah !
-student_attacks.82.name=
+student_attacks.82.name=¡Vaninahahaaah!
 # Lève la main
-student_attacks.83.name=
+student_attacks.83.name=Levanta la mano
 # Lève la main
-student_attacks.84.name=
+student_attacks.84.name=Levanta la mano
 # Lève la main
-student_attacks.85.name=
+student_attacks.85.name=Levanta la mano
 # Débile
-student_attacks.86.name=
+student_attacks.86.name=Atontado
 # Dans la lune
-student_attacks.87.name=
+student_attacks.87.name=En las nubes
 
 # --- prenoms ---
 # Adam
-prenoms.0.name=
+prenoms.0.name=Adán
 # Adele
-prenoms.1.name=
+prenoms.1.name=Adela
 # Agathe
-prenoms.2.name=
+prenoms.2.name=Ágata
 # Aïcha
-prenoms.3.name=
+prenoms.3.name=Aitana
 # Alexandre
-prenoms.4.name=
+prenoms.4.name=Alejandro
 # Alexis
-prenoms.5.name=
+prenoms.5.name=Alexis
 # Alice
-prenoms.6.name=
+prenoms.6.name=Alicia
 # Alizée
-prenoms.7.name=
+prenoms.7.name=Alba
 # Amandine
-prenoms.8.name=
+prenoms.8.name=Amanda
 # Anaïs
-prenoms.9.name=
+prenoms.9.name=Ainhoa
 # Andress
-prenoms.10.name=
+prenoms.10.name=Andrés
 # Angélique
-prenoms.11.name=
+prenoms.11.name=Ángela
 # Anna
-prenoms.12.name=
+prenoms.12.name=Ana
 # Antoine
-prenoms.13.name=
+prenoms.13.name=Antonio
 # Apolline
-prenoms.14.name=
+prenoms.14.name=Aurora
 # Arthur
-prenoms.15.name=
+prenoms.15.name=Arturo
 # Athanase
-prenoms.16.name=
+prenoms.16.name=Atanasio
 # Aurélien
-prenoms.17.name=
+prenoms.17.name=Aurelio
 # Barbara
-prenoms.18.name=
+prenoms.18.name=Bárbara
 # Barnabé
-prenoms.19.name=
+prenoms.19.name=Bernabé
 # Béatrice
-prenoms.20.name=
+prenoms.20.name=Beatriz
 # Benjamin
-prenoms.21.name=
+prenoms.21.name=Benjamín
 # Caïn
-prenoms.22.name=
+prenoms.22.name=Caín
 # Camille
-prenoms.23.name=
+prenoms.23.name=Camila
 # Céleste
-prenoms.24.name=
+prenoms.24.name=Celestino
 # Chaima
-prenoms.25.name=
+prenoms.25.name=Carla
 # Charles-Edouard
-prenoms.26.name=
+prenoms.26.name=Carlos Eduardo
 # Charlotte
-prenoms.27.name=
+prenoms.27.name=Carlota
 # Chloe
-prenoms.28.name=
+prenoms.28.name=Chloe
 # Claire
-prenoms.29.name=
+prenoms.29.name=Clara
 # Clara
-prenoms.30.name=
+prenoms.30.name=Claudia
 # Clément
-prenoms.31.name=
+prenoms.31.name=Clemente
 # Constance
-prenoms.32.name=
+prenoms.32.name=Constanza
 # David
-prenoms.33.name=
+prenoms.33.name=David
 # Diego
-prenoms.34.name=
+prenoms.34.name=Diego
 # Domitille
-prenoms.35.name=
+prenoms.35.name=Dolores
 # Eglantine
-prenoms.36.name=
+prenoms.36.name=Eglantina
 # Eleonore
-prenoms.37.name=
+prenoms.37.name=Leonor
 # Eliott
-prenoms.38.name=
+prenoms.38.name=Elías
 # Elise
-prenoms.39.name=
+prenoms.39.name=Elisa
 # Elsa
-prenoms.40.name=
+prenoms.40.name=Elsa
 # Emilie
-prenoms.41.name=
+prenoms.41.name=Emilia
 # Emma
-prenoms.42.name=
+prenoms.42.name=Emma
 # Enzo
-prenoms.43.name=
+prenoms.43.name=Enzo
 # Esteban
-prenoms.44.name=
+prenoms.44.name=Esteban
 # Fanchon
-prenoms.45.name=
+prenoms.45.name=Francisco
 # Fanny
-prenoms.46.name=
+prenoms.46.name=Fani
 # Félicie
-prenoms.47.name=
+prenoms.47.name=Felisa
 # Félix
-prenoms.48.name=
+prenoms.48.name=Félix
 # François
-prenoms.49.name=
+prenoms.49.name=Paco
 # Gaetan
-prenoms.50.name=
+prenoms.50.name=Gaspar
 # Georgette
-prenoms.51.name=
+prenoms.51.name=Georgina
 # Henri
-prenoms.52.name=
+prenoms.52.name=Enrique
 # Hugo
-prenoms.53.name=
+prenoms.53.name=Hugo
 # Imane
-prenoms.54.name=
+prenoms.54.name=Iman
 # Inaya
-prenoms.55.name=
+prenoms.55.name=Irene
 # Inès
-prenoms.56.name=
+prenoms.56.name=Inés
 # Jean
-prenoms.57.name=
+prenoms.57.name=Juan
 # Jean-Baptiste
-prenoms.58.name=
+prenoms.58.name=Juan Bautista
 # Jeanne
-prenoms.59.name=
+prenoms.59.name=Juana
 # Joachim
-prenoms.60.name=
+prenoms.60.name=Joaquín
 # Jonathan
-prenoms.61.name=
+prenoms.61.name=Jonatán
 # Joseph
-prenoms.62.name=
+prenoms.62.name=José
 # Joshua
-prenoms.63.name=
+prenoms.63.name=Josué
 # Judas
-prenoms.64.name=
+prenoms.64.name=Judas
 # Julie
-prenoms.65.name=
+prenoms.65.name=Julia
 # Justin
-prenoms.66.name=
+prenoms.66.name=Justino
 # Kenza
-prenoms.67.name=
+prenoms.67.name=Kenia
 # Kevin
-prenoms.68.name=
+prenoms.68.name=Kevin
 # Kimberley
-prenoms.69.name=
+prenoms.69.name=Kimberly
 # Lenny
-prenoms.70.name=
+prenoms.70.name=Leo
 # Léon
-prenoms.71.name=
+prenoms.71.name=León
 # Lili
-prenoms.72.name=
+prenoms.72.name=Lili
 # Loïc
-prenoms.73.name=
+prenoms.73.name=Lucas
 # Lou
-prenoms.74.name=
+prenoms.74.name=Lu
 # Louis
-prenoms.75.name=
+prenoms.75.name=Luis
 # Louise
-prenoms.76.name=
+prenoms.76.name=Luisa
 # Louna
-prenoms.77.name=
+prenoms.77.name=Luna
 # Lucas
-prenoms.78.name=
+prenoms.78.name=Lucio
 # Maélys
-prenoms.79.name=
+prenoms.79.name=Maite
 # Margot
-prenoms.80.name=
+prenoms.80.name=Margarita
 # Marie
-prenoms.81.name=
+prenoms.81.name=María
 # Marie-Charlotte
-prenoms.82.name=
+prenoms.82.name=María Carlota
 # Marie-Lou
-prenoms.83.name=
+prenoms.83.name=María Luz
 # Marine
-prenoms.84.name=
+prenoms.84.name=Marina
 # Marius
-prenoms.85.name=
+prenoms.85.name=Mario
 # Mathieu
-prenoms.86.name=
+prenoms.86.name=Mateo
 # Mathilde
-prenoms.87.name=
+prenoms.87.name=Matilde
 # Maxime
-prenoms.88.name=
+prenoms.88.name=Máximo
 # Maya
-prenoms.89.name=
+prenoms.89.name=Maya
 # Mehdi
-prenoms.90.name=
+prenoms.90.name=Mehdi
 # Melinda
-prenoms.91.name=
+prenoms.91.name=Melinda
 # Mélissa
-prenoms.92.name=
+prenoms.92.name=Melisa
 # Mia
-prenoms.93.name=
+prenoms.93.name=Mía
 # Mohamed
-prenoms.94.name=
+prenoms.94.name=Mohamed
 # Myriam
-prenoms.95.name=
+prenoms.95.name=Miriam
 # Naomie
-prenoms.96.name=
+prenoms.96.name=Noemí
 # Nathan
-prenoms.97.name=
+prenoms.97.name=Natán
 # Nicolas
-prenoms.98.name=
+prenoms.98.name=Nicolás
 # Oscar
-prenoms.99.name=
+prenoms.99.name=Óscar
 # Paul
-prenoms.100.name=
+prenoms.100.name=Pablo
 # Pauline
-prenoms.101.name=
+prenoms.101.name=Paula
 # Philippine
-prenoms.102.name=
+prenoms.102.name=Filipa
 # Pierre
-prenoms.103.name=
+prenoms.103.name=Pedro
 # Raoul
-prenoms.104.name=
+prenoms.104.name=Raúl
 # Raphael
-prenoms.105.name=
+prenoms.105.name=Rafael
 # Rémi
-prenoms.106.name=
+prenoms.106.name=Remigio
 # Robin
-prenoms.107.name=
+prenoms.107.name=Robin
 # Romeo
-prenoms.108.name=
+prenoms.108.name=Romeo
 # Rose
-prenoms.109.name=
+prenoms.109.name=Rosa
 # Samuel
-prenoms.110.name=
+prenoms.110.name=Samuel
 # Sébastien
-prenoms.111.name=
+prenoms.111.name=Sebastián
 # Sofia
-prenoms.112.name=
+prenoms.112.name=Sofía
 # Stella
-prenoms.113.name=
+prenoms.113.name=Estela
 # Suzette
-prenoms.114.name=
+prenoms.114.name=Susana
 # Tess
-prenoms.115.name=
+prenoms.115.name=Teresa
 # Théo
-prenoms.116.name=
+prenoms.116.name=Teo
 # Thomas
-prenoms.117.name=
+prenoms.117.name=Tomás
 # Tiago
-prenoms.118.name=
+prenoms.118.name=Tiago
 # Tom
-prenoms.119.name=
+prenoms.119.name=Toni
 # Valentin
-prenoms.120.name=
+prenoms.120.name=Valentín
 # Valentine
-prenoms.121.name=
+prenoms.121.name=Valentina
 # Victoria
-prenoms.122.name=
+prenoms.122.name=Victoria
 # Vincent
-prenoms.123.name=
+prenoms.123.name=Vicente
 # Violette
-prenoms.124.name=
+prenoms.124.name=Violeta
 # Yann
-prenoms.125.name=
+prenoms.125.name=Iván
 # Yasmine
-prenoms.126.name=
+prenoms.126.name=Yasmina
 # Yassine
-prenoms.127.name=
+prenoms.127.name=Yasín
 # Zlatan
-prenoms.128.name=
+prenoms.128.name=Zlatan
 # Zoé
-prenoms.129.name=
+prenoms.129.name=Zoe
 
 # --- noms ---
 # Allanzot
-noms.0.name=
+noms.0.name=Alcachofa
 # Barichet
-noms.1.name=
+noms.1.name=Barrigón
 # Béluchon
-noms.2.name=
+noms.2.name=Bellotero
 # Blake
-noms.3.name=
+noms.3.name=Blake
 # Blondin
-noms.4.name=
+noms.4.name=Blanquito
 # Boulagne
-noms.5.name=
+noms.5.name=Bocadillo
 # Boulanger
-noms.6.name=
+noms.6.name=Panadero
 # Boulay
-noms.7.name=
+noms.7.name=Bolea
 # Boulet
-noms.8.name=
+noms.8.name=Bolazo
 # Boulon
-noms.9.name=
+noms.9.name=Tornillo
 # Boussion
-noms.10.name=
+noms.10.name=Borrasca
 # Bragoche
-noms.11.name=
+noms.11.name=Bragueta
 # Breloque
-noms.12.name=
+noms.12.name=Baratija
 # Cajoux
-noms.13.name=
+noms.13.name=Cachete
 # Carmack
-noms.14.name=
+noms.14.name=Carmack
 # Chelou
-noms.15.name=
+noms.15.name=Chungo
 # Chérasse
-noms.16.name=
+noms.16.name=Cerrajero
 # Chikiboum
-noms.17.name=
+noms.17.name=Chimpún
 # Collet
-noms.18.name=
+noms.18.name=Collado
 # D'Argentot
-noms.19.name=
+noms.19.name=De la Plata
 # Dechavalle
-noms.20.name=
+noms.20.name=Descalzo
 # Delaporte
-noms.21.name=
+noms.21.name=Delapuerta
 # Dervoire
-noms.22.name=
+noms.22.name=Desván
 # Duflot
-noms.23.name=
+noms.23.name=Duelo
 # Dugenoux
-noms.24.name=
+noms.24.name=Delarodilla
 # Dugland
-noms.25.name=
+noms.25.name=Bobales
 # Du Gouellec
-noms.26.name=
+noms.26.name=Del Gallo
 # Dulnet
-noms.27.name=
+noms.27.name=Dulcete
 # Dumas
-noms.28.name=
+noms.28.name=Dumas
 # Farinoux
-noms.29.name=
+noms.29.name=Harinoso
 # Fasol
-noms.30.name=
+noms.30.name=Fasol
 # Glandu
-noms.31.name=
+noms.31.name=Gandul
 # Gordon
-noms.32.name=
+noms.32.name=Gordon
 # Grolard
-noms.33.name=
+noms.33.name=Gordales
 # Gromeau
-noms.34.name=
+noms.34.name=Gruñón
 # Gromelin
-noms.35.name=
+noms.35.name=Grumete
 # Gromollard
-noms.36.name=
+noms.36.name=Gordinflón
 # Humbert
-noms.37.name=
+noms.37.name=Humberto
 # Ingénu
-noms.38.name=
+noms.38.name=Ingenuo
 # Labute
-noms.39.name=
+noms.39.name=Lerdo
 # Lebrun
-noms.40.name=
+noms.40.name=Moreno
 # Legaffeur
-noms.41.name=
+noms.41.name=Metepatas
 # Lemol
-noms.42.name=
+noms.42.name=Blandón
 # Leroux
-noms.43.name=
+noms.43.name=Rojas
 # Malfait
-noms.44.name=
+noms.44.name=Malhecho
 # Marcelin
-noms.45.name=
+noms.45.name=Marcelino
 # Molart
-noms.46.name=
+noms.46.name=Molusco
 # Molasse
-noms.47.name=
+noms.47.name=Pachorra
 # Monsallot
-noms.48.name=
+noms.48.name=Montesano
 # Pagny
-noms.49.name=
+noms.49.name=Pagano
 # Poulolo
-noms.50.name=
+noms.50.name=Pollito
 # Ratinier
-noms.51.name=
+noms.51.name=Ratonero
 # Renaud
-noms.52.name=
+noms.52.name=Reinaldo
 # Soulard
-noms.53.name=
+noms.53.name=Borrachín
 # Strauss
-noms.54.name=
+noms.54.name=Strauss
 # Van Damme
-noms.55.name=
+noms.55.name=Van Damme
 # Yahiaoui
-noms.56.name=
+noms.56.name=Yahiaoui

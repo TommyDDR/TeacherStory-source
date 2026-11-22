@@ -1785,3 +1785,121 @@ stock:
 	¿Alguien trajo huevos podridos? ¿O has sido otra vez tú, ::pupil::?
 	Por qué... ¿por qué me odian tanto?... Ah si, ya me acuerdo.
 
+# ============================================================================
+# GROUPES MANUELS (issue #1415)
+# Groupes absents des textes de l'original pour cette langue, traduits a la
+# main : NON regeneres par tools/convert_resources.py.
+# ============================================================================
+
+actor:
+	Al Pacino
+	De Niro
+	Jeff Goldblum. Yo iba a ser su doble en La Mosca
+	Will Smith en Men In Black
+	Kevin Costner
+	Antonio Banderas
+	Tom Cruise
+	Johnny Depp
+	Stallone
+	Schwarzenegger
+	Lee Van Cleef
+	Eastwood
+	Nicolas Cage
+	Travolta
+	Jean Claude Van Damme
+	Sharon Stone
+	Meg Ryan
+	Nicole Kidman
+	Gwyneth Paltrow
+	Penélope Cruz
+	Helen Hunt
+	Pamela Anderson
+	Angelina Jolie
+	Uma Thurman
+	Sigourney Weaver
+
+adventure:
+	escapó
+	se evadió
+	navegó
+
+blockbuster:
+	Misión Imposible
+	Misión Imposible 2
+	El Padrino
+	Heat
+	Independence Day
+	Parque Jurásico
+	Los Otros
+	Terminator
+	Terminator 2
+	Operación Dragón
+	Contacto sangriento
+	El Señor de los Anillos
+	Twister
+	Robocop
+	Pulp Fiction
+	Aliens: el regreso
+	Depredador
+
+captain:
+	Sparrow
+	Mc Norroy
+	Garfio
+	Davy Jones
+	Ahab
+	Barbanegra
+	Long John Silver
+	Threepwood
+
+disguise:
+	el perro Sprocket de Fraggle Rock
+	el Power Ranger negro
+	Espinete de Barrio Sésamo
+
+food:
+	un pulpo
+	un sapo
+	un murciélago
+	una tarántula gigante
+	un cienpi... un ciempi... un milpiés
+	un camello
+	un jabalí
+	una cosa que parecía una mezcla de tarántula y escorpión
+
+usa:
+	los Estados Unidos
+	EE. UU.
+	USA
+
+einsteinOld:
+	Fin maeftría, la potenfia no ef nada.
+	E=MF². Encontré efta hoja con la fórmula en efta clafe. ¿Ef fuya?
+	Veo fu futuro... concurfof maravillofof... Ferá ufted el prefentador de televifión máf refpetado, voven.
+	Veo fu futuro, voven... Veo... un hombre de pelo rubio... gafaf negraf... y... ¡¡¡Oh!!! ¡No, ella no!
+	Unaf interferenfiaf naranvaf, rofaf y verdef perturban miv ondaf ferebralef.
+	Veo... un coreano... gafaf negraf... La conquifta del mundo...
+	La pafienfia ef la madre de la feguridad. Aquí la va a nefefitar.
+	La imavinafión ef máf importante que el conofimiento.
+	El culto a la perfonalidad fiempre me ha parefido invuftificado. Salvo con ufted, claro.
+	La enfeñanfa debe fer tal que fe refiba como un regalo valiofo y no como un penofo deber.
+	Ef el arte fupremo del maeftro defpertar el placer de trabavar y de conofer.
+	El valor moral no puede fuftituirfe por la intelivenfia y, añadiría: ¡gracias a Diof!
+	Fi A ef el éxito en la vida, entonfef A = x máf y máf z, donde x ef trabavar, y ef divertirfe y z ef callarfe.
+	No intente fer un hombre de éxito. Intente fer un hombre de valor.
+	La única fuente de conofimiento ef la experienfia, lo demáf ef información. Cuando tenga baftante, vuelva a verme.
+	No duermo mucho, pero duermo rápido. No como Eddy...
+	Lo máf incomprenfible del mundo ef que fea comprenfible.
+	La perfefión de lof medios y la confufión de lof finef parefen caracterifar nueftra época.
+	Folo hay dof cofaf infinitaf, el univerfo y la eftupidef humana... y del univerfo no eftoy feguro.
+	Folo hay dof formaf de vivir la vida: una como fi nada fuera un milagro, la otra en Twinoid.
+	No fe preocupe por fuf dificultadef en matemáticaf. ¡Le afeguro que laf míaf fon mucho mayoref!
+	No todo lo que cuenta puede contarfe, y no todo lo que puede contarfe cuenta.
+	Me guftaría penfar que la luna eftá ahí aunque no la mire... ¿Eh? ¿No eftá?... Bueno, qué le vamof a hafer...
+	Un problema fin folufión ef un problema mal planteado.
+	La diftinfión entre pafado, prefente y futuro ef folo una ilufión, por perfiftente que fea.
+	Hágalo todo lo máf fenfillo pofible, pero no máf.
+	Fi no puede explicarle algo a un niño de feif añof, ef que no lo entiende del todo.
+	Fi lof hechof no encavan con la teoría, cambie lof hechof.
+	Lo único abfoluto en un mundo como el nueftro ef el humor.
+	No ef que fea muy liftto, ef que me quedo máf tiempo con lof problemaf.
