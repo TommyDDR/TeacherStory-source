@@ -377,14 +377,35 @@ Func CollectionItems_SetForcedNext($iItemId)
 EndFunc
 
 ; Possession posee a la main, persistee, sans rien declencher d'autre (ni forum,
-; ni objet force consomme). False si l'objet est inconnu.
+; ni objet force consomme). La possession des objets assembles suit celle de
+; leurs elements (issue #1405) : le dernier element coche debloque l'objet
+; assemble sans annonce, un element decoche le retire. Basculer l'objet
+; assemble lui-meme ne touche pas ses elements. False si l'objet est inconnu.
 Func CollectionItems_DebugSetOwned($iItemId, $bOwned)
     $iItemId = Int($iItemId)
     If CollectionItems_GetIndexById($iItemId) < 0 Then Return False
+    Local $sCode = String(CollectionItems_GetValueById($iItemId, $COLLECTION_ITEM_DEF_CODE, ""))
+    Local $mOwned, $aCrafts, $i
     If $bOwned Then
         $g_mCollectionItemUnlocked[String($iItemId)] = True
-        Return CollectionItemsDb_InsertUnlocked($iItemId)
+        If Not CollectionItemsDb_InsertUnlocked($iItemId) Then Return False
+        $mOwned = __CollectionItems_GetOwnedCodes()
+        $aCrafts = CollectionCraftRules_CompletedBy($g_aCollectionItemParts, $mOwned, $sCode)
+        For $i = 0 To UBound($aCrafts) - 1
+            __CollectionItems_Store(CollectionItems_GetIdByCode($aCrafts[$i]))
+        Next
+        Return True
     EndIf
-    MapRemove($g_mCollectionItemUnlocked, String($iItemId))
-    Return CollectionItemsDb_DeleteUnlocked($iItemId)
+    $mOwned = __CollectionItems_GetOwnedCodes()
+    $aCrafts = CollectionCraftRules_OwnedUsing($g_aCollectionItemParts, $mOwned, $sCode)
+    For $i = 0 To UBound($aCrafts) - 1
+        __CollectionItems_Forget(CollectionItems_GetIdByCode($aCrafts[$i]))
+    Next
+    Return __CollectionItems_Forget($iItemId)
+EndFunc
+
+; Retire l'objet de la collection, en memoire et en base (outil de dev).
+Func __CollectionItems_Forget($iItemId)
+    MapRemove($g_mCollectionItemUnlocked, String(Int($iItemId)))
+    Return CollectionItemsDb_DeleteUnlocked(Int($iItemId))
 EndFunc

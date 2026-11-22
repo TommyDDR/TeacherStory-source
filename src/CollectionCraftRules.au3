@@ -38,6 +38,20 @@ Func CollectionCraftRules_AllCompleted(ByRef $aParts, ByRef $mOwned)
     Return __CollectionCraftRules_KeepCompleted($aParts, $mOwned, $aCandidates)
 EndFunc
 
+; Objets assembles possedes dont $sPartCode est un element : ceux que perd la
+; collection quand cet element disparait (outil de dev, issue #1405). Tableau
+; de codes, vide sinon.
+Func CollectionCraftRules_OwnedUsing(ByRef $aParts, ByRef $mOwned, $sPartCode)
+    Local $aOut[0]
+    For $i = 0 To UBound($aParts) - 1
+        ; == : seul comparateur de chaines sensible a la casse (<> ne l'est pas).
+        If Not (String($aParts[$i][$COLLECTION_CRAFT_COL_PART]) == String($sPartCode)) Then ContinueLoop
+        If Not MapExists($mOwned, String($aParts[$i][$COLLECTION_CRAFT_COL_ITEM])) Then ContinueLoop
+        __CollectionCraftRules_AddUnique($aOut, String($aParts[$i][$COLLECTION_CRAFT_COL_ITEM]))
+    Next
+    Return $aOut
+EndFunc
+
 ; Tous les elements de $sItemCode sont-ils possedes ? False pour un objet sans
 ; element (code inconnu des recettes).
 Func CollectionCraftRules_IsComplete(ByRef $aParts, ByRef $mOwned, $sItemCode)
