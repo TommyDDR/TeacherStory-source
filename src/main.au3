@@ -2411,6 +2411,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "PetUnlockOverlay.au3"
 #include "MessageOverlay.au3"
 #include "BuyPopup.au3"
+#include "HelpTutoPopup.au3"
 #include "HomeDecoMenu.au3"
 #include "RenderHome.au3"
 #include "AssistantComposit.au3"
@@ -5525,6 +5526,20 @@ Func Input_HandleMouse()
             Return
         EndIf
 
+        ; Popup « Rejouer le tutoriel ? » du bouton Aide (issue #1435) : modale.
+        ; Le survol allume le bouton vise ; un clic gauche resout (Oui / Non,
+        ; ailleurs = Non), un clic droit ou Echap annule. Clic toujours consomme.
+        If HelpTutoPopup_IsOpen() Then
+            Input_ResetSceneHover()
+            HelpTutoPopup_UpdateHover($bMouseInGameView, $iGameMouseX, $iGameMouseY)
+            If $bLeftPressed Then
+                HelpTutoPopup_HandleClick($bMouseInGameView, $iGameMouseX, $iGameMouseY)
+            ElseIf $bRightPressed Or Input_IsKeyDown(0x1B) Then
+                HelpTutoPopup_Cancel()
+            EndIf
+            Return
+        EndIf
+
         ; Alerte de jeu (issue #1291) : un clic sur sa bulle la ferme et est
         ; consomme, comme le pointAt de l'original.
         If $bLeftPressed And GameTip_HandleClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y]) Then
@@ -5714,6 +5729,12 @@ Func Input_HandleMouse()
         ; meme visibilite. La fenetre est modale : le clic s'arrete la.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsReportBugButtonHit($iUiMouseX, $iUiMouseY) Then
             BugReportUi_Open()
+            Return
+        EndIf
+        ; Bouton « Aide » sous la feuille (issue #1435) : propose de rejouer le
+        ; tutoriel, sur tous les ecrans ou il est dessine.
+        If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsHelpButtonHit($iUiMouseX, $iUiMouseY) Then
+            HelpTutoPopup_Open()
             Return
         EndIf
 

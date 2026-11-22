@@ -467,6 +467,7 @@ OutUi_MaxLevelYearPopup=[0xFFFFFF]Has alcanzado el nivel máximo de este curso e
 OutUi_BonusObjectivePopupL1=[0xFFFFFF]Un objetivo bonus es un [0xFFC400]turno de juego extra[0xFFFFFF] en cada clase, una [0xFFC400]clase extra[0xFFFFFF] para terminar tu misión, ¡y una [0xFFC400]recompensa sorpresa[0xFFFFFF] si lo consigues!
 OutUi_ObjectivesTitle=Objetivos
 OutUi_Help=Ayuda
+HelpTuto_Question=¿Quieres volver a ver el tutorial?
 OutUi_SendStudent=Enviar un alumno
 OutUi_SeasonBreakButton=Vacaciones de verano
 OutUi_Pending=pendiente

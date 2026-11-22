@@ -136,6 +136,15 @@ Func Tutorial_LoadFromDb()
     TutorialRules_LoadSeen($aKeys)
 EndFunc
 
+; Rejouer le tutoriel (bouton « Aide », issue #1435) : les bulles vues sont
+; oubliees, en base comme en memoire. Le rechargement remet la scene a zero :
+; Tutorial_Update y voit une nouvelle page et relance les bulles du debut de
+; tour des que les actions sont debloquees (600 ms plus tard).
+Func Tutorial_ReplayFromStart()
+    If $g_hSaveDb <> 0 Then Save_Exec("DELETE FROM tutorial_seen")
+    Tutorial_LoadFromDb()
+EndFunc
+
 ; Ecrit les cles devenues vues (idempotent).
 Func Tutorial_SaveNewlySeen()
     Local $aKeys = TutorialRules_TakeNewlySeen()

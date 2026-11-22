@@ -50,6 +50,11 @@ Func PadTargets_Build()
             ErrorOverlay_IsOpen() Or MessageOverlay_IsOpen() Or PetUnlockOverlay_IsOpen() Or DebugAttackPicker_IsOpen() Then
         Return
     EndIf
+    If HelpTutoPopup_IsOpen() Then
+        PadTargets_SetScreen("helptuto")
+        __PadTargets_AddHelpTutoPopup()
+        Return
+    EndIf
     If BuyPopup_IsOpen() Then
         PadTargets_SetScreen("buy")
         __PadTargets_AddBuyPopup()
@@ -228,6 +233,15 @@ Func __PadTargets_AddBuyPopup()
     Next
 EndFunc
 
+; Boutons Oui / Non de la popup du bouton Aide (zone de jeu, issue #1435).
+Func __PadTargets_AddHelpTutoPopup()
+    Local $iPanelX, $iPanelY, $iPanelW, $iPanelH, $iTextY, $aYes[4], $aNo[4]
+    If Not HelpTutoPopup_ComputeLayout($g_tEngine[$ENGINE_LOGICAL_GFX], $iPanelX, $iPanelY, $iPanelW, $iPanelH, $iTextY, $aYes, $aNo) Then Return
+    $g_sPadTargetsDefaultPrefix = "helptuto.no"
+    PadTargets_AddGame("helptuto.yes", $aYes[0], $aYes[1], $aYes[2], $aYes[3])
+    PadTargets_AddGame("helptuto.no", $aNo[0], $aNo[1], $aNo[2], $aNo[3])
+EndFunc
+
 ; Lignes de la reponse a une main levee (zone de jeu).
 Func __PadTargets_AddRaiseHandChoice()
     Local $iPanelX = 0, $iPanelY = 0, $iPanelW = 0, $iPanelH = 0
@@ -401,6 +415,7 @@ Func __PadTargets_AddLeftPanel()
     PadTargets_AddRect1D("panel.zoom", $g_aWindowZoomHit)
     PadTargets_AddRows("panel.language.", $g_aLanguageSelectorHit)
     PadTargets_AddRect1D("panel.bug", $g_aOutUiReportBugHit)
+    PadTargets_AddRect1D("panel.help", $g_aOutUiHelpHit)
     ; Infobulles du cochon et des cases de la timeline (issue #1431).
     PadTargets_AddRect1D("topbar.budget", $g_aOutUiTopBarBudgetRect)
     If Mission_HasActive() Then

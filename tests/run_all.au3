@@ -55,6 +55,7 @@
 #include "test_hourglass.au3"
 #include "test_bonus_student.au3"
 #include "test_tutorial_rules.au3"
+#include "test_tutorial_replay.au3"
 #include "test_student_look.au3"
 #include "test_scene_score.au3"
 #include "test_home_medic.au3"
@@ -236,6 +237,7 @@ Test_SaveDatabases()
 Test_ReferenceTranslations()
 Test_SaveMigrations()
 Test_SaveIntegrity()
+Test_TutorialReplay()
 Test_ItemsPacks()
 Test_ProgressionState()
 Test_ValeursHats()
