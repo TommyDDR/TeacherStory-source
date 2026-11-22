@@ -1,0 +1,1384 @@
+﻿# Grammaire de generation procedurale - genere par tools/convert_resources.py
+# 'nom:' demarre un groupe ; lignes indentees = entrees.
+# %groupe% = expansion recursive ; ::token:: = parametre runtime.
+
+for:
+	Dela
+	De
+	Du
+
+last:
+	borde
+	porte
+	pont
+
+m_name:
+	Smith
+	Johnson
+	Williams
+	Jones
+	Brown
+	Davis
+	Miller
+	Wilson
+	Moore
+	Taylor
+	Anderson
+	Thomas
+	Jackson
+	White
+	Harris
+	Martin
+	Thompson
+	Garcia
+	Martinez
+	Robinson
+	Clark
+	Rodriguez
+	Lewis
+	Lee
+	Walker
+	Hall
+	Allen
+	Young
+	Hernandez
+	King
+	Wright
+	Lopez
+	Hill
+	Scott
+	Green
+	Adams
+	Baker
+	Gonzalez
+	Nelson
+	Carter
+	Mitchell
+	Perez
+	Roberts
+	Turner
+	Phillips
+	Campbell
+	Parker
+	Evans
+	Edwards
+	Collins
+	Stone
+	Stenerson
+	LaFond
+	Schiro
+	Guidard
+	Howatt
+	McIntyre
+	Cameron
+	Hamill
+	Kovalainen
+	Hendry
+	Connor
+	Munro
+
+m_sit:
+	Sit down.
+	You may all be seated.
+
+langue:
+	russian
+	mayan
+	arabic
+	mandarin
+	spanish
+	english
+	japanese
+
+mathsign:
+	square root
+	int
+	pi
+	plus
+
+digit:
+	1
+	2
+	3
+	4
+	5
+	6
+	7
+	8
+	9
+
+page:
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%
+	%digit%%digit%%digit%
+	%digit%%digit%%digit%
+	%digit%%digit%%digit%
+	1%digit%%digit%%digit%
+
+badfaction:
+	the Orcs from Mordor
+	the Moomins
+	the Empire clones
+	the Jedi
+	the Knights Templar
+	the Freemasons
+	the Nazis
+	the Scientologists
+
+scientific:
+	Franck Einstein
+	Georgie Stone
+	D'Artagnan
+	PM Kavanagh
+
+planet:
+	Cybertron
+	Tatooine
+	Vega
+	Naboo
+	Corneria
+	Namek
+
+hero:
+	Chuck Norris
+	Zlatan Ibrahimovic
+	CFR Robinson
+	The A-team
+	Michael Knight
+	Sly Stallone
+	Jean Claude Van Damme
+	Tyrion Lannister
+	Admiral Nelson
+	Harvey Specter
+
+year:
+	1980
+	1983
+	1987
+	1990
+	1992
+
+assassin:
+	Jack Sparrow
+	John Wilkes Booth
+	Altair
+	Vanilla Ice
+
+murdered:
+	Lincoln
+	Napoleon
+	Kennedy
+	Arch-Duke Franz Ferdinand
+	Tupac Shakur
+
+interro:
+	World of Warcraft
+	MineCraft
+	Video games
+	Spitting Image
+	Cartoons
+	Pokemon
+	Manga
+
+rockband:
+	Metallica
+	Anthrax
+	DragonForce
+	Demoniac
+	Black Sabbath
+	Iron Maiden
+	Motörhead
+	Judas Priest
+	Slayer
+	Megadeth
+
+nanar:
+	Maximum Overdrive
+	Bionic Ninja
+	Kung-Fu vs Yoga
+	Decapitron
+	Mortal Kombat: Final Destruction
+	Braindead
+	Puma Man
+	Super Riders
+	Devil Rider
+	The Losers
+	Los Angeles 2013
+	Hellriders
+	Torque
+	Death Race 2000
+	Motor Killer
+	Carnage
+	Dark Water
+	Buried Alive
+	Mad Mutilator
+	Aerobic Killer
+	Clash Commando
+	Blood Freak
+	Samson's Revenge
+	Ultimate combat
+	Solar System Adventurers
+	Cannibal Holocaust
+	Jaguar Force
+	Samuraï Cop
+	2020 Texas Gladiators
+	Future Gladiator
+	Metalstorm
+	Crocodile Fury
+	Circuitry Man
+	Creepozoids
+	Hologram Man
+	Carnosaur 2
+	2001: A Space Odyssey
+	Eight Legged Freaks
+
+book:
+	Candide: or, The Optimist
+	Notre Dame de Paris
+	The Power of Now
+	Germinal
+	Sophie's World
+	The Old Man and the Sea
+	Freakonomics
+	Alice in Wonderland
+	FHM
+	Hello
+
+myAnimal:
+	My dog
+	My cat
+	My rabbit
+	My guinea pig
+	My hamster
+	My goldfish
+
+myFamilyMember:
+	my sister
+	my little brother
+	my little sister
+	my cousin
+	my uncle
+	my aunt
+
+kidnappers:
+	Aliens
+	Ninjas
+	Zombies
+	Sea Monkeys
+	Wrongdoers
+
+didBadThing:
+	ate %myFamilyMember%
+	attacked %myFamilyMember%
+	stole my alarm clock
+	sang all night
+	did a runner
+	ate all my homework
+
+mathSubject:
+	%mathSubject1% %mathSubject2%
+
+mathSubject1:
+	parallelism
+	equations
+	the solution to a problem
+	analysis
+	probability
+	quaternaries
+	the square triangle
+	parallelologarithms
+	the breakdown of the rectangle
+	chaos methodology
+	cartesian equivalence
+	circular route
+	axioms of compound geometry
+	Pythagorean super division
+	hyper-complex numbers
+	second numbers
+	calculation of the captain's age
+	how to change a wheel
+	the tetrahedron
+	the isotropic vector matrix of Buckminster Fuller
+	the spectacle geometry of Jackie O
+	Platon solids
+	the %platon% exception
+	hypercubes
+	wormhole equations
+
+platon:
+	of the hexagon
+	of the tetrahedron
+	of the octagon
+	of the dodecahedron
+	of the icosahedron
+
+mathSubject2:
+	in a tri-differential nest
+	in subluminal matrices
+	in a toric lair, known as "G55"
+	in a non-euclidien universe
+	according to Platon's cousin
+	in a Soop hyperbolae
+	using bipolar multiplication
+	in an orthopaedic projection
+	in trigonometric space
+	in a fractal volume
+	in 4 dimensions
+	using 5 unknowns
+	using grey geometry
+	in quantum algebra
+	in exponential trigonometry
+
+nativeSubject:
+	%nativeSubject1% %nativeSubject2%
+
+nativeSubject1:
+	the paradox of the past subjunctive
+	the plurality of language
+	sentence composition
+	the subject and the verb
+	cartesian terminology
+	the dual nature of time
+	conjugation
+
+nativeSubject2:
+	in the imperfect future
+	without substantive complement
+	in modern English
+	with crossed semantics
+	without complementary counterpart
+	by juxtaposition of apostrophies
+	in the quantum alphabet
+
+brianPlace:
+	dans la cuisine
+	en dessous de la table
+	sur la chaise
+	dans l'arbre
+	derrière le mur
+	dans sa chambre
+	au Canada
+
+intro:
+	Well.
+	There you go...
+	Well then...
+	Excellent.
+	Ok.
+	Good...
+	Let's cut to the chase.
+	We're not hanging around here.
+	Silence please.
+	Let's go.
+	Let's do this.
+
+m_start_native:
+	%intro% Take out "%book%", page %page%.
+	%intro% Take out "%book%", page %page%.
+	%intro% Page %page%. We're going to be studying %nativeSubject%
+	%intro% Take out "%book%". We're going to study %nativeSubject%.
+	%intro% Open your books at page %page% : "%nativeSubject%".
+	%intro% We're going to be looking at %nativeSubject%.
+	%intro% Take out your grammar books. Page %page%.
+	%intro% Take out your French book at page %page%.
+
+m_native:
+	Victor Hugo was a novelist. A man of the people who wrote the immensely successful "Les Miserables" in 1862...
+	...128 years later, a French improv group set the world on fire with the sequel "Les Miseroides".
+	The lexical field designates theoretical groupings of nouns, substantives, adjectives and verbs belonging to the same syntactical category...
+	... This style element is therefore commonly found in literature and especially in poetic expression, however it is also in daily usage when epithets are used...
+	... The paradigmatic axis comes into play when elements no longer referring to the speech but rather what is going on around it...
+	... Leading figures here are poetic and rhythmic, such as alliteration assonance, homeoteleuton, and also gradation...
+	... Descriptive grammar studies the rules governing a given language and allowing the creation of phrases which can be understood by native speakers of that language...
+	Within philosophy itself, there are several distinct domains: logic, ethics, metaphysics, political philosophy and the theory of knowledge.
+	... which leads us nicely to the next chapter: metaphysics and the diverse branches thereof.
+	... The normalization process is attached to three elements within the language. Grammar, Syntax and Spelling...
+	... No. COD is not a video game in this case. It means complément d'objet direct in French or the direct object to you and I...
+	... A direct object receives the action performed by the subject. The verb used with a direct object is always an action verb. Another way of saying it is that the subject does the verb to the direct object....
+
+m_start_maths:
+	%intro% Take out your Maths books. Page %page%.
+	%intro% We are going to study %mathSubject%.
+	%intro% We're going to deal with %mathSubject%.
+	%intro% You're going to discover %mathSubject%.
+	%intro% I'm now going to explain %mathSubject%.
+
+m_maths:
+	... the cubed root of the complex number z is the number u which, when raised to a cube, gives z. That is to say that u3 = z...
+	... I put down the 2 and carry the 1...
+	The probability of an event is a real number between 0 and 1. The larger the number, the greater the probability of the event.
+	No, arithmetic is not a sport... Well, actually, that depends.
+	... It's a branch of mathematics which deals with numeric theory using algebraic geometry and group theory.
+	... Euler's theorem, which is a generalization of Fermat's little theorem, forms the basis of RSA encryption system...
+	If you have understood so far, we'll move swiftly along and attack polynomial arithmetic.
+	Euclidian Geometry is the geometry of straight lines and circles, ie. the ruler and the compass.
+	You should know that in the Middle Ages, knowledge of geometry was the domain of the master architect. They were on an equal footing with religious leaders.
+	... The bisector of an angle, or more accurately of an angular sector, is the axis of symmetry of the sector...
+	... It is not always possible using a ruler and a compass, to split an angle into three equal parts. this is the problem with trisecting angles.
+	*sigh*... No, it's not %langue%, it's the "%mathsign%" sign...
+	The tetrahedron is the geometric representation of infinity as used for infinitely small quantities. In other words, the mathematical representation of collapse.
+	... whereas the sphere is the mathematical representation of the infinitely large, ie. expansion.
+	What is the universe? It's a fractal.
+	For tomorrow, you'll watch the video of Nassim Haramein's conference held at the metaphysical library in the Rogue Valley. You'll like geometry after that.
+	You should know that the primary solution to the equations in Einstein's field was infinite. In other words, a black hole. This is known as "Schwarzschild's Singularity".
+	... then, we'll study the isotropic vector matrix of Buckminster Fuller.
+	When I was 4 years old, I set a gyroscope in motion to calculate its rotation duration. It's still spinning...
+	The icosahedron is a twenty-sided shape which fits inside a sphere. It is therefore perfectly balanced in space.
+	OK. Now we'll move along to the principles of stereoscopy. Combined with stereophonics, the illusion of 3D becomes more realistic.
+	According to these calculations, it can be asserted that the illusion of 3D is imperfect even with 3D sound and imaging. The internal ear must also be fooled.
+
+m_start_history:
+	%intro% Take out your History books. Page %page%.
+	%intro% History books please. Page %page%.
+	%intro% Take out the History book. No, not the school one. My one.
+	%intro% We're going to study the most famous work of our era.
+	%intro% We're now going to study the most reknowned work of our time.
+
+heroic:
+	continue to watch over Humankind
+	are the valorous guardians of Humanity
+
+badside:
+	the corruption of power
+	greed
+	the dark side
+
+tool:
+	hammers
+	spears
+	axes
+	maces
+	whips
+	white-hot iron pokers
+	swords
+
+mars:
+	which sparked a war culminating in the extinction of the dominant life form on Earth: the dinosaurs.
+	and they left behind a planet in ruins.
+
+captain:
+	Sparrow
+	Mc Norroy
+	Ahab
+	Davy Jones
+	Blackadder
+	Smugposh
+	Long John Silver
+	Threepwood
+
+adventure:
+	escaped
+	evaded
+	navigated
+
+m_history:
+	... and that is why Roland, thenceforth known as 'Roland, prefect of the borders of Brittany', born in 736, violently attacked a rock, he was trying to break his sword...
+	... and that is how Romano Prodi became the President of the Council of Ministers in 1996. I remember it very well indeed, it rained that day.
+	... and that is how the %badfaction% were defeated.
+	... that is how Sir Phallus Majesticus of Heredity saved the King at the battle of Fester Ross.
+	... A letter written on paper, said to come from the XIIth century, is certainly a forgery, because in those days people wrote on parchment. Although...
+	... son of the ship's captain, Alexander-Prosper-Livelong The Great, in 1863, discovered an old spellbook amongst...
+	... We don't decrypt these maps in the hope of discovering treasure, and a X has never, never marked the spot.
+	... and in 1784 the idea occurred to Benjamin Franklin to institute summer time.
+	... And it was on the night of the 5th of November 1955 that lightning struck the clock on the town hall. It's never worked since.
+	... Speaking of the Middle Ages, do you know what teachers used to do to unreceptive pupils?
+	... That's why the "all-seeing" Eye of Providence and the words "Novus Ordo Seclorum" appear on every dollar bill.
+	... Now you know all about the machiavellian schemes undertaken by secret societies. They control the world by manipulating the economy before they move forward to the final phase in a few decades.
+	... The Knights Templar still exist, but they have divided. Some descendants have resisted %badside% and %heroic%. They are Anonymous.
+	Did you know that in the Middle Ages teachers didn't have plastic rulers with which to hit bad pupils' knuckles. They had %tool%.
+	Mars became uninhabitable several million years ago. Its people were forced to move to Earth, %mars%
+	*sigh*... Quasimodo was not almost a moderator at Notre Dame Cathedral...
+	*sigh*... No continental drift was not a fast or furious movie spin-off...
+	*sigh*... No, Bangkok is not why hockey players wear protection...
+	*sigh*... No! Donkey Kong is not a global financial center!
+	*sigh*... No, %hero% did not run for governor in %year%... what a ridiculous notion!
+	*sigh*... No, no, no... Hu was the President of the People's Republic of China from 2003 - 2013 is not a question!
+	*sigh*... Stop shouting dates - it's not a question. Wen was was the sixth Premier of the State Council of the People's Republic of China...
+	Of course I know where the Ark of the Covenant is located. It is currently being guarded by my great grandfather in the Saint Marie of Sion church, in Ethiopia.
+	The dimensions of the great pyramids of Egypt match those of the Ark of the Covenant as described in the Bible.
+	The Holy Grail never existed. It was a name invented for the Ark of the Covenant by the Knights Templar in order to fool the Inquisition.
+	Have you noticed that the shape of the Holy Grail is actually a representation of a wormhole?
+	No, immortals don't exist. The last one died last year in the Westborough parking lot at 2h34AM.
+	*sigh*... No, Jesus Christ and Moses were not X-Men...
+	... Kurgans were an ancient people originating from the steps of Russia.
+	Nikola Tesla was born on the 10th of July 1856 in Smiljan...
+	*sigh*... No, Wolverine was not an apostle!
+	*sigh*... No, it wasn't Magneto who parted the Red Sea...
+	For a while, Mars rotated at a speed which allowed it to have an atmosphere, thanks to spinning disks which injected gravitons.
+	Two of these disks have been discovered underground on Mars, around the Cydonia crater. Numerous crop circles confirm their position.
+	The village of Avebury located in the south of England is a 1:14 scale reproduction of Cydonia including its spinning disks...
+	... and that's how Captain %captain% %adventure% on to new adventures... What followed we'll discuss in the next History class.
+	... that's how Skynet could have taken control of the machines and wipe out the world if I hadn't been there.
+	The clan MacLeod is a Scottish clan from the Highlands, originating from the Isle of Skye. I went there once on holiday, it's well worth a visit!
+	Ethan Hunt was born in Syracuse on the 3rd of July, 1962. In 1996, he recovered the list of agents operating in Central Europe, thus saving their lives.
+	We should note that this site highlights the greatest dangers of Archaeology...
+	... not physical danger, admitedly, but be aware that this is not always absent either... No, but that's just folklore in reality.
+	... OK, let's go back to the burial mound near Hazelton. It has a long corridor and three rooms...
+	As you can see from the video, the uniforms and attitudes of the Russian soldiers correspond to behavior typical of the era. It's therefore not a hoax.
+	Of course Area 51 exists. i worked there from 1983 to 1987. In actual fact extra-terrestrials aren't green, they're grey.
+	... Their population is approximately 21,3 billion individuals spread over three planets in their solar system. Their average height is 100.8 cm...
+
+pupil:
+	Robert
+
+m_start_science:
+	%intro% Take out your science books. Today, we're going to study the inversion of poles and the consequences thereof.
+	%intro% Take out your science books. Today we're going to study how Nibiru came to be in our solar system.
+	%intro% Take out your geology books. Page %page%.
+	%intro% Take out your quantum physics books and open them at page %page%.
+	%intro% Take out your metaphysics textbook and open it at page %page%.
+
+m_science:
+	The Komodo dragon is one of the largest lizards in existence... No, they don't spit fire...
+	Open your books at page %page%.
+	... "Al kem" is an arabic term used to indicate quantity, which attests to their precocious quantitative approach to the matter...
+	... Look... if an asteroid of that size was to hit Earth, you would all die instantly.
+	... so that is what the crop circle in Crabwood really meant. The next time, I'll explain why, how, and who made it.
+	... This is what we call a "non-newtonian fluid". All you have to do is mix water and cornflour to obtain your own sample.
+	... Yes, I suppose you could say that... but then again, he did say, "Why don't you just use my towel..."
+	The male platypus has a venomous spur on its hind foot capable of dispensing a poison that can kill a medium-sized dog.
+	The pyramids at Giza were built to channel energy from the ionosphere using their golden tip, which is a perfect conductor of electricity.
+	... The human genome. Potatoes have more chromosomes than people. Rice has nearly twice as many genes as people.
+	... This is why the architecture didn't follow the norms for these civilisations - they were in fact power stations.
+	If Humanity doesn't look after the Earth, it's because it's not in their nature, it's not their planet of origin.
+	*sigh*... No, if someone wears their heart on their sleeve, they won't die. Not instantly anyway.
+	*sigh*... No, %planet% is not part of the solar system...
+	*sigh*... Yes, I'm absolutely certain that ATM stands for atmospheres...
+	*sigh*... No, all science professors don't come from 80s bands... Stop D:reaming
+	No, Howard Marks was definitely not a communist...
+	No, you can't catch leprosy from leopards...
+	No, %scientific% didn't discover Pythagoras' Theorem. There's a clue in the name...
+	*sigh*... The Milky Way and a Mars Bar have NOTHING in common"
+	Physicists say that the universe is expanding, as if someone was inflating a balloon covered in coins... they've forgotten about the human equation though.
+	First Law of Physics: for every action, there is an equal and opposite reaction. This means that if our universee is expanding, another is shrinking.
+	If we blow into a balloon, it inflates, and our lungs contract. We can see that the "universe" is expanding, unlike the lungs; which are contracting.
+	The poor physicists who are supposed to understand the world think that waves are sinusoidal curves... In reality they're spirals, like Makankosappo.
+	Sunspots are exactly what they look like: black holes. The proof is that each one has an identical sunspot located diametrically opposite.
+	The location of these spots are directly linked to the singularity of the Sun, which is actually an inter-dimensional portal.
+	Nibiru, also known as "Planet X", won't damage Earth when it arrives, but it will when it leaves. Nibiru is the real name for... the Moon!
+	... Nibiru is a mythical planet which supposedly visits our solar system and has a profound effect on Earth... but it's already there. Look up into the sky at night.
+	But of course sunspots are black holes. What other black thing could exist on the surface of a blazing star?
+	Earth also has its own network of interdimensional black holes. The most commonly used entrances are volcanoes.
+	This is why UFO sighings happen so regularly around volcanoes. These craters are entryways to black holes.
+	yes, I know Nassim Haramein, I met him on a skiing holiday where I was his teacher. He has a gift, he understood everything straight away.
+	Next we're going to look at light-field photography and its potential medical applications.
+	The way we perceive sound does not depend on our ears. Our skull also picks up vibrations which allows us to locate the origin of the sound.
+	*sigh*... No, Ludo Kressh is not the inventor of quantum physics...
+
+m_start_foreign:
+	Please open your book, page %page%.
+
+m_foreign:
+	¿Dónde está la zapatería?
+	My Hovercraft is full of eels.
+	Ou est mon chat?
+	Brian est %brianPlace%.
+	Tous pour un, un pour tous.
+	Vorsprung durch technik.
+	Schmoke und a pancake? Shigar und a waffle? Pipe und a crepe?
+	Hasta la vista, baby.
+	... Vouloir c'est pouvoir.
+	... Buongiorno principessa...
+	... et c'est justement là où on trouve l'enigme: WHO LET ME DRIVE?
+
+usa:
+	the States
+	'merica
+	the USA
+
+actor:
+	Al Pacino
+	De Niro
+	Jeff Goldblum. I should have been his stunt double in The Fly
+	Will Smith in Men In Black
+	Kevin Costner
+	Jean Reno
+	Tom Cruise
+	Johnny Depp
+	Stallone
+	Schwarzy
+	Lee Van Cleef
+	Eastwood
+	Nicolas Cage
+	Travolta
+	Jean Claude Van Damme
+	Sharon Stone
+	Meg Ryan
+	Nicole Kidman
+	Gwyneth Paltrow
+	Samantha Barkes
+	Pénélope Cruz
+	kate Hudson
+	Paris Hilton
+	Angelina Jolie
+	Uma Thurman
+	Sigourney Weaver
+
+blockbuster:
+	Mission Impossible
+	Mission Impossible 2
+	The Godfather
+	Heat
+	Independance Day
+	Jurassic Park
+	The Others
+	Terminator
+	Terminator 2
+	Enter the Dragon
+	Bloodsport
+	The Lord of the Rings
+	Twister
+	Robocop
+	Pulp Fiction
+	Aliens
+	Predator
+
+disguise:
+	Crocket the dog from Fraggle Rock
+	the black Power Ranger
+	Iggle Piggle
+
+food:
+	a squid
+	a toad
+	a bat
+	a giant trapdoor spider
+	a centi... centlepide... millipede
+	a camel
+	a wild boar
+	something which looks like a cross between a trapdoor spider and a scorpion
+
+m_eddy:
+	No, but seriously - what the hell is this music? It'll give me nightmares...
+	You'd be forgiven for thinking you were in a retirement home in Fondcombe...
+	Mmmmm?
+	Mmmmmmm... What time is it...
+	Yeah yeah, all good... I'll correct them tomorrow...
+	Yo dude, have you got an aspirin?
+	Hey, pssst, got any Twinoid?
+	What is that? A class photo? Wow, I thought it was an Iron Maiden poster...
+	Did someone mention a drink?
+	I love the smell of my Harley in the morning... But I prefer it in the afternoon.
+	Hey, psssst! You wouldn't have ten bucks would you?
+	The tunes here aren't great... It's like someone vacuum packed Metallica...
+	Where's the atmosphere... is there no channel that blasts out the tunes here? I've still got an emergency %rockband% CD with me...
+	I have a pupil called Justin Bribel... Beliebra... Bieber... or something like that... he's annoying me already.
+	Yep, I too thoroughly enjoy pinging people like that in the face...
+	As it happens, I'm currently adding buttons to my guitar so I can play tetris on it. Awesome concept, huh...
+	What? What? Where am I? In paradise? Am I dead? What time is it?
+	Do you not fancy repainting the walls red and the ceiling black?
+	Hey, psssst, who's the old guy over there?
+	Pssst, have you got any coke? It's for cleaning the chrome on my ride... I saw it on Mythbusters.
+	Hey, I've got a pupil who's been kept back... I'll give you ten bucks of you take him.
+	Oh yeah, Titanic is out. I bet you're going to go see it... Bwahahaha I knew it!!
+	You will never defeat me. That's your horoscope from now on bro, get used to it!
+	Mmmmm? What do you want? I'm really busy here...
+	Have you got a Megadrive or the Super NES?
+	I need to rest. I'm off to a concert tonight...
+	What do you prefer? Thrash metal, or Power metal?
+	I scratched the Headmaster's Lexus again this morning... Have you got any correction fluid?
+	I scuffed the brake handle of my bike against the Headmaster's Lexus again today...
+	I'm going to teach them the evolution and migrations of %rockband% in their History + Geography class.
+	I'm going to give them a quiz on %rockband%. They'll love it!
+	Hey, I watched "Bad Taste" last night, by a certain Peter Jackson... That'd make for a good dissertation topic for the little nippers...
+	I think I'm going to watch "%nanar%" tonight. Have you seen it?
+	Do you believe all this about the Y2K bug? If this just turns out to be nonsense...
+	I had to confiscate an elastic-band gun in algebra class. Turned out it was a weapon of math disruption.
+	Charlotte? That girl could take out a trash metal band with her bare hands...
+	Charlotte? That little girl could wipe out a heavy metal group at long range...
+	What is little Charlotte's surname? Hiroshima?
+	Yo man.
+	Could you push the sofa a little closer, it's too far from the table.
+	We'll soon be changing to the Euro. I haven't understood a thing about the whole mess... How far is ten metres in Euros anyway?
+	Pffft... I'm totally shattered... Aren't you?
+	Synchronize watches!
+	... On a cold winter morning, in the time befoooore the liiiight ! Na na naaa, na na naaaa naaa!
+	Tell me something, I've got a geometry question... What's a tetra... tretaho... that tetra thing there.
+	Do you believe in the Mayan calendar?... What about a calendar from Mayo, sure that'll be grand... bwa ha ha!!!
+	... bwaaa ha ha ha!!!... ...beeauurg... aarg... *cough cough*... Dammit, maybe took that a bit far there.
+	The Mayan calendar stopped in 2012? So what? My Baywatch calendar finishes at the start of next year...
+	I was a stretcher-bearer once. It's fun, but they slide too much when you get to the end of the corridor.
+	Yeah yeah, I rule these little monsters. OK, can you leave me be? I need to finish the punishment exercise they gave me...
+	Whose is that lawnmower over there? Can I take it?... It's to trim the lawn in my bathroom.
+	I've already been to %usa%. I almost acted alongside %actor%.
+	I've already been to %usa%. I even met Pacino. Mario Pacino. His pizzas are the best.
+	I've already been to %usa%. I almost landed a role in %blockbuster%. I swear.
+	I've already been on TV. You remember %disguise%? I was inside.
+	I've lost my cheeseburger... You hasn't seen it, has you?
+	I've lost my dark glasses... super classy hot guy glasses...
+	You don't like my slippers? That's the dean's fault - he didn't like my custom cowboy boots...
+	You didn't tell the dean I was there, did you?
+	Hey, what are you doing? You're in my space!
+	Can you sense the aura emanating from me?
+	... We just need to do have a survey on the forum.
+	I'm still on sick leave. Yes, just in case.
+	The concert last night was off the hook!
+	Pffttt... I'm totally knackered all of a sudden. I need to be careful about overworking... Is "overworking" a thing?
+	OK, I'm ravenous... Where is Peggy?
+	"Peggy"... Bahahaha what an old-fashioned name!
+	Did you see Man VS Wild last night? It was awesome! he was eating %food%!
+	Why don't we put an "s" at the end of thousand? If there are a thousand of something, there's several at least...
+
+m_eddyend:
+	Hey, leave me alone.
+	OK, have you quite finished clicking on me?
+	Grmmmbl...
+	Beat it, leave my sprite alone.
+	Leave me alone dude... I'm trying to finish my break here...
+	Leave me alone, I don't want to go back in there...
+	Tell you what, you go to class and I'll deal with recess. Ok?
+	The exit is over there.
+
+gouter:
+	Chocolate Mousse
+	Lemon Torte
+	Redcurrant Jelly Tartlets
+	Roasted Brie Ciabatta
+	Raclette
+	Stuffed Sauerkraut
+	Tiramisu
+	Gherkin Sandwich
+	Sugar-coated Mushrooms
+	Chocolate Crêpes
+	Vanilla Crêpes
+	Tartiflette
+	Beef Tongue with Whipped Cream
+	Duck Liver Paté
+	Ribeye Steak with Honey
+	Mayonnaise Sandwich
+	Egg Mimosa
+	Frozen Trout Head
+	Pike Eye Lollipop! It's full of phosphorus, it's great brain food.
+
+prepareGouter:
+	I've made them an afternoon tea today!
+	I've finished preparing the afternoon tea!
+	Let's see, what'll be for afternoon tea... I know!
+	For tea today? Let's see... I've found it!
+
+m_peggy:
+	Good day James! Have I said hello already today?
+	Look what they gave me! They're adorable!
+	Hello Mr Norray! Would you like me to help you correct your papers?
+	hello James! Do you need a hand marking papers?
+	Hello Mister Norray! Would you like some mayonnaise in your sandwich?
+	We managed to lose the hamster today... Oh but don't say anything to the head, yeah? We'll find him!
+	Oh no! I've lost my folder again... It's a big orange number, you haven't seen it by chance, have you?
+	%prepareGouter% %gouter% for everyone! Are you coming? It's at 16h30 in Room 02!
+	What? What smell?... Ah that! It's the afternoon tea I've just finished making. %gouter%!
+	Ah Mr Norray! I wanted to ask you... Could you give me your famous salmon pasta recipe?
+	Tee hee! I'm married! I'm Mrs Lane now. But you, James, you can always call me Peggy!
+
+m_peggyend:
+	Excuse me Mr Norray, but I have to go and prepare the afternoon tea.
+	See you soon Mr Norray! Have fun!
+	Are you going back to class already?
+
+m_einstein:
+	Power is nothing without control.
+	E=MC2. It was in this very room in which I found the sheet with the formula on it. Was it yours?
+	I see your future... marvellous quizzes... You will become the most respected of all television presenters, young James.
+	I see your future, young James... I see... a man with blonde hair... black glasses... and ... Oh!!! No! Not her!
+	Orange, pink, and green interference is disrupting my cerebral activity...
+	I see... a Korean... dark glasses... World domination...
+	Patience is the mother of safety. You're going to need it here.
+	Imagination is more important than knowledge.
+	In my mind the cult of personality still remains unjustified. Except as far as you're converned, obviously.
+	Learning should be thus: those who receive it should welcome it like a priceless gift and never as an unpleasant chore.
+	The teacher's first and most important role is to awaken the joys of working and acquiring knowledge.
+	Moral values cannot be replaced by intelligence, and to that I say: Thank God!
+	To establish A, i.e. a success in life. A = x + y + z, where x = work, y = play, z = shut up.
+	Don't try to become a successful man. Try rather to become a man with values.
+	Knowledge comes from experience, everything else is just information. When you have enough, come back and see me.
+	I don't sleep for long, but I sleep quickly. Unlike Eddy...
+	What is incomprehensible, is a wold that makes sense.
+	The perfection of means and the confusion of goals seem to be characteristics of our era.
+	There are only two thing which are infinite, the universe and human stupidity... and even as far as the universe is concerned i can't be absolutely certain.
+	There are only two ways to live your life: one of which is to live like nothing is a miracle, the other is going on Twinoid.
+	Invention is thinking outside the box. That's why Charlotte likes DIY.
+	Don't worry if you struggle with maths problems, I can assure you that mine are far more serious!
+	The things that really count often cannot be counted, and that which can be counted doesn't necessarily count.
+	The value of a man is found in his capacity to give not in his capacity to receive.
+	I like to think that the moon is the same whether I look at it or not... Huh? It's not there any more?... Ah. Oh well...
+	An empty stomach is not a good political advisor.
+	A question with no solution is a badly worded question.
+	I believe that cosmic religious sentiment is the most powerful and most noble reason for scientific research.
+	The difference between the past, the present, and the future is nothing but an illusion, as convincing as it may be.
+	Make things as simple as possible, but no simpler than that.
+	Bitter lessons of the past must be re-learned repeatedly.
+	A problem you have created can only be solved by thinking in the same way as you were when it was created.
+	It is the duty of every man to give more back to the world than he has received.
+	Everything that is truly great and inspirational can only have been created by people working freely. Look at Twinoid...
+	If you can't explain a subject to a six-year-old, it means you don't understand it entirely.
+	the goal of a school should be to give their students a well-rounded character, not to breed specialists.
+	The solitary man things solo and creates new values for community life.
+	A human being is part of what we call the "Universe"... A limited part of time and space.
+	If the facts don't fit the theory, change the facts.
+	The only thing that is essential in this world of ours is humor.
+	It's not that I'm especially intelligent, It's just that I spend more time working on problems.
+
+m_skully:
+	Finally some peace and quiet. I've got another one of those headaches...
+	That's it - it's decided! Next year I'm moving into a retirement home.
+	Pffft, what a day! I'm on my knees...
+	*cough*... All the chalk dust... It's less than ideal for my respiratory pathways, I'm going to end up with some serious problems.
+	Hang on... I think I've got a fever...
+	Et voilà... They've foregotten about me again...
+	I'm going to end up with cramps...
+	*sighs*...
+	Doctor, I think I have a problem... I... I... I see living people!
+	Pffft... They hung me up again... YThey should pay more attention, I've got sensitive skin!
+	I look dreadful, I need a holiday. I've always dreamt of going to the Ivory Coast.
+	My nose is cold... I'm going to catch a cold again, happens every time!
+	What a bunch of savages! They nearly dislocated my shoulder...
+	There you go, left high and dry again! Pffft... Skint too.
+	Hey! Wait!!!... Too late.
+	I'm standing up constantly, it's no good for my back... I'll end up with problems.
+	Mister Norray!! Could you please remove the chewing gum stuck to my sternum?... Too late, it's gone...
+
+m_cafejames:
+	Not bad... But coffee never has any effect on me.
+	It's ok. It reminds me of the coffee at Snuckey's.
+	What else?
+	"Won't sting the eyes, won't tell you lies". Funny slogan for coffee...
+	"Fair Trade"? Feels more like swallowing an air-raid. With an added laxative bonus...
+	If I've said it before, I've said it a hundred times. Motion Twin knows how to make a good cuppa joe.
+	Mmmm. Damn! This is some serious gourmet stuff. Usually I'd be happy with some freeze-dried Taster's Choice.
+	We also have Valvic. "Water in liquid state".
+	This distributor doesn't have any Farrier. Shame.
+	Can you imagine a class with no Farrier?
+	::user::, the day I miss the basket, I'll personally give you 10000 Budget Points.
+
+m_noMoreCoffee:
+	I've drank enough.
+	Drinking is to be enjoyed in moderation.
+	I'm going to leave a little for the others.
+	I'm not thirsty anymore.
+	No, I'm fine for the moment.
+	One is enough for me.
+	No, I'm good thanks.
+	I don't need any more.
+
+m_sleep:
+	Grummbl...
+	Mmmmm?
+	Mmmmmmm...
+	Rffffl...
+
+m_mister:
+	Siiiiiiir?
+	Sir!
+	Mister!
+	Excuse me Mister Norray!
+
+m_out:
+	Can I go to the toilet please?
+	I need to go and see a man about a dog... are you cool with that?
+	I need to go free willy... is that ok?
+	Can I go for a number two Mr. Norray?
+	I need to go for a wee... can I go now?
+	I really have to drop the kids off at the pool!
+	It's time for me to punish the porcelain sir! Can I go?
+	Is it okay if I visit the urination station?
+	Sir, can I go to the Kermit for a Brad?
+	I have to go to the bathroom. Urgently.
+
+m_retard:
+	There was a avalanshh in front of the garrage... 2h to unblock it.
+	Accident on the road. A decepticon wrecked part of the carriageway. I stayed behind for a while with Rodimus to repair the damage.
+	A spy sabotaged my alarm clock.... but I got my revenge with Pyro's help!
+	On the journey in, the car hit a werewolf.
+	A flying saucer landed in the middle of the road. A powerful magnetic EMP field (like Batman's one) shut the car down for about 2 hours.
+	I got stuck in a temporal vortex... again!
+	I saved a kitten from the middle of the motorway.
+	%myAnimal% %didBadThing%.
+	%myAnimal% %didBadThing%.
+	%kidnappers% tried to kidnap me. However, I managed to escape and make it to school!
+	%kidnappers% kidnapped %myFamilyMember%.
+	My grandmother is still dead.
+	Pleeze excuze my for beeing late. Yoors sinceerly: Dad.
+	The bus got diverted via Cuba. I had to hitch-hike back!
+	During the trip here I got lost in the Bermuda Triangle.
+	I had to safe a child from the cludgies of an eevil rwongdoer. Pleeze exuse them four being layte. Sinseerly: Souperman.
+	The schoolbus gor waylaid after being hijacked by air pirates.
+	I gots lost in the schoolz coridorrs. they keeps moving like at Wogharts
+	i was attacked by a huuuuuge kaiju!!!!!
+	I fell into the sewers.
+	My neighbor's aunt's grandfather's second cousin's dog died.
+	Sorry sir!
+	Forgive me!
+	Ah cooldnt wryte an excooz bcaos the scuzatron wont wurk.
+	I was slowed down by a Pythagorean Equation.
+	I tripped over the pacific rim.
+	Onion, Double-cream, Bananas, Pasta, Ketchup.
+	I zlatan'd a burglar who was trying to escape.
+	pleeeze exkuze me lates. pleeze donut givez me punnishmeant wurks.
+	A bugler stoal my !
+
+m_endGameLose:
+	Pfff...
+	It's really not my day...
+	What a nightmare...
+	I'va had beetter days...
+	My head is thumping...
+	I could have done better...
+
+m_endGameWin:
+	Not before time...
+	Well that's that done.
+	James walks warily down the street, his brim pulled way down low...
+	That's another good job done.
+	Another victory for The Jamster.
+	I was expecting a tougher day.
+	It wasn't so difficult in the end.
+
+m_pickUpObject:
+	That's one for the collection.
+	I'm confiscating that!
+	Consider that confiscated!
+	I'm having that.
+	Confiscated!.
+	Swaaaaag!
+	Cool, I love giving presents. To myself.
+	Yep, that's going in the collection.
+	Nice. I didn't have one of those yet.
+	I'm going to show that to everyone on Twinoid!
+
+m_deliver1:
+	Hello! FredEx, I've got a parcel for a... mister "Norray".
+	FredEx! Parcel for... mister "James Norray Esq.".
+	Going Postal! I have a package for *James Norray*... is that you JimBob?
+	FredEx! G'day! Delivery for *Mr. Norray*
+	Royal Fail! Delivery for a *Mr J. Norray Esq*
+	Purcel Mankey! Parcel for *Norray*?
+
+m_deliver2:
+	Hello! FredEx! I've got a parcel for a... Mister "Norray".
+	FredEx! Parcel for Norray! ...Sign here.
+
+m_deliver3:
+	Hi James, how are you? I have a parcel for you.
+	Hey James, I have a parcel for you. Sign here.
+	Hello James. Parcel for you.
+
+m_deliver4:
+	Hey James, how's it going? Parcel for you.
+	Hey James. Parcel for you... How are this batch of rugrats? Not too dolly I hope?
+
+m_taunt:
+	We've had enough of this class!
+	This class sucks!
+	the teacher smells of feet!
+	When is our break?!
+	Super bored here!
+	This class is worse than a boot in the Boulevards!
+
+temp:
+	49,7
+	46,2
+	45,3
+	42,6
+
+fever:
+	Let's check your fever...
+	Lets just check your temperature...
+	Temperature
+
+m_medic1:
+	%fever% %temp%. I think you need some rest Mr. Norray.
+	%fever% 46,2. Nothing to worry about, you're just a little overworked.
+	%fever% %temp%. Well then? It seems you've lost your cool...
+	%fever% %temp%. Panic ye not, you've just lost your cool.
+
+m_medic2:
+	I'm prescribing a few hours rest. Most importantly, no more Farrier!
+	A few hours of complete rest, and I'm forbidding you from drinking Farrier.
+	A strict no Farrier diet, and above all, a few hours compulsory rest!
+	I'm putting you on a self-control drip. In the meantime, no Farrier.
+	A quick self-control transfusion, and in a few hours you'll be right as rain!
+	I'm going to put you on a drip for a few hours. However, you'll have to cut out the Farrier.
+
+m_medicbye:
+	Goodbye Mr Norray! Get well soon.
+	Ciao Mr Norray! Good luck with your students.
+	See you later Mr Norray. All the best at school!
+
+m_superjames:
+	She's forgotten who I am. I am James Norray!
+	No but really, is something wrong or what? Je suis James Norray!
+	What is happening to me? I am James Norray!
+	This isn't worthy of James Norray. Let's go then... to work!
+	Come on then, up we get! i am James Norray after all.
+	What is the story here?! I am James Norray, let's go!
+	This is not cool at all! Come on James, get a grip of yourself!
+
+player:
+	Deblyn
+	Workshop
+	Sjefke
+	Kayin
+	Druid2k
+	Jeno76
+
+itemDelirium:
+	cows
+	lawnmowers
+	chairs
+	orthopaedic shoes
+
+game:
+	Popotamo2
+	DinoRPG
+	MyBrute
+	AlphaBounce
+	MonsterMotel
+	Arkadeo
+	Mush
+	Die2Nite
+
+demon:
+	Baal
+	the Devil
+	Pikame
+	a demon
+	Bambi
+	Al Razul
+
+m_agony:
+	Aaarrgh...
+	I.. I see pupils... everywhere...
+	Sleeeeeep...
+	I'm dying, I can see a light... Ah no, it's just my computer...
+	Oh well that's me right in trouble now...
+	I'm not 100 percent sure what just hit the fan... but I've got a good idea.
+	All we need now is Rascar Capac... Thankfully I'm not near any windows...
+	If my ancestors could see me now...
+	... Oh, hey Tyrael. How are you doing my friend?...
+	Finally a little peace and quiet...
+	OK, now what I need are some magic beans...
+	It's a shame that the developers didn't put any magic beans in this game... probably down to a copyright issue...
+	Oh powerful Quetzalcoat, forgive me... I've failed you...
+	Huitzilopochtli my friend, forgive me... I have failed in the mission you entrusted to me...
+	Oh great Kamehameha the 1st, I was not worthy of your tutelage... forgive me...
+	Maybe I should change my profession... I could see myself as a TV presenter...
+	Siiiiiirr... I need to go peeee...
+	Na-na-na "I don't understand" na-na-na... bloody idiots...
+	*Snurrrfl*... I think I've still got a chunk of eraser stuck up my nose...
+	Jarvis, I need the Mark XII to be operational as of tomorrow... You got that?... Jarvis?
+	Is it serious doctor?... Doctor?
+	Just let me diiiieeee...
+	I'd rather be possessed by %demon% rather than face that scourge of humanity again...
+	Don't... don't come near me! Get thee behind me demons!!...
+	Tell me the truth doctor... I'm dying, aren't I?
+	Tell it to me straight... I'm possessed, aren't I?
+	... Really? The DinoRPG update has been released?...
+	I'm a poooor lonesome cowbooooy...
+	They're coming!! Deploy assault tanks and dispatch the Vikings to flank them on the left! Quickly!!
+	... I will find you Kerriga... *cough* *cough*...
+	Alfred, get the car ready... Alfred? Are you there?...
+	As long as I don't see any pink unicorns, it's all good...
+	As long as I don't see any pink unicorns, it's all good... AAAaahhhh!! A pink unicorn!!...
+	AAAAHHHH!! A pink unicorn!!...
+	... Kitt, cut that out! He's going to escape!...
+	Please doctor, don't give me any injections... I hate injections...
+	One ring to rule them all... and in the darkness bind them...
+	My precious... You came to me, and me alone, my treasure, my prrreeeecccious....
+	... We won't stop before nightfall... The hills are crawling with orcs...
+	ZZzzz... Grrrrmmbl... Kill all the humans... ZZZZzz...
+	YOU... SHALL NOT... PASSS!... If you don't study for the exam...
+	... Never cross the streams... That would be bad...
+	... Megatron is back?...
+	I see flying %itemDelirium% ... Is it serious doctor?
+	The server is taking its time to respond...
+	...Put me through to head office. Hello? Hello...
+	Hello and welcome to Studio Quiz. You may be seated...
+	ZZzzz... I am James Norray, your presenter for this show... ZZZzzz...
+	The game seems to have been won by %player%. Wake up everyone...
+	We must recover the almanac... The future of the world depends upon it...
+	ZZZzz... it's MISS McFly... I'd be grateful if you wouldn't forget the "miss"... ZZzzz
+	I think I've fractured the space-time continuum...
+	... Get in the car, Tannen. It's your lucky day...
+	... %player% is leading this round comfortably with 32 points...
+	ZZZzz... James Norray not available right now... Please leave a message after the ZZzz tone... ZZZzzz...
+	... and that's when the attack came. Not from the front, but the sides: pfffft!
+	ZZZzz... Answer, or I'll leave this thing connected until they cut the power for non payment of the bill!... ZZZzz...
+	ZZZzz... I put my feet where I want, Little John... ZZzzz...
+	Dodgson! Dodgson is among us! Dodgson is there!
+	Their troops have mobilized.... their troops have mobilized!...
+	...You've created raptors...
+	God be merciful: we are at the mercy of the developers...
+	I don't blame anyone for the mistakes they make, as long as they take responsibility for the consequences...
+	Don't forget to wash your hands before you eat, yeah?
+	Please remind me to thank the headmaster for this charming week...
+	Did you hear that?... It's... That footstep shook the ground...
+	I'm with Ewya...
+	Have you worked in a laboratory before?
+	James, listen to me. You must be aware of your body. You are not used to it yet. That's dangerous...
+	I told myself that this was a hell like any other...
+	ZZzzz... It's a display of territorial dominance. Don't run, it might charge us... ZZzzz...
+	ZZzzz... Can you see the board? Chips drowning in mayonnaise... bleuugh!... ZZzzz...
+	ZZzz... "Please identify yourself"? I'll give you identification!... ZZzz...
+	ZZZz... To become a teacher, you first must choose your Ikran and it must choose you... ZZzzz...
+	Every day, you must follow leads, uncover clues, recognize the slightest odour, the tiniest noise...
+	ZZZzzz... As far as big trees go, that's a pretty big tree... ZZzzz...
+	Well, there you go. It appears that diplomacy has failed...
+	I'm in the place where the eye can't see...
+	I want to be where I was when I wanted to be where I am now...
+	The only way to ensure your safety is to launch a pre-emptive strike. We'll fight terror with terror.
+	ZZzzz... This is Big Poppa Dragon talking to you... ZZzz...
+	As long as I'm breathing, nothing is finished.
+	As long as I'm breathing, nothing is finished... *cough* *cough*... aaah... I'm suffocating!!...
+	ZZZzz... Any of you Zzzz ZZzzz... cks move, and I'll execute every motheZZZzzzzz last one of ya!!... ZZzzz...
+	ZZzzz... They call me "Snake"... ZZzzz...
+	Wretched individuals... It'll work out better for you all if I don't come back...
+	Shut up for a second to see?... Yes, that works for me.
+	... Three tomatoes are walking down the street- a poppa tomato, a momma tomato, and a little baby tomato...
+	... I think I just broke a rib...
+	Stop looking at me like that! Stop! I feel the weight of your stare.
+	Stop looking at me... I don't know, can't you go play at %game%.
+	You got nothing better to do?... Like playing %game% for example...
+	Leave me alone already... Go play %game%...
+	Is there a chance I'll make it, doctor?
+	Is it likely I'll survive, doctor?
+	...it's legal to buy it, it's legal to own it, and, if you're the proprietor of a hash bar, it's legal to sell it...
+	... What do you mean a taxi? I thought we were flying!...
+	...I'm with the Cub Scouts of America. We're... we're selling uncut cocaine to get to the jamboree.
+	ZZzzz... Frankly my damn, I don't give a dear!... ZZZzz...
+	Now, what we got here is a little game of show and tell. You don't wanna show me nothing but you're telling me everything.
+	Gentleman, you had my curiosity, now you have my attention....
+	So do I have time for a last smoke and a pancake or what?...
+	Hey you, YOU, fat face... Stay classy!
+	Are you gonna bark all day little doggie? Or are you gonna bite?...
+	When I introduce you, and I tell them who you are, I don't think anyone will stay for dinner.
+	... Instead of watching me die, you could help a guy out and click on "Get up"...
+	Right, we're going to play a game: the first person to click on the "Get up" button wins. Ok?
+	... I like you Clarence. Always have. Always will....
+	They got everything here from a diddled-eyed Joe to damned if I know...
+	ZZzz... THIS IS SPARTAAAAAA !!!... grmmbgnff... spartaaa... ZZZzzz...
+	ZZzzz... The TRUTH? You can't handle the truth!...
+	ZZZzzz... I love the smell of napalm in the morning!...
+	What we've got here is... a failure to communicate...
+	I feel the need, the need for speed!...
+	ZZzzz... You had me at, "Hello". ZZzzz
+	ZZzzz... I'm beached az bro! Heaps beached... Zzz
+	Zzz... 2 peanuts were walking down the street... when one was assaulted!...
+	ZZZZzzz... Life is like a box of... No! Must... not... quote... Haaaannkkss. Note to self: Punch self in face upon waking. Zzzz
+	There can be only one!
+	Now. i'm going to count to 10, and you're going to tell me where the rabbit's foot is.
+	That's that then, it was the gremlins...
+	Shadows and dust...
+	Shadows and dust, Maximus!
+	If you find yourself alone, riding in the green fields with the sun on your face, do not be troubled!
+	What we do in life echoes in eternity.
+	The frost, it sometimes makes the blade stick
+	Why does the sun move like that?
+	You lost today, but that doesn't mean you have to like it.
+	You see Billy it's like this, you either smoke or you get smoked. And you got smoked.
+	You can put a cat in an oven, but that don't make it a biscuit.
+	I don't mean to brag... but I'm the greatest!
+	Yo, pretty boy! I looked up basketball player in the dictionary and it said 'Not you!'
+	Look man, Your can listen to Jimi but you can't hear him. There's a difference man.
+	Shut up. When you speak you lower the IQ of the whole street.
+	That's right! Ice... man. I am dangerous....
+	A thing of beauty is a joy forever...
+	You remember your business partner, Marsellus Wallace...
+	Ghost Rider, this is Strike. We have unknown aircraft inbound Mustang. Your vector zero-nine-zero for bogey.
+	Yes ma'am, the data on the MiG is inaccurate.
+	On a similar note I must confess to you, I'm giving very serious thought... to eating your wife.
+	Your job is to craft my doom, so I am not sure how well I should wish you. But I'm sure we'll have a lot of fun. Ta-ta!
+	Pressure changes everything. Some people, you squeeze 'em, they focus. Others fold
+	There are 6 billion people on the ?
+	Loyalty is a two-way street and you ran me off the road.
+	Unless you're looking to make me breakfast tomorrow, I think we're done
+	... ain't the same ballpark, ain't the same league, ain't even the same sport...
+	Money won is twice as sweet as money earned.
+	Pool excellence is *not* about excellent pool.
+	Listen, here's the thing. If you can't spot the sucker in the first half hour at the table, then you ARE the sucker.
+	Game Over.
+	This here's Fast Eddie Felson. Who the hell are you? The end of the world?!
+	You can't lose what you don't put in the middle.... But you can't win much either.
+	They're not gonna catch us. We're on a mission from God.
+	There are two types of people in this world, the workers and the hustlers.
+	It's 106 miles to Chicago, we got a full tank of gas, half a pack of cigarettes, it's dark... and we're wearing sunglasses.
+	The hustlers never work and the workers never hustle. You, my friend, are a worker!
+	Never recreate from your memory. Always imagine new places! ...
+	Everything is backwards now, like out there is the true world, and in here is the dream.
+	There's no such thing as an ex-marine. You may be out, but you never lose the attitude.
+	I don't think I've ever drunk champagne before breakfast before. With breakfast on several occasions, but never before, before.
+	He's all right, I suppose, if you like dark, handsome, rich-looking men with passionate natures and too many teeth.
+	I feel exactly the same as I did after watching %nanar%...
+	I feel totally strange... The same way as I feel every time I watch %nanar%...
+	Haaaaa!... I've just realized I'm in the same state as Eddy.
+	His first night in the joint, Andy Dufresne cost me two packs of cigarettes. He never made a sound.
+	Who put this thing together? Me, that's who! Who do I trust? Me!
+	Ho, what did I say? Did you hear what I said? I heard what I said 'cause I was standing there when I said it!
+	Now back up, put the gun down, and get me a pack of Tropical Fruit Bubblicious.
+	It's $105,000 and this happens to be one of the fastest production cars on the planet. Zero to sixty in four seconds, sweetie. It's a limited edition.
+	Sweep the leg...
+
+m_endOfDay:
+	Well, good. That's another day done.
+	Ah, it's good to be back home...
+	Finally some peace and quiet.
+
+m_deliriumNameReplacement:
+	Huge Thingy
+	The Thaang
+	Exploding Trousers
+	Maths Textbook
+	Poisonous Monkey
+	Paper Aeroplane
+	Political Inconsistencies
+	Rubber Band
+	Smashed Badgers
+	Intergalagtic Pencil
+	Spanner Sandwich
+	Duck feather
+	Veal Terrine
+	Tuna Pasta
+	Loudspeaker
+	Battery Launcher
+	Cloud Burger
+	Irma's Potion
+	1972 Fender Telecaster Deluxe Reissue
+	Roller Skates
+	Giant Dragon
+	Pink Unicorn
+	Small pony
+	Red Telephone
+	Satellite
+	Formula 1
+	Footballist
+	Cockerel
+	Goblet
+	Wooden Chalice
+	Glass Flip-flop
+	White Gorilla
+	Optimus Prime
+	Curtain
+	Yacht
+	Haggis, neeps, and tatties
+	Infernal Crickets
+	Baseball Cap
+	Powdered Snake
+	Solar Shuttle
+	Foam Satellite
+	Roasted Cashew Nut
+
+m_deliriumDescReplacement:
+	What's this thing for anyways?
+	Rooooaaarrr...
+	I... Where am I?
+	Is somebody there?
+	Is this thing mine?
+	What the hell is this?
+	Who's talking to me?
+	Look, I didn't even know I had one of these...
+
+m_skipStaffRoom:
+	Let's get back in the game!
+	I'll show them, these monsters, and I'll show them my way...
+	They're not going anywhere!
+	I must complete my mission!
+	Education will triumph!
+
+m_mpfShort:
+	Mm
+	mM
+	pf
+	m
+	mf
+
+m_mpfLong:
+	mmMmM
+	Mmpf
+	mmMMmf
+	mmPpf
+	mMmm
+	mmfmMm
+	mMMpf
+	mMMm
+
+m_hat:
+	I love your hat Mr Norray!
+	Mister Norray! Your hat is too cool!
+	Love your hat Mister Norray!!
+	Siiiir, you've got something on your head...
+	Where did you get your hat?
+
+stock:
+	No ::pupil::, Quasimodo was not almost a moderator at Notre Dame Cathedral...
+	No ::pupil::! Molière is not a large tooth!
+	No, this is not a quiz, it's a test!
+	No ::pupil::, it's not a riddle... it's a serious question!
+	No ::pupil::... Usul didn't invent mythology!
+	No ::pupil::... Usul didn't invent poetry!
+	No ::pupil::, it's not %langue%, it's the "%mathsign%" sign...
+	No, this is not a quiz, it's a test!
+	No ::pupil::, it's not a riddle... it's a serious question!
+	No ::pupil::, the continental drift was not caused by Scrat during the Ice Age...
+	No ::pupil::, I will not be giving a test on %interro%!
+	No ::pupil::... Hong Kong is not a giant gorilla...
+	No ::pupil::! Donkey Kong is not the capital of China!
+	No ::pupil::... %murdered% was not assassinated by %assassin%...
+	No ::pupil::, Louis Pasteur didn't invent milk...
+	No ::pupil::, Christopher Columbus didn't circumcize the world in a boat...
+	No ::pupil::, Celine Dion didn't die on the Titanic...
+	No ::pupil::, %hero% wasn't the minister of defence in %year%...
+	Non ::pupil::, not "Joanna Dark"... "Joan of Arc"!
+	No, this is not a quiz, it's a test!
+	Euh... Yes ::pupil::, I suppose we COULD say that the dinosaurs were 'pwwned' by nature...
+	No ::pupil::, at no point did Prince William lose a race with a tortoise... that was the H-A-R-E.
+	No ::pupil::, your mother's sister neither ruins picnics nor belong to the Formicidae family... I hope.
+	No ::pupil::, %scientific% did not prove E=MC2...
+	No ::pupil::, Albert Einstein did not discover E=MC2... That was me.
+	No ::pupil::, %planet% isn't part of our solar system...
+	No ::pupil::, last week's quiz was called the Big Fact Hunt. Please annunciate properly
+	No, this is not a quiz, it's a test!
+	No ::pupil::... Super Saiyans are not a feasible alternative to nuclear power...
+	::pupil::, dime algo en espanol por favor.
+	No ::pupil::, the triceratops was not an ancestor of the unicorn...
+	Today, you lose, but that doesn't mean to say you should be happy about it.
+
+# ============================================================================
+# GROUPES MANUELS (issue #1415)
+# Groupes absents des textes de l'original pour cette langue, traduits a la
+# main : NON regeneres par tools/convert_resources.py.
+# ============================================================================
+
+einsteinOld:
+	Without myfftery, power iv nothing.
+	E=MF². I found thif fheet with the formula in thif claffroom. Iv it yourv?
+	I fee your future... marvellouf quivvev... You will become the moft refpected TV prefenter, young man.
+	I fee your future, young man... I fee... a man with blond hair... dark glaffef... and... Oh!!! No, not her!
+	Orange, pink and green interverenfef are diffturbing my brain wavef...
+	I fee... a Korean... dark glaffef... World conqueft...
+	Patienfe iv the mother of fafety. You will need it here.
+	Imavination iv more important than knowledge.
+	The cult of perfonality alwayf feemf unvuftified to me. Exfept for you, of courfe.
+	Teaching fhould be fuch that what iv offered iv received af a valuable vift and not af a hard duty.
+	It iv the fupreme art of the teacher to awaken voy in creative expreffion and knowledge.
+	Moral value cannot be replafed by intelligenfe and, I fhould add, thank God!
+	If A iv fucfeff in life, then A = x plus y plus z, where x iv work, y iv play and z iv keeping your mouth fhut.
+	Try not to become a man of fucfeff. Rather become a man of value.
+	The only fourfe of knowledge iv experienfe, the reft iv juft information. When you have enough, come back and fee me.
+	I don't fleep for long, but I fleep faft. Not like Eddy...
+	The moft incomprehenfible thing about the world iv that it iv comprehenfible.
+	Perfection of meanf and confufion of goalf feem to charafterive our age.
+	Only two thingf are infinite, the univerfe and human ftupidity... and I'm not fure about the univerfe.
+	There are only two wayf to live your life: one af though nothing iv a miracle, the other on Twinoid.
+	Do not worry about your difficultief in mathf. I can affure you mine are ftill greater!
+	Not everything that countf can be counted, and not everything that can be counted countf.
+	I like to think the moon iv there even if I am not looking at it... Huh? It ifn't there?... Oh well...
+	A problem without a folution iv a problem badly pofed.
+	The diftinction between paft, prefent and future iv only a ftubbornly perfiftent illufion.
+	Make everything af fimple af poffible, but not fimpler.
+	If you can't explain a confept to a fix-year-old, you don't underftand it yourfelf.
+	If the factf don't fit the theory, change the factf.
+	The only abfolute thing in a world like ourf iv humour.
+	It'f not that I'm fo fmart, it'f juft that I ftay with problemf longer.

@@ -230,6 +230,8 @@ Global Const $COLOR_BRAND_BUTTON_HOVER = 0xFF004B5E ; fond des boutons au survol
 ; et libelle.
 Global Const $COLOR_BUTTON_DISABLED = 0xFF8A9499
 Global Const $COLOR_BUTTON_DISABLED_TEXT = 0xFFD8DDDE
+; Voile des drapeaux des langues inactives du selecteur du hub (issue #1415).
+Global Const $COLOR_FLAG_INACTIVE_VEIL = 0x8CFFFFFF
 Global Const $COLOR_BRAND_ORANGE = 0xFFEF6F32      ; orange d'accent (titres, en-tetes)
 Global Const $COLOR_BRAND_YELLOW = 0xFFFFD35B      ; jaune de marque (cadre de jeu, bouton Aide)
 Global Const $COLOR_BRAND_YELLOW_PALE = 0xFFFFFAB7 ; jaune pale (encart « Objets rares » de Chez soi)
@@ -1472,6 +1474,9 @@ Global Enum _
     $ASSET_WWW_VICTORY_1, _
     $ASSET_WWW_VICTORY_2, _
     $ASSET_WWW_COIN, _
+    $ASSET_WWW_FLAG_FR, _
+    $ASSET_WWW_FLAG_US, _
+    $ASSET_WWW_FLAG_ES, _
     $ASSET_WWW_POINT, _
     $ASSET_WWW_ICON_WHAT, _
     $ASSET_WWW_ICON_WHAT_FULL, _
@@ -2571,6 +2576,10 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Mode photo de developpement, touche F7 (issue #1413) : apres tous les modules
 ; dont il pose les scenes.
 #include "PhotoMode.au3"
+; Langue du jeu et changement a chaud (issue #1415) : en dernier, il rafraichit
+; les definitions et les caches de tous les modules ci-dessus.
+#include "Language.au3"
+#include "LanguageSelector.au3"
 
 ; Etat de scène initial : créé après tous les includes pour que les globals
 ; dépendants (DB de sauvegarde, defs de skills passifs lus par le calcul du
@@ -2640,7 +2649,9 @@ Func Room_FormatRemainingTime()
 EndFunc
 
 Func Game_Init()
-    L10n_Init("fr")
+    ; Francais d'abord, pour les messages d'erreur du demarrage ; la langue du
+    ; joueur est posee des que la sauvegarde est ouverte (issue #1415).
+    L10n_Init($L10N_DEFAULT_LOCALE)
     _GDIPlus_Startup()
     Game_SetTimerPrecision(True)
     State_Init()
@@ -2652,6 +2663,9 @@ Func Game_Init()
     Log_Open(Game_UserDataPath($GAME_LOGS_DIR_NAME))
     Game_LogSessionHeader()
     Game_OpenSave(Game_UserDataPath($GAME_SAVE_FILE_NAME))
+    ; Langue du joueur, et donnees de reference traduites avant que les
+    ; definitions ci-dessous ne les lisent (issue #1415).
+    Language_InitAtStartup()
     If Not Items_LoadDefinitions() Then
         Game_FatalStartupError("Aucun objet n'a ete charge depuis la base.")
     EndIf
@@ -3634,6 +3648,10 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_WWW_VICTORY_1] = Render_LoadImage("assets/images/www/victory1.png")
     $g_aAssets[$ASSET_WWW_VICTORY_2] = Render_LoadImage("assets/images/www/victory2.png")
     $g_aAssets[$ASSET_WWW_COIN] = Render_LoadImage("assets/images/www/coin.png")
+    ; Drapeaux du selecteur de langue (issue #1415), ceux du site d'origine.
+    $g_aAssets[$ASSET_WWW_FLAG_FR] = Render_LoadImage("assets/images/www/flags/fr.png")
+    $g_aAssets[$ASSET_WWW_FLAG_US] = Render_LoadImage("assets/images/www/flags/us.png")
+    $g_aAssets[$ASSET_WWW_FLAG_ES] = Render_LoadImage("assets/images/www/flags/es.png")
     $g_aAssets[$ASSET_WWW_POINT] = Render_LoadImage("assets/images/www/point.png")
     $g_aAssets[$ASSET_WWW_ICON_WHAT] = Render_LoadImage("assets/images/www/icons/What.png")
     $g_aAssets[$ASSET_WWW_ICON_WHAT_FULL] = Render_LoadImage("assets/images/www/icons/WhatFull.png")
@@ -5949,6 +5967,12 @@ Func Input_HandleMouse()
             $bEnterDown = $bEnterNow
             Return
         EndIf
+        ; Drapeaux du selecteur de langue (issue #1415), meme rangee (a gauche) et
+        ; meme visibilite.
+        If $bLeftPressed And Not Mission_ShouldChooseOffer() And LanguageSelector_HandleClick($iUiMouseX, $iUiMouseY) Then
+            $bEnterDown = $bEnterNow
+            Return
+        EndIf
         ; Bouton « Signaler un bug » (issue #1096), sur la meme rangee et avec la
         ; meme visibilite. La fenetre est modale : le clic s'arrete la.
         If $bLeftPressed And Not Mission_ShouldChooseOffer() And RenderOutGameUi_IsReportBugButtonHit($iUiMouseX, $iUiMouseY) Then
@@ -6740,6 +6764,8 @@ Func Render_Frame()
     ; Infobulle du bouton « Zoom » grise (issue #1338) : chaque frame, elle
     ; deborde sur la vue de jeu qui vient d'etre redessinee.
     If Not Mission_ShouldChooseOffer() Then WindowZoom_DrawTip($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Infobulle du selecteur de langue (issue #1415), meme principe.
+    If Not Mission_ShouldChooseOffer() Then LanguageSelector_DrawTip($g_tEngine[$ENGINE_LOGICAL_GFX])
     If $g_bPerfEnabled Then Perf_End($PERF_SECTION_RE_VOLUME)
     Perf_Begin($PERF_SECTION_PRESENT)
     Render_Present()

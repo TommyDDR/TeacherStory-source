@@ -116,6 +116,7 @@ BuyLabel=Achat
 AnnounceTurn=Tour ::n::
 AnnounceOneAction=Choisissez 1 action
 AnnouncePlayAgain=Rejouez !
+LateNote=BILLET DE RETARD|NOM : ::name::|MOTIF :|::reason::
 Cost=coûte ::n::
 CostFree=gratuit
 PickUp=Ramasser et confisquer
@@ -219,7 +220,6 @@ EddyTriggered=Hé, cool les gars...
 ThanksTizoc=Merci Tizoc !
 RingSound=Driiiing !!!
 DoorKnockSound=toc
-LateNote=BILLET DE RETARD|NOM : ::name::|MOTIF :|::reason::
 KeyboardTypeSound=tap
 SleepingNoiseShort=Zz
 StudentSleepZ=z
@@ -918,3 +918,25 @@ Celebration_Medic_1=Pour une fois, vous venez me voir sans craquage nerveux !
 Celebration_Medic_2=Votre self-control est au sommet, je n'ai rien à soigner.
 Celebration_Medic_3=Attention à l'excès de joie, ça peut donner des palpitations.
 Celebration_Medic_4=Je vous prescris une bonne dose de fête !
+
+# --- Langues (issue #1415) : noms affiches par le selecteur du hub, chacun
+# dans sa propre langue (la meme valeur sert de repli aux autres locales) ---
+Language_Name_fr=Français
+Language_Name_en=English
+Language_Name_es=Español
+
+# --- Bandeau superieur du hub : libelles sous les icones (issue #1415) ---
+OutUi_TopBar_Play=Jouer
+OutUi_TopBar_Home=Chez soi
+OutUi_TopBar_Ranking=Classement
+OutUi_TopBar_Forums=Forums
+
+# --- Chez soi : titre du panneau et onglets (issue #1415) ---
+ChezSoi_HomePanelTitle=Chez vous
+ChezSoi_TabSkills=Compétences (::owned::/::total::)
+ChezSoi_TabCollection=Objets de collection (::owned::/::total::)
+
+# --- Choix de mission : en-tete d'une offre et bouton (issue #1415) ---
+# Les passages entre ** sont en gras.
+MissionOffer_Header=La classe de **::class::** a besoin de vos connaissances en **::course:: !**
+MissionOffer_Choose=Choisir cette mission

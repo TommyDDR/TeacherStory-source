@@ -2056,6 +2056,7 @@ Func RenderOutGameUi_BuildVolumeButtonsKey()
             (WindowZoom_IsButtonHovered($iMouseX, $iMouseY) ? "1" : "0") & _
             "|" & Sound_GetVolumeIconIndex(Sound_GetMusicVolume()) & "|" & Sound_GetVolumeIconIndex(Sound_GetSfxVolume()) & _
             "|" & WindowZoom_BuildButtonKey() & _
+            "|" & LanguageSelector_BuildKey() & _
             "|" & RenderOutGameUi_GetVolumeButtonsTopY()
 EndFunc
 
@@ -2105,6 +2106,9 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     $iRightX = RenderOutGameUi_DrawReportBugButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
     $iRightX -= $iBtnGap
     WindowZoom_DrawButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
+    ; Drapeaux du selecteur de langue (issue #1415) : meme rangee, cales sur le
+    ; bord gauche de la zone de jeu.
+    LanguageSelector_Draw($hGraphics, $OUT_UI_GAME_X, $iBtnY, $iBtnH)
 EndFunc
 
 ; Bouton « Signaler un bug » (issue #1096) aligne sur son bord DROIT : meme fond

@@ -268,7 +268,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Return
     EndIf
 
-    Local $sClassName = String($g_aMissionOffers[$iOfferIndex][$MISSION_CLASS_LEVEL]) & " " & String($g_aMissionOffers[$iOfferIndex][$MISSION_CLASS_LETTER])
+    Local $sClassName = Mission_FormatClassName($g_aMissionOffers[$iOfferIndex][$MISSION_CLASS_LEVEL], $g_aMissionOffers[$iOfferIndex][$MISSION_CLASS_LETTER])
     Local $sCourseType = Mission_GetCourseTypeName($g_aMissionOffers[$iOfferIndex][$MISSION_COURSE_TYPE])
     Local $sObjective = RenderOutGameUi_GetMissionOfferObjectiveText($iOfferIndex)
     Local $iDifficulty = Int($g_aMissionOffers[$iOfferIndex][$MISSION_DIFFICULTY])
@@ -293,24 +293,24 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iActionX = $iObjectivesX + $iObjectivesW + $iColumnGap
     Local $iActionW = $iX + $iW - $iActionX - $iPad
 
+    ; En-tete « La classe de **4e B** a besoin de vos connaissances en
+    ; **Maths !** » : phrase traduisible (issue #1415), les passages entre ** en
+    ; gras. Un passage normal qui n'ouvre pas la phrase est suivi d'un retrait de
+    ; 10 px avant le gras, comme le placement d'origine.
+    Local $mHeader[]
+    $mHeader["class"] = $sClassName
+    $mHeader["course"] = $sCourseType
+    Local $aHeaderParts = StringSplit(L10n_Get("MissionOffer_Header", $mHeader), "**", 1 + 2)
     Local $iHeaderTextX = $iX + $iPad
-    Local $sHeaderPart = "La classe de "
-    Local $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, False)
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, False, $iHeaderPartW + 4, 16)
-    $iHeaderTextX += $iHeaderPartW
-
-    $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sClassName, 10, True)
-    RenderOutGameUi_DrawText($hGraphics, $sClassName, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, True, $iHeaderPartW + 4, 16)
-    $iHeaderTextX += $iHeaderPartW
-
-    $sHeaderPart = " a besoin de vos connaissances en "
-    $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, False)
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, False, $iHeaderPartW + 4, 16)
-    $iHeaderTextX += $iHeaderPartW - 10
-
-    $sHeaderPart = $sCourseType & " !"
-    $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, True)
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, True, $iHeaderPartW + 4, 16)
+    For $iPart = 0 To UBound($aHeaderParts) - 1
+        Local $sHeaderPart = $aHeaderParts[$iPart]
+        If $sHeaderPart = "" Then ContinueLoop
+        Local $bHeaderBold = (Mod($iPart, 2) = 1)
+        Local $iHeaderPartW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderPart, 10, $bHeaderBold)
+        RenderOutGameUi_DrawText($hGraphics, $sHeaderPart, $iHeaderTextX, $iHeaderY, 10, $COLOR_BRAND_TEAL, $bHeaderBold, $iHeaderPartW + 4, 16)
+        $iHeaderTextX += $iHeaderPartW
+        If Not $bHeaderBold And $iPart > 0 And $iPart < UBound($aHeaderParts) - 1 Then $iHeaderTextX -= 10
+    Next
 
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourStudents"), $iStudentsX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iStudentsW, 16)
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourObjectives"), $iObjectivesX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iObjectivesW, 16)
@@ -440,7 +440,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     ; Bouton « fin » (issue #599), garde la largeur de la colonne d'action. Seul
     ; ce bouton accepte la mission (issue #1085) : son rect est le hit-rect de
     ; l'offre, il s'allume donc uniquement quand il est lui-meme survole.
-    RenderOutGameUi_DrawButtonRect($hGraphics, "Choisir cette mission", $iActionX, $iButtonY, $iActionW, $iButtonH, _
+    RenderOutGameUi_DrawButtonRect($hGraphics, L10n_Get("MissionOffer_Choose"), $iActionX, $iButtonY, $iActionW, $iButtonH, _
             9, False, ($g_iOutUiHoveredMissionOffer = $iOfferIndex))
     If $iOfferIndex < UBound($g_aOutUiMissionOfferHitRects) Then
         $g_aOutUiMissionOfferHitRects[$iOfferIndex][$OUT_UI_MISSION_OFFER_HIT_X] = $iActionX

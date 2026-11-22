@@ -1,0 +1,2437 @@
+﻿# Traductions des donnees de reference (en) - genere par tools\dump_l10n_data.au3
+# Format : table.id.colonne=texte. Le commentaire au-dessus de chaque cle donne
+# le texte francais du seed (src\SaveSchema.au3).
+# Une valeur vide n'est pas encore traduite : le jeu affiche le francais.
+# Relancer l'outil apres un changement du seed : les traductions sont gardees.
+
+# --- items ---
+# Verre de Batoit
+items.0.name=Glass of Farrier
+# Vous récupérez ::OBJHEAL:: points de self-control.
+items.0.desc=You recover ::OBJHEAL:: self-control points.
+# Un petit verre d'eau pétillante Batoit, ça fait du bien.
+items.0.flavor=A little glass of sparkling Farrier water, that hits the spot.
+# Bouteille de Batoit
+items.1.name=Bottle of Farrier
+# Vous récupérez ::OBJHEAL:: points de self-control.
+items.1.desc=You recover ::OBJHEAL:: self-control points.
+# Une bouteille de Batoit, et ça repart !
+items.1.flavor=A bottle of Farrier, and you're back on your feet!
+# Jerrican de Batoit
+items.2.name=Jerrycan of Farrier
+# Vous récupérez ::OBJHEAL:: points de self-control.
+items.2.desc=You recover ::OBJHEAL:: self-control points.
+# Pour moi la Batoit, c'est cul sec !
+items.2.flavor=Farrier? I down it in one!
+# Eponge
+items.3.name=Sponge
+# L'élève ciblé perd tous ses états critiques et négatifs, et 2 {boredom}
+items.3.desc=The targeted pupil loses all their critical and negative statuses, and 2 {boredom}
+# Toujours en pleine poire.
+items.3.flavor=Always right in the face.
+# Twinoïde
+items.4.name=Twinoid
+# +2 {life} sur votre prochaine action de dégâts directs.
+items.4.desc=+2 {life} on your next direct damage action.
+# Twinoïde vitaminée
+items.5.name=Vitamin Twinoid
+# +2 {life} sur votre prochaine action de dégâts directs, puis +1 {life} à la suivante.
+items.5.desc=+2 {life} on your next direct damage action, then +1 {life} on the one after.
+
+# --- collection_items ---
+# Alligator Dundee
+collection_items.1.name=Alligator Dundee
+# Alligator Dundee, une figurine en latex du jeu de récré Labrute.
+collection_items.1.desc=Alligator Dundee, a latex figurine from the playground game MyBrute.
+# Anneau de la table du milieu
+collection_items.2.name=Ring from the middle table
+# Un anneau en plastique doré. Il vient probablement de la table du milieu...
+collection_items.2.desc=A golden plastic ring. It probably comes from the middle table...
+# Appareil photo
+collection_items.3.name=Camera
+# C'est un appareil photo P-Skool pour enfant.
+collection_items.3.desc=It's a P-Skool camera for children.
+# Appareil photo jetable
+collection_items.4.name=Disposable camera
+# C'est un appareil photo jetable pour enfant.
+collection_items.4.desc=It's a disposable camera for children.
+# Arbalète en papier
+collection_items.5.name=Paper crossbow
+# Une arbalète en papier... Le pire, c'est qu'elle fonctionne très bien.
+collection_items.5.desc=A paper crossbow... The worst part is that it works really well.
+# Badge de la Nuit
+collection_items.6.name=Night badge
+# Un badge sombre on dirait que les yeux et la bouche brillent dans le noir.
+collection_items.6.desc=A dark badge, it looks like the eyes and mouth glow in the dark.
+# Badge Evolution
+collection_items.7.name=Evolution badge
+# Un badge smiley avec trois yeux.
+collection_items.7.desc=A smiley badge with three eyes.
+# Badge Happy
+collection_items.8.name=Happy badge
+# Un badge smiley particulièrement heureux.
+collection_items.8.desc=A particularly happy smiley badge.
+# Badge pirate
+collection_items.9.name=Pirate badge
+# Un badge smiley pirate borgne.
+collection_items.9.desc=A one-eyed pirate smiley badge.
+# Badge rose
+collection_items.10.name=Pink badge
+# Un badge rose,
+collection_items.10.desc=A pink badge.
+# Badge Smiley Original
+collection_items.11.name=Original Smiley badge
+# C'est la mode, les smileys. Ce sont des badges, mais un jour ils changeront de support et révolutionneront le monde de la communication.
+collection_items.11.desc=Smileys are all the rage. They're badges for now, but one day they'll change medium and revolutionise the world of communication.
+# Badge Watcher
+collection_items.12.name=Watcher badge
+# Un badge smiley avec une petite éclaboussure de sang. Fausse, bien sûr !
+collection_items.12.desc=A smiley badge with a little splash of blood. Fake, of course!
+# Balle de baseball
+collection_items.13.name=Baseball
+# Une balle de Baseball. Ça... ça peut faire mal. Vraiment mal.
+collection_items.13.desc=A baseball. That... that could hurt. Really hurt.
+# Balle de ping-pong blanche
+collection_items.14.name=White ping-pong ball
+# Une balle de ping-pong blanche trois étoiles.
+collection_items.14.desc=A three-star white ping-pong ball.
+# Balle de ping-pong orange
+collection_items.15.name=Orange ping-pong ball
+# Une balle de ping-pong orange trois étoiles.
+collection_items.15.desc=A three-star orange ping-pong ball.
+# Balle de tennis
+collection_items.16.name=Tennis ball
+# Une balle de tennis. Ça vous rappelle que vous avez un match ce week-end à Roland Garros.
+collection_items.16.desc=A tennis ball. It reminds you that you have a match at Wimbledon this weekend.
+# Balle rebondissante
+collection_items.17.name=Bouncy ball
+# Une balle rebondissante. Elle n'était pas facile à attraper !
+collection_items.17.desc=A bouncy ball. It wasn't easy to catch!
+# Balle rebondissante géante
+collection_items.18.name=Giant bouncy ball
+# Une grosse balle rebondissante. C'est très tentant de la balancer très fort contre le mur.
+collection_items.18.desc=A big bouncy ball. It's very tempting to throw it really hard against the wall.
+# Barre chocolatée Janvier
+collection_items.19.name=January chocolate bar
+# Un Janvier, et ça repart !
+collection_items.19.desc=A January bar, and you're back on your feet!
+# Baton de colle OUHOU
+collection_items.20.name=OUHOU glue stick
+# De la colle. Tout le monde en a de la comme ça.
+collection_items.20.desc=Glue. Everybody has one like this.
+# Bille abeille
+collection_items.21.name=Bee marble
+# C'est une bille abeille.
+collection_items.21.desc=It's a bee marble.
+# Bille araignée bleue
+collection_items.22.name=Blue spider marble
+# C'est une bille araignée bleue.
+collection_items.22.desc=It's a blue spider marble.
+# Bille araignée orange
+collection_items.23.name=Orange spider marble
+# C'est une bille araignée orange.
+collection_items.23.desc=It's an orange spider marble.
+# Bille araignée verte
+collection_items.24.name=Green spider marble
+# C'est une bille araignée verte
+collection_items.24.desc=It's a green spider marble.
+# Bille météorite
+collection_items.25.name=Meteorite marble
+# C'est une bille météorite du plus bel effet !
+collection_items.25.desc=It's a meteorite marble, and a stunning one!
+# Bille orque
+collection_items.26.name=Orca marble
+# C'est une bille orque.
+collection_items.26.desc=It's an orca marble.
+# Bille pétrole
+collection_items.27.name=Oil marble
+# C'est une bille pétrole.
+collection_items.27.desc=It's an oil marble.
+# Bille tortue
+collection_items.28.name=Turtle marble
+# C'est une bille tortue.
+collection_items.28.desc=It's a turtle marble.
+# Blague Kissmar
+collection_items.29.name=Kissmar joke
+# Petite devinette : Tu connais l'histoire de la feuille de papier ? - Non. - Elle déchire !
+collection_items.29.desc=A little riddle: Why did the student eat his homework? - Why? - Because the teacher said it was a piece of cake!
+# Blague Kissmar
+collection_items.30.name=Kissmar joke
+# Attention, blague jaune : Où les super héros vont-ils faire leurs courses ? Au super-marché !
+collection_items.30.desc=Watch out, yellow joke: Where do superheroes do their shopping? At the supermarket!
+# Blague Kissmar
+collection_items.31.name=Kissmar joke
+# Julien a une bonne idée pour sécher l'école : - Allô, c'est la maîtresse? Je vous téléphone pour vous dire que Julien est malade. - Et qui est à l'appareil ? - C'est mon papa !... On me l'a fait 7 fois cette semaine, celle-là... Et c'était pas censé être des blagues.
+collection_items.31.desc=Julian has a great idea to skip school: - Hello, is that the teacher? I'm calling to tell you Julian is ill. - And who is speaking? - It's my dad!... I've had that one 7 times this week... And they weren't meant to be jokes.
+# Blague Kissmar
+collection_items.32.name=Kissmar joke
+# Houla, blague rouge... Attention, c'est du lourd : Comment s'appelle la femelle du hamster ? Amsterdam (hamster-dame)
+collection_items.32.desc=Oh dear, red joke... Brace yourself, this one's heavy: What do you call a sleeping dinosaur? A dino-snore!
+# Blueprint de Gort – Mark I
+collection_items.33.name=Gort blueprint - Mark I
+# On dirait le plan industriel d'un robot humanoïde nommé Gort. Il est signé "Kevin Norray", et "ideée de chariotte" a été rajouté au crayon.
+collection_items.33.desc=It looks like the industrial blueprint of a humanoid robot named Gort. It's signed "Kevin Norray", and "chariotte's idear" has been added in pencil.
+# Boule de Cristal
+collection_items.34.name=Crystal ball
+# Une boule de cristal... en plastique. Probablement pour essayer de deviner la note de leur prochain devoir.
+collection_items.34.desc=A crystal ball... made of plastic. Probably to try to guess the mark of their next test.
+# Bowie
+collection_items.35.name=Bowie
+# Un couteau australien... Il y a de quoi tuer un crocodile marin.
+collection_items.35.desc=An Australian knife... Big enough to kill a saltwater crocodile.
+# Bras droit de Gort
+collection_items.36.name=Gort's right arm
+# Le bras droit d'un robot. On dirait qu'il peut s'enclencher dans une autre partie.
+collection_items.36.desc=A robot's right arm. It looks like it can click into another part.
+# Bras gauche de Gort
+collection_items.37.name=Gort's left arm
+# C'est le bras gauche d'un robot.
+collection_items.37.desc=It's a robot's left arm.
+# Bras gauche Mark II
+collection_items.38.name=Mark II left arm
+# Le bouclier de Capitaine Etats-Unis a été fixé sur l'avant bras. Ce n'est qu'une boucle de ceinture, mais l'effet est réussi.
+collection_items.38.desc=Captain United States's shield has been fixed to the forearm. It's only a belt buckle, but the effect works.
+# Brutor le Cruel
+collection_items.39.name=Brutor the Cruel
+# C'est une figurine Labrute en latex. Celle-ci représente Brutor Le Cruel.
+collection_items.39.desc=It's a latex MyBrute figurine. This one is Brutor the Cruel.
+# Capuchon bleu
+collection_items.40.name=Blue pen cap
+# Beurk, un capuchon tout mordillé... Celui-ci est bleu.
+collection_items.40.desc=Yuck, a chewed-up pen cap... This one is blue.
+# Capuchon noir
+collection_items.41.name=Black pen cap
+# C'est un capuchon de stylo noir.
+collection_items.41.desc=It's a black pen cap.
+# Capuchon rouge
+collection_items.42.name=Red pen cap
+# Un capuchon tout mordillé... Celui-ci est rouge, et... Ho ! Il reste même un peu de salive dedans !
+collection_items.42.desc=A chewed-up pen cap... This one is red, and... Ugh! There's even some spit left inside!
+# Capuchon vert
+collection_items.43.name=Green pen cap
+# C'est un capuchon de stylo vert.
+collection_items.43.desc=It's a green pen cap.
+# Cartes de basket
+collection_items.44.name=Basketball cards
+# La collection complète des logos des clubs de basket américains ! Quelle chance !
+collection_items.44.desc=The complete collection of American basketball club logos! How lucky!
+# Catacomb Raider 2
+collection_items.45.name=Catacomb Raider 2
+# La suite des aventures de la célèbre Lara Drift. Cette fois, l'histoire commence à Venise et se termine en Chine, en passant par les fonds marins. Le jeu tient sur une belle paire de CD.
+collection_items.45.desc=The next adventures of the famous Lara Drift. This time the story starts in Venice and ends in China, by way of the seabed. The game comes on a nice pair of CDs.
+# Catgirl
+collection_items.46.name=Catgirl
+# Une autre figurine Labrute officielle. Elle ne tient pas debout,,, En fait c'est pire : elle tient debout, mais seulement quelques secondes. C'est énervant !
+collection_items.46.desc=Another official MyBrute figurine. It won't stand up... Actually it's worse: it stands up, but only for a few seconds. So annoying!
+# Chuck Maurice
+collection_items.47.name=Chuck Maurice
+# C'est la figurine de Chuck Maurice du jeu Labrute. Presque aussi puissant que le vrai.
+collection_items.47.desc=It's the Chuck Maurice figurine from MyBrute. Almost as powerful as the real one.
+# Chupi Chupa à la fraise
+collection_items.48.name=Strawberry Chupi Chupa
+# Une sucette à la fraise.
+collection_items.48.desc=A strawberry lollipop.
+# Chupi Chupa à la pomme
+collection_items.49.name=Apple Chupi Chupa
+# Une sucette à la pomme. C'est bon la pomme. Mais pourquoi est-elle gelée ?
+collection_items.49.desc=An apple lollipop. Apple is nice. But why is it frozen?
+# Chupi Chupa à l'orange
+collection_items.50.name=Orange Chupi Chupa
+# Une sucette à l'orange. Un classique.
+collection_items.50.desc=An orange lollipop. A classic.
+# Chupi Chupa au chocolat
+collection_items.51.name=Chocolate Chupi Chupa
+# Une sucette au chocolat. Plutôt étrange comme parfum pour une sucette.
+collection_items.51.desc=A chocolate lollipop. A rather strange flavour for a lollipop.
+# Chupi Chupa au coca
+collection_items.52.name=Cola Chupi Chupa
+# Une sucette au coca, c'est toujours celle-là qu'on veut. Celle-ci est glacée. Etrange...
+collection_items.52.desc=A cola lollipop, it's always the one everybody wants. This one is frozen. Strange...
+# colle OUHOU Magik
+collection_items.53.name=OUHOU Magik glue
+# La version "Magik" du célèbre baton de colle. Il y a un colorant pour voir où on applique la colle. On dirait du rouge à lèvres... Ca pourrait être un bon piège pour les bavardes. Il suffirait juste de changer l'étiquette.
+collection_items.53.desc=The "Magik" version of the famous glue stick. It has a dye so you can see where you put the glue. It looks like lipstick... Could be a good trap for chatterboxes. You'd just have to change the label.
+# Compas
+collection_items.54.name=Compass
+# Un compas doré. Certains n'ont pas de problème de budget on dirait...
+collection_items.54.desc=A golden compass. Some people don't seem to have budget problems...
+# Corps de Gort
+collection_items.55.name=Gort's body
+# On dirait le tronc d'un robot. Il manque les bras, les jambes, et la tête.
+collection_items.55.desc=It looks like a robot's torso. The arms, legs and head are missing.
+# Corps Mark II
+collection_items.56.name=Mark II body
+# L'écusson des Transformateurs a été fixé sur le plastron du robot. Il représente l'alliance entre les entités robotiques autonomes et les humains dans leur combat pour la Justice et la Liberté.
+collection_items.56.desc=The Transformators crest has been fixed to the robot's chest plate. It stands for the alliance between autonomous robotic beings and humans in their fight for Justice and Freedom.
+# Dentier du Doyen
+collection_items.57.name=The Dean's dentures
+# Mais comment ont-ils réussi à avoir ça ?... Il y a encore un grain de riz collé dessus.
+collection_items.57.desc=How on earth did they get hold of these?... There's still a grain of rice stuck to them.
+# Dents de vampire
+collection_items.58.name=Vampire teeth
+# Un dentier de vampire. Un grain de riz y est coincé, sûrement de la cantine.
+collection_items.58.desc=A set of vampire teeth. A grain of rice is stuck in them, probably from the canteen.
+# Disque D'Euler
+collection_items.59.name=Euler's disk
+# La composition de ce disque lui permet de tourner comme une pièce pendant trois minutes. Il s'arrête à cause du frottement sur le socle. Il produit un son bizarre à la fin, c'est flippant.
+collection_items.59.desc=This disk is built to spin like a coin for three minutes. It stops because of friction on its base. It makes a weird sound at the end, it's creepy.
+# Dolly Pocket Forêt Enchantée
+collection_items.60.name=Enchanted Forest Dolly Pocket
+# Quand on ouvre cette boîte, les arbres se déplient. Attention de ne pas faire tomber les minuscules personnages à l'intérieur.
+collection_items.60.desc=When you open this box, the trees unfold. Careful not to drop the tiny characters inside.
+# Dolly Pocket Pop Star
+collection_items.61.name=Pop Star Dolly Pocket
+# Un jouet pour fille. On dirait la scène d'une émission télévisée de nouvelles stars, en tout petit.
+collection_items.61.desc=A girl's toy. It looks like the stage of a TV talent show, in miniature.
+# Dolly Pocket Salon de Coiffure
+collection_items.62.name=Hair Salon Dolly Pocket
+# C'est comme une boîte avec un petit monde à l'intérieur. Il y a aussi de minuscules figurines. Ca a l'air fragile.
+collection_items.62.desc=It's like a box with a little world inside. There are tiny figurines too. It looks fragile.
+# Double pistolets à eau
+collection_items.63.name=Double water pistols
+# Deux pistolets à eau pour le prix d'un ! Ca sera utile dans quelques années, quand Hordes sera sorti.
+collection_items.63.desc=Two water pistols for the price of one! That'll come in handy in a few years, when Die2Nite comes out.
+# Elastique
+collection_items.64.name=Rubber band
+# Un élastique. Il a fait mal celui-là... Ça pique encore.
+collection_items.64.desc=A rubber band. That one hurt... It still stings.
+# Enjoliveur
+collection_items.65.name=Hubcap
+# Un enjoliveur de voiture. Probablement trouvé sur le bord du trottoir.
+collection_items.65.desc=A car hubcap. Probably found by the kerb.
+# Equerre
+collection_items.66.name=Set square
+# Une équerre en or. Il me semble qu'il y a un compas qui va avec.
+collection_items.66.desc=A golden set square. I think there's a compass that goes with it.
+# Fifi Brin de Titane
+collection_items.67.name=Pippi Titanium
+# Une figurine Labrute en latex. Elle en a pris des gnons, celle-là.
+collection_items.67.desc=A latex MyBrute figurine. She's taken a few knocks, that one.
+# Flash
+collection_items.68.name=Flash
+# C'est un flash pour appareil photo P-Skool.
+collection_items.68.desc=It's a flash for a P-Skool camera.
+# Fourchette
+collection_items.69.name=Fork
+# Une fourchette en inox... N'importe quoi.
+collection_items.69.desc=A stainless steel fork... What nonsense.
+# Gameboite
+collection_items.70.name=Gamebox
+# C'est une Gameboite, la toute nouvelle console portable. Elle n'a plus de pile...
+collection_items.70.desc=It's a Gamebox, the brand new handheld console. Its batteries are dead...
+# Gamjir
+collection_items.71.name=Gamjir
+# C'est une console portable, la célèbre Gamjir ! Elle est noire, mais la couleur est à l'intérieur.
+collection_items.71.desc=It's a handheld console, the famous Gamjir! It's black, but the colour is inside.
+# Garde d'épée
+collection_items.72.name=Sword guard
+# Une garde d'épée. Il y a un oeil de saumon collé qui a été peint en rouge... Pouah, ça pue !
+collection_items.72.desc=A sword guard. There's a salmon eye glued on and painted red... Ugh, it stinks!
+# gigot mette
+collection_items.73.name=gigoh meeter
+# Si mes souvenirs sont exacts, ceci est sensé représenter un gigomètre, un appareil d'analyse spectrale. Celui-ci a été construit avec une moitié de valise de secours, des boites d'allumettes, et des puces.
+collection_items.73.desc=If I remember rightly, this is supposed to be a gigameter, a spectral analysis device. This one was built from half a first-aid case, matchboxes and fleas.
+# Grenouille en papier
+collection_items.74.name=Paper frog
+# Une petite grenouille en papier. Elle saute pour de vrai quand on appuie à l'arrière et qu'on relâche.
+collection_items.74.desc=A little paper frog. It really jumps when you press the back and let go.
+# Grenouille en papier millimétré
+collection_items.75.name=Graph paper frog
+# Une petite grenouille en papier. Celle-ci est faite avec du papier millimétré... Bah, c'est de la géométrie en 3D, après tout.
+collection_items.75.desc=A little paper frog. This one is made of graph paper... Well, it's 3D geometry after all.
+# Grenouille en papier quadrillé
+collection_items.76.name=Squared paper frog
+# Une petite grenouille en papier. Celle-ci est faite avec du papier quadrillé, probablement d'un bloc-notes.
+collection_items.76.desc=A little paper frog. This one is made of squared paper, probably from a notepad.
+# Grenouille turbo
+collection_items.77.name=Turbo frog
+# Une petite grenouille faite avec du transparent de rétro-projecteur. Cette matière plastifiée très rigide lui permet de faire des bonds de plusieurs mètres. Impressionnant !
+collection_items.77.desc=A little frog made from an overhead projector transparency. This very stiff plastic lets it leap several metres. Impressive!
+# Grobra
+collection_items.78.name=Grobra
+# Venu du nulle part c'est Grooobra ! Plus vif que le serpent c'est Grooobra ! Personne ne l'aperçoit c'est Grooobra ! Mais il est toujours là, c'est Grobra...
+collection_items.78.desc=Out of nowhere, it's Grooobra! Quicker than the snake, it's Grooobra! Nobody can see him, it's Grooobra! But he's always there, it's Grobra...
+# Gyroscope
+collection_items.79.name=Gyroscope
+# Si on le lance, il tournera pendant des heures sans tenir compte de la gravité ou de la rotation de la planète.
+collection_items.79.desc=Once launched, it will spin for hours regardless of gravity or the planet's rotation.
+# Insigne Assassin's Craie
+collection_items.80.name=Assassin's Chalk insignia
+# C'est un arrache-agrafes... On dirait l'insigne d'une célèbre société secrète.
+collection_items.80.desc=It's a staple remover... It looks like the insignia of a famous secret society.
+# Jambe de Bonaparte
+collection_items.81.name=Bonaparte's leg
+# C'est la jambe du squelette de la salle d'histoire-géo.
+collection_items.81.desc=It's the leg of the skeleton from the history-geography room.
+# Jambe droite de Gort
+collection_items.82.name=Gort's right leg
+# C'est une jambe de robot. La droite.
+collection_items.82.desc=It's a robot leg. The right one.
+# Jambe gauche de Gort
+collection_items.83.name=Gort's left leg
+# C'est la jambe gauche d'un robot.
+collection_items.83.desc=It's a robot's left leg.
+# Kazou Boy
+collection_items.84.name=Kazoo Boy
+# Une figurine Labrute en latex. Le personnage est sensé taper avec un kazou géant.
+collection_items.84.desc=A latex MyBrute figurine. The character is supposed to hit people with a giant kazoo.
+# Lance-pierres
+collection_items.85.name=Slingshot
+# Un lance-pierres qui lance des pierres.
+collection_items.85.desc=A slingshot that slings shots.
+# L'Arbitre
+collection_items.86.name=The Referee
+# L'Arbitre du jeu Labrute en figurine de latex. Il ne s'est jamais battu, mais c'est lui qui a dû se prendre le plus de coups.
+collection_items.86.desc=The Referee from MyBrute as a latex figurine. He never fought, but he must have taken the most hits.
+# Laser pointeur bleu
+collection_items.87.name=Blue laser pointer
+# Un laser pointeur bleu. On dirait presque un sabre laser, la classe.
+collection_items.87.desc=A blue laser pointer. It almost looks like a lightsaber, very cool.
+# Laser pointeur orange
+collection_items.88.name=Orange laser pointer
+# Un laser pointeur orange. C'est une longueur d'onde plutôt rare pour un laser.
+collection_items.88.desc=An orange laser pointer. A rather rare wavelength for a laser.
+# Laser pointeur rouge
+collection_items.89.name=Red laser pointer
+# Un laser pointeur rouge. On peut changer l'embout. Celui-ci projette "SOS".
+collection_items.89.desc=A red laser pointer. You can change the tip. This one projects "SOS".
+# Laser pointeur vert
+collection_items.90.name=Green laser pointer
+# Un laser pointeur vert. Avec un peu de poussière de craie, on voit très bien le faisceau.
+collection_items.90.desc=A green laser pointer. With a bit of chalk dust, you can see the beam really well.
+# Licorne gonflable
+collection_items.91.name=Inflatable unicorn
+# C'est un ballon de plage gonflable en forme de licorne.
+collection_items.91.desc=It's an inflatable beach ball shaped like a unicorn.
+# Luke Logan
+collection_items.92.name=Luke Logan
+# C'est une figurine articulée de Luke Logan, une superstar du catch.
+collection_items.92.desc=It's an action figure of Luke Logan, a wrestling superstar.
+# Machette anti-zombies
+collection_items.93.name=Anti-zombie machete
+# Un anti-zombies sous forme de machette pour application locale.
+collection_items.93.desc=An anti-zombie treatment in machete form, for local application.
+# Main collante bleue
+collection_items.94.name=Blue sticky hand
+# Une main gluante bleue. Il y a des miettes collées dessus, c'est vaiment dégueu...
+collection_items.94.desc=A slimy blue hand. There are crumbs stuck to it, it's really disgusting...
+# Main collante jaune
+collection_items.95.name=Yellow sticky hand
+# Une main collante jaune toute crasseuse... mais qui a envie de confisquer ça ?
+collection_items.95.desc=A filthy yellow sticky hand... who would even want to confiscate this?
+# Main collante rose
+collection_items.96.name=Pink sticky hand
+# Une main collante rose. Enfin, rose-gris-jaune-poussière plutôt.
+collection_items.96.desc=A pink sticky hand. Well, pink-grey-yellow-dust, more like.
+# Main collante verte
+collection_items.97.name=Green sticky hand
+# Une main collante verte qu'on claque contre le mur. Ou contre ses voisins...
+collection_items.97.desc=A green sticky hand you slap against the wall. Or against your neighbours...
+# Maman poney
+collection_items.98.name=Mummy pony
+# Un poney rose avec une crinière mauve.
+collection_items.98.desc=A pink pony with a mauve mane.
+# Marteau
+collection_items.99.name=Hammer
+# Un marteau. N'importe quoi... Au moins, celui-ci ne me cassera plus la tête.
+collection_items.99.desc=A hammer. What nonsense... At least this one won't be giving me headaches any more.
+# Maximan
+collection_items.100.name=Maximan
+# Un petit gladiateur en latex du jeu Labrute.
+collection_items.100.desc=A little latex gladiator from MyBrute.
+# Merkaba Pierre de Lune
+collection_items.101.name=Moonstone Merkaba
+# C'est une Merkaba en Pierre de Lune. Une roche spirituelle taillée en forme de deux tétraèdres imbriqués l'un dans l'autre. Mais où ont-ils trouvé ça ?
+collection_items.101.desc=It's a Moonstone Merkaba. A spiritual stone cut into two interlocking tetrahedra. Where on earth did they find this?
+# Mister V
+collection_items.102.name=Mister V
+# La figurine de Mister V, un combattant de Labrute très puissant en fin de partie. C'est vraiment... la dernière chance, au dernier moment !
+collection_items.102.desc=The figurine of Mister V, a MyBrute fighter who is very powerful at the end of the game. Really... the last chance, at the last moment!
+# Mitraillette en papier
+collection_items.103.name=Paper machine gun
+# Une mitraillette à l'échelle 1/1, faite entièrement en papier... Il y a presque de quoi être fier.
+collection_items.103.desc=A life-size machine gun made entirely of paper... It's almost something to be proud of.
+# Moon Patrouille
+collection_items.104.name=Moon Patrol
+# La disquette 5 pouces 1/4 d'un super jeu vidéo ! On controle un véhicule sur un terrain accidenté en tirant des projectiles devant pour detruire les obstacles, et en haut pour tuer les ennemis.
+collection_items.104.desc=The 5.25-inch floppy disk of a great video game! You drive a vehicle over rough terrain, firing forwards to destroy obstacles and upwards to kill enemies.
+# Morceau de lame
+collection_items.105.name=Blade fragment
+# On dirait une lame en plastique. Il est écrit "La lame s'allume en". La suite doit être sur un autre morceau. C'est étrange, on dirait qu'elle sent le poisson...
+collection_items.105.desc=It looks like a plastic blade. It says "The blade lights up". The rest must be on another piece. Strange, it seems to smell of fish...
+# Morceau de lame
+collection_items.106.name=Blade fragment
+# Un morceau de lame en plastique. Il est écrit "vert quand un". Le reste doit être sur d'autres morceaux.
+collection_items.106.desc=A piece of plastic blade. It says "green when a". The rest must be on other pieces.
+# Morceau de lame
+collection_items.107.name=Blade fragment
+# Un morceau de lame en plastique. Il est écrit "prof est proche.". Le début doit être sur un autre morceau.
+collection_items.107.desc=A piece of plastic blade. It says "teacher is near.". The beginning must be on another piece.
+# Moto Tracer
+collection_items.108.name=Moto Tracer
+# Un des meilleurs jeu de moto avec Hang Off et Motocross Sadness.
+collection_items.108.desc=One of the best motorbike games, along with Hang Off and Motocross Sadness.
+# Motus Turbo Challenge 2
+collection_items.109.name=Motus Turbo Challenge 2
+# Un jeu de course qui ressemble beaucoup à Outfun. La musique est composée par le célèbre Barry Leitch. Do not copy this game !
+collection_items.109.desc=A racing game that looks a lot like Outfun. The music is by the famous Barry Leitch. Do not copy this game!
+# Mysterious Pablo
+collection_items.110.name=Mysterious Pablo
+# Un jouet représentant Mysterious Pablo, une superstar du catch. Il a été champion en 1986. Mystérieusement, bien sûr.
+collection_items.110.desc=A toy of Mysterious Pablo, a wrestling superstar. He was champion in 1986. Mysteriously, of course.
+# Objectif
+collection_items.111.name=Lens
+# Un objectif renforcé de caoutchouc pour pouvoir être manipulé en toute sécurité.
+collection_items.111.desc=A rubber-reinforced lens so it can be handled safely.
+# Oeil de chat blanc
+collection_items.112.name=White cat's eye
+# C'est une bille oeil de chat blanc.
+collection_items.112.desc=It's a white cat's eye marble.
+# Oeil de chat bleu
+collection_items.113.name=Blue cat's eye
+# C'est une bille oeil de chat bleu.
+collection_items.113.desc=It's a blue cat's eye marble.
+# Oeil de chat jaune
+collection_items.114.name=Yellow cat's eye
+# C'est une bille oeil de chat jaune, Il y a de l'orange aussi.
+collection_items.114.desc=It's a yellow cat's eye marble. There's some orange in it too.
+# One Dollar Man
+collection_items.115.name=One Dollar Man
+# Une figurine articulée d'une superstar du catch. Lui, c'est One Dollar Man. Un sacré frimeur celui-là.
+collection_items.115.desc=An action figure of a wrestling superstar. This is One Dollar Man. A real show-off, that one.
+# P.A.D.
+collection_items.116.name=P.A.D.
+# Planet After Death, un jeu de course futuriste sur une planète du futur détruite par un virus du futur.
+collection_items.116.desc=Planet After Death, a futuristic racing game on a future planet destroyed by a future virus.
+# pac a poltron
+collection_items.117.name=proton pak
+# Des bouteilles de lait, un tuyau d'arrosage, et un vinyle scotchés ensemble. Il est écrit dessus "pac a poltron". Ca doit sûrement être un "pack à protons".
+collection_items.117.desc=Milk bottles, a garden hose and a vinyl record taped together. It says "proton pak" on it. Must be a "proton pack".
+# Paquet de Kurli
+collection_items.118.name=Bag of Kurli
+# Un paquet de Kurli coupable de beaucoup de bruit. Il est vide... dommage...
+collection_items.118.desc=A bag of Kurli guilty of a lot of noise. It's empty... shame...
+# pécaheu
+collection_items.119.name=pee-kay-ee
+# Deux crayons plantés dans une boite d'allumettes scotchée sur une truelle. Sans doute une réplique d'un PKE.
+collection_items.119.desc=Two pencils stuck in a matchbox taped to a trowel. Probably a replica of a PKE meter.
+# pécto lunnettes
+collection_items.120.name=ecto gogles
+# "Ecto lunettes" sans doute... Des rouleaux de papier WC scotchés sur des lunettes noires en plastique.
+collection_items.120.desc="Ecto goggles", presumably... Toilet rolls taped to black plastic glasses.
+# Peluche Chevalier Moutarde
+collection_items.121.name=Sir Mustard plush
+# C'est le Chevalier Moutarde de Swapou 2 en peluche.
+collection_items.121.desc=It's Sir Mustard from Swapou 2 as a plush toy.
+# Peluche de Cerbère le poney
+collection_items.122.name=Cerberus the pony plush
+# La peluche de Cerbère le Poney. C'était risqué de confisquer ça à une gamine...
+collection_items.122.desc=The plush of Cerberus the Pony. Confiscating that from a little girl was risky...
+# Peluche de mouton
+collection_items.123.name=Sheep plush
+# Une peluche de mouton. On dirait qu'elle vient de Majority. Il y a un nom écrit au feutre sur l'étiquette : "Silvertiger".
+collection_items.123.desc=A sheep plush. It looks like it comes from Majority. There's a name written in felt pen on the label: "Silvertiger".
+# Peluche Gomola
+collection_items.124.name=Gomola plush
+# Une grosse mouche bleue en peluche. Pardon, pas une mouche, une tzongre.
+collection_items.124.desc=A big blue plush fly. Sorry, not a fly, a tzongre.
+# Peluche Igor
+collection_items.125.name=Igor plush
+# La peluche d'Igor, le héros des Cavernes de Hammerfest. Drôle de nom pour un bonhomme de neige.
+collection_items.125.desc=A plush of Igor, the hero of the Hammerfest Caverns. Funny name for a snowman.
+# Peluche lapin bleu
+collection_items.126.name=Blue rabbit plush
+# Un lapin bleu. Vous aviez le même autrefois.
+collection_items.126.desc=A blue rabbit. You had the same one once.
+# Peluche Pioupiou
+collection_items.127.name=Pioupiou plush
+# Une peluche Pioupiou, fabriquée en France. C'est bon pour l'économie ça !
+collection_items.127.desc=A Pioupiou plush, made in France. Good for the economy, that!
+# Peluche Rototo
+collection_items.128.name=Rototo plush
+# Une peluche représentant une étrange créature...
+collection_items.128.desc=A plush depicting a strange creature...
+# Pendule
+collection_items.129.name=Pendulum
+# Un pendule artisanal fabriqué avec un bout de verre, une ficelle, et un boulon. Ca leur serait utile pour retrouver leurs objets perdus. Dommage qu'ils l'aient perdu aussi.
+collection_items.129.desc=A home-made pendulum made from a bit of glass, some string and a bolt. It would help them find their lost things. Shame they lost it too.
+# Petit poney
+collection_items.130.name=Little pony
+# C'est un petit poney rose pâle avec une crinière verte bleutée.
+collection_items.130.desc=It's a pale pink little pony with a bluish-green mane.
+# Petit poney licorne
+collection_items.131.name=Little unicorn pony
+# Un petit poney bleu. Celui-ci possède une corne frontale, probablement pour éventrer ses ennemis. Quelle violence...
+collection_items.131.desc=A little blue pony. This one has a horn on its forehead, probably to gore its enemies. How violent...
+# piaige a feNthome
+collection_items.132.name=fantom trapp
+# Une poignée de casserole fixée sur une boite de chaussures. Mmm... Vu l'orthographe et l'ingéniosité, je crois savoir qui a fabriqué ça.
+collection_items.132.desc=A saucepan handle fixed to a shoebox. Hmm... Given the spelling and the ingenuity, I think I know who made this.
+# Pierre précieuse
+collection_items.133.name=Gemstone
+# C'est un faux diamant en plastique. Vu son indice de réfraction de 1.491, c'est de l'acrylique sans aucun doute.
+collection_items.133.desc=It's a fake plastic diamond. With a refractive index of 1.491, it's acrylic without a doubt.
+# Pierre précieuse jaune
+collection_items.134.name=Yellow gemstone
+# Une topaze impériale ! Sa double réfraction et ses index réfringents confirment son authenticité.
+collection_items.134.desc=An imperial topaz! Its double refraction and refractive indices confirm it's genuine.
+# Pierre précieuse rouge
+collection_items.135.name=Red gemstone
+# C'est un faux rubis en plastique. Son reflet à la lumière du soleil ne correspond pas, ça crève les yeux.
+collection_items.135.desc=It's a fake plastic ruby. Its sparkle in sunlight is all wrong, it's blindingly obvious.
+# Pierre précieuse verte
+collection_items.136.name=Green gemstone
+# C'est une grossière imitation d'émeraude en plastique... C'est gravé "Made in Taiwan".
+collection_items.136.desc=It's a crude plastic imitation emerald... It's engraved "Made in Taiwan".
+# Pierre précieuse violette
+collection_items.137.name=Purple gemstone
+# Une fausse améthyste en acrylique... Ca n'a aucune valeur.
+collection_items.137.desc=A fake acrylic amethyst... It's worthless.
+# Pistolet à eau
+collection_items.138.name=Water pistol
+# Un pistolet à eau. Comme tous les pistolets à eau, il fuit... Evidemment...
+collection_items.138.desc=A water pistol. Like all water pistols, it leaks... Of course...
+# Plan de Gort
+collection_items.139.name=Gort blueprint
+# On dirait le plan d'un robot humanoide... Il est signé "chariottte". Pas de doute, c'est bien à elle.
+collection_items.139.desc=It looks like the blueprint of a humanoid robot... It's signed "chariottte". No doubt, it's hers.
+# Poignée d'épée
+collection_items.140.name=Sword hilt
+# Un morceau d'épée. C'est la poignée, il faut récupérer les autres bouts.
+collection_items.140.desc=A piece of a sword. It's the hilt, you need to find the other bits.
+# Pointe de lame
+collection_items.141.name=Blade tip
+# Une pointe de lame en plastique. Heureusement, elle est complètement inoffensive. Il doit y avoir le reste quelque part.
+collection_items.141.desc=A plastic blade tip. Luckily, it's completely harmless. The rest must be somewhere.
+# Pomme
+collection_items.142.name=Apple
+# Une pomme. Mordez une fois dedans pour la "norriser", elle aura bien plus de valeur !
+collection_items.142.desc=An apple. Take one bite to "norrify" it, it'll be worth much more!
+# Poney pégase
+collection_items.143.name=Pegasus pony
+# Un petit poney jaune. Il possède des ailes, ça doit lui permettre de voler... Voyons ça.
+collection_items.143.desc=A little yellow pony. It has wings, it must be able to fly... Let's see.
+# Pot de colle
+collection_items.144.name=Glue pot
+# Le fameux pot de colle qu'il faut étaler avec la palette. Ils sont tous dingues de l'odeur... snif... C'est vrai que ça sent bon... snnnnnnnif !!!
+collection_items.144.desc=The famous glue pot you spread with the spatula. They're all crazy about the smell... sniff... It's true, it smells nice... snnnnnnniff!!!
+# Pozg
+collection_items.145.name=Pozg
+# Des Pozg authentiques à l'effigie de Frutiparc. Kaluga, Swapou... Il y a même les logos de Burning Kiwi !
+collection_items.145.desc=Genuine Pozg with Frutiparc designs. Kaluga, Swapou... There are even Burning Kiwi logos!
+# Prehista
+collection_items.146.name=Prehista
+# Une figurine Labrute en latex. On dirait une fille préhistorique avec des cheveux roses, des tongues en bois, et un os... Ils font vraiment n'importe quoi les designers...
+collection_items.146.desc=A latex MyBrute figurine. It looks like a prehistoric girl with pink hair, wooden flip-flops and a bone... The designers really do anything...
+# Puce noire démoniaque
+collection_items.147.name=Demonic black flea
+# La puce noire démoniaque ! Ce n'est pas trop tôt. Depuis le temps que vous rêviez de mettre la main dessus...
+collection_items.147.desc=The demonic black flea! About time. You've been dreaming of getting your hands on it for ages...
+# Puce rose
+collection_items.148.name=Pink flea
+# Une puce rose... Heureusement, celle-ci est hors d'état de nuire.
+collection_items.148.desc=A pink flea... Luckily, this one can't do any more harm.
+# Puce verte
+collection_items.149.name=Green flea
+# Une de ces satanées puces... Au moins, celle-ci ne vous embêtera plus.
+collection_items.149.desc=One of those wretched fleas... At least this one won't bother you any more.
+# Schmoll bleu
+collection_items.150.name=Blue Schmoll
+# C'est un Schmoll bleu malpoli qui tire la langue.
+collection_items.150.desc=It's a rude blue Schmoll sticking its tongue out.
+# Schmoll cyan
+collection_items.151.name=Cyan Schmoll
+# Un nouveau Schmoll, il doit faire partie d'une nouvelle collection. Il est vraiment très cyan celui là.
+collection_items.151.desc=A new Schmoll, it must be part of a new collection. It's really very cyan, this one.
+# Schmoll jaune
+collection_items.152.name=Yellow Schmoll
+# Quel beau sourire...
+collection_items.152.desc=What a lovely smile...
+# Schmoll orange
+collection_items.153.name=Orange Schmoll
+# Un Schmoll orange. Il a l'air complètement débile.
+collection_items.153.desc=An orange Schmoll. It looks completely daft.
+# Schmoll phosphorescent
+collection_items.154.name=Glow-in-the-dark Schmoll
+# C'est le Schmoll vert version fluorescent.
+collection_items.154.desc=It's the fluorescent version of the green Schmoll.
+# Schmoll phosphorescent
+collection_items.155.name=Glow-in-the-dark Schmoll
+# Le Schmoll jaune version qui brille dans le noir.
+collection_items.155.desc=The glow-in-the-dark version of the yellow Schmoll.
+# Schmoll phosphorescent
+collection_items.156.name=Glow-in-the-dark Schmoll
+# Un Schmoll phosphorescent, il brille dans le noir. Ils m'en ont fait voir de toutes les couleurs ces trucs là...
+collection_items.156.desc=A phosphorescent Schmoll, it glows in the dark. These things have put me through the wringer...
+# Schmoll phosphorescent
+collection_items.157.name=Glow-in-the-dark Schmoll
+# C'est le Schmoll orange débile, on le reconnait bien.
+collection_items.157.desc=It's the daft orange Schmoll, easy to recognise.
+# Schmoll phosphorescent
+collection_items.158.name=Glow-in-the-dark Schmoll
+# C'est le Schmoll rose. Sauf qu'il n'est pas rose et qu'il brille dans le noir.
+collection_items.158.desc=It's the pink Schmoll. Except it isn't pink and it glows in the dark.
+# Schmoll phosphorescent
+collection_items.159.name=Glow-in-the-dark Schmoll
+# Un Schmoll lumineux. Beurk, on dirait qu'il a truc sur la tête...
+collection_items.159.desc=A luminous Schmoll. Yuck, it looks like it has something on its head...
+# Schmoll phosphorescent
+collection_items.160.name=Glow-in-the-dark Schmoll
+# C'est la version fluo du Schmoll pourpre mystérieux qui ressemble à une tentacule. Mais où est-ce que je l'ai déjà vu ce truc ?
+collection_items.160.desc=It's the fluorescent version of the mysterious purple Schmoll that looks like a tentacle. Where have I seen that thing before?
+# Schmoll phosphorescent
+collection_items.161.name=Glow-in-the-dark Schmoll
+# ... Il a un vraie tête d'illuminé celui-là.
+collection_items.161.desc=... This one really looks like a crackpot.
+# Schmoll phosphorescent
+collection_items.162.name=Glow-in-the-dark Schmoll
+# Ce Schmoll est beaucoup moins cyan que son homologue coloré.
+collection_items.162.desc=This Schmoll is much less cyan than its coloured counterpart.
+# Schmoll pourpre
+collection_items.163.name=Purple Schmoll
+# Ce Schmoll me fait penser à quelque chose, mais je n'arrive pas à mettre le doigt dessus...
+collection_items.163.desc=This Schmoll reminds me of something, but I can't quite put my finger on it...
+# Schmoll rose
+collection_items.164.name=Pink Schmoll
+# C'est un truc rose sans cheveux avec un ruban dans les cheveux.
+collection_items.164.desc=It's a pink hairless thing with a ribbon in its hair.
+# Schmoll rouge
+collection_items.165.name=Red Schmoll
+# Un schmoll rouge. On dirait une espèce de bernard l'hermite débile. Un Schmollusque quoi.
+collection_items.165.desc=A red Schmoll. It looks like some kind of daft hermit crab. A Schmollusc, then.
+# Schmoll vert
+collection_items.166.name=Green Schmoll
+# Un petit truc vert qui tire la langue.
+collection_items.166.desc=A little green thing sticking its tongue out.
+# Schmoll vert
+collection_items.167.name=Green Schmoll
+# Encore un Schmoll. Il a l'air d'avoir un sérieux problème mental celui-là.
+collection_items.167.desc=Another Schmoll. This one looks like it has a serious mental problem.
+# Scoubidou
+collection_items.168.name=Scoubidou
+# Un scoubidou rouge et jaune. Un classique de forme carrée avec deux fils.
+collection_items.168.desc=A red and yellow scoubidou. A square classic with two strings.
+# Scoubidou bleu
+collection_items.169.name=Blue scoubidou
+# Un scoubidou bleu et blanc.
+collection_items.169.desc=A blue and white scoubidou.
+# Stunts 5D
+collection_items.170.name=Stunts 5D
+# La disquette HD (haute densité) d'un jeu de course en 5 dimensions ! C'est incroyable ! En plus, on peut créer ses propres circuits avec des tremplins, des loopings, des virages levés... Par contre, la musique saoule rapidement... Surtout en PC Speaker.
+collection_items.170.desc=The HD (high density) floppy disk of a racing game in 5 dimensions! Incredible! What's more, you can build your own tracks with ramps, loops, banked turns... The music gets annoying fast though... Especially on the PC Speaker.
+# Super Warrior
+collection_items.171.name=Super Warrior
+# La figurine de Super Warrior, une star du catch extrêmement célèbre.
+collection_items.171.desc=The figurine of Super Warrior, an extremely famous wrestling star.
+# Taille crayon chat
+collection_items.172.name=Cat pencil sharpener
+# C'est un taille crayon en forme de chat.
+collection_items.172.desc=It's a cat-shaped pencil sharpener.
+# Talkie-walkie des Forces Spéciales
+collection_items.173.name=Special Forces walkie-talkie
+# Un vrai talkie-walkie militaire. Il est lourd !
+collection_items.173.desc=A real military walkie-talkie. It's heavy!
+# Tamagochi
+collection_items.174.name=Tamagochi
+# C'est un vrai Tamagochi. Il sonne !... Il faut aller le promener. C'est le truc qu'il ne fallait surtout pas confisquer...
+collection_items.174.desc=It's a real Tamagochi. It's beeping!... It needs walking. That's the one thing you absolutely shouldn't have confiscated...
+# Tanka le barbare
+collection_items.175.name=Tanka the barbarian
+# Encore une figurine Labrute en latex. C'est Tanka le barbare, la mascotte du jeu.
+collection_items.175.desc=Another latex MyBrute figurine. It's Tanka the barbarian, the game's mascot.
+# Télécran
+collection_items.176.name=Etch-a-screen
+# C'est un écran rempli de sable. On peut dessiner des trucs en tournant les molettes !
+collection_items.176.desc=It's a screen full of sand. You can draw things by turning the knobs!
+# Téléphone portable
+collection_items.177.name=Mobile phone
+# C'est un téléphone portable rose avec un petit troll accroché dessus.
+collection_items.177.desc=It's a pink mobile phone with a little troll hanging from it.
+# Tête de Barbibi
+collection_items.178.name=Barbibi head
+# C'est une tête de poupée. Elle sourit encore.
+collection_items.178.desc=It's a doll's head. It's still smiling.
+# Tête de Gort
+collection_items.179.name=Gort's head
+# C'est la tête d'un robot. Il faudrait trouver le reste.
+collection_items.179.desc=It's a robot's head. You'd need to find the rest.
+# Tête de Kon
+collection_items.180.name=Kon head
+# La tête d'une poupée appelée Kon, le copain de la célèbre Barbibi.
+collection_items.180.desc=The head of a doll called Kon, the boyfriend of the famous Barbibi.
+# Tête Mark II
+collection_items.181.name=Mark II head
+# Quelqu'un a ajouté un bandeau en tissu avec un coeur dessiné... Ca ne va pas du tout avec le reste !
+collection_items.181.desc=Someone added a fabric headband with a heart drawn on it... It doesn't go with the rest at all!
+# The Griffon
+collection_items.182.name=The Griffon
+# The Griffon, mon catcheur préféré ! Il était formidable dans son match contre Super Warrior pour le titre mondial en 1988.
+collection_items.182.desc=The Griffon, my favourite wrestler! He was amazing in his match against Super Warrior for the world title in 1988.
+# The Unbelievable Machine
+collection_items.183.name=The Unbelievable Machine
+# C'est la disquette d'un jeu vidéo, une sorte de puzzle. On doit déclencher un mécanisme en plaçant différents objets aux effets divers pour qu'une réaction en chaine se produise jusqu'à l'objectif.
+collection_items.183.desc=It's the floppy disk of a video game, a kind of puzzle. You have to trigger a mechanism by placing various objects with different effects so that a chain reaction reaches the goal.
+# Total Inhalation
+collection_items.184.name=Total Inhalation
+# C'est un formidable jeu de stratégie, à couper le souffle.
+collection_items.184.desc=It's a fantastic strategy game, simply breathtaking.
+# Totoche bleue
+collection_items.185.name=Blue pog
+# Une totoche bleue.
+collection_items.185.desc=A blue pog.
+# Totoche jaune
+collection_items.186.name=Yellow pog
+# Une totoche jaune. C'est la mode en ce moment, les totoches.
+collection_items.186.desc=A yellow pog. Pogs are all the rage at the moment.
+# Totoche noire des Enfers
+collection_items.187.name=Black pog from Hell
+# Une totoche noire des Enfers super rare ! Quelle chance !
+collection_items.187.desc=A super rare black pog from Hell! How lucky!
+# Totoche rose
+collection_items.188.name=Pink pog
+# Tiens, une totoche rose. Vous ne l'aviez pas celle-là...
+collection_items.188.desc=Well, a pink pog. You didn't have that one...
+# Totoche verte
+collection_items.189.name=Green pog
+# Une totoche verte. C'est joli le vert. Ca rappelle Frutiparc.
+collection_items.189.desc=A green pog. Green is nice. It reminds you of Frutiparc.
+# Toupie de combat bleue
+collection_items.190.name=Blue battle top
+# Une toupie de combat bleue. Ça ne plaisante plus à la récré !
+collection_items.190.desc=A blue battle top. No more messing about in the playground!
+# Toupie de combat Titan
+collection_items.191.name=Titan battle top
+# Une grosse toupie de combat. Elle doit faire mal celle-là.
+collection_items.191.desc=A big battle top. That one must hurt.
+# Toupie de combat verte
+collection_items.192.name=Green battle top
+# Une toupie de combat. Celle-ci est verte.
+collection_items.192.desc=A battle top. This one is green.
+# Toupie lumineuse
+collection_items.193.name=Light-up top
+# Une toupie de combat. Elle est petite, mais elle génère de la lumière quand elle tourne.
+collection_items.193.desc=A battle top. It's small, but it gives off light when it spins.
+# Toupie Nébuleuse
+collection_items.194.name=Nebula top
+# La légendaire toupie Nébuleuse. La puissance de l'Univers entre vos mains !
+collection_items.194.desc=The legendary Nebula top. The power of the Universe in your hands!
+# Troll aux cheveux bleus
+collection_items.195.name=Blue-haired troll
+# Un petit troll en plastique avec des cheveux bleus.
+collection_items.195.desc=A little plastic troll with blue hair.
+# Troll aux cheveux jaunes
+collection_items.196.name=Yellow-haired troll
+# Un petit troll en plastique avec des cheveux jaunes.
+collection_items.196.desc=A little plastic troll with yellow hair.
+# Troll aux cheveux mauves
+collection_items.197.name=Mauve-haired troll
+# Un petit troll en plastique avec des cheveux mauves.
+collection_items.197.desc=A little plastic troll with mauve hair.
+# Troll aux cheveux orange
+collection_items.198.name=Orange-haired troll
+# Un petit troll en plastique avec des cheveux orange.
+collection_items.198.desc=A little plastic troll with orange hair.
+# Troll aux cheveux roses
+collection_items.199.name=Pink-haired troll
+# Un petit troll en plastique avec des cheveux roses. Il a une sale tête celui-là...
+collection_items.199.desc=A little plastic troll with pink hair. He looks nasty, that one...
+# Troll aux cheveux verts
+collection_items.200.name=Green-haired troll
+# Un petit troll en plastique avec des cheveux verts.
+collection_items.200.desc=A little plastic troll with green hair.
+# Tube de colle
+collection_items.201.name=Tube of glue
+# La colle liquide des travaux de bricolage. Ils s'en mettent volontairement sur les doigts pour ensuite la décoller comme de la peau... N'importe quoi.
+collection_items.201.desc=Liquid glue for arts and crafts. They put it on their fingers on purpose and then peel it off like skin... What nonsense.
+# Yoyo bleu
+collection_items.202.name=Blue yoyo
+# Un yoyo bleu. Il fonctionne bien, et ne s'emmêle pas.
+collection_items.202.desc=A blue yoyo. It works well and doesn't tangle.
+# Yoyo sonore
+collection_items.203.name=Musical yoyo
+# Un yoyo rouge et jaune. Il fait un son bizarre quand il remonte.
+collection_items.203.desc=A red and yellow yoyo. It makes a weird sound when it comes back up.
+# Boite de chocolats
+collection_items.204.name=Box of chocolates
+# Une boite de Boules Praliné.
+collection_items.204.desc=A box of Praline Balls.
+# Boule de neige
+collection_items.205.name=Snowball
+# Une boule de neige. Ça va pas être facile de la restituer à la fin de l'année scolaire...
+collection_items.205.desc=A snowball. Returning it at the end of the school year won't be easy...
+# Boule de Noël
+collection_items.206.name=Christmas bauble
+# Une boule de Noël. Elle a l'air fragile, c'est étonnant qu'elle en soit arrivée là en vie.
+collection_items.206.desc=A Christmas bauble. It looks fragile, it's surprising it got this far in one piece.
+# Branche de sapin
+collection_items.207.name=Fir branch
+# Une arme redoutable ! Une fois plantées, les épines se détachent de la branche, comme le dard d'une abeille.
+collection_items.207.desc=A fearsome weapon! Once stuck in, the needles come off the branch, like a bee's sting.
+# Cadeau
+collection_items.208.name=Present
+# Un cadeau. Pas de bruit, pas de tic-tac suspect... Mais alors, pourquoi est-il arrivé jusque ici sans avoir été ouvert ? Il faut noter qu'il est très laid avec son ruban adhésif marron pour cartons...
+collection_items.208.desc=A present. No noise, no suspicious ticking... So why did it get this far without being opened? Granted, it is very ugly with its brown parcel tape...
+# Etoile de Noël
+collection_items.209.name=Christmas star
+# Une étoile de sapin de Noël qu'on place en haut du sapin. C'est une réprsentation de l'étoile Sirius que les rois mages ont suivi. Eux, ils représentent les trois étoiles de la ceinture d'Orion.
+collection_items.209.desc=A star you put on top of the Christmas tree. It represents the star Sirius that the Three Wise Men followed. They themselves represent the three stars of Orion's belt.
+# Peluche de Jésus
+collection_items.210.name=Baby Jesus plush
+# Une peluche du petit Jésus. Quand on appuie dessus, il crie. Pour une fois, la position raide des bras d'une peluche est justifiée.
+collection_items.210.desc=A plush of baby Jesus. When you squeeze it, it squeaks. For once, a plush toy's stiff arms are justified.
+# Peluche de Moïse
+collection_items.211.name=Moses plush
+# La peluche de Moïse, un des premiers X-Man de l'humanité.
+collection_items.211.desc=The Moses plush, one of humanity's first X-Men.
+# Franc Masson
+collection_items.212.name=Free Mason
+# L'équerre et le compas en or, enfin réunis. Il ne manque plus qu'une loge.
+collection_items.212.desc=The golden set square and compass, finally reunited. All that's missing is a lodge.
+# Appareil photo numérique
+collection_items.213.name=Digital camera
+# Le boîtier, le flash et l'objectif P-Skool enfin assemblés : l'appareil photo est complet.
+collection_items.213.desc=The P-Skool body, flash and lens finally put together: the camera is complete.
+# Collection de Chupi Chupa
+collection_items.214.name=Chupi Chupa collection
+# Les cinq parfums réunis : chocolat, coca, fraise, orange et pomme.
+collection_items.214.desc=All five flavours together: chocolate, cola, strawberry, orange and apple.
+
+# --- valeurs ---
+# shérif
+valeurs.1.metier=sheriff
+# John Norray
+valeurs.1.nom=John Norray
+# L'autorité
+valeurs.1.titre=Authority
+# Né en 1864, disparu à cheval le 21 décembre 1901 à Groom Lake.
+valeurs.1.description=Born in 1864, vanished on horseback on 21 December 1901 at Groom Lake.
+# capitaine
+valeurs.2.metier=captain
+# Jack Mc Norroy
+valeurs.2.nom=Jack McNorroy
+# La découverte
+valeurs.2.titre=Discovery
+# Né en 1702, disparu en mer le 21 décembre 1740 au nord-ouest de Porto Rico.
+valeurs.2.description=Born in 1702, lost at sea on 21 December 1740 north-west of Puerto Rico.
+# templier
+valeurs.3.metier=templar
+# Jean de Nauret
+valeurs.3.nom=Jean de Nauret
+# Le devoir
+valeurs.3.titre=Duty
+# Né en 1410, disparu mystérieusement le 21 décembre 1482 au pic de Bugarach.
+valeurs.3.description=Born in 1410, vanished mysteriously on 21 December 1482 at the peak of Bugarach.
+# général
+valeurs.4.metier=general
+# Julius Norius
+valeurs.4.nom=Julius Norius
+# Le respect
+valeurs.4.titre=Respect
+# Né en -52 av JC, disparu la nuit du 21 décembre en 0 pendant JC dans l'archipel de Santorin.
+valeurs.4.description=Born in 52 BC, vanished on the night of 21 December in the year 0 in the Santorini archipelago.
+# architecte
+valeurs.5.metier=architect
+# Noris
+valeurs.5.nom=Noris
+# Le savoir
+valeurs.5.titre=Knowledge
+# Né aux environs de -7000 av JC, disparu mystérieusement un 21 décembre sur le plateau de Gizeh.
+valeurs.5.description=Born around 7000 BC, vanished mysteriously on a 21 December on the Giza plateau.
+# grand prêtre
+valeurs.6.metier=high priest
+# Naruhatl
+valeurs.6.nom=Naruhatl
+# La loyauté
+valeurs.6.titre=Loyalty
+# Né aux environs de -12000 av JC, disparu mystérieusement un 21 décembre à Puma Punku.
+valeurs.6.description=Born around 12000 BC, vanished mysteriously on a 21 December at Puma Punku.
+# chasseur
+valeurs.7.metier=hunter
+# Noru'k
+valeurs.7.nom=Noru'k
+# Le partage
+valeurs.7.titre=Sharing
+# Apparu mystérieusement au Crétacé il y a 65 millions d'années dans le Yucatan.
+valeurs.7.description=Appeared mysteriously in the Cretaceous, 65 million years ago, in the Yucatán.
+# James Norray
+valeurs.8.nom=James Norray
+# La patience
+valeurs.8.titre=Patience
+# Séleste
+valeurs.9.nom=Séleste
+# L'amour
+valeurs.9.titre=Love
+# Tu resteras à jamais gravée dans mon coeur <3
+valeurs.9.description=You will stay engraved in my heart forever <3
+
+# --- ranking_teachers ---
+# Einstein
+ranking_teachers.1.name=Einstein
+# En fin de carrière
+ranking_teachers.1.profile=Nearing retirement
+# Monsieur Ledru
+ranking_teachers.2.name=Mr Ledru
+# Régulier
+ranking_teachers.2.profile=Steady
+# Peggy Douz
+ranking_teachers.3.name=Peggy Douz
+# Jeune ambitieuse
+ranking_teachers.3.profile=Young and ambitious
+# Monsieur Nuke
+ranking_teachers.4.name=Mr Nuke
+# En dents de scie
+ranking_teachers.4.profile=Up and down
+# Eddy Throttle
+ranking_teachers.5.name=Eddy Throttle
+# Fumiste
+ranking_teachers.5.profile=Slacker
+
+# --- assistants ---
+# Monsieur Dwayne
+assistants.0.name=Mr Dwayne
+# le surveillant
+assistants.0.short_name=the supervisor
+# Surveille une table tirée au hasard. Les élèves assis là gagnent +1 à leur note quand ils sont battus.
+assistants.0.description=Watches over a random table. Pupils sitting there get +1 to their score when they are defeated.
+# Eddy Throttle
+assistants.1.name=Eddy Throttle
+# Eddy
+assistants.1.short_name=Eddy
+# Chances de résister aux dégâts des élèves améliorée de 15%.
+assistants.1.description=15% better chance of resisting the pupils' damage.
+# Mme Muzot, directrice
+assistants.2.name=Mrs Muzot, headmistress
+# Mme Muzot
+assistants.2.short_name=Mrs Muzot
+# Avance dans les rangs à chaque tour. Quand elle arrive, la directrice supprime un état négatif sur un élève du rang.
+assistants.2.description=Moves along the rows every turn. When she arrives, the headmistress removes a negative status from a pupil in the row.
+# Monsieur Nuke
+assistants.3.name=Mr Nuke
+# M. Nuke
+assistants.3.short_name=Mr Nuke
+# Si vous battez plusieurs élèves en même temps, +1 {life} à votre prochaine action de dégâts directs.
+assistants.3.description=If you defeat several pupils at once, +1 {life} on your next direct damage action.
+# Peggy Douz
+assistants.4.name=Peggy Douz
+# Peggy
+assistants.4.short_name=Peggy
+# Si vous battez plusieurs élèves en même temps, vous gagnez 2 points d'xp au lieu d'un par élève.
+assistants.4.description=If you defeat several pupils at once, you earn 2 xp points instead of one per pupil.
+# L'inspecteur d'académie
+assistants.5.name=The school inspector
+# l'inspecteur
+assistants.5.short_name=the inspector
+# Avance dans les rangs à chaque tour. Les élèves battus dans le rang de l'inspecteur gagnent +0.5 à leur note.
+assistants.5.description=Moves along the rows every turn. Pupils defeated in the inspector's row get +0.5 to their score.
+# Tippex le chien
+assistants.6.name=Tippex the dog
+# Tippex
+assistants.6.short_name=Tippex
+# Avance dans les rangs à chaque tour. +20% de chances d'obtenir un coup critique dans le rang de Tippex le chien.
+assistants.6.description=Moves along the rows every turn. +20% chance of landing a critical hit in Tippex the dog's row.
+# Tizoc le pigeon trilingue
+assistants.7.name=Tizoc the trilingual pigeon
+# Tizoc
+assistants.7.short_name=Tizoc
+# Si vous perdez tout votre self-control, Tizoc le pigeon vous en rend 3 points pour vous sauver. Il quitte ensuite la classe.
+assistants.7.description=If you lose all your self-control, Tizoc the pigeon gives you back 3 points to save you. He then leaves the class.
+
+# --- etats ---
+# Endormi
+etats.0.name=Asleep
+# Insensible à tout. On ne peut pas intéragir avec l'élève tant qu'il est endormi.
+etats.0.desc=Unaffected by anything. You can't interact with the pupil while they are asleep.
+# Mort de rire
+etats.1.name=In stitches
+# Tant qu'il rigole, vous perdez un point de self-control par tour.
+etats.1.desc=As long as they keep laughing, you lose one self-control point per turn.
+# Dissipé
+etats.2.name=Rowdy
+# A chaque gain de savoir, l'élève dissipé vous fait perdre du self-control.
+etats.2.desc=Every time they gain knowledge, the rowdy pupil makes you lose self-control.
+# Débile
+etats.3.name=Moronic
+# Les dégâts reçus par l'élève sont réduits de 1 point.
+etats.3.desc=Damage taken by the pupil is reduced by 1 point.
+# Accélération
+etats.4.name=Acceleration
+# L'élève agit plus souvent.
+etats.4.desc=The pupil acts more often.
+# Tétanisé
+etats.5.name=Petrified
+# Etat critique ! Insensible à tout.
+etats.5.desc=Critical status! Unaffected by anything.
+# KO
+etats.6.name=KO
+# Etat critique ! Insensible à tout.
+etats.6.desc=Critical status! Unaffected by anything.
+# Enervé
+etats.7.name=Angry
+# +1 aux dégâts de l'élève. Agit plus souvent.
+etats.7.desc=+1 to the pupil's damage. Acts more often.
+# Boude
+etats.8.name=Sulking
+# +1 {boredom} à chaque tour.
+etats.8.desc=+1 {boredom} every turn.
+# Invisible
+etats.9.name=Invisible
+# Impossible à cibler. Peut se déplacer sans être vu.
+etats.9.desc=Can't be targeted. Can move without being seen.
+# Mastication
+etats.10.name=Chewing
+# Tant qu'il mâche, vous perdez un point de self-control par tour.
+etats.10.desc=As long as they keep chewing, you lose one self-control point per turn.
+# Clone
+etats.11.name=Clone
+# Etat critique ! L'élève reproduit les actions d'un autre élève.
+etats.11.desc=Critical status! The pupil copies another pupil's actions.
+# Copiage
+etats.12.name=Copycat
+# L'élève prend le même caractère qu'un autre élève. Il peut agir comme lui.
+etats.12.desc=The pupil takes on another pupil's character. They can act like them.
+# Amoureux
+etats.13.name=In love
+# Etat critique ! S'il est à côté de son amoureux, l'élève est insensible à l'enseignement. S'il n'est pas à côté, il s'ennuie..
+etats.13.desc=Critical status! Next to their sweetheart, the pupil is immune to teaching. If not, they get bored...
+# Coeur brisé
+etats.14.name=Broken heart
+# Etat critique ! L'élève résiste énormément à l'enseignement.
+etats.14.desc=Critical status! The pupil strongly resists teaching.
+# Note +1
+etats.15.name=Score +1
+# +1 à sa note quand cet élève sera battu.
+etats.15.desc=+1 to their score when this pupil is defeated.
+# Note +1
+etats.16.name=Score +1
+# +1 à sa note quand cet élève sera battu.
+etats.16.desc=+1 to their score when this pupil is defeated.
+# Inoffensif
+etats.17.name=Harmless
+# Les dégâts de l'élève sont réduits à 0.
+etats.17.desc=The pupil's damage is reduced to 0.
+# Largué
+etats.18.name=Lost
+# Ne comprend rien. Les dégâts reçus sont inversés !
+etats.18.desc=Doesn't understand a thing. Damage taken is reversed!
+# Chouchou
+etats.19.name=Teacher's Pet
+# Votre chouchou vous fait profiter de son action spéciale tant qu'il est actif.
+etats.19.desc=Your teacher's pet lets you use their special action while they are active.
+# Illumination
+etats.20.name=Enlightenment
+# Le prochain gain de savoir de cet élève sera doublé.
+etats.20.desc=This pupil's next knowledge gain will be doubled.
+# Discute
+etats.21.name=Chatting
+# Tant qu'il discute, l'élève résiste beaucoup à l'enseignement.
+etats.21.desc=As long as they keep chatting, the pupil strongly resists teaching.
+# Attentif
+etats.22.name=Attentive
+# +1 {life} au prochain gain de savoir de cet élève.
+etats.22.desc=+1 {life} on this pupil's next knowledge gain.
+# Très attentif
+etats.23.name=Very attentive
+# +2 {life} au prochain gain de savoir de cet élève.
+etats.23.desc=+2 {life} on this pupil's next knowledge gain.
+# Dans la lune
+etats.24.name=Daydreaming
+# +1 {boredom} à chaque tour.
+etats.24.desc=+1 {boredom} every turn.
+# Travail personnel
+etats.25.name=Independent work
+# Pris dans son travail, l'élève perd 1 {life} par tour et ne peut plus être ciblé.
+etats.25.desc=Absorbed in their work, the pupil loses 1 {life} per turn and can no longer be targeted.
+# Critérium
+etats.26.name=Propelling pencil
+# "Tic tic tic tic..." Vous perdez 1 point de self-control à chaque tour.
+etats.26.desc="Click click click click..." You lose 1 self-control point every turn.
+# Chantonne
+etats.27.name=Humming
+# Chantonne le dernier refrain à la mode. Vous perdez 1 point de self-control à chaque tour.
+etats.27.desc=Hums the latest catchy chorus. You lose 1 self-control point every turn.
+# Supplice vaudou
+etats.28.name=Voodoo torment
+# Une poupée pleine d'aiguilles ! ? Vous perdez 2 points de self-control à chaque tour. Aïe !
+etats.28.desc=A doll full of needles?! You lose 2 self-control points every turn. Ouch!
+# Démotivant
+etats.29.name=Demotivating
+# A chaque tour, cet élève ajoute 1 {boredom} à un de ses camarades.
+etats.29.desc=Every turn, this pupil adds 1 {boredom} to one of their classmates.
+# Bombe 3
+etats.30.name=Bomb 3
+# L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
+etats.30.desc=The pupil loses 1 {life} for 3 turns. If the bomb defeats them, every pupil around them loses 2 {life}.
+# Bombe 2
+etats.31.name=Bomb 2
+# L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
+etats.31.desc=The pupil loses 1 {life} for 3 turns. If the bomb defeats them, every pupil around them loses 2 {life}.
+# Bombe 1
+etats.32.name=Bomb 1
+# L'élève perd 1 {life} pendant 3 tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
+etats.32.desc=The pupil loses 1 {life} for 3 turns. If the bomb defeats them, every pupil around them loses 2 {life}.
+# Transfert vital
+etats.33.name=Life transfer
+# A chaque tour, cet élève vous fait gagner un point de self-control par élève actif autour de lui.
+etats.33.desc=Every turn, this pupil gives you one self-control point for each active pupil around them.
+# Enragé
+etats.34.name=Enraged
+# Va vous agresser violemment au prochain tour.
+etats.34.desc=Will attack you violently next turn.
+# Mal au crâne
+etats.35.name=Headache
+# L'élève n'agit plus. Le mal au crâne disparait en 4 tours, ou avant si l'élève reçoit des dégâts.
+etats.35.desc=The pupil stops acting. The headache goes away in 4 turns, or sooner if the pupil takes damage.
+# Ramollo
+etats.36.name=Wobbly
+# Les dégâts de l'élève sont réduits de 1.
+etats.36.desc=The pupil's damage is reduced by 1.
+# Au coin
+etats.37.name=In the corner
+# L'élève est envoyé au coin pendant 3 tours. Il ne peut plus agir ni être ciblé, puis revient inoffensif.
+etats.37.desc=The pupil is sent to the corner for 3 turns. They can neither act nor be targeted, then come back harmless.
+# Exercice
+etats.38.name=Exercise
+# L'élève passe les 2 prochains tours à faire un exercice et perd 1 {life} par tour.
+etats.38.desc=The pupil spends the next 2 turns doing an exercise and loses 1 {life} per turn.
+# Réflexion
+etats.39.name=Reflection
+# L'élève réfléchit pendant 3 tours, perd 1 {boredom} par tour puis devient 'Très attentif'.
+etats.39.desc=The pupil thinks for 3 turns, loses 1 {boredom} per turn and then becomes 'Very attentive'.
+# Réconfort
+etats.40.name=Comfort
+# James gagne 1 point de self-control à chaque tour pendant 3 tours.
+etats.40.desc=James gains 1 self-control point every turn for 3 turns.
+
+# --- skills ---
+# Enseigner
+skills.0.name=Teach
+# Tous les élèves de la table perdent 2 {life}.
+skills.0.desc=Every pupil at the table loses 2 {life}.
+# Donner la parole
+skills.1.name=Let them speak
+# Donne la parole à l'élève ciblé qui lève le doigt.
+skills.1.desc=Lets the targeted pupil with their hand up speak.
+# Répondre
+skills.2.name=Answer
+# Répondre à l'élève.
+skills.2.desc=Answer the pupil.
+# Concentration !
+skills.3.name=Concentrate!
+# Retire 5 {boredom} aux élèves de la table. Si un seul élève ciblé a des {boredom}, il reçoit l'état 'Attentif'.
+skills.3.desc=Removes 5 {boredom} from the pupils at the table. If only one targeted pupil has {boredom}, they get the 'Attentive' status.
+# Pointe de sagesse
+skills.4.name=Touch of wisdom
+# L'élève ciblé perd 2 {life2}. Ce savoir passe à travers ses points d'ennui {boredom}.
+skills.4.desc=The targeted pupil loses 2 {life2}. This knowledge goes straight through their boredom points {boredom}.
+# Hurler le cours
+skills.5.name=Shout the lesson
+# Les élèves de la colonne ciblée perdent 2 {life}.
+skills.5.desc=The pupils in the targeted column lose 2 {life}.
+# Objets
+skills.6.name=Items
+# Utilise un objet.
+skills.6.desc=Use an item.
+# Changement de place
+skills.7.name=Change seats
+# Deux élèves ciblés changent de place.
+skills.7.desc=Two targeted pupils swap seats.
+# Rappel à l'ordre
+skills.8.name=Call to order
+# L'élève perd un état négatif et 1 {boredom}.
+skills.8.desc=The pupil loses a negative status and 1 {boredom}.
+# Interroger
+skills.9.name=Question
+# L'élève ciblé perd 4 {life}.
+skills.9.desc=The targeted pupil loses 4 {life}.
+# Ramasser
+skills.10.name=Pick up
+# Ramasser un objet par terre.
+skills.10.desc=Pick up an item from the floor.
+# Acheter
+skills.11.name=Buy
+# Acheter un objet
+skills.11.desc=Buy an item
+# Choisir un chouchou
+skills.12.name=Choose a teacher's pet
+# Choisissez un élève pour récupérer son action spéciale. Vous pourrez l'utiliser tant que l'élève est disponible.
+skills.12.desc=Choose a pupil to take their special action. You can use it as long as the pupil is available.
+# Plus de choix
+skills.13.name=More choice
+# Débloque 2 actions supplémentaires pour ce tour de jeu.
+skills.13.desc=Unlocks 2 extra actions for this game turn.
+# Interroger
+skills.14.name=Question
+# L'élève ciblé perd 5 {life}.
+skills.14.desc=The targeted pupil loses 5 {life}.
+# Interroger
+skills.15.name=Question
+# L'élève ciblé perd 4 {life}. S'il est battu, ses voisins de table deviennent 'attentifs'.
+skills.15.desc=The targeted pupil loses 4 {life}. If they are defeated, their table neighbours become 'attentive'.
+# Concentration !
+skills.16.name=Concentrate!
+# Retire 5 {boredom} aux élèves de la table. Si un seul élève ciblé a des {boredom}, il reçoit l'état 'Attentif'.
+skills.16.desc=Removes 5 {boredom} from the pupils at the table. If only one targeted pupil has {boredom}, they get the 'Attentive' status.
+# Concentration !
+skills.17.name=Concentrate!
+# Retire 5 {boredom} aux élèves de la table et leur donne l'état 'Attentif'.
+skills.17.desc=Removes 5 {boredom} from the pupils at the table and gives them the 'Attentive' status.
+# Hurler le cours
+skills.18.name=Shout the lesson
+# Les élèves de la colonne ciblée perdent 2 {life}.
+skills.18.desc=The pupils in the targeted column lose 2 {life}.
+# Hurler le cours
+skills.19.name=Shout the lesson
+# Les élèves de la colonne ciblée perdent 2 {life}. Le premier élève touché en perd 3 {life}.
+skills.19.desc=The pupils in the targeted column lose 2 {life}. The first pupil hit loses 3 {life}.
+# Rappel à l'ordre
+skills.20.name=Call to order
+# L'élève perd un état négatif et 1 {boredom}. Vous gagnez 3 points de self-control.
+skills.20.desc=The pupil loses a negative status and 1 {boredom}. You gain 3 self-control points.
+# Rappel à l'ordre
+skills.21.name=Call to order
+# Chaque élève de la table perd un état négatif et 1 {boredom}.
+skills.21.desc=Every pupil at the table loses a negative status and 1 {boredom}.
+# Au tableau !
+skills.22.name=To the board!
+# L'élève ciblé perd tous ses {boredom}. Il perd ensuite 2 {life}.
+skills.22.desc=The targeted pupil loses all their {boredom}. They then lose 2 {life}.
+# Exercice
+skills.23.name=Exercise
+# Tous les élèves passent les 2 prochains tours à faire un exercice. Chaque élève perd 1 {life} à chaque tour.
+skills.23.desc=Every pupil spends the next 2 turns doing an exercise. Each pupil loses 1 {life} every turn.
+# Réfléchis un peu !
+skills.24.name=Think about it!
+# L'élève ciblé perd 1 {boredom} pendant les 3 prochains tours. Il reçoit ensuite l'état 'très attentif'.
+skills.24.desc=The targeted pupil loses 1 {boredom} over the next 3 turns. They then get the 'very attentive' status.
+# Punition générale
+skills.25.name=Class punishment
+# Tous les élèves perdent un état négatif. Chaque élève a 25% de chance de gagner 1 {boredom}.
+skills.25.desc=Every pupil loses a negative status. Each pupil has a 25% chance of gaining 1 {boredom}.
+# Un peu de sérieux !
+skills.26.name=Get serious!
+# Les élèves de la table perdent 3 {life}. Si un élève a un état négatif, le savoir passe à travers ses points d'ennui {boredom}.
+skills.26.desc=The pupils at the table lose 3 {life}. If a pupil has a negative status, the knowledge goes straight through their boredom points {boredom}.
+# Contre attaque
+skills.27.name=Counterattack
+# Si l'élève ciblé vient de vous faire des dégâts, vous lui infligez le double des dégâts reçus.
+skills.27.desc=If the targeted pupil has just damaged you, you inflict double the damage you took.
+# Sacrifice
+skills.28.name=Sacrifice
+# L'élève ciblé perd 3 {life}. Ce savoir passe au travers des points d'ennui {boredom} pour un point de self-control par {boredom} traversé.
+skills.28.desc=The targeted pupil loses 3 {life}. This knowledge goes through boredom points {boredom} at a cost of one self-control point per {boredom} crossed.
+# Travail personnel
+skills.29.name=Independent work
+# L'élève ciblé travaille seul jusqu'à la fin du cours. Il perd 1 {life} à chaque tour et ne peut plus être ciblé.
+skills.29.desc=The targeted pupil works alone until the end of the class. They lose 1 {life} every turn and can no longer be targeted.
+# Assistant étranger
+skills.30.name=Foreign assistant
+# L'assistant étranger prend les dégâts à votre place. Sa résistance physique dépend des jours...
+skills.30.desc=The foreign assistant takes the damage in your place. Their physical resilience varies from day to day...
+# Anecdote captivante
+skills.31.name=Captivating anecdote
+# Chaque élève de la table ciblée perd 2 {life}. Ce savoir passe au travers des points d'ennui.
+skills.31.desc=Every pupil at the targeted table loses 2 {life}. This knowledge goes straight through boredom points.
+# La bosse des maths
+skills.32.name=Head for maths
+# L'élève ciblé devient KO. Pour chacun de ses points d'ennui {boredom}, un élève de la classe reçoit l'état 'attentif'.
+skills.32.desc=The targeted pupil is knocked out. For each of their boredom points {boredom}, a pupil in the class gets the 'attentive' status.
+# Grand nettoyage
+skills.33.name=Big clean-up
+# Les élèves de la colonne ciblée perdent un état négatif et 1 {boredom}.
+skills.33.desc=The pupils in the targeted column lose a negative status and 1 {boredom}.
+# Documentaire
+skills.34.name=Documentary
+# Tous les élèves de la classe perdent 2 {boredom}.
+skills.34.desc=Every pupil in the class loses 2 {boredom}.
+# Debout là-dedans !
+skills.35.name=Rise and shine!
+# Tous les élèves de la rangée ciblée deviennent 'attentifs'.
+skills.35.desc=Every pupil in the targeted row becomes 'attentive'.
+# Coup de pouce
+skills.36.name=Helping hand
+# L'élève ciblé perd 3 {life}. S'il est battu, il reçoit +0.5 point à sa note.
+skills.36.desc=The targeted pupil loses 3 {life}. If they are defeated, they get +0.5 points on their score.
+# Apprentissage avancé
+skills.37.name=Advanced learning
+# Tous les élèves de la table perdent 3 {life}.
+skills.37.desc=Every pupil at the table loses 3 {life}.
+# Inculquer
+skills.38.name=Instil
+# Les élèves de la colonne ciblée perdent 3 {life}.
+skills.38.desc=The pupils in the targeted column lose 3 {life}.
+# Rafale de savoir
+skills.39.name=Knowledge burst
+# Tous les élèves de la rangée ciblée perdent 2 {life}.
+skills.39.desc=Every pupil in the targeted row loses 2 {life}.
+# Hypnotisme
+skills.40.name=Hypnotism
+# L'élève ciblé perd 4 {boredom} et reçoit l'état "Très attentif".
+skills.40.desc=The targeted pupil loses 4 {boredom} and gets the "Very attentive" status.
+# Explication apaisante
+skills.41.name=Soothing explanation
+# L'élève ciblé perd 3 {life}. Pour chaque {life2} perdu vous gagnez 1 point de self-control.
+skills.41.desc=The targeted pupil loses 3 {life}. For each {life2} lost, you gain 1 self-control point.
+# Grand ménage
+skills.42.name=Spring cleaning
+# Chaque élève du rang ciblé perd un état négatif et 1 {boredom}.
+skills.42.desc=Every pupil in the targeted row loses a negative status and 1 {boredom}.
+# Pichenette éducative
+skills.43.name=Educational flick
+# L'élève ciblé perd 1 {life}. S'il est battu, il gagne +1.5 à sa note.
+skills.43.desc=The targeted pupil loses 1 {life}. If they are defeated, they get +1.5 on their score.
+# Bombe académique
+skills.44.name=Academic bomb
+# L'élève ciblé perd 1 {life} pendant les 3 prochains tours. S'il est battu par la bombe, tous les élèves autour de lui perdent 2 {life}.
+skills.44.desc=The targeted pupil loses 1 {life} over the next 3 turns. If the bomb defeats them, every pupil around them loses 2 {life}.
+# Transfert vital
+skills.45.name=Life transfer
+# Pendant 3 tours, l'élève ciblé vous fait gagner 1 point de self-control par élève actif de sa table.
+skills.45.desc=For 3 turns, the targeted pupil gives you 1 self-control point for each active pupil at their table.
+# Question vicieuse
+skills.46.name=Trick question
+# L'élève ciblé perd 4 {life}. S'il est battu, ses voisins de table deviennent 'attentifs'.
+skills.46.desc=The targeted pupil loses 4 {life}. If they are defeated, their table neighbours become 'attentive'.
+# Hyper concentration
+skills.47.name=Hyper concentration
+# Retire 5 {boredom} aux élèves de la table. Chaque élève qui avait des {boredom} reçoit l'état 'attentif'.
+skills.47.desc=Removes 5 {boredom} from the pupils at the table. Every pupil who had {boredom} gets the 'attentive' status.
+# Volonté de fer
+skills.48.name=Iron will
+# Vous gagnez 1 point de self-control.
+skills.48.desc=You gain 1 self-control point.
+# Coup de coude
+skills.49.name=Nudge
+# L'élève ciblé perd 1 {boredom}.
+skills.49.desc=The targeted pupil loses 1 {boredom}.
+# Méditation
+skills.50.name=Meditation
+# L'élève ciblé reçoit 1 {boredom}, vous gagnez 2 points de self-control.
+skills.50.desc=The targeted pupil gets 1 {boredom}, you gain 2 self-control points.
+# Explications
+skills.51.name=Explanations
+# L'élève ciblé perd 1 {life}.
+skills.51.desc=The targeted pupil loses 1 {life}.
+# Valium
+skills.52.name=Valium
+# L'élève ciblé reçoit l'état 'Inoffensif'.
+skills.52.desc=The targeted pupil gets the 'Harmless' status.
+# Fusil hypodermique
+skills.53.name=Tranquilliser gun
+# L'élève ciblé reçoit l'état 'Ramollo'.
+skills.53.desc=The targeted pupil gets the 'Wobbly' status.
+# Alzheimer
+skills.54.name=Alzheimer
+# Nouveau tirage des actions.
+skills.54.desc=New draw of actions.
+# Gourdin
+skills.55.name=Club
+# L'élève ciblé reçoit l'état 'Mal au crâne'.
+skills.55.desc=The targeted pupil gets the 'Headache' status.
+# Sonnerie
+skills.56.name=School bell
+# Réveille tous les élèves endormis et les rend 'attentifs'.
+skills.56.desc=Wakes up every sleeping pupil and makes them 'attentive'.
+# Gros cerveau
+skills.57.name=Big brain
+# L'élève ciblé reçoit l'état 'Très attentif'.
+skills.57.desc=The targeted pupil gets the 'Very attentive' status.
+# Electrochoc
+skills.58.name=Electroshock
+# L'élève ciblé perd tous ses états critiques.
+skills.58.desc=The targeted pupil loses all their critical statuses.
+# Meneur
+skills.59.name=Leader
+# Les élèves se déplacent jusqu'à occuper toutes les places vides devant.
+skills.59.desc=The pupils move up until every empty seat in front is filled.
+# Antisèche
+skills.60.name=Cheat sheet
+# L'élève ciblé obtiendra +1 à sa note quand il sera battu.
+skills.60.desc=The targeted pupil will get +1 to their score when they are defeated.
+# Synergie
+skills.61.name=Synergy
+# L'élève ciblé perd 2 {life}. S'il est battu, vous recevez 1 point d'xp supplémentaire.
+skills.61.desc=The targeted pupil loses 2 {life}. If they are defeated, you get 1 extra xp point.
+# Chatouilles
+skills.62.name=Tickles
+# L'élève ciblé perd tous ses points d'ennui. Il reçoit l'état 'énervé'.
+skills.62.desc=The targeted pupil loses all their boredom points. They get the 'angry' status.
+# Déménageur
+skills.63.name=Removal man
+# La table ciblée est avancée d'un cran s'il y a une place libre.
+skills.63.desc=The targeted table moves forward one notch if there is a free spot.
+# Réconfort
+skills.64.name=Comfort
+# Vous gagnez 1 point de self-control à chaque tour. Dure 3 tours.
+skills.64.desc=You gain 1 self-control point every turn. Lasts 3 turns.
+# Exclusion
+skills.65.name=Expulsion
+# L'élève est exclu. Le cours peut se finir sans lui.
+skills.65.desc=The pupil is expelled. The class can end without them.
+# Transfert
+skills.66.name=Transfer
+# L'élève ciblé perd ses {boredom}. La moitié est partagée entre ses voisins de table.
+skills.66.desc=The targeted pupil loses their {boredom}. Half of it is shared between their table neighbours.
+# Même pas drôle
+skills.67.name=Not even funny
+# Les élèves de la table ciblée perdent l'état 'Mort de rire'.
+skills.67.desc=The pupils at the targeted table lose the 'In stitches' status.
+# Chut !
+skills.68.name=Shh!
+# Les élèves de la table ciblée perdent 2 états négatifs mais gagnent 1 {boredom}.
+skills.68.desc=The pupils at the targeted table lose 2 negative statuses but gain 1 {boredom}.
+# Au coin !
+skills.69.name=In the corner!
+# L'élève ciblé va au coin pendant 3 tours. Il perd tous ses {boredom} et revient avec l'état 'Inoffensif'.
+skills.69.desc=The targeted pupil goes to the corner for 3 turns. They lose all their {boredom} and come back with the 'Harmless' status.
+# Se détendre un peu
+skills.70.name=Relax a little
+# Récupérer ::FREEHEAL:: points de self-control.
+skills.70.desc=Recover ::FREEHEAL:: self-control points.
+# Partager son expérience
+skills.71.name=Share your experience
+# Gagner ::XPBONUS:: xp.
+skills.71.desc=Earn ::XPBONUS:: xp.
+# Aller en cours
+skills.72.name=Go to class
+# Commencer le cours suivant.
+skills.72.desc=Start the next class.
+# Corriger des exercices
+skills.73.name=Mark exercises
+# La note des élèves vaincus au cours précédent augmente de 0.5 point immédiatement.
+skills.73.desc=The score of the pupils defeated in the previous class immediately goes up by 0.5 points.
+# Action supplémentaire
+skills.74.name=Extra action
+# Débloquez cet emplacement grâce à votre première dépense de budget. Il sera acquis à vie !
+skills.74.desc=Unlock this slot with your first budget spending. It's yours for life!
+# Changer les assistants
+skills.75.name=Change assistants
+# Nouveau tirage des assistants disponibles pour ce cours.
+skills.75.desc=New draw of the assistants available for this class.
+# Changer les assistants
+skills.76.name=Change assistants
+# Nouveau tirage des assistants disponibles pour ce cours.
+skills.76.desc=New draw of the assistants available for this class.
+# Choisir un assistant
+skills.77.name=Choose an assistant
+# Choisir un assistant pour le prochain cours.
+skills.77.desc=Choose an assistant for the next class.
+# Partager son expérience
+skills.78.name=Share your experience
+# Gagner ::XPBONUS:: xp.
+skills.78.desc=Earn ::XPBONUS:: xp.
+# Corriger des exercices
+skills.79.name=Mark exercises
+# La note des élèves vaincus au cours précédent augmente de 0.5 point immédiatement.
+skills.79.desc=The score of the pupils defeated in the previous class immediately goes up by 0.5 points.
+# Se détendre un peu
+skills.80.name=Relax a little
+# Récupérer ::FREEHEAL:: points de self-control.
+skills.80.desc=Recover ::FREEHEAL:: self-control points.
+# Aller en cours
+skills.81.name=Go to class
+# Commencer le cours suivant.
+skills.81.desc=Start the next class.
+# Se mettre en arrêt-maladie
+skills.82.name=Go on sick leave
+# Récupérer jusqu'à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.
+skills.82.desc=Recover up to two thirds of your self-control in at most 15 hours of rest. Replaces the next class.
+# Se mettre en arrêt-maladie
+skills.83.name=Go on sick leave
+# Récupérer jusqu'à deux tiers de son self-control en 15 heures de repos maximum. Remplace le prochain cours.
+skills.83.desc=Recover up to two thirds of your self-control in at most 15 hours of rest. Replaces the next class.
+# Ouvrir un cadeau
+skills.84.name=Open a present
+# Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.
+skills.84.desc=Open one of your Christmas presents. Complete a mission to win a present.
+# Ouvrir un cadeau
+skills.85.name=Open a present
+# Ouvrir un de vos cadeaux de Noël. Terminez une mission pour gagner un cadeau.
+skills.85.desc=Open one of your Christmas presents. Complete a mission to win a present.
+
+# --- passive_skills ---
+# Coup critique amélioré
+passive_skills.0.name=Improved critical hit
+# Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
+passive_skills.0.desc=Better chance of landing a critical hit (your action's damage is doubled).
+# Coup critique amélioré niv 2
+passive_skills.1.name=Improved critical hit lvl 2
+# Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
+passive_skills.1.desc=Better chance of landing a critical hit (your action's damage is doubled).
+# Coup critique amélioré niv 3
+passive_skills.2.name=Improved critical hit lvl 3
+# Chances d'obtenir un coup critique améliorées (les dégâts de votre action sont doublés).
+passive_skills.2.desc=Better chance of landing a critical hit (your action's damage is doubled).
+# Self-control amélioré
+passive_skills.3.name=Improved self-control
+# Votre total de self-control augmente de 3 points.
+passive_skills.3.desc=Your total self-control goes up by 3 points.
+# Self-control amélioré niv 2
+passive_skills.4.name=Improved self-control lvl 2
+# Votre total de self-control augmente de 3 points.
+passive_skills.4.desc=Your total self-control goes up by 3 points.
+# Self-control amélioré niv 3
+passive_skills.5.name=Improved self-control lvl 3
+# Votre total de self-control augmente de 3 points.
+passive_skills.5.desc=Your total self-control goes up by 3 points.
+# Self-control amélioré niv 4
+passive_skills.6.name=Improved self-control lvl 4
+# Votre total de self-control augmente de 3 points.
+passive_skills.6.desc=Your total self-control goes up by 3 points.
+# Self-control amélioré niv 5
+passive_skills.7.name=Improved self-control lvl 5
+# Votre total de self-control augmente de 3 points.
+passive_skills.7.desc=Your total self-control goes up by 3 points.
+# Crainte
+passive_skills.9.name=Fear
+# Les états 'Mort de rire', 'Dissipé' et 'Largué' ont plus de chance de disparaître à chaque tour.
+passive_skills.9.desc=The 'In stitches', 'Rowdy' and 'Lost' statuses are more likely to wear off every turn.
+# Fin gourmet
+passive_skills.10.name=Gourmet
+# Vos objets de soin sont 10% plus efficaces.
+passive_skills.10.desc=Your healing items are 10% more effective.
+# Fin gourmet niv 2
+passive_skills.11.name=Gourmet lvl 2
+# Vos objets de soin sont 10% plus efficaces.
+passive_skills.11.desc=Your healing items are 10% more effective.
+# Orateur
+passive_skills.12.name=Orator
+# Répondre à une question d'un élève vous coûte 1 point de self-control en moins (avec un minimum de 1).
+passive_skills.12.desc=Answering a pupil's question costs you 1 less self-control point (minimum 1).
+# Acheteur redouté
+passive_skills.13.name=Tough customer
+# Le prix d'achat des objets est réduit de 5%.
+passive_skills.13.desc=The purchase price of items is reduced by 5%.
+# Acheteur redouté niv 2
+passive_skills.14.name=Tough customer lvl 2
+# Le prix d'achat des objets est réduit de 5%.
+passive_skills.14.desc=The purchase price of items is reduced by 5%.
+# Détente améliorée
+passive_skills.15.name=Better relaxation
+# Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
+passive_skills.15.desc=You gain more self-control and experience from your between-class actions.
+# Détente améliorée niv 2
+passive_skills.16.name=Better relaxation lvl 2
+# Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
+passive_skills.16.desc=You gain more self-control and experience from your between-class actions.
+# Détente améliorée niv 3
+passive_skills.17.name=Better relaxation lvl 3
+# Vous gagnez plus de self-control et d'expérience avec vos actions d'inter-cours.
+passive_skills.17.desc=You gain more self-control and experience from your between-class actions.
+# Twinoïde vitaminée
+passive_skills.18.name=Vitamin Twinoid
+# Vos Twinoïdes agissent pendant 2 tours : +2 points de dégâts le premier tour, +1 point de dégât le second.
+passive_skills.18.desc=Your Twinoids last 2 turns: +2 damage points the first turn, +1 damage point the second.
+# Potion de soin améliorée
+passive_skills.19.name=Improved healing potion
+# Vos verres de Batoit deviennent des bouteilles de Batoit, plus efficaces.
+passive_skills.19.desc=Your glasses of Farrier become bottles of Farrier, more effective.
+# Potion de soin améliorée niv 2
+passive_skills.20.name=Improved healing potion lvl 2
+# Vos bouteilles de Batoit deviennent des jerrycans de Batoit, plus efficaces.
+passive_skills.20.desc=Your bottles of Farrier become jerrycans of Farrier, more effective.
+# Horloge trafiquée
+passive_skills.21.name=Rigged clock
+# Un tour de jeu supplémentaire à chaque cours.
+passive_skills.21.desc=One extra game turn in every class.
+# Horloge trafiquée niv 2
+passive_skills.22.name=Rigged clock lvl 2
+# Un tour de jeu supplémentaire à chaque cours.
+passive_skills.22.desc=One extra game turn in every class.
+# Bonne mémoire
+passive_skills.23.name=Good memory
+# Une action supplémentaire tirée au hasard à chaque tour.
+passive_skills.23.desc=One extra random action drawn every turn.
+# Bonne mémoire niv 2
+passive_skills.24.name=Good memory lvl 2
+# Une action supplémentaire tirée au hasard à chaque tour.
+passive_skills.24.desc=One extra random action drawn every turn.
+# Classe supplémentaire
+passive_skills.25.name=Extra class
+# +1 classe disponible quand vous choisissez une nouvelle mission
+passive_skills.25.desc=+1 class available when you choose a new mission
+# Classe supplémentaire niv 2
+passive_skills.26.name=Extra class lvl 2
+# +1 classe disponible quand vous choisissez une nouvelle mission
+passive_skills.26.desc=+1 class available when you choose a new mission
+# Dossiers du psy
+passive_skills.27.name=Psychologist's files
+# Les informations de 2 élèves sont révélées lors de la sélection de mission.
+passive_skills.27.desc=The information of 2 pupils is revealed when choosing a mission.
+# Dossiers du psy niv 2
+passive_skills.28.name=Psychologist's files lvl 2
+# Les informations de 3 élèves supplémentaires sont révélées lors de la sélection de mission.
+passive_skills.28.desc=The information of 3 more pupils is revealed when choosing a mission.
+# Dossiers du psy niv 3
+passive_skills.29.name=Psychologist's files lvl 3
+# Les informations de 3 élèves supplémentaires sont révélées lors de la sélection de mission.
+passive_skills.29.desc=The information of 3 more pupils is revealed when choosing a mission.
+# Dossiers du psy niv 4
+passive_skills.30.name=Psychologist's files lvl 4
+# Les informations de tous les  élèves sont révélées lors de la sélection de mission.
+passive_skills.30.desc=The information of every pupil is revealed when choosing a mission.
+# Résistance améliorée
+passive_skills.31.name=Improved resistance
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.31.desc=Your chance of resisting the pupils' damage goes up by 2%.
+# Résistance améliorée niv 2
+passive_skills.32.name=Improved resistance lvl 2
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.32.desc=Your chance of resisting the pupils' damage goes up by 2%.
+# Résistance améliorée niv 3
+passive_skills.33.name=Improved resistance lvl 3
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.33.desc=Your chance of resisting the pupils' damage goes up by 2%.
+# Résistance améliorée niv 4
+passive_skills.34.name=Improved resistance lvl 4
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.34.desc=Your chance of resisting the pupils' damage goes up by 2%.
+# Résistance améliorée niv 5
+passive_skills.35.name=Improved resistance lvl 5
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.35.desc=Your chance of resisting the pupils' damage goes up by 2%.
+# Résistance améliorée niv 6
+passive_skills.36.name=Improved resistance lvl 6
+# Votre chance de résister aux dégâts des élèves augmente de 2%.
+passive_skills.36.desc=Your chance of resisting the pupils' damage goes up by 2%.
+# Magnétisme
+passive_skills.37.name=Magnetism
+# +15% de chance que les élèves apportent des objets en cours.
+passive_skills.37.desc=+15% chance that pupils bring items to class.
+# Magnétisme niv 2
+passive_skills.38.name=Magnetism lvl 2
+# +15% de chance que les élèves apportent des objets en cours.
+passive_skills.38.desc=+15% chance that pupils bring items to class.
+# Assistant bonus
+passive_skills.39.name=Bonus assistant
+# Un assistant supplémentaire disponible en inter-cours.
+passive_skills.39.desc=One extra assistant available between classes.
+
+# --- characters ---
+# Appareil dentaire
+characters.0.name=Braces
+# Elocution difficile.
+characters.0.desc=Speech difficulties.
+# Appliqué
+characters.1.name=Diligent
+# Bon élève.
+characters.1.desc=Good pupil.
+# Brutal
+characters.2.name=Brutal
+# Pulsions destructrices. Prudence.
+characters.2.desc=Destructive urges. Caution.
+# Bruyant
+characters.3.name=Noisy
+# Fait beaucoup de bruit en classe.
+characters.3.desc=Makes a lot of noise in class.
+# Casse-pied
+characters.4.name=Pain in the neck
+# Fait du bruit.
+characters.4.desc=Makes noise.
+# Coeur tendre
+characters.5.name=Soft-hearted
+# Tombe amoureux en sursaut.
+characters.5.desc=Falls in love at the drop of a hat.
+# Collectionneur
+characters.6.name=Collector
+# Adore apporter des trucs à l'école.
+characters.6.desc=Loves bringing stuff to school.
+# Cruel
+characters.7.name=Cruel
+# Aime faire souffrir.
+characters.7.desc=Enjoys making others suffer.
+# Curieux
+characters.8.name=Curious
+# Aime poser des questions.
+characters.8.desc=Loves asking questions.
+# Démoniaque
+characters.9.name=Demonic
+# Pouvoirs surnaturels probables.
+characters.9.desc=Probable supernatural powers.
+# Energique
+characters.10.name=Energetic
+# Doit faire des efforts de comportement.
+characters.10.desc=Must work on behaviour.
+# Farceur
+characters.11.name=Prankster
+# Obsédé des farces et attrapes. Elève dangereux !
+characters.11.desc=Obsessed with pranks and practical jokes. Dangerous pupil!
+# Fourbe
+characters.12.name=Sneaky
+# Elève retors.
+characters.12.desc=Devious pupil.
+# Fragile
+characters.13.name=Fragile
+# Pas très solide.
+characters.13.desc=Not very sturdy.
+# Gourmand
+characters.14.name=Greedy
+# Excellent appétit.
+characters.14.desc=Excellent appetite.
+# Gros dormeur
+characters.15.name=Heavy sleeper
+# Dort tout le temps.
+characters.15.desc=Sleeps all the time.
+# Gros fan
+characters.16.name=Superfan
+# Connait toutes les chansons, a tous les goodies.
+characters.16.desc=Knows every song, has all the merch.
+# Hyperactif
+characters.17.name=Hyperactive
+# Elève très actif, difficulté à se concentrer.
+characters.17.desc=Very active pupil, struggles to concentrate.
+# Incontinent
+characters.18.name=Incontinent
+# Va souvent aux toilettes.
+characters.18.desc=Often goes to the toilet.
+# Influençable
+characters.19.name=Impressionable
+# Copie le caractère de ses voisins.
+characters.19.desc=Copies the character of their neighbours.
+# Insolent
+characters.20.name=Cheeky
+# Toujours sur la corde raide.
+characters.20.desc=Always walking a tightrope.
+# Insomniaque
+characters.21.name=Insomniac
+# Ne dort jamais. Ses notes s'en ressentent.
+characters.21.desc=Never sleeps. Their marks show it.
+# Insupportable
+characters.22.name=Unbearable
+# On n'entend que lui.
+characters.22.desc=All you can hear is them.
+# Intello
+characters.23.name=Swot
+# Comprend vite et bien. Attention à l'ego.
+characters.23.desc=Quick and sharp. Watch out for the ego.
+# Intéressé
+characters.24.name=Interested
+# Elève sérieux... la plupart du temps.
+characters.24.desc=Serious pupil... most of the time.
+# Jovial
+characters.25.name=Cheerful
+# Content d'être là.
+characters.25.desc=Happy to be here.
+# Lent
+characters.26.name=Slow
+# Apprend trèèès lentement.
+characters.26.desc=Learns veeery slowly.
+# Loquace
+characters.27.name=Talkative
+# Sérieux dans l'ensemble, se dissipe vite.
+characters.27.desc=Serious overall, quickly distracted.
+# Manipulateur
+characters.28.name=Manipulative
+# Esprit tortueux, apprécie la torture mentale.
+characters.28.desc=Twisted mind, enjoys mental torture.
+# Musqué
+characters.29.name=Musky
+# Cet élève sent parfois bizarre.
+characters.29.desc=This pupil sometimes smells funny.
+# Nul
+characters.30.name=Hopeless
+# Beaucoup de travail en perspective.
+characters.30.desc=A lot of work ahead.
+# Oeil de lynx
+characters.31.name=Eagle eye
+# Bon tireur. Prudence.
+characters.31.desc=Good shot. Caution.
+# Pas doué
+characters.32.name=Not gifted
+# Des difficultés d'apprentissage
+characters.32.desc=Learning difficulties
+# Rêveur
+characters.33.name=Dreamer
+# Toujours dans la lune.
+characters.33.desc=Always daydreaming.
+# Rigolo
+characters.34.name=Joker
+# Toujours prêt pour la rigolade.
+characters.34.desc=Always up for a laugh.
+# Sans gêne
+characters.35.name=Shameless
+# Aucune considération pour les autres.
+characters.35.desc=No consideration for others.
+# Sorcier
+characters.36.name=Sorcerer
+# Elève étrange. A surveiller.
+characters.36.desc=Strange pupil. Keep an eye on them.
+# Tapageur
+characters.37.name=Rowdy
+# Aime mettre le bazar.
+characters.37.desc=Loves causing chaos.
+# Timide
+characters.38.name=Shy
+# Qui ça ?
+characters.38.desc=Who?
+# Tout mou
+characters.39.name=Spineless
+# Manque d'entrain, capacités mal exploitées.
+characters.39.desc=Lacks drive, abilities poorly used.
+# Très bavard
+characters.40.name=Chatterbox
+# Bavarde tout le temps.
+characters.40.desc=Chatters all the time.
+# Très sérieux
+characters.41.name=Very serious
+# Ne rit pas.
+characters.41.desc=Never laughs.
+# Violent
+characters.42.name=Violent
+# Elève à surveiller.
+characters.42.desc=Pupil to keep an eye on.
+
+# --- student_attacks ---
+# Ahahah
+student_attacks.0.name=Ahahah
+# Ardoise de l'au-delà
+student_attacks.1.name=Slate from beyond
+# Aura de débilité
+student_attacks.2.name=Aura of stupidity
+# Avion en papier
+student_attacks.3.name=Paper plane
+# Bagarre
+student_attacks.4.name=Fight
+# Bâillement
+student_attacks.5.name=Yawn
+# Berceuse
+student_attacks.6.name=Lullaby
+# Bombe
+student_attacks.7.name=Bomb
+# Bonne blague
+student_attacks.8.name=Good joke
+# Boude
+student_attacks.9.name=Sulks
+# Boulette en papier
+student_attacks.10.name=Spitball
+# Bruit strident
+student_attacks.11.name=Shrill noise
+# Calomnie
+student_attacks.12.name=Slander
+# Cape d'invisibilité
+student_attacks.13.name=Invisibility cloak
+# Chuchotement
+student_attacks.14.name=Whispering
+# Clonage
+student_attacks.15.name=Cloning
+# Concert privé
+student_attacks.16.name=Private concert
+# Coup de foudre
+student_attacks.17.name=Love at first sight
+# Coussin péteur
+student_attacks.18.name=Whoopee cushion
+# Craquements de doigts
+student_attacks.19.name=Knuckle cracking
+# Crise de timidité
+student_attacks.20.name=Fit of shyness
+# Critérium de l'enfer
+student_attacks.21.name=Propelling pencil from hell
+# Dans la lune
+student_attacks.22.name=Daydreaming
+# Débile
+student_attacks.23.name=Moronic
+# Dégâts collatéraux
+student_attacks.24.name=Collateral damage
+# Démotivation
+student_attacks.25.name=Demotivation
+# Disparition !
+student_attacks.26.name=Vanished!
+# Dissipé
+student_attacks.27.name=Rowdy
+# Eclair
+student_attacks.28.name=Lightning
+# Effluves
+student_attacks.29.name=Whiffs
+# Elastique meurtrier
+student_attacks.30.name=Killer rubber band
+# Endormi
+student_attacks.31.name=Asleep
+# Enervé
+student_attacks.32.name=Angry
+# Ennui
+student_attacks.33.name=Boredom
+# Ennui
+student_attacks.34.name=Boredom
+# Explosion
+student_attacks.35.name=Explosion
+# Fredonne
+student_attacks.36.name=Hums
+# Gaz hilarant
+student_attacks.37.name=Laughing gas
+# Grimace
+student_attacks.38.name=Funny face
+# Harpon
+student_attacks.39.name=Harpoon
+# Insulte
+student_attacks.40.name=Insult
+# La barbe...
+student_attacks.41.name=How boring...
+# Lancé de voisin
+student_attacks.42.name=Neighbour toss
+# Lance-pierre
+student_attacks.43.name=Slingshot
+# Largué
+student_attacks.44.name=Lost
+# Lève la main
+student_attacks.45.name=Raises hand
+# Mâchouillage
+student_attacks.46.name=Chewing
+# Malaise vagal
+student_attacks.47.name=Fainting fit
+# Missile téléguidé
+student_attacks.48.name=Guided missile
+# Morphée
+student_attacks.49.name=Morpheus
+# Mort de rire
+student_attacks.50.name=In stitches
+# Nuage gazeux
+student_attacks.51.name=Gas cloud
+# Odeur déplaisante
+student_attacks.52.name=Unpleasant smell
+# Odeurs de cantine
+student_attacks.53.name=Canteen smells
+# Ouin !
+student_attacks.54.name=Waaah!
+# Papote
+student_attacks.55.name=Gossip
+# Passe un truc
+student_attacks.56.name=Passes something
+# Pavé de la Sorbonne
+student_attacks.57.name=Cobblestone
+# Pétard super mammouth
+student_attacks.58.name=Super mammoth banger
+# Petit creux
+student_attacks.59.name=Peckish
+# Petit génie
+student_attacks.60.name=Little genius
+# 'pique'
+student_attacks.61.name='pinch'
+# Postillons
+student_attacks.62.name=Spitting
+# Prendre exemple
+student_attacks.63.name=Follow the example
+# Prête son goûter
+student_attacks.64.name=Shares a snack
+# Punaises
+student_attacks.65.name=Drawing pins
+# Question de l'enfer
+student_attacks.66.name=Question from hell
+# Raclement de chaise
+student_attacks.67.name=Scraping chair
+# Rage
+student_attacks.68.name=Rage
+# Redoublants tourmenteurs
+student_attacks.69.name=Tormenting repeaters
+# Regard obsédant
+student_attacks.70.name=Haunting stare
+# Rire sardonique
+student_attacks.71.name=Sardonic laugh
+# Ronflement
+student_attacks.72.name=Snoring
+# Rupture
+student_attacks.73.name=Break-up
+# Sale Chouchou
+student_attacks.74.name=Dirty teacher's pet
+# Sonnerie de la mort
+student_attacks.75.name=Ringtone of death
+# Supersonique
+student_attacks.76.name=Supersonic
+# Supplice vaudou
+student_attacks.77.name=Voodoo torment
+# Tic tic tic
+student_attacks.78.name=Click click click
+# Tornade
+student_attacks.79.name=Tornado
+# Tu m'expliques ?
+student_attacks.80.name=Can you explain?
+# Tube de l'été
+student_attacks.81.name=Summer hit
+# Vaninahahaaah !
+student_attacks.82.name=Vaninahahaaah!
+# Lève la main
+student_attacks.83.name=Raises hand
+# Lève la main
+student_attacks.84.name=Raises hand
+# Lève la main
+student_attacks.85.name=Raises hand
+# Débile
+student_attacks.86.name=Moronic
+# Dans la lune
+student_attacks.87.name=Daydreaming
+
+# --- prenoms ---
+# Adam
+prenoms.0.name=Adam
+# Adele
+prenoms.1.name=Abigail
+# Agathe
+prenoms.2.name=Agatha
+# Aïcha
+prenoms.3.name=Aisha
+# Alexandre
+prenoms.4.name=Alexander
+# Alexis
+prenoms.5.name=Alex
+# Alice
+prenoms.6.name=Alice
+# Alizée
+prenoms.7.name=Amber
+# Amandine
+prenoms.8.name=Amanda
+# Anaïs
+prenoms.9.name=Ashley
+# Andress
+prenoms.10.name=Andrew
+# Angélique
+prenoms.11.name=Angela
+# Anna
+prenoms.12.name=Anna
+# Antoine
+prenoms.13.name=Anthony
+# Apolline
+prenoms.14.name=April
+# Arthur
+prenoms.15.name=Arthur
+# Athanase
+prenoms.16.name=Archibald
+# Aurélien
+prenoms.17.name=Austin
+# Barbara
+prenoms.18.name=Barbara
+# Barnabé
+prenoms.19.name=Barnaby
+# Béatrice
+prenoms.20.name=Beatrice
+# Benjamin
+prenoms.21.name=Benjamin
+# Caïn
+prenoms.22.name=Cain
+# Camille
+prenoms.23.name=Camilla
+# Céleste
+prenoms.24.name=Cecil
+# Chaima
+prenoms.25.name=Chelsea
+# Charles-Edouard
+prenoms.26.name=Charles-Edward
+# Charlotte
+prenoms.27.name=Charlotte
+# Chloe
+prenoms.28.name=Chloe
+# Claire
+prenoms.29.name=Claire
+# Clara
+prenoms.30.name=Clara
+# Clément
+prenoms.31.name=Clement
+# Constance
+prenoms.32.name=Constance
+# David
+prenoms.33.name=David
+# Diego
+prenoms.34.name=Diego
+# Domitille
+prenoms.35.name=Dorothy
+# Eglantine
+prenoms.36.name=Daisy
+# Eleonore
+prenoms.37.name=Eleanor
+# Eliott
+prenoms.38.name=Elliot
+# Elise
+prenoms.39.name=Eliza
+# Elsa
+prenoms.40.name=Elsa
+# Emilie
+prenoms.41.name=Emily
+# Emma
+prenoms.42.name=Emma
+# Enzo
+prenoms.43.name=Ethan
+# Esteban
+prenoms.44.name=Stephen
+# Fanchon
+prenoms.45.name=Francis
+# Fanny
+prenoms.46.name=Fiona
+# Félicie
+prenoms.47.name=Felicity
+# Félix
+prenoms.48.name=Felix
+# François
+prenoms.49.name=Frank
+# Gaetan
+prenoms.50.name=Gavin
+# Georgette
+prenoms.51.name=Georgina
+# Henri
+prenoms.52.name=Henry
+# Hugo
+prenoms.53.name=Hugo
+# Imane
+prenoms.54.name=Imogen
+# Inaya
+prenoms.55.name=Isla
+# Inès
+prenoms.56.name=Ivy
+# Jean
+prenoms.57.name=John
+# Jean-Baptiste
+prenoms.58.name=John-Paul
+# Jeanne
+prenoms.59.name=Jane
+# Joachim
+prenoms.60.name=Joachim
+# Jonathan
+prenoms.61.name=Jonathan
+# Joseph
+prenoms.62.name=Joseph
+# Joshua
+prenoms.63.name=Joshua
+# Judas
+prenoms.64.name=Judas
+# Julie
+prenoms.65.name=Julie
+# Justin
+prenoms.66.name=Justin
+# Kenza
+prenoms.67.name=Kenzie
+# Kevin
+prenoms.68.name=Kevin
+# Kimberley
+prenoms.69.name=Kimberley
+# Lenny
+prenoms.70.name=Lenny
+# Léon
+prenoms.71.name=Leon
+# Lili
+prenoms.72.name=Lily
+# Loïc
+prenoms.73.name=Luke
+# Lou
+prenoms.74.name=Lou
+# Louis
+prenoms.75.name=Lewis
+# Louise
+prenoms.76.name=Louise
+# Louna
+prenoms.77.name=Luna
+# Lucas
+prenoms.78.name=Lucas
+# Maélys
+prenoms.79.name=Madison
+# Margot
+prenoms.80.name=Maggie
+# Marie
+prenoms.81.name=Mary
+# Marie-Charlotte
+prenoms.82.name=Mary-Charlotte
+# Marie-Lou
+prenoms.83.name=Mary-Lou
+# Marine
+prenoms.84.name=Marina
+# Marius
+prenoms.85.name=Marcus
+# Mathieu
+prenoms.86.name=Matthew
+# Mathilde
+prenoms.87.name=Matilda
+# Maxime
+prenoms.88.name=Max
+# Maya
+prenoms.89.name=Maya
+# Mehdi
+prenoms.90.name=Mason
+# Melinda
+prenoms.91.name=Melinda
+# Mélissa
+prenoms.92.name=Melissa
+# Mia
+prenoms.93.name=Mia
+# Mohamed
+prenoms.94.name=Mohamed
+# Myriam
+prenoms.95.name=Miriam
+# Naomie
+prenoms.96.name=Naomi
+# Nathan
+prenoms.97.name=Nathan
+# Nicolas
+prenoms.98.name=Nicholas
+# Oscar
+prenoms.99.name=Oscar
+# Paul
+prenoms.100.name=Paul
+# Pauline
+prenoms.101.name=Pauline
+# Philippine
+prenoms.102.name=Philippa
+# Pierre
+prenoms.103.name=Peter
+# Raoul
+prenoms.104.name=Ralph
+# Raphael
+prenoms.105.name=Raphael
+# Rémi
+prenoms.106.name=Ryan
+# Robin
+prenoms.107.name=Robin
+# Romeo
+prenoms.108.name=Romeo
+# Rose
+prenoms.109.name=Rose
+# Samuel
+prenoms.110.name=Samuel
+# Sébastien
+prenoms.111.name=Sebastian
+# Sofia
+prenoms.112.name=Sophia
+# Stella
+prenoms.113.name=Stella
+# Suzette
+prenoms.114.name=Susie
+# Tess
+prenoms.115.name=Tess
+# Théo
+prenoms.116.name=Theo
+# Thomas
+prenoms.117.name=Thomas
+# Tiago
+prenoms.118.name=Tyler
+# Tom
+prenoms.119.name=Tom
+# Valentin
+prenoms.120.name=Victor
+# Valentine
+prenoms.121.name=Valerie
+# Victoria
+prenoms.122.name=Victoria
+# Vincent
+prenoms.123.name=Vincent
+# Violette
+prenoms.124.name=Violet
+# Yann
+prenoms.125.name=Wayne
+# Yasmine
+prenoms.126.name=Yasmin
+# Yassine
+prenoms.127.name=Yusuf
+# Zlatan
+prenoms.128.name=Zack
+# Zoé
+prenoms.129.name=Zoe
+
+# --- noms ---
+# Allanzot
+noms.0.name=Allanby
+# Barichet
+noms.1.name=Barnacle
+# Béluchon
+noms.2.name=Bumbleton
+# Blake
+noms.3.name=Blake
+# Blondin
+noms.4.name=Blondell
+# Boulagne
+noms.5.name=Bogsworth
+# Boulanger
+noms.6.name=Baker
+# Boulay
+noms.7.name=Boulder
+# Boulet
+noms.8.name=Bolt
+# Boulon
+noms.9.name=Bolton
+# Boussion
+noms.10.name=Bunce
+# Bragoche
+noms.11.name=Bragwell
+# Breloque
+noms.12.name=Bauble
+# Cajoux
+noms.13.name=Cashew
+# Carmack
+noms.14.name=Carmack
+# Chelou
+noms.15.name=Crackpot
+# Chérasse
+noms.16.name=Cheesewright
+# Chikiboum
+noms.17.name=Kaboom
+# Collet
+noms.18.name=Collins
+# D'Argentot
+noms.19.name=Silverspoon
+# Dechavalle
+noms.20.name=Dashwood
+# Delaporte
+noms.21.name=Doorman
+# Dervoire
+noms.22.name=Dervish
+# Duflot
+noms.23.name=Dufflecoat
+# Dugenoux
+noms.24.name=Kneesley
+# Dugland
+noms.25.name=Dumbleby
+# Du Gouellec
+noms.26.name=Goodwell
+# Dulnet
+noms.27.name=Dullard
+# Dumas
+noms.28.name=Dumas
+# Farinoux
+noms.29.name=Floury
+# Fasol
+noms.30.name=Fazzle
+# Glandu
+noms.31.name=Gormless
+# Gordon
+noms.32.name=Gordon
+# Grolard
+noms.33.name=Grubber
+# Gromeau
+noms.34.name=Grumble
+# Gromelin
+noms.35.name=Grumbleton
+# Gromollard
+noms.36.name=Grumpington
+# Humbert
+noms.37.name=Humbert
+# Ingénu
+noms.38.name=Naive
+# Labute
+noms.39.name=Lubber
+# Lebrun
+noms.40.name=Brown
+# Legaffeur
+noms.41.name=Blunderby
+# Lemol
+noms.42.name=Limpwick
+# Leroux
+noms.43.name=Redford
+# Malfait
+noms.44.name=Badwell
+# Marcelin
+noms.45.name=Marsden
+# Molart
+noms.46.name=Mollusk
+# Molasse
+noms.47.name=Sluggard
+# Monsallot
+noms.48.name=Monsalot
+# Pagny
+noms.49.name=Page
+# Poulolo
+noms.50.name=Pullover
+# Ratinier
+noms.51.name=Ratcliffe
+# Renaud
+noms.52.name=Reynolds
+# Soulard
+noms.53.name=Soaker
+# Strauss
+noms.54.name=Strauss
+# Van Damme
+noms.55.name=Van Damme
+# Yahiaoui
+noms.56.name=Yahiaoui

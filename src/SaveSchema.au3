@@ -343,6 +343,184 @@ Func Save_EnsureBasicDatas()
     Save_EnsureMissionBaseGradeWeights()
 EndFunc
 
+; --- Traductions des donnees de reference (issue #1415) ----------------------
+;
+; Le seed ci-dessous est ecrit en francais, la langue de reference. Les colonnes
+; de texte affichees au joueur sont traduisibles : lang/<locale>/data.txt donne
+; leur texte sous la cle "table.id.colonne" (id = valeur de la colonne cle).
+; Save_ApplyReferenceTranslations les pose apres le seed, et les repose a chaud
+; quand le joueur change de langue : c'est un complement du seed, pas une
+; ecriture du jeu (la garde statique de tests\test_save_databases.au3 ignore ce
+; fichier pour la meme raison).
+;
+; Une entree par table : "table|colonne cle|colonne,colonne...". Les colonnes
+; qui contiennent deja une cle i18n (home_custom.texte, etat_turn_rules.turn_word)
+; ou un identifiant (code, asset, logic_key...) n'en font pas partie, ni
+; course_types.name que le jeu n'affiche pas (CourseType_* dans ui.txt).
+Global Const $SAVE_L10N_COLUMNS = _
+        "items|id|name,desc,flavor;" & _
+        "collection_items|id|name,desc;" & _
+        "valeurs|id|metier,nom,titre,description;" & _
+        "ranking_teachers|id|name,profile;" & _
+        "assistants|roster_index|name,short_name,description;" & _
+        "etats|id|name,desc;" & _
+        "skills|id|name,desc;" & _
+        "passive_skills|id|name,desc;" & _
+        "characters|id|name,desc;" & _
+        "student_attacks|id|name;" & _
+        "prenoms|id|name;" & _
+        "noms|id|name"
+
+; Texte francais du seed, pris au premier appel : "table.id.colonne" -> texte.
+; Les valeurs NULL du seed (objet sans phrase d'ambiance...) sont listees a part
+; pour etre remises a NULL au retour au francais.
+Global $g_mSaveL10nFrench[]
+Global $g_mSaveL10nFrenchNull[]
+; Texte actuellement en base, pour ne reecrire que ce qui change.
+Global $g_mSaveL10nApplied[]
+Global $g_bSaveL10nFrenchTaken = False
+
+; Tables traduisibles : tableau de "table|colonne cle|colonnes".
+Func Save_GetReferenceL10nTables()
+    Return StringSplit($SAVE_L10N_COLUMNS, ";", 2)
+EndFunc
+
+; Pose sur la base de reference les textes de $mTranslations (Map
+; "table.id.colonne" -> texte, cf. L10n_GetDataMap) ; toute entree absente de la
+; Map reprend son texte francais du seed. Retourne le nombre de cellules
+; reecrites, -1 si la base est indisponible.
+Func Save_ApplyReferenceTranslations($mTranslations)
+    If $g_hSaveDb = 0 Then Return -1
+    If Not IsMap($mTranslations) Then
+        Local $mNone[]
+        $mTranslations = $mNone
+    EndIf
+    If Not $g_bSaveL10nFrenchTaken Then
+        If Not __Save_TakeReferenceFrench() Then Return -1
+    EndIf
+
+    Local $bOwnTx = ($g_iSaveTxDepth = 0)
+    If $bOwnTx Then _SQLite_Exec($g_hSaveDb, "BEGIN TRANSACTION;")
+
+    ; Colonne cle de chaque table traduisible.
+    Local $mKeyCol[]
+    Local $aTables = Save_GetReferenceL10nTables()
+    For $t = 0 To UBound($aTables) - 1
+        Local $aDef = StringSplit($aTables[$t], "|", 2)
+        $mKeyCol[$aDef[0]] = $aDef[1]
+    Next
+
+    Local $iWritten = 0
+    Local $aCells = MapKeys($g_mSaveL10nFrench)
+    For $i = 0 To UBound($aCells) - 1
+        Local $sCell = $aCells[$i]
+        Local $bNull = False
+        Local $sText
+        If MapExists($mTranslations, $sCell) Then
+            $sText = $mTranslations[$sCell]
+        Else
+            $sText = $g_mSaveL10nFrench[$sCell]
+            $bNull = MapExists($g_mSaveL10nFrenchNull, $sCell)
+        EndIf
+        Local $sState = ($bNull ? Chr(0) : $sText)
+        If $g_mSaveL10nApplied[$sCell] == $sState Then ContinueLoop
+
+        ; "table.id.colonne" : la table avant le premier point, la colonne
+        ; apres le dernier, l'id entre les deux.
+        Local $iFirstDot = StringInStr($sCell, ".")
+        Local $iLastDot = StringInStr($sCell, ".", 0, -1)
+        Local $sTable = StringLeft($sCell, $iFirstDot - 1)
+        Local $sId = StringMid($sCell, $iFirstDot + 1, $iLastDot - $iFirstDot - 1)
+        Local $sCol = StringMid($sCell, $iLastDot + 1)
+        Local $sValueSql = ($bNull ? "NULL" : "'" & StringReplace($sText, "'", "''") & "'")
+        If _SQLite_Exec($g_hSaveDb, "UPDATE " & $sTable & " SET " & $sCol & " = " & $sValueSql & _
+                " WHERE " & $mKeyCol[$sTable] & " = " & Int($sId) & ";") = $SQLITE_OK Then
+            $g_mSaveL10nApplied[$sCell] = $sState
+            $iWritten += 1
+        EndIf
+    Next
+
+    If $bOwnTx Then _SQLite_Exec($g_hSaveDb, "COMMIT;")
+    Return $iWritten
+EndFunc
+
+; Texte francais d'une cellule traduisible ("table.id.colonne"), "" si inconnue.
+; Sert aux outils (tools\dump_l10n_data.au3) et aux tests.
+Func Save_GetReferenceFrenchText($sCell)
+    If Not $g_bSaveL10nFrenchTaken Then __Save_TakeReferenceFrench()
+    If MapExists($g_mSaveL10nFrench, $sCell) Then Return $g_mSaveL10nFrench[$sCell]
+    Return ""
+EndFunc
+
+; Cellules traduisibles, dans l'ordre des tables puis des lignes du seed :
+; tableau de "table.id.colonne". Les valeurs NULL ou vides du seed n'en font
+; pas partie (rien a traduire).
+Func Save_GetReferenceL10nCells()
+    Local $aOut[0]
+    If $g_hSaveDb = 0 Then Return $aOut
+    ; Les NULL du seed sont connus par le releve du francais.
+    If Not $g_bSaveL10nFrenchTaken Then __Save_TakeReferenceFrench()
+    Local $aTables = Save_GetReferenceL10nTables()
+    For $t = 0 To UBound($aTables) - 1
+        Local $aDef = StringSplit($aTables[$t], "|", 2)
+        Local $aCols = StringSplit($aDef[2], ",", 2)
+        Local $aRes, $iRows, $iCols
+        If _SQLite_GetTable2d($g_hSaveDb, "SELECT " & $aDef[1] & ", " & $aDef[2] & " FROM " & $aDef[0] & _
+                " ORDER BY " & $aDef[1] & ";", $aRes, $iRows, $iCols) <> $SQLITE_OK Then ContinueLoop
+        For $r = 1 To $iRows
+            For $c = 0 To UBound($aCols) - 1
+                Local $sCell = $aDef[0] & "." & Int($aRes[$r][0]) & "." & $aCols[$c]
+                If MapExists($g_mSaveL10nFrenchNull, $sCell) Then ContinueLoop
+                If $g_mSaveL10nFrench[$sCell] == "" Then ContinueLoop
+                ReDim $aOut[UBound($aOut) + 1]
+                $aOut[UBound($aOut) - 1] = $sCell
+            Next
+        Next
+    Next
+    Return $aOut
+EndFunc
+
+; Releve le texte francais semé des colonnes traduisibles (une fois par base).
+Func __Save_TakeReferenceFrench()
+    If $g_hSaveDb = 0 Then Return False
+    Local $mFr[], $mNull[], $mApplied[]
+    Local $aTables = Save_GetReferenceL10nTables()
+    For $t = 0 To UBound($aTables) - 1
+        Local $aDef = StringSplit($aTables[$t], "|", 2)
+        Local $aCols = StringSplit($aDef[2], ",", 2)
+        For $c = 0 To UBound($aCols) - 1
+            Local $aRes, $iRows, $iCols
+            If _SQLite_GetTable2d($g_hSaveDb, "SELECT " & $aDef[1] & ", " & $aCols[$c] & ", " & $aCols[$c] & _
+                    " IS NULL FROM " & $aDef[0] & ";", $aRes, $iRows, $iCols) <> $SQLITE_OK Then Return False
+            For $r = 1 To $iRows
+                Local $sCell = $aDef[0] & "." & Int($aRes[$r][0]) & "." & $aCols[$c]
+                $mFr[$sCell] = String($aRes[$r][1])
+                If Int($aRes[$r][2]) = 1 Then
+                    $mNull[$sCell] = True
+                    $mApplied[$sCell] = Chr(0)
+                Else
+                    $mApplied[$sCell] = String($aRes[$r][1])
+                EndIf
+            Next
+        Next
+    Next
+    $g_mSaveL10nFrench = $mFr
+    $g_mSaveL10nFrenchNull = $mNull
+    $g_mSaveL10nApplied = $mApplied
+    $g_bSaveL10nFrenchTaken = True
+    Return True
+EndFunc
+
+; A appeler quand la base de reference est recreee (nouvelle connexion) : le
+; releve du francais et l'etat applique ne valent que pour une base.
+Func Save_ResetReferenceTranslations()
+    Local $mFr[], $mNull[], $mApplied[]
+    $g_mSaveL10nFrench = $mFr
+    $g_mSaveL10nFrenchNull = $mNull
+    $g_mSaveL10nApplied = $mApplied
+    $g_bSaveL10nFrenchTaken = False
+EndFunc
+
 Func Save_EnsureItems()
     _SQLite_Exec($g_hSaveDb, "CREATE TABLE IF NOT EXISTS items (" & _
             "id INTEGER PRIMARY KEY, " & _

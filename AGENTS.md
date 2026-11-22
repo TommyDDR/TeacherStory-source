@@ -41,6 +41,16 @@ Load from /assets directory.
 - An explicit reset (old save archived as `savegame.v<N>.bak`, new game) is a last resort for a save that cannot be migrated, never a shortcut for a schema change.
 - No element from the `docs/` directory must appear in code. If the user points to an element in this directory, it is likely meant to be added to the database when it contains data.
 
+## Localization Rule
+- The game ships in French (reference), English and Spanish (`lang/fr`, `lang/en`, `lang/es`). See `lang/README.md`.
+- Never hard-code displayed text: use a key (`L10n_Get`, `L10n_Random`) resolved at render time, never stored already resolved in a global, the mission or the save (the language switches live).
+- Every new or modified text must be translated in all three languages in the same change:
+  - UI key: add it to `lang/fr/ui.txt`, then to the `# ENTREES MANUELLES` section of `lang/en/ui.txt` and `lang/es/ui.txt`;
+  - random group: add it to `lang/fr/random.txt`, then to the `# GROUPES MANUELS` section of `lang/en/random.txt` and `lang/es/random.txt`;
+  - reference data (seed text in a column of `$SAVE_L10N_COLUMNS`): run `tools/dump_l10n_data.au3`, then fill the new entries of `lang/en/data.txt` and `lang/es/data.txt`.
+- Keep the same tokens as the French text (`::param::`, `{icon}`, `%group%`, `[0xRRGGBB]`, `**`, `|`) and avoid characters missing from the game fonts (`‘ ’ “ ” … º ¼`).
+- Before committing, `python tools/audit_l10n_coverage.py` must report nothing left to translate and no token mismatch.
+
 ## Output
 Always produce COMPLETE working AutoIt files.
 

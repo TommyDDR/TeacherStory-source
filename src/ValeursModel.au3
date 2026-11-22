@@ -121,16 +121,10 @@ Func Valeurs_BuildHeaderLine($iId)
     Return L10n_Get("Valeur_HeaderPast", $mP)
 EndFunc
 
-; "le shérif" / "l'architecte" : "l'" si le metier commence par une voyelle,
-; "le " sinon.
+; "le shérif" / "l'architecte" en francais : l'article suit la langue active
+; (issue #1415).
 Func Valeurs_MetierWithArticle($sMetier)
-    $sMetier = String($sMetier)
-    If $sMetier = "" Then Return ""
-    Local $sFirst = StringLower(StringLeft($sMetier, 1))
-    If StringInStr("aeiouyàâäéèêëîïôöûü", $sFirst, 2) > 0 Then
-        Return "l'" & $sMetier
-    EndIf
-    Return "le " & $sMetier
+    Return L10n_WithDefiniteArticle($sMetier)
 EndFunc
 
 ; Ligne "Représentée par ...". Cas particuliers pour la valeur du present et

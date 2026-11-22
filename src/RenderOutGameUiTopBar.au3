@@ -87,7 +87,8 @@ Func RenderOutGameUi_DrawTopBar($hGraphics, $iOffsetY = 0)
     ; L'ordre d'affichage (Jouer/Chez soi/Classement/Forums) ne suit pas l'ordre
     ; des colonnes du sprite : on mappe chaque entree vers sa vraie colonne.
     Local $aSpriteCol[$OUT_UI_TOPBAR_ICON_COUNT] = [3, 0, 1, 2]
-    Local $aLabels[$OUT_UI_TOPBAR_ICON_COUNT] = ["Jouer", "Chez soi", "Classement", "Forums"]
+    Local $aLabels[$OUT_UI_TOPBAR_ICON_COUNT] = [L10n_Get("OutUi_TopBar_Play"), L10n_Get("OutUi_TopBar_Home"), _
+            L10n_Get("OutUi_TopBar_Ranking"), L10n_Get("OutUi_TopBar_Forums")]
     Local $aColors[$OUT_UI_TOPBAR_ICON_COUNT] = [0xFF7DB23F, 0xFFE8862E, 0xFFDB7CB0, 0xFF4FA8DB]
 
     Local $iLogoW = Render_GetAssetWidth($ASSET_WWW_LOGO)
