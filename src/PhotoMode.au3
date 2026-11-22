@@ -37,6 +37,10 @@ Global Const $PHOTO_HOME_TABLE_BASSE_FRAME = 3
 ; devant l'abri de bus.
 Global Const $PHOTO_CLASSROOM_BOARD = 0
 Global Const $PHOTO_CLASSROOM_SCOOTER = 2
+; Salle des profs de la photo : canape decale le long du mur jusqu'au tableau
+; de liege, a la place de la pile de dossiers (cale sur l'ancienne photo).
+Global Const $PHOTO_STAFF_COUCH_X = 53
+Global Const $PHOTO_STAFF_COUCH_Y = 47
 ; Cinematiques du mode photo, reconnues a leur callback.
 Global Const $PHOTO_CUTSCENE_CALLBACK = "PhotoMode_OnCutsceneEnd"
 
@@ -245,9 +249,20 @@ Func PhotoMode_HidesHomeTrophy()
     Return $g_iPhotoModeScene = $PHOTO_SCENE_HOME_SOFA
 EndFunc
 
-; Photo de la salle des profs : sans les copies a corriger du bloc reunion.
-Func PhotoMode_HidesStaffCopies()
+; Photo de la salle des profs : sans les copies a corriger ni le paquet de BN
+; du bloc reunion, sans la pile de dossiers pres du tableau de liege, ou le
+; canape est deplace (PhotoMode_GetStaffCouchOffset).
+Func PhotoMode_IsStaffRoomPhoto()
     Return $g_iPhotoModeScene = $PHOTO_SCENE_STAFF_CHAIR
+EndFunc
+
+; Coin du canape pendant la photo de la salle des profs (relatif au coin de la
+; piece) ; laisse $iX / $iY intacts hors de cette photo.
+Func PhotoMode_GetStaffCouchOffset(ByRef $iX, ByRef $iY)
+    If Not PhotoMode_IsStaffRoomPhoto() Then Return False
+    $iX = $PHOTO_STAFF_COUCH_X
+    $iY = $PHOTO_STAFF_COUCH_Y
+    Return True
 EndFunc
 
 ; ============================================================================

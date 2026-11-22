@@ -21,6 +21,10 @@ Global Const $SR_CAND_WX = $HT_COL_USER0 + 1
 Global Const $SR_CAND_WY = $HT_COL_USER0 + 2
 Global Const $SR_CAND_DECOR_IDX = $HT_COL_USER0 + 3
 Global Const $SR_CAND_COLS = $HT_COL_USER0 + 4
+; Coin du canape noir, relatif au coin de la piece (deplace par le mode photo,
+; PhotoMode_GetStaffCouchOffset).
+Global Const $STAFF_ROOM_COUCH_OFFSET_X = 39
+Global Const $STAFF_ROOM_COUCH_OFFSET_Y = 54
 
 ; Cache de survol : mis a jour une fois par frame (Scene_UpdateStaffRoomHover)
 ; avant le dessin des glows et des popups. -1 = rien sous le curseur.
@@ -49,8 +53,12 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
         Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_ORDI, $STAFF_ROOM_RENDER_X + 166, $STAFF_ROOM_RENDER_Y + 18, $iStaffRoomGlowPulseMs, _
                 ($g_iStaffRoomHoverKind = $SR_HIT_COMPUTER))
     EndIf
+    ; Canape : deplace pres du tableau de liege pour la photo de la salle des
+    ; profs (mode photo, issue #1413).
+    Local $iCouchX = $STAFF_ROOM_COUCH_OFFSET_X, $iCouchY = $STAFF_ROOM_COUCH_OFFSET_Y
+    PhotoMode_GetStaffCouchOffset($iCouchX, $iCouchY)
     If $bCanGlowRest Then
-        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54, $iStaffRoomGlowPulseMs, _
+        Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + $iCouchX, $STAFF_ROOM_RENDER_Y + $iCouchY, $iStaffRoomGlowPulseMs, _
                 ($g_iStaffRoomHoverKind = $SR_HIT_COUCH))
     EndIf
 
@@ -78,7 +86,7 @@ Func Render_DrawStaffRoomInteractiveGlows($hGraphics)
     ElseIf Not Render_ShouldDrawShareExperienceChairInFrontOfTeacher($SCENE_TYPE_STAFF_ROOM, $bSharingExperience, $bReturningChair, $iChairWorldY) Then
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_PROF, $iChairWorldX, $iChairWorldY)
     EndIf
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + 39, $STAFF_ROOM_RENDER_Y + 54)
+    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CANAPE3_FLIP, $STAFF_ROOM_RENDER_X + $iCouchX, $STAFF_ROOM_RENDER_Y + $iCouchY)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_LOCKER_YELLOW, $STAFF_ROOM_RENDER_X + 31, $STAFF_ROOM_RENDER_Y + 61)
     Render_DrawStaffRoomEinstein($hGraphics)
 EndFunc
@@ -778,7 +786,11 @@ Func Render_DrawStaffRoomToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 108, $STAFF_ROOM_RENDER_Y + 22)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLEAU_LIEGE, $STAFF_ROOM_RENDER_X + 84, $STAFF_ROOM_RENDER_Y + 30)
     ; Pile de dossiers (0, 6) : remplacee par le sapin a Noel (issue #1200).
-    If Xmas_IsActive() Then
+    ; Photo de la salle des profs (mode photo, issue #1413) : ni l'un ni l'autre,
+    ; le canape prend leur place.
+    If PhotoMode_IsStaffRoomPhoto() Then
+        ; Rien.
+    ElseIf Xmas_IsActive() Then
         Xmas_DrawStaffRoomTree($hGraphics)
     Else
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_DOSSIER_METAL_FLIP, $STAFF_ROOM_RENDER_X + 70, $STAFF_ROOM_RENDER_Y + 43)
@@ -794,9 +806,10 @@ Func Render_DrawStaffRoomMeetingBlockToGraphics($hGraphics)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR, $STAFF_ROOM_RENDER_X + 93, $STAFF_ROOM_RENDER_Y + 65)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAIR_FLIP, $STAFF_ROOM_RENDER_X + 139, $STAFF_ROOM_RENDER_Y + 56)
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_TABLE_REU, $STAFF_ROOM_RENDER_X + 76, $STAFF_ROOM_RENDER_Y + 65)
-    Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
-    ; Photo de la salle des profs (mode photo, issue #1413) : sans les copies.
-    If Not PhotoMode_HidesStaffCopies() Then
+    ; Photo de la salle des profs (mode photo, issue #1413) : sans le paquet de
+    ; BN ni les copies.
+    If Not PhotoMode_IsStaffRoomPhoto() Then
+        Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_BN, $STAFF_ROOM_RENDER_X + 125, $STAFF_ROOM_RENDER_Y + 56)
         Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
     EndIf
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_CHAISE_METAL_FLIP, $STAFF_ROOM_RENDER_X + 134, $STAFF_ROOM_RENDER_Y + 89)
@@ -810,7 +823,7 @@ Func Render_DrawStaffRoomMeetingPaperGlowToGraphics($hGraphics)
     If Not Hud_CanDrawSlotGlow($HUD_SLOT_SKILL, 1) Then
         Return
     EndIf
-    If PhotoMode_HidesStaffCopies() Then Return
+    If PhotoMode_IsStaffRoomPhoto() Then Return
     Render_DrawSelectableWorldGlowToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59, 80, _
             ($g_iStaffRoomHoverKind = $SR_HIT_COPIES))
     Render_DrawAssetWorldToGraphics($hGraphics, $ASSET_PAPER_1, $STAFF_ROOM_RENDER_X + 109, $STAFF_ROOM_RENDER_Y + 59)
