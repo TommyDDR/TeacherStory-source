@@ -68,6 +68,19 @@ Func Test_WindowLayoutRules()
     _eq(WindowLayoutRules_ScrollToShow(100, 980, 50, 400, 600), 600, "borne au defilement maximal")
     _eq(WindowLayoutRules_ScrollToShow(0, 900, 50, 400, 0), 0, "rien a defiler")
 
+    ; --- Colonne qui accompagne le defilement ------------------------------------
+    ; x2 : colonne de 482 en 188, cadre en 324, bas utile de la feuille en 1187.
+    _eq(WindowLayoutRules_ColumnMaxOffset(188, 482, 324, 1187), 136, "colonne : butee au haut du cadre")
+    _eq(WindowLayoutRules_ColumnMaxOffset(188, 482, 256, 707), 37, "colonne : butee au bas de la feuille")
+    _eq(WindowLayoutRules_ColumnMaxOffset(188, 560, 256, 707), 0, "colonne plus haute que la place : immobile")
+    _eq(WindowLayoutRules_ColumnMaxOffset(188, 482, 188, 1187), 0, "cadre a la hauteur de la colonne : immobile")
+    _eq(WindowLayoutRules_ColumnOffset(0, 188, 136), 0, "colonne visible : en place")
+    _eq(WindowLayoutRules_ColumnOffset(188, 188, 136), 0, "haut de la colonne au bord de la fenetre : en place")
+    _eq(WindowLayoutRules_ColumnOffset(189, 188, 136), 1, "un pixel de plus : elle descend d'un pixel")
+    _eq(WindowLayoutRules_ColumnOffset(324, 188, 136), 136, "butee atteinte")
+    _eq(WindowLayoutRules_ColumnOffset(398, 188, 136), 136, "au-dela : elle ne descend plus")
+    _eq(WindowLayoutRules_ColumnOffset(398, 188, 0), 0, "pas de course : immobile")
+
     ; --- Barres de defilement ------------------------------------------------------
     _eq(WindowLayoutRules_BarThumbSize(848, 0, 28), 848, "rien a defiler : curseur plein")
     _eq(WindowLayoutRules_BarThumbSize(848, 398, 28), 577, "curseur a l'echelle de la partie visible")

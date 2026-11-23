@@ -117,12 +117,53 @@ Func RenderOutGameUi_GetDisplayedStudentRows()
     Return $iRows
 EndFunc
 
+; Haut du bouton « Envoyer un eleve », colonne au repos.
+Func RenderOutGameUi_GetSendStudentY()
+    Return RenderOutGameUi_GetClassListY() + 26 + 20 + (RenderOutGameUi_GetDisplayedStudentRows() * 21) + 4
+EndFunc
+
+; --- Colonne qui accompagne le defilement du hub (issue #1457) ------------------
+; La colonne est mise en page au repos, en haut de la feuille. Quand le defilement
+; de la fenetre l'en ferait sortir par le haut, elle reste collee au haut de la
+; fenetre, jusqu'a la hauteur du cadre de la zone de jeu ou au bas de la feuille.
+; Ses calques sont poses decales, sans etre redessines. Ses zones de survol restent
+; au repos : souris, ancres d'infobulles et cibles de la manette passent par
+; RenderOutGameUi_GetLeftColumnOffsetY. Seul le bouton « Grandes vacances », hors
+; calque, est pose et enregistre a sa place reelle.
+
+; Haut de la colonne au repos (bloc de statut).
+Func RenderOutGameUi_GetLeftColumnTop()
+    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
+EndFunc
+
+; Plus grand decalage de la colonne. Sans mission, le cadre est a sa hauteur (la
+; timeline est cachee) : nul.
+Func RenderOutGameUi_GetLeftColumnMaxOffsetY()
+    If RenderOutGameUi_GetPageKind() <> $OUT_UI_PAGE_HUB Or Not Mission_HasActive() Then Return 0
+    Local $iTop = RenderOutGameUi_GetLeftColumnTop()
+    Return WindowLayoutRules_ColumnMaxOffset($iTop, RenderOutGameUi_GetSendStudentY() + $OUT_UI_SEND_STUDENT_H - $iTop, _
+            $OUT_UI_FRAME_Y + RenderOutGameUi_GetGameZoneOffsetY(), _
+            $OUT_UI_PAPER_Y + RenderOutGameUi_GetPaperHeight() - $OUT_UI_PAPER_BOTTOM_PAD)
+EndFunc
+
+; Decalage vertical de la colonne, nul hors du hub.
+Func RenderOutGameUi_GetLeftColumnOffsetY()
+    Local $iTop = RenderOutGameUi_GetLeftColumnTop()
+    If ViewScroll_GetY() <= $iTop Then Return 0
+    Return WindowLayoutRules_ColumnOffset(ViewScroll_GetY(), $iTop, RenderOutGameUi_GetLeftColumnMaxOffsetY())
+EndFunc
+
+; Vrai si le rectangle (repere du buffer) est dans la colonne.
+Func RenderOutGameUi_IsInLeftColumn($iX, $iY, $iW)
+    Return ($iX >= $OUT_UI_LEFT_X And $iX + $iW <= $OUT_UI_FRAME_X And $iY >= RenderOutGameUi_GetLeftColumnTop())
+EndFunc
+
 Func RenderOutGameUi_UpdateSendStudentRect()
     $g_iOutUiSendStudentX = $OUT_UI_LEFT_X
-    $g_iOutUiSendStudentY = RenderOutGameUi_GetClassListY() + 26 + 20 + (RenderOutGameUi_GetDisplayedStudentRows() * 21) + 4
+    $g_iOutUiSendStudentY = RenderOutGameUi_GetSendStudentY()
     ; Bouton « fin » (issue #599) : largeur ajustee au libelle + marge interieure.
     $g_iOutUiSendStudentW = RenderOutGameUi_MeasureButtonWidth($g_tEngine[$ENGINE_LOGICAL_GFX], L10n_Get("OutUi_SendStudent"), 8, False)
-    $g_iOutUiSendStudentH = 22
+    $g_iOutUiSendStudentH = $OUT_UI_SEND_STUDENT_H
 EndFunc
 
 Func RenderOutGameUi_DrawClassList($hGraphics)

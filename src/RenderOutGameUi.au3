@@ -279,6 +279,7 @@ Global Enum _
     $OUT_UI_CACHE_HEIGHT, _
     $OUT_UI_CACHE_FIELD_MAX
 
+Global Const $OUT_UI_SEND_STUDENT_H = 22
 Global $g_iOutUiSendStudentX = 0
 Global $g_iOutUiSendStudentY = 0
 Global $g_iOutUiSendStudentW = 0
@@ -609,7 +610,7 @@ Func RenderOutGameUi_BuildCheapKey()
             "," & Int($g_iOutUiTopBarHoverIcon) & "," & Int($g_iOutUiTopBarHoverBudget) & "," & Int($g_iOutUiHoveredTimelineCell) & "," & Int($g_iOutUiHoveredTimelineLimit) & "," & Int($g_iOutUiHoveredStudent) & "," & Int($g_iOutUiHoveredBonus) & _
             "," & Int($g_iOutUiHoveredSendStudent) & "," & Int($g_iOutUiHoveredMissionOffer) & "," & Int($g_iOutUiHoveredMissionPsy) & _
             "," & Int($g_iOutUiHoveredMissionBoxReward) & "," & Int($g_iOutUiHoveredMissionBoxObjective) & _
-            "," & Int($g_iOutUiMissionChoiceScrollY)
+            "," & Int($g_iOutUiMissionChoiceScrollY) & "|lc:" & RenderOutGameUi_GetLeftColumnOffsetY()
 EndFunc
 
 Func RenderOutGameUi_ShouldRedraw()
@@ -692,7 +693,9 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     EndIf
 
     RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_FIXED, RenderOutGameUi_BuildFixedCacheKey(), True)
-    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TOP_STATUS, RenderOutGameUi_BuildTopStatusCacheKey())
+    ; Colonne de gauche, decalee par le defilement de la fenetre (issue #1457).
+    Local $iColumnOffsetY = RenderOutGameUi_GetLeftColumnOffsetY()
+    RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TOP_STATUS, RenderOutGameUi_BuildTopStatusCacheKey(), False, $iColumnOffsetY)
     ; Jauge pleine animee, avant les infobulles qui peuvent la recouvrir ; les
     ; frames sans redessin la reprennent dans Render_Frame (issue #1365).
     RenderOutGameUi_DrawHubXpBarFx($hGraphics)
@@ -700,9 +703,9 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     ; la liste des eleves n'ont plus de sens tant qu'aucune mission n'est active.
     If Mission_HasActive() Then
         RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_TIMELINE, RenderOutGameUi_BuildTimelineCacheKey())
-        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_OBJECTIVES, RenderOutGameUi_BuildObjectivesCacheKey())
-        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_CLASS_LIST, RenderOutGameUi_BuildClassListCacheKey())
-        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SEND_STUDENT, RenderOutGameUi_BuildSendStudentCacheKey())
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_OBJECTIVES, RenderOutGameUi_BuildObjectivesCacheKey(), False, $iColumnOffsetY)
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_CLASS_LIST, RenderOutGameUi_BuildClassListCacheKey(), False, $iColumnOffsetY)
+        RenderOutGameUi_DrawCachedLayer($OUT_UI_CACHE_SEND_STUDENT, RenderOutGameUi_BuildSendStudentCacheKey(), False, $iColumnOffsetY)
     Else
         ; Aucune mission active : on comble le vide laisse par les objectifs
         ; masques par un bloc d'invite a relancer un cours (issue #361).
@@ -729,7 +732,8 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     Return True
 EndFunc
 
-Func RenderOutGameUi_DrawCachedLayer($iCacheIndex, $sKey, $bOpaque = False)
+; $iOffsetY : decalage vertical du calque a la pose (son contenu ne change pas).
+Func RenderOutGameUi_DrawCachedLayer($iCacheIndex, $sKey, $bOpaque = False, $iOffsetY = 0)
     If Not RenderOutGameUi_EnsureCache($iCacheIndex) Then
         Return
     EndIf
@@ -742,7 +746,7 @@ Func RenderOutGameUi_DrawCachedLayer($iCacheIndex, $sKey, $bOpaque = False)
         ; Les couches opaques (fond plein ecran) sont copiees en SourceCopy
         ; au lieu d'un alpha-blend per-pixel sur 1300x630.
         If $bOpaque Then _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 1)
-        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP], 0, 0, _
+        _GDIPlus_GraphicsDrawImageRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aOutUiCaches[$iCacheIndex][$OUT_UI_CACHE_BITMAP], 0, $iOffsetY, _
                 $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
         If $bOpaque Then _GDIPlus_GraphicsSetCompositingMode($g_tEngine[$ENGINE_LOGICAL_GFX], 0)
     EndIf
@@ -941,7 +945,8 @@ Func RenderOutGameUi_BuildCacheKey()
             "|mbox-objective-hover:" & Int($g_iOutUiHoveredMissionBoxObjective) & _
             "|topbar:" & Int($g_iOutUiTopBarHoverIcon) & ":" & Int($g_iOutUiTopBarHoverBudget) & ":" & Int($g_tScene[$SCENE_PROF_BUDGET]) & _
             "|timeline-hover:" & Int($g_iOutUiHoveredTimelineCell) & ":" & Int($g_iOutUiHoveredTimelineLimit) & _
-            "|mission-active:" & (Mission_HasActive() ? 1 : 0)
+            "|mission-active:" & (Mission_HasActive() ? 1 : 0) & _
+            "|left-column:" & RenderOutGameUi_GetLeftColumnOffsetY()
 EndFunc
 
 ; Timeline dans son calque. Zoom de la zone de jeu (issue #1338) : dessinee en
@@ -1282,8 +1287,8 @@ Func RenderOutGameUi_GetPaperHeight()
         ; par defaut quand la classe est grande (jusqu'a 8 eleves), surtout au
         ; plafond de grade. On allonge la feuille pour englober le bouton
         ; « Envoyer un eleve ». Hors mission active, la liste n'est pas dessinee.
-        RenderOutGameUi_UpdateSendStudentRect()
-        Local $iRequiredH = $g_iOutUiSendStudentY + $g_iOutUiSendStudentH + $OUT_UI_PAPER_BOTTOM_PAD - $OUT_UI_PAPER_Y
+        ; Colonne au repos : la feuille ne bouge pas quand elle suit le defilement.
+        Local $iRequiredH = RenderOutGameUi_GetSendStudentY() + $OUT_UI_SEND_STUDENT_H + $OUT_UI_PAPER_BOTTOM_PAD - $OUT_UI_PAPER_Y
         If $iRequiredH > $iPaperH Then
             $iPaperH = $iRequiredH
         EndIf
@@ -1496,7 +1501,7 @@ Func RenderOutGameUi_DrawHubXpBarFx($hGraphics)
     If Mission_ShouldChooseOffer() Then
         Return
     EndIf
-    RenderOutGameUi_DrawSidebarXpBarFx($hGraphics)
+    RenderOutGameUi_DrawSidebarXpBarFx($hGraphics, -RenderOutGameUi_GetLeftColumnOffsetY())
 EndFunc
 
 ; Hauteur reservee sous le bloc XP pour le bouton « Grandes vacances » (issue
@@ -1552,7 +1557,8 @@ EndFunc
 
 ; Variante hub : positionne le bouton sous le bloc XP de la colonne de gauche.
 Func RenderOutGameUi_DrawSeasonBreakButton($hGraphics)
-    RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $OUT_UI_LEFT_X, RenderOutGameUi_GetSeasonBreakButtonY())
+    RenderOutGameUi_DrawSeasonBreakButtonAt($hGraphics, $OUT_UI_LEFT_X, _
+            RenderOutGameUi_GetSeasonBreakButtonY() + RenderOutGameUi_GetLeftColumnOffsetY())
 EndFunc
 
 Func RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
@@ -1579,6 +1585,7 @@ EndFunc
 
 ; Index du bloc « Objectif bonus » sous le curseur, -1 si aucun (issue #433).
 Func RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY)
+    $iMouseY -= RenderOutGameUi_GetLeftColumnOffsetY()
     For $i = 0 To UBound($g_aOutUiBonusHitRects) - 1
         Local $iW = $g_aOutUiBonusHitRects[$i][2]
         Local $iH = $g_aOutUiBonusHitRects[$i][3]
@@ -1600,7 +1607,7 @@ Func RenderOutGameUi_DrawBonusPopup($hGraphics)
     EndIf
 
     Local $iAnchorX = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][0] + Int($g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][2] / 2)
-    Local $iAnchorY = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][1]
+    Local $iAnchorY = $g_aOutUiBonusHitRects[$g_iOutUiHoveredBonus][1] + RenderOutGameUi_GetLeftColumnOffsetY()
     ; Emplacement rempli (issue #1187) : l'eleve recu, son expediteur et ce qu'il
     ; rapporte, a la place de l'invitation a demander un eleve.
     Local $sText = L10n_Get("OutUi_BonusObjectivePopupL1")
@@ -1800,7 +1807,7 @@ Func RenderOutGameUi_DrawLinePopup($hGraphics, ByRef $aRects, $iRow, $sContent, 
     EndIf
 
     Local $iAnchorX = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_X])
-    Local $iAnchorY = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y])
+    Local $iAnchorY = Int($aRects[$iRow][$OUT_UI_MISSION_LINE_HOVER_ANCHOR_Y]) + RenderOutGameUi_GetLeftColumnOffsetY()
     ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
     ; son dessin a chaque frame (issue #1193).
     Local $sLayerKey = $sContent & "|" & $iAnchorX & "|" & $iAnchorY & "|" & $iMaxWidth & "|" & ($bCenterLines ? 1 : 0)
@@ -2381,7 +2388,7 @@ Func RenderOutGameUi_HandleLeftClick($iMouseX, $iMouseY)
         Return True
     EndIf
 
-    If HitTest_PointInRect($iMouseX, $iMouseY, $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentX + $g_iOutUiSendStudentW, $g_iOutUiSendStudentY + $g_iOutUiSendStudentH) Then
+    If RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY) Then
         ; Envoyer un eleve = le recevoir aussitot (issue #1187).
         If Mission_HasActive() Then BonusStudent_TryReceive()
         Return True
@@ -2505,29 +2512,32 @@ Func RenderOutGameUi_UpdateHover($iMouseX, $iMouseY)
     $g_iOutUiHoveredMissionObjective = -1
     $g_iOutUiHoveredMissionPsy = -1
     $g_iOutUiHoveredMissionOffer = -1
+    ; Zones du bloc de statut et de l'encadre de mission : colonne au repos. Elles
+    ; servent a plusieurs ecrans, le decalage de la colonne se retire donc ici.
+    Local $iColumnY = $iMouseY - RenderOutGameUi_GetLeftColumnOffsetY()
     ; Le marqueur de limite d'objectif chevauche deux cases : il passe devant.
     $g_iOutUiHoveredTimelineLimit = RenderOutGameUi_IsTimelineLimitAt($iMouseX, $iMouseY) ? 1 : 0
     $g_iOutUiHoveredTimelineCell = ($g_iOutUiHoveredTimelineLimit ? -1 : RenderOutGameUi_GetHoveredTimelineCell($iMouseX, $iMouseY))
     If Not Scene_IsSchool() Then
         $g_iOutUiHoveredStudent = -1
-        $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
-        $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
+        $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iColumnY)
+        $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iColumnY)
         $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
         $g_iOutUiHoveredBonus = Mission_HasActive() ? RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY) : -1
         $g_iOutUiHoveredSendStudent = Mission_HasActive() ? RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY) : 0
-        $g_iOutUiHoveredMissionBoxReward = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
-        $g_iOutUiHoveredMissionBoxObjective = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
+        $g_iOutUiHoveredMissionBoxReward = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iColumnY) : 0
+        $g_iOutUiHoveredMissionBoxObjective = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iColumnY) : 0
         Return
     EndIf
 
     $g_iOutUiHoveredStudent = RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
-    $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iMouseY)
-    $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iMouseY)
+    $g_iOutUiHoveredXp = RenderOutGameUi_IsXpRectHovered($iMouseX, $iColumnY)
+    $g_iOutUiHoveredGrade = RenderOutGameUi_IsGradeRectHovered($iMouseX, $iColumnY)
     $g_iOutUiHoveredSeasonBreak = RenderOutGameUi_IsSeasonBreakRectHovered($iMouseX, $iMouseY)
     $g_iOutUiHoveredBonus = Mission_HasActive() ? RenderOutGameUi_GetHoveredBonus($iMouseX, $iMouseY) : -1
     $g_iOutUiHoveredSendStudent = Mission_HasActive() ? RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY) : 0
-    $g_iOutUiHoveredMissionBoxReward = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
-    $g_iOutUiHoveredMissionBoxObjective = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iMouseY) : 0
+    $g_iOutUiHoveredMissionBoxReward = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxRewardHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iColumnY) : 0
+    $g_iOutUiHoveredMissionBoxObjective = Mission_HasActive() ? RenderOutGameUi_IsMissionBoxObjectiveHovered($OUT_UI_MISSION_BOX_SLOT_HUB, $iMouseX, $iColumnY) : 0
     ; Cadre « Objectif bonus » d'un eleve recu (issue #1429) : meme survol que sa
     ; ligne dans la liste (fleche au-dessus de la tete, ligne surlignee).
     If $g_iOutUiHoveredStudent < 0 Then $g_iOutUiHoveredStudent = BonusStudent_GetStudentIndex($g_iOutUiHoveredBonus)
@@ -2546,8 +2556,9 @@ Func RenderOutGameUi_GetClickedStudent($iMouseX, $iMouseY)
 EndFunc
 
 ; Survol du bouton « Envoyer un eleve » (rect renseigne par
-; RenderOutGameUi_UpdateSendStudentRect, en coordonnees ecran).
+; RenderOutGameUi_UpdateSendStudentRect, colonne au repos).
 Func RenderOutGameUi_IsSendStudentRectHovered($iMouseX, $iMouseY)
+    $iMouseY -= RenderOutGameUi_GetLeftColumnOffsetY()
     If $g_iOutUiSendStudentW <= 0 Or $g_iOutUiSendStudentH <= 0 Then
         Return 0
     EndIf
@@ -2578,7 +2589,7 @@ Func RenderOutGameUi_GetHoveredClassListStudent($iMouseX, $iMouseY)
 
     Local $iRowX = $OUT_UI_LEFT_X
     Local $iRowRightX = $OUT_UI_LEFT_X + $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
-    Local $iRowY = RenderOutGameUi_GetClassListY() + 26 + 20
+    Local $iRowY = RenderOutGameUi_GetClassListY() + 26 + 20 + RenderOutGameUi_GetLeftColumnOffsetY()
     Local $iRowHeight = 18
     Local $iRowPitch = 21
 

@@ -16,7 +16,8 @@
 ;
 ; Hub : il defile sur les deux axes, vue de jeu encadree centree a l'ouverture, au
 ; changement de zoom et de taille de fenetre ; sa position est gardee au passage
-; par un autre ecran.
+; par un autre ecran. Sa colonne de gauche accompagne le defilement vertical
+; (RenderOutGameUi_GetLeftColumnOffsetY, issue #1457).
 ; Ecrans hors hub : defilement horizontal commun, depuis le bord gauche de leur
 ; feuille. En hauteur, Chez soi, classement, forums, choix de skill et choix de
 ; mission gardent leur defilement propre (leur page est recalculee a la hauteur
@@ -359,8 +360,18 @@ Func ViewScroll_FollowTarget($sTarget, $iX, $iY, $iW, $iH)
             Return
         EndIf
     EndIf
+    Local $iRestY = $iY - RenderOutGameUi_GetLeftColumnOffsetY()
     ViewScroll_EnsureVisible($iX - $VIEW_SCROLL_TARGET_MARGIN, $iY - $VIEW_SCROLL_TARGET_MARGIN, _
             $iW + 2 * $VIEW_SCROLL_TARGET_MARGIN, $iH + 2 * $VIEW_SCROLL_TARGET_MARGIN)
+
+    ; Colonne de gauche du hub plus haute que la fenetre : en descendant avec le
+    ; defilement, elle peut laisser la cible sous la fenetre. Elle ne remonte alors
+    ; qu'une fois la colonne a sa butee.
+    If $g_iViewScrollPageKind <> $OUT_UI_PAGE_HUB Or Not RenderOutGameUi_IsInLeftColumn($iX, $iY, $iW) Then Return
+    Local $iBottom = $iRestY + RenderOutGameUi_GetLeftColumnOffsetY() + $iH
+    If $iBottom <= ViewScroll_GetY() + $g_tEngine[$ENGINE_WINDOW_HEIGHT] Then Return
+    ViewScroll_SetPos(ViewScroll_GetX(), $iRestY + RenderOutGameUi_GetLeftColumnMaxOffsetY() + $iH + _
+            $VIEW_SCROLL_TARGET_MARGIN - $g_tEngine[$ENGINE_WINDOW_HEIGHT])
 EndFunc
 
 ; --- Barres : geometrie et souris ------------------------------------------------

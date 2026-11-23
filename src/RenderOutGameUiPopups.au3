@@ -80,7 +80,7 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
     ; l'explique au lieu d'afficher une valeur d'XP (issue #389).
     If Progression_IsTeacherAtGradeCap() Then
         Local $iCapAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
-        Local $iCapAnchorY = $g_iOutUiXpRectY
+        Local $iCapAnchorY = $g_iOutUiXpRectY + RenderOutGameUi_GetLeftColumnOffsetY()
         ; Meme contenu au meme endroit : le calque est repose tel quel, sans
         ; refaire son dessin a chaque frame (issue #1193). Les deux formes de la
         ; popup partagent le calque « xp » : leurs cles se distinguent par leur
@@ -109,7 +109,7 @@ Func RenderOutGameUi_DrawXpPopup($hGraphics)
     EndIf
 
     Local $iAnchorX = $g_iOutUiXpRectX + Int($g_iOutUiXpRectW / 2)
-    Local $iAnchorY = $g_iOutUiXpRectY
+    Local $iAnchorY = $g_iOutUiXpRectY + RenderOutGameUi_GetLeftColumnOffsetY()
     ; Meme contenu au meme endroit : calque repose tel quel (issue #1193).
     Local $sXpText = "[0xFFFFFF]" & L10n_Get("OutUi_YourExperience") & @LF & "[0xFFC400]" & $sXpValue
     Local $sXpKey = "valeur|" & $sXpText & "|" & $iAnchorX & "|" & $iAnchorY
@@ -154,7 +154,7 @@ Func RenderOutGameUi_DrawGradePopup($hGraphics)
     ; Numero = grade reel (non plafonne) ; nom = grade plafonne a 9 (issue #1371).
     Local $iGrade = Progression_GetRealGrade()
     Local $iAnchorX = $g_iOutUiGradeRectX + Int($g_iOutUiGradeRectW / 2)
-    Local $iAnchorY = $g_iOutUiGradeRectY
+    Local $iAnchorY = $g_iOutUiGradeRectY + RenderOutGameUi_GetLeftColumnOffsetY()
     ; Meme contenu au meme endroit : le calque est repose tel quel, sans refaire
     ; son dessin a chaque frame (issue #1193).
     Local $sGradeText = "[0xFFFFFF]" & L10n_Get("OutUi_GradeWord") & " " & $iGrade & " : [0xFFC400]" & RenderOutGameUi_GetGradeName(RenderOutGameUi_GetTopStatusGrade()) & @LF & "[0xFFFFFF]" & L10n_Get("OutUi_GradePopupDesc")
