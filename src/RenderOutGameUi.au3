@@ -719,8 +719,6 @@ Func RenderOutGameUi_Draw($bForceRedraw = False)
     RenderOutGameUi_DrawGradePopup($hGraphics)
     RenderOutGameUi_DrawSeasonBreakPopup($hGraphics)
     RenderOutGameUi_DrawBonusPopup($hGraphics)
-    RenderOutGameUi_DrawTimelinePopup($hGraphics)
-    RenderOutGameUi_DrawTimelineLimitPopup($hGraphics)
     If $g_iOutUiHoveredMissionBoxReward Then
         RenderOutGameUi_DrawMissionBoxRewardPopup($hGraphics, $OUT_UI_MISSION_BOX_SLOT_HUB)
     EndIf

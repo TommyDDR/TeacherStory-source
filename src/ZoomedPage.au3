@@ -245,14 +245,17 @@ EndFunc
 
 ; Ouvre l'ecran de base des infobulles de la zone : bornes de l'ecran divisees
 ; par le zoom, ancres divisees par la chrome, calques composes agrandis.
-Func ZoomedPage_BeginPopup()
-    If $g_iZoomedPageZoom <= 1 Or $g_bZoomedPagePopupOpen Then Return
+; $iZoom : agrandissement, celui de la zone par defaut (hub : celui de la zone de
+; jeu, la page n'en a pas).
+Func ZoomedPage_BeginPopup($iZoom = 0)
+    If $iZoom < 1 Then $iZoom = $g_iZoomedPageZoom
+    If $iZoom <= 1 Or $g_bZoomedPagePopupOpen Then Return
     $g_bZoomedPagePopupOpen = True
     $g_iZoomedPageSavedLogicalW = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
     $g_iZoomedPageSavedLogicalH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
-    $g_tEngine[$ENGINE_LOGICAL_WIDTH] = Int($g_iZoomedPageSavedLogicalW / $g_iZoomedPageZoom)
-    $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = Int($g_iZoomedPageSavedLogicalH / $g_iZoomedPageZoom)
-    $g_iPopupSpaceZoom = $g_iZoomedPageZoom
+    $g_tEngine[$ENGINE_LOGICAL_WIDTH] = Int($g_iZoomedPageSavedLogicalW / $iZoom)
+    $g_tEngine[$ENGINE_LOGICAL_HEIGHT] = Int($g_iZoomedPageSavedLogicalH / $iZoom)
+    $g_iPopupSpaceZoom = $iZoom
 EndFunc
 
 Func ZoomedPage_EndPopup()
