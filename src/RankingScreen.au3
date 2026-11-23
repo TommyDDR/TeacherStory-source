@@ -25,6 +25,19 @@ Global Const $RANKING_WHEEL_STEP = 48
 Global Const $RANKING_TAB_GAP = 8
 Global Const $RANKING_BOX_PAD = 10
 Global Const $RANKING_EXTRA_BOTTOM_SCROLL = 100
+; Colonne de contenu resserree (issue #1452) : largeur plancher, et largeur
+; interieure d'un onglet, normale et plancher.
+Global Const $RANKING_MAIN_MIN_W = $OUT_UI_PAGE_SIDE_MIN_W - $OUT_UI_SIDE_MAIN_OFFSET
+Global Const $RANKING_INNER_W = $GAME_VIEW_WIDTH - (2 * $RANKING_BOX_PAD)
+Global Const $RANKING_INNER_MIN_W = $RANKING_MAIN_MIN_W - (2 * $RANKING_BOX_PAD)
+; Colonne « titres » d'un professeur, normale et plancher.
+Global Const $RANKING_TITLES_W = 120
+Global Const $RANKING_TITLES_MIN_W = 76
+; Tableau d'honneur : colonnes du caractere et de la classe, normales et plancher.
+Global Const $RANKING_HONOR_CHARACTER_X = 260
+Global Const $RANKING_HONOR_CHARACTER_MIN_X = 224
+Global Const $RANKING_HONOR_CLASS_X = 450
+Global Const $RANKING_HONOR_CLASS_MIN_X = 380
 ; Lignes de l'onglet « Professeur du mois ».
 Global Const $RANKING_ROW_H = 50
 Global Const $RANKING_ROW_GAP = 4
@@ -164,12 +177,14 @@ EndFunc
 ;--- Mise en page -------------------------------------------------------------
 
 ; Colonne de contenu : a droite de la colonne de gauche, largeur de la zone de
-; jeu (meme grille que « Chez soi »).
+; jeu (meme grille que « Chez soi »), resserree avec la zone agrandie (issue #1452).
 Func RankingScreen_GetLayout(ByRef $iSideX, ByRef $iSideW, ByRef $iMainX, ByRef $iMainW, ByRef $iBaseY)
     $iSideX = $OUT_UI_LEFT_X
     $iSideW = $OUT_UI_LEFT_W
-    $iMainX = $iSideX + $iSideW + 18
+    $iMainX = $OUT_UI_ORIGIN_X + $OUT_UI_LEFT_REGION_W + $OUT_UI_SIDE_MAIN_OFFSET
     $iMainW = $GAME_VIEW_WIDTH
+    If ZoomedPage_GetZoneW() > 0 Then $iMainW = WindowLayoutRules_TightSize($GAME_VIEW_WIDTH, $RANKING_MAIN_MIN_W, _
+            ZoomedPage_GetZoneW() - $OUT_UI_SIDE_MAIN_OFFSET)
     $iBaseY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
 EndFunc
 
@@ -214,8 +229,9 @@ Func RankingScreen_Render()
 
     ; Mesure memoisee par onglet : les donnees ne changent pas ecran ouvert, et la
     ; mesure enroule du texte (trop cher a refaire a chaque image).
-    ; Le zoom de la fenetre change la hauteur de page (issue #1340).
-    Local $sBottomKey = $g_iRankingTab & "|z" & ZoomedPage_GetZoom()
+    ; Le zoom et la largeur de la fenetre changent la hauteur de page (issues #1340,
+    ; #1452).
+    Local $sBottomKey = $g_iRankingTab & "|z" & ZoomedPage_GetZoom() & "w" & ZoomedPage_GetZoneW()
     If $g_sRankingBottomKey <> $sBottomKey Then
         $g_iRankingZoneBottom = RankingScreen_GetZoneBottom($hGfx)
         $g_iRankingBottom = RankingScreen_GetContentBottom($g_iRankingZoneBottom)
@@ -305,7 +321,7 @@ EndFunc
 ; Les donnees ne changent pas tant que l'ecran est ouvert : onglet, defilement
 ; et bloc XP suffisent.
 Func RankingScreen_BuildCacheKey()
-    Local $sKey = "ranking|t" & $g_iRankingTab & "|s" & $g_iRankingScrollY & "|m" & $g_iRankingMaxScrollY & "|z" & ZoomedPage_GetZoom()
+    Local $sKey = "ranking|t" & $g_iRankingTab & "|s" & $g_iRankingScrollY & "|m" & $g_iRankingMaxScrollY & "|z" & ZoomedPage_GetZoom() & "w" & ZoomedPage_GetZoneW()
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
     $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE]) & "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
     ; Temps de jeu affiche a la seconde : la page se redessine une fois par
@@ -458,7 +474,8 @@ Func RankingScreen_DrawTeacherRow($hGfx, $iRow, $iRank, $iX, $iY, $iW)
     Local $sTitles = L10n_Get(($iTitles > 1 ? "Ranking_TitlesPlural" : "Ranking_TitlesSingular"), __L10n_P("n", $iTitles))
     Local $iRight = $iX + $iW - 12
     RenderOutGameUi_DrawTextRight($hGfx, $sTitles, $iRight, $iY + 17, 9, $COLOR_BRAND_TEAL_DARK, False, 120, 16)
-    Local $iScoreRight = $iRight - 120
+    Local $iScoreRight = $iRight - WindowLayoutRules_TightColumn($RANKING_TITLES_W, $RANKING_TITLES_MIN_W, $iW, _
+            $RANKING_INNER_W, $RANKING_INNER_MIN_W)
     RenderOutGameUi_DrawTextRight($hGfx, L10n_Get("Ranking_Score", __L10n_P("n", Int($g_aRankingTeachers[$iRow][$RANKING_T_SCORE]))), _
             $iScoreRight, $iY + 8, 12, $COLOR_BRAND_ORANGE, True, 120, 20)
     Local $iGain = Int($g_aRankingTeachers[$iRow][$RANKING_T_LAST_GAIN])
@@ -554,10 +571,14 @@ Func RankingScreen_LayoutHonorSection($hGfx, $sTitleKey, ByRef $aRows, $iX, $iY,
         If $bDraw Then
             If Mod($i, 2) = 0 Then RenderOutGameUi_FillRect($hGfx, $iX, $iCurY, $iW, $RANKING_LINE_H, $COLOR_LIGHT_GREY)
             Local $sName = StringStripWS($aRows[$i][0] & " " & $aRows[$i][1], 3)
+            Local $iCharacterX = WindowLayoutRules_TightColumn($RANKING_HONOR_CHARACTER_X, $RANKING_HONOR_CHARACTER_MIN_X, _
+                    $iW, $RANKING_INNER_W, $RANKING_INNER_MIN_W)
+            Local $iClassX = WindowLayoutRules_TightColumn($RANKING_HONOR_CLASS_X, $RANKING_HONOR_CLASS_MIN_X, _
+                    $iW, $RANKING_INNER_W, $RANKING_INNER_MIN_W)
             RenderOutGameUi_DrawText($hGfx, String($i + 1), $iX + 8, $iCurY + 4, 10, $COLOR_BRAND_TEAL_DARK, True, 24, 18)
-            RenderOutGameUi_DrawText($hGfx, $sName, $iX + 36, $iCurY + 4, 10, $SKILL_CHOICE_TEXT_COLOR, True, 220, 18)
-            RenderOutGameUi_DrawText($hGfx, Data_GetCharacterNameById($aRows[$i][2]), $iX + 260, $iCurY + 4, 10, $COLOR_BRAND_TEAL_MUTED, False, 180, 18)
-            RenderOutGameUi_DrawText($hGfx, $aRows[$i][3], $iX + 450, $iCurY + 4, 10, $COLOR_BRAND_TEAL_MUTED, False, 110, 18)
+            RenderOutGameUi_DrawText($hGfx, $sName, $iX + 36, $iCurY + 4, 10, $SKILL_CHOICE_TEXT_COLOR, True, $iCharacterX - 40, 18)
+            RenderOutGameUi_DrawText($hGfx, Data_GetCharacterNameById($aRows[$i][2]), $iX + $iCharacterX, $iCurY + 4, 10, $COLOR_BRAND_TEAL_MUTED, False, $iClassX - $iCharacterX - 10, 18)
+            RenderOutGameUi_DrawText($hGfx, $aRows[$i][3], $iX + $iClassX, $iCurY + 4, 10, $COLOR_BRAND_TEAL_MUTED, False, 110, 18)
             RenderOutGameUi_DrawTextRight($hGfx, L10n_Get("Ranking_GradeValue", __L10n_P("grade", RankingRules_FormatGrade($aRows[$i][4]))), _
                     $iX + $iW - 8, $iCurY + 4, 10, $COLOR_BRAND_ORANGE, True, 80, 18)
         EndIf

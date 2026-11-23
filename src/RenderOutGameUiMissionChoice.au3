@@ -261,12 +261,17 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     $iCursorY += 22
     Local $iContentY = $iCursorY
     Local $iStudentsX = $iX + $iPad
-    Local $iStudentsW = $OUT_UI_MISSION_OFFER_STUDENTS_W
-    Local $iColumnGap = $OUT_UI_MISSION_OFFER_COLUMN_GAP
+    ; Carte resserree a la largeur de la fenetre (issue #1452) : ecarts, tableau
+    ; des eleves et colonne d'action.
+    Local $iStudentsW = WindowLayoutRules_TightColumn($OUT_UI_MISSION_OFFER_STUDENTS_W, $OUT_UI_MISSION_OFFER_STUDENTS_MIN_W, _
+            $iW, $OUT_UI_MISSION_OFFER_W, $OUT_UI_MISSION_OFFER_MIN_W)
+    Local $iColumnGap = WindowLayoutRules_TightColumn($OUT_UI_MISSION_OFFER_COLUMN_GAP, $OUT_UI_MISSION_OFFER_COLUMN_GAP_MIN, _
+            $iW, $OUT_UI_MISSION_OFFER_W, $OUT_UI_MISSION_OFFER_MIN_W)
     Local $iObjectivesX = $iStudentsX + $iStudentsW + $iColumnGap
     Local $iObjectivesW = $OUT_UI_MISSION_OFFER_OBJECTIVES_W
     Local $iActionX = $iObjectivesX + $iObjectivesW + $iColumnGap
-    Local $iActionW = $OUT_UI_MISSION_OFFER_ACTION_W
+    Local $iActionW = WindowLayoutRules_TightColumn($OUT_UI_MISSION_OFFER_ACTION_W, $OUT_UI_MISSION_OFFER_ACTION_MIN_W, _
+            $iW, $OUT_UI_MISSION_OFFER_W, $OUT_UI_MISSION_OFFER_MIN_W)
 
     ; En-tete « La classe de **4e B** a besoin de vos connaissances en
     ; **Maths !** » : phrase traduisible (issue #1415), les passages entre ** en
@@ -295,10 +300,12 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iStudentHeaderTextY = $iStudentTableY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_HEADER_TEXT_H) / 2)
     RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iStudentTableY, $iStudentsW, $OUT_UI_MISSION_OFFER_ROW_H, 0xFFDCDCF6)
     Local $iStudentNameX = $iStudentsX + 5
-    Local $iStudentCharacterX = $iStudentsX + 128
+    Local $iCharacterOffset = WindowLayoutRules_TightColumn($OUT_UI_MISSION_OFFER_CHARACTER_X, $OUT_UI_MISSION_OFFER_CHARACTER_MIN_X, _
+            $iW, $OUT_UI_MISSION_OFFER_W, $OUT_UI_MISSION_OFFER_MIN_W)
+    Local $iStudentCharacterX = $iStudentsX + $iCharacterOffset
     Local $iStudentCharacterCenterX = $iStudentCharacterX + Int(104 / 2)
     Local $iStudentGradeRightX = $iStudentsX + $iStudentsW - 5
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iStudentNameX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, 110, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iStudentNameX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, $iCharacterOffset - 18, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
     RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Character"), $iStudentCharacterX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, 104, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
     RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iStudentsX + $iStudentsW - 5, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, 42, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
 
@@ -326,7 +333,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $iHelpBoxX = $iStudentCharacterX + $iCharacterTextW + 3
         Local $iHelpBoxY = $iStudentTextY + 1
         RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iTextY, $iStudentsW, $OUT_UI_MISSION_OFFER_ROW_H, $iRowColor)
-        RenderOutGameUi_DrawText($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, 112, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        RenderOutGameUi_DrawText($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, $iCharacterOffset - 16, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, $COLOR_BRAND_TEAL)
         RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, $COLOR_WHITE, True, $iHelpBoxSize, $iHelpBoxSize + 2)

@@ -83,6 +83,11 @@ Func ZoomedPage_GetZoom()
     Return $g_iZoomedPageZoom
 EndFunc
 
+; Largeur de la zone, en x1 : elle se resserre a la largeur de la fenetre.
+Func ZoomedPage_GetZoneW()
+    Return $g_iZoomedPageZoneW
+EndFunc
+
 Func ZoomedPage_IsZoomed()
     Return $g_iZoomedPageZoom > 1
 EndFunc

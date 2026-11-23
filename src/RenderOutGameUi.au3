@@ -31,18 +31,30 @@ Global Const $OUT_UI_TIMELINE_FRAME_GAP = 68
 Global Const $OUT_UI_ZOOM_ZONE_W = $OUT_UI_FRAME_W
 Global Const $OUT_UI_ZOOM_ZONE_H = $OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H
 ; Ecrans plein ecran (issue #1340) : la zone agrandie la plus grande est toute la
-; largeur interieure de la feuille (choix de skill, grandes vacances), sur la hauteur de la feuille hors marge du haut. Taille en x1.
+; largeur interieure de la feuille (choix de skill, grandes vacances), sur la
+; hauteur de la feuille hors marge du haut. Taille en x1.
 Global Const $OUT_UI_PAGE_ZOOM_ZONE_W = $OUT_UI_CONTENT_W - (2 * $OUT_UI_PAPER_PAD_X)
 Global Const $OUT_UI_PAGE_ZOOM_ZONE_H = $OUT_UI_ZOOM_ZONE_H + $OUT_UI_PAPER_BOTTOM_PAD
+; Bas de la feuille d'un ecran plein ecran, en coordonnees de base.
+Global Const $OUT_UI_PAGE_SHEET_BOTTOM = $OUT_UI_TIMELINE_Y + $OUT_UI_PAGE_ZOOM_ZONE_H
+; Colonne de contenu d'un ecran SIDE ou HOME : son ecart au bord de la zone agrandie.
+Global Const $OUT_UI_SIDE_MAIN_OFFSET = 3
+; Planchers (x1) des zones resserrees a la largeur de la fenetre (issue #1452) :
+; feuille entiere et colonne de contenu tiennent en x2 dans la fenetre minimale
+; (1428 px) ; Chez soi garde l'image de l'appartement entiere.
+Global Const $OUT_UI_PAGE_WIDE_MIN_W = 699
+Global Const $OUT_UI_PAGE_SIDE_MIN_W = 566
+Global Const $OUT_UI_PAGE_HOME_MIN_W = $OUT_UI_SIDE_MAIN_OFFSET + $GAME_VIEW_WIDTH
 ; Mise en page de l'ecran affiche : le hub (zone de jeu agrandie), ou un ecran
 ; plein ecran dont une partie de la feuille est agrandie (issue #1340) :
-;   - SIDE : tout sauf la colonne de gauche (Chez soi, classement, forums) ;
+;   - SIDE : tout sauf la colonne de gauche (classement, forums) ;
+;   - HOME : comme SIDE, avec l'image de l'appartement (Chez soi) ;
 ;   - WIDE : toute la largeur interieure de la feuille (choix de skill, grandes
 ;     vacances, recapitulatif de fin de mission) ;
 ;   - BILAN : les deux colonnes de droite du bilan de cours ;
 ;   - MISSION : toute la largeur interieure d'une feuille plus etroite, a la
 ;     mesure des cartes du choix de mission (issue #1454).
-Global Enum $OUT_UI_PAGE_HUB = 0, $OUT_UI_PAGE_SIDE, $OUT_UI_PAGE_WIDE, $OUT_UI_PAGE_BILAN, $OUT_UI_PAGE_MISSION
+Global Enum $OUT_UI_PAGE_HUB = 0, $OUT_UI_PAGE_SIDE, $OUT_UI_PAGE_WIDE, $OUT_UI_PAGE_BILAN, $OUT_UI_PAGE_MISSION, $OUT_UI_PAGE_HOME
 ; Geometrie dependant de la largeur de la fenetre et du zoom de la zone de jeu :
 ; variables, recalculees par RenderOutGameUi_ApplyLayout (issue #1338). Le zoom
 ; grossit la timeline et le cadre depuis le coin haut-gauche de la timeline ; la
@@ -60,6 +72,8 @@ Global $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W
 ; tuilee s'etend pour loger la partie agrandie.
 Global $g_iOutUiSheetX = Int(($GAME_BASE_WIDTH - $OUT_UI_CONTENT_W) / 2)
 Global $g_iOutUiSheetW = $OUT_UI_CONTENT_W
+; Largeur de la colonne de gauche du bilan (x1), resserree avec la fenetre.
+Global $g_iOutUiBilanLeftW = 0
 ; Grands carreaux des fonds tuiles (RenderOutGameUi_GetBigTile), par asset.
 Global Const $OUT_UI_BIG_TILE_MIN = 512
 Global $g_mOutUiBigTiles[]
@@ -203,11 +217,20 @@ Global Const $OUT_UI_MISSION_OFFER_PAD = 12
 Global Const $OUT_UI_MISSION_OFFER_COLUMN_GAP = 24
 Global Const $OUT_UI_MISSION_OFFER_STUDENTS_W = 320
 Global Const $OUT_UI_MISSION_OFFER_OBJECTIVES_W = 205
+; Colonne « Caractere » du tableau des eleves : son ecart au bord du tableau.
+Global Const $OUT_UI_MISSION_OFFER_CHARACTER_X = 128
 ; Colonne de la difficulte et du bouton « Choisir cette mission », et largeur
 ; d'une carte : en x2, la feuille tient dans un ecran de 1680 px (issue #1454).
 Global Const $OUT_UI_MISSION_OFFER_ACTION_W = 200
 Global Const $OUT_UI_MISSION_OFFER_W = (2 * $OUT_UI_MISSION_OFFER_PAD) + $OUT_UI_MISSION_OFFER_STUDENTS_W + _
         $OUT_UI_MISSION_OFFER_OBJECTIVES_W + $OUT_UI_MISSION_OFFER_ACTION_W + (2 * $OUT_UI_MISSION_OFFER_COLUMN_GAP)
+; Les memes au plancher d'une carte resserree (issue #1452).
+Global Const $OUT_UI_MISSION_OFFER_COLUMN_GAP_MIN = 12
+Global Const $OUT_UI_MISSION_OFFER_STUDENTS_MIN_W = 296
+Global Const $OUT_UI_MISSION_OFFER_CHARACTER_MIN_X = 116
+Global Const $OUT_UI_MISSION_OFFER_ACTION_MIN_W = 150
+Global Const $OUT_UI_MISSION_OFFER_MIN_W = (2 * $OUT_UI_MISSION_OFFER_PAD) + $OUT_UI_MISSION_OFFER_STUDENTS_MIN_W + _
+        $OUT_UI_MISSION_OFFER_OBJECTIVES_W + $OUT_UI_MISSION_OFFER_ACTION_MIN_W + (2 * $OUT_UI_MISSION_OFFER_COLUMN_GAP_MIN)
 Global Const $OUT_UI_MISSION_CHOICE_TOP_PAD = 20
 Global Const $OUT_UI_MISSION_CHOICE_TITLE_H = 24
 Global Const $OUT_UI_MISSION_CHOICE_SUBTITLE_H = 20
@@ -384,23 +407,26 @@ Global $g_aOutUiHelpHit[4] = [0, 0, 0, 0]
 ; Ecrans plein ecran ($iPageKind <> $OUT_UI_PAGE_HUB, issue #1340) : la zone de
 ; jeu reste en x1 ; le contenu est mis en page en x1, origine comprise, et une
 ; partie de la feuille (ZoomedPage) est agrandie depuis son coin haut-gauche.
-; Seule la feuille tuilee ($g_iOutUiSheet*) s'etend pour la loger.
+; Seule la feuille tuilee ($g_iOutUiSheet*) s'etend pour la loger. Si elle ne tient
+; pas dans $iLogicalW, la zone et la feuille de la mise en page se resserrent
+; jusqu'a leur plancher (issue #1452).
 Func RenderOutGameUi_ApplyLayout($iLogicalW, $iZoom, $iPageKind = $OUT_UI_PAGE_HUB)
     If $iZoom < 1 Then $iZoom = 1
     $g_iOutUiLayoutZoom = $iZoom
     $g_iOutUiPageKind = $iPageKind
     $g_iOutUiLayoutWidth = $iLogicalW
 
-    Local $iZoneOffset = 0, $iZoneW = 0
+    Local $iZoneOffset = 0, $iZoneW = 0, $iZoneRightPad = 0
     Local $iHubZoom = $iZoom
     If $iPageKind <> $OUT_UI_PAGE_HUB Then
         $iHubZoom = 1
-        RenderOutGameUi_GetPageZone($iPageKind, $iZoneOffset, $iZoneW)
+        RenderOutGameUi_GetPageZone($iPageKind, $iZoom, $iLogicalW, $iZoneOffset, $iZoneW, $iZoneRightPad)
     EndIf
 
     $g_iOutUiZoom = $iHubZoom
-    $OUT_UI_PAPER_W = RenderOutGameUi_GetSheetWidth($iPageKind, $iHubZoom)
-    $g_iOutUiSheetW = RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom)
+    $g_iOutUiSheetW = RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom, $iLogicalW)
+    $OUT_UI_PAPER_W = ($iPageKind = $OUT_UI_PAGE_HUB ? $g_iOutUiSheetW : $iZoneOffset + $iZoneW + $iZoneRightPad)
+    $g_iOutUiBilanLeftW = $iZoneOffset - $OUT_UI_PAPER_PAD_X - $MISSION_END_COL_GAP
     $OUT_UI_ORIGIN_X = WindowLayoutRules_OriginX($iLogicalW, $g_iOutUiSheetW)
     $g_iOutUiSheetX = $OUT_UI_ORIGIN_X
     $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
@@ -421,36 +447,48 @@ Func RenderOutGameUi_ApplyLayout($iLogicalW, $iZoom, $iPageKind = $OUT_UI_PAGE_H
 EndFunc
 
 ; Partie agrandie d'un ecran plein ecran (issue #1340) : decalage depuis le bord
-; gauche de la feuille et largeur, en x1.
-Func RenderOutGameUi_GetPageZone($iPageKind, ByRef $iOffset, ByRef $iWidth)
+; gauche de la feuille, largeur, et marge entre elle et le bord droit, en x1. La
+; largeur est resserree pour tenir au zoom $iZoom dans $iAvailW pixels, jusqu'a son
+; plancher (issue #1452 ; $iAvailW = 0 : largeur normale).
+Func RenderOutGameUi_GetPageZone($iPageKind, $iZoom, $iAvailW, ByRef $iOffset, ByRef $iWidth, ByRef $iRightPad)
+    $iRightPad = $OUT_UI_PAPER_PAD_X
+    Local $iMinW = $OUT_UI_PAGE_WIDE_MIN_W
     Switch $iPageKind
-        Case $OUT_UI_PAGE_SIDE
+        Case $OUT_UI_PAGE_SIDE, $OUT_UI_PAGE_HOME
             ; Contenu a droite de la colonne de gauche : la place du cadre du hub.
             $iOffset = $OUT_UI_LEFT_REGION_W
             $iWidth = $OUT_UI_FRAME_W
+            $iMinW = ($iPageKind = $OUT_UI_PAGE_HOME ? $OUT_UI_PAGE_HOME_MIN_W : $OUT_UI_PAGE_SIDE_MIN_W)
         Case $OUT_UI_PAGE_BILAN
             ; Colonnes du milieu et de droite du bilan, apres la colonne de gauche
-            ; (titre du cours, personnage) et son ecart.
-            $iOffset = MissionEnd_GetBilanZoneOffset()
-            $iWidth = $OUT_UI_CONTENT_W - $OUT_UI_PAPER_PAD_X - $iOffset
+            ; (titre du cours, personnage) et son ecart. La colonne de gauche, en
+            ; x1, se resserre la premiere.
+            Local $iMargins = (2 * $OUT_UI_PAPER_PAD_X) + $MISSION_END_COL_GAP
+            $iWidth = $OUT_UI_CONTENT_W - $iMargins - $MISSION_END_LEFT_COL_W
+            $iMinW = $OUT_UI_LEFT_W + $MISSION_END_COL_GAP + $OUT_UI_MID_RIGHT_W
+            Local $iLeftW = $MISSION_END_LEFT_COL_W
+            If $iAvailW > 0 Then $iLeftW = WindowLayoutRules_TightSize($MISSION_END_LEFT_COL_W, $MISSION_END_LEFT_COL_MIN_W, _
+                    $iAvailW - $iMargins - $iWidth * $iZoom)
+            $iOffset = $OUT_UI_PAPER_PAD_X + $iLeftW + $MISSION_END_COL_GAP
         Case $OUT_UI_PAGE_MISSION
             $iOffset = $OUT_UI_PAPER_PAD_X
             $iWidth = $OUT_UI_MISSION_OFFER_W
+            $iMinW = $OUT_UI_MISSION_OFFER_MIN_W
         Case Else
             $iOffset = $OUT_UI_PAPER_PAD_X
             $iWidth = $OUT_UI_PAGE_ZOOM_ZONE_W
     EndSwitch
+    $iWidth = WindowLayoutRules_TightZone($iWidth, $iMinW, $iOffset + $iRightPad, $iZoom, $iAvailW)
 EndFunc
 
-; Largeur de la feuille dessinee au zoom $iZoom. C'est la largeur du contenu de
-; l'ecran : au-dela, il n'y a que le fond.
-Func RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom)
+; Largeur de la feuille dessinee au zoom $iZoom, resserree a $iAvailW pixels (0 :
+; largeur normale). C'est la largeur du contenu de l'ecran : au-dela, il n'y a que
+; le fond.
+Func RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom, $iAvailW = 0)
     If $iPageKind = $OUT_UI_PAGE_HUB Then Return WindowLayoutRules_FullSize($OUT_UI_CONTENT_W, $OUT_UI_FRAME_W, $iZoom)
-    Local $iZoneOffset = 0, $iZoneW = 0
-    RenderOutGameUi_GetPageZone($iPageKind, $iZoneOffset, $iZoneW)
-    Local $iBaseW = $OUT_UI_CONTENT_W
-    If $iPageKind = $OUT_UI_PAGE_MISSION Then $iBaseW = $iZoneW + (2 * $OUT_UI_PAPER_PAD_X)
-    Return WindowLayoutRules_FullSize($iBaseW, $iZoneW, $iZoom)
+    Local $iZoneOffset = 0, $iZoneW = 0, $iZoneRightPad = 0
+    RenderOutGameUi_GetPageZone($iPageKind, $iZoom, $iAvailW, $iZoneOffset, $iZoneW, $iZoneRightPad)
+    Return $iZoneOffset + $iZoneW * $iZoom + $iZoneRightPad
 EndFunc
 
 ; Taille logique de l'ecran affiche dans une zone cliente donnee (issue #1451) :
@@ -461,19 +499,39 @@ EndFunc
 ; Hub : quand il defile, l'etendue va jusqu'a permettre de centrer la vue de jeu
 ; encadree. Son centre est a droite de celui de la feuille de la moitie de
 ; (region gauche - marge droite), et sous celui du contenu en hauteur.
+;
+; Hors hub : la feuille se resserre d'abord a la zone cliente (issue #1452), sauf
+; sous la fete, qui y dessine le cadre du hub.
 Func RenderOutGameUi_GetLogicalWidth($iPageKind, $iZoom, $iClientW)
     Local $iReach = 0
     If $iPageKind = $OUT_UI_PAGE_HUB Then $iReach = $iClientW + $OUT_UI_LEFT_REGION_W - $OUT_UI_PAPER_PAD_X
-    Return WindowLayoutRules_LogicalSize($iClientW, RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom), $iReach)
+    Local $iAvailW = (Celebration_IsActive() ? 0 : $iClientW)
+    Return WindowLayoutRules_LogicalSize($iClientW, RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom, $iAvailW), $iReach)
 EndFunc
 
-Func RenderOutGameUi_GetLogicalHeight($iPageKind, $bSelfScroll, $iZoom, $iClientH)
+; $iLogicalW : largeur logique de l'ecran, dont depend la hauteur du contenu replie.
+Func RenderOutGameUi_GetLogicalHeight($iPageKind, $bSelfScroll, $iZoom, $iClientH, $iLogicalW)
     If $bSelfScroll Then Return $iClientH
     If $iPageKind <> $OUT_UI_PAGE_HUB Then
-        Return WindowLayoutRules_LogicalSize($iClientH, WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_PAGE_ZOOM_ZONE_H, $iZoom))
+        Local $iContentH = WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_PAGE_ZOOM_ZONE_H, $iZoom)
+        Local $iSheetBottom = WindowLayoutRules_BaseToZone(RenderOutGameUi_GetPageSheetBottom($iPageKind, $iZoom, $iLogicalW), _
+                $OUT_UI_TIMELINE_Y, $iZoom) + $OUT_UI_PAPER_BOTTOM_PAD
+        If $iSheetBottom > $iContentH Then $iContentH = $iSheetBottom
+        Return WindowLayoutRules_LogicalSize($iClientH, $iContentH)
     EndIf
     Local $fViewCenterY = $OUT_UI_TIMELINE_Y + ($OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H / 2) * $iZoom
     Return WindowLayoutRules_LogicalSize($iClientH, RenderOutGameUi_GetHubHeight($iZoom), Ceiling($fViewCenterY + $iClientH / 2))
+EndFunc
+
+; Bas de la feuille (coordonnees de base) d'un ecran plein ecran sans defilement
+; propre : elle s'allonge avec son contenu, replie quand elle se resserre.
+Func RenderOutGameUi_GetPageSheetBottom($iPageKind, $iZoom, $iLogicalW)
+    If Celebration_IsActive() Then Return $OUT_UI_PAGE_SHEET_BOTTOM
+    If $iPageKind <> $OUT_UI_PAGE_BILAN And Not GrandesVacances_IsActive() Then Return $OUT_UI_PAGE_SHEET_BOTTOM
+    Local $iZoneOffset = 0, $iZoneW = 0, $iZoneRightPad = 0
+    RenderOutGameUi_GetPageZone($iPageKind, $iZoom, $iLogicalW, $iZoneOffset, $iZoneW, $iZoneRightPad)
+    If $iPageKind = $OUT_UI_PAGE_BILAN Then Return MissionEnd_GetBilanSheetBottom($iZoneW)
+    Return GrandesVacances_GetSheetBottom($iZoneW)
 EndFunc
 
 ; Hauteur du contenu du hub : celle de base, plus ce que gagnent la zone de jeu et
@@ -487,7 +545,8 @@ EndFunc
 ; ecran plein ecran peut s'ouvrir par-dessus le choix de mission.
 Func RenderOutGameUi_GetPageKind()
     If GrandesVacances_IsActive() Then Return $OUT_UI_PAGE_WIDE
-    If ChezSoi_IsActive() Or RankingScreen_IsActive() Or ForumScreen_IsActive() Then Return $OUT_UI_PAGE_SIDE
+    If ChezSoi_IsActive() Then Return $OUT_UI_PAGE_HOME
+    If RankingScreen_IsActive() Or ForumScreen_IsActive() Then Return $OUT_UI_PAGE_SIDE
     If SkillChoice_IsActive() Then Return $OUT_UI_PAGE_WIDE
     If MissionEnd_IsActive() Then
         If MissionEnd_IsRecapPhase() Then Return $OUT_UI_PAGE_WIDE
@@ -745,7 +804,8 @@ Func RenderOutGameUi_DisposeCacheLayer($iCacheIndex)
 EndFunc
 
 Func RenderOutGameUi_BuildLayoutCacheKey()
-    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom & "p" & ZoomedPage_GetZoom()
+    Return $g_tEngine[$ENGINE_LOGICAL_WIDTH] & "x" & $g_tEngine[$ENGINE_LOGICAL_HEIGHT] & "z" & $g_iOutUiZoom & _
+            "p" & ZoomedPage_GetZoom() & "w" & ZoomedPage_GetZoneW()
 EndFunc
 
 Func RenderOutGameUi_BuildFixedCacheKey()

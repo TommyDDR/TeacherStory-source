@@ -1291,7 +1291,7 @@ Func ChezSoi_DrawAssistantsBlock($hGfx, $iX, $iY, $iW)
     ; Les 8 emplacements refletent l'etat de deblocage du roster (issue #441) :
     ;  - les premiers : assistants debloques, dans l'ordre de deblocage (vrai sprite) ;
     ;  - un emplacement : assistant en cours de deblocage (jauge WHAT + WHAT_FULL,
-    ;    comme le recap de cours, cf. MissionEnd_DrawNextAssistantBlock) ;
+    ;    comme le recap de cours, cf. MissionEnd_LayoutNextAssistantBlock) ;
     ;  - le reste : assistants encore verrouilles (icone WHAT en semi-transparent).
     Local $aUnlocked = AssistantUnlock_GetUnlockedRoster()
     Local $iUnlockedCount = UBound($aUnlocked)

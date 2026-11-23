@@ -17,6 +17,17 @@ Global Const $SKILL_CHOICE_ROW_HOVER_BG_COLOR = 0xFFFCE0C4
 Global Const $SKILL_CHOICE_ROW_HOVER_BORDER_COLOR = $COLOR_BRAND_ORANGE
 Global Const $SKILL_CHOICE_ROW_H = 56
 Global Const $SKILL_CHOICE_ROW_GAP = 10
+; Ligne proposee : decalage de son texte, place retiree a sa largeur, et description,
+; sous le nom. Une description repliee agrandit la ligne (issue #1452).
+Global Const $SKILL_CHOICE_ROW_TEXT_X = 60
+Global Const $SKILL_CHOICE_ROW_TEXT_TRIM = 70
+Global Const $SKILL_CHOICE_ROW_DESC_Y = 30
+Global Const $SKILL_CHOICE_ROW_BOTTOM_PAD = 2
+; Ecart du haut du contenu a la premiere ligne.
+Global Const $SKILL_CHOICE_ROWS_Y = 64
+; Hauteur de chaque ligne proposee, mesuree pour la cle $g_sSkillChoiceRowsKey.
+Global $g_aSkillChoiceRowH[0]
+Global $g_sSkillChoiceRowsKey = ""
 Global Const $SKILL_CHOICE_GRID_PANEL_BG_COLOR = 0xFFF3CFD4
 Global Const $SKILL_CHOICE_GRID_ICON_SIZE = 40
 Global Const $SKILL_CHOICE_GRID_ICON_GAP = 6
@@ -923,12 +934,7 @@ EndFunc
 Func SkillChoice_ComputeContentBottom()
     SkillChoice_EnsureGridActives()
     SkillChoice_EnsurePassiveDefs()
-
-    Local $iRowCount = 0
-    If $g_iSkillChoiceCurrent >= 0 And $g_iSkillChoiceCurrent < UBound($g_aSkillChoices) Then
-        Local $aProposals = StringSplit($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS], ",", 2)
-        $iRowCount = UBound($aProposals)
-    EndIf
+    SkillChoice_EnsureRowHeights()
 
     Local $iTotalCount = UBound($g_aSkillChoiceGridActives) + UBound($g_aPassiveSkillDefs)
     Local $iStep = $SKILL_CHOICE_GRID_ICON_SIZE + $SKILL_CHOICE_GRID_ICON_GAP
@@ -939,9 +945,51 @@ Func SkillChoice_ComputeContentBottom()
     EndIf
 
     Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
-    Local $iRowsBottom = $iContentTop + 64 + ($iRowCount * ($SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP))
+    Local $iRowsBottom = $iContentTop + $SKILL_CHOICE_ROWS_Y + SkillChoice_GetRowsHeight(UBound($g_aSkillChoiceRowH))
     ; 16 = marge avant le titre du panneau (26), puis le panneau et la marge basse.
     Return $iRowsBottom + 16 + 26 + $iGridH + (2 * $SKILL_CHOICE_GRID_PANEL_PAD) + $OUT_UI_PAPER_BOTTOM_PAD + 20
+EndFunc
+
+; Largeur du contenu de la page, en x1 (resserree a la largeur de la fenetre).
+Func SkillChoice_GetContentW()
+    Return $OUT_UI_PAPER_W - (2 * $OUT_UI_PAPER_PAD_X)
+EndFunc
+
+; Mesure la hauteur des lignes proposees, une fois par choix, largeur et langue.
+Func SkillChoice_EnsureRowHeights()
+    If $g_iSkillChoiceCurrent < 0 Or $g_iSkillChoiceCurrent >= UBound($g_aSkillChoices) Then
+        ReDim $g_aSkillChoiceRowH[0]
+        $g_sSkillChoiceRowsKey = ""
+        Return
+    EndIf
+    Local $iW = SkillChoice_GetContentW()
+    Local $sType = String($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_TYPE])
+    Local $sKey = $g_iSkillChoiceCurrent & "|" & $sType & "|" & $g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS] & _
+            "|" & $iW & "|" & L10n_Locale()
+    If $sKey == $g_sSkillChoiceRowsKey Then Return
+
+    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    Local $aProposals = StringSplit($g_aSkillChoices[$g_iSkillChoiceCurrent][$SKILL_CHOICE_PROPOSALS], ",", 2)
+    ReDim $g_aSkillChoiceRowH[UBound($aProposals)]
+    Local $sName = "", $sDesc = "", $iAsset = -1
+    For $i = 0 To UBound($aProposals) - 1
+        $g_aSkillChoiceRowH[$i] = $SKILL_CHOICE_ROW_H
+        If $hGfx = 0 Then ContinueLoop
+        SkillChoice_GetRowInfo($sType, Int(Number($aProposals[$i])), $sName, $sDesc, $iAsset)
+        Local $iRowH = $SKILL_CHOICE_ROW_DESC_Y + $SKILL_CHOICE_ROW_BOTTOM_PAD + _
+                Render_DrawInlineTokenizedText($hGfx, $sDesc, 0, 0, $FONT_MEDIUM, $SKILL_CHOICE_TEXT_COLOR, $iW - $SKILL_CHOICE_ROW_TEXT_TRIM, False)
+        If $iRowH > $SKILL_CHOICE_ROW_H Then $g_aSkillChoiceRowH[$i] = $iRowH
+    Next
+    $g_sSkillChoiceRowsKey = $sKey
+EndFunc
+
+; Hauteur occupee par les $iCount premieres lignes, ecarts compris.
+Func SkillChoice_GetRowsHeight($iCount)
+    Local $iH = 0
+    For $i = 0 To $iCount - 1
+        $iH += $g_aSkillChoiceRowH[$i] + $SKILL_CHOICE_ROW_GAP
+    Next
+    Return $iH
 EndFunc
 
 Func SkillChoice_ClampScroll()
@@ -1026,7 +1074,7 @@ Func SkillChoice_Draw($hGraphics)
 
     Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
     Local $iContentX = $OUT_UI_LEFT_X
-    Local $iContentW = ($OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X) - $iContentX
+    Local $iContentW = SkillChoice_GetContentW()
 
     ; Tout le contenu de la feuille est agrandi par le zoom (issue #1340).
     Local $hZoneGraphics = ZoomedPage_BeginZone($hPageGraphics, $iContentTop, $iContentBottom, $g_iSkillChoiceScrollY, True)
@@ -1035,15 +1083,15 @@ Func SkillChoice_Draw($hGraphics)
     RenderOutGameUi_DrawText($hZoneGraphics, L10n_Get("SkillChoice_LevelTitle", $mLevel), $iContentX, $iContentTop, 16, $SKILL_CHOICE_TITLE_COLOR, True, $iContentW, 26)
     RenderOutGameUi_DrawText($hZoneGraphics, L10n_Get("SkillChoice_ChooseNew"), $iContentX, $iContentTop + 34, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iContentW, 20)
 
-    Local $iRowY = $iContentTop + 64
+    Local $iRowY = $iContentTop + $SKILL_CHOICE_ROWS_Y
     ReDim $g_aSkillChoiceCardRects[$iRowCount][4]
     For $i = 0 To $iRowCount - 1
-        SkillChoice_DrawRow($hZoneGraphics, False, $sType, Int(Number($aProposals[$i])), $iContentX, $iRowY, $iContentW)
+        SkillChoice_DrawRow($hZoneGraphics, False, $sType, Int(Number($aProposals[$i])), $iContentX, $iRowY, $iContentW, $g_aSkillChoiceRowH[$i])
         $g_aSkillChoiceCardRects[$i][0] = $iContentX
         $g_aSkillChoiceCardRects[$i][1] = $iRowY
         $g_aSkillChoiceCardRects[$i][2] = $iContentW
-        $g_aSkillChoiceCardRects[$i][3] = $SKILL_CHOICE_ROW_H
-        $iRowY += $SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP
+        $g_aSkillChoiceCardRects[$i][3] = $g_aSkillChoiceRowH[$i]
+        $iRowY += $g_aSkillChoiceRowH[$i] + $SKILL_CHOICE_ROW_GAP
     Next
 
     SkillChoice_DrawCurrentSkillsPanel($hZoneGraphics, $iRowY + 16)
@@ -1055,10 +1103,11 @@ Func SkillChoice_Draw($hGraphics)
     SkillChoice_OffsetCardRects(-$g_iSkillChoiceScrollY)
 EndFunc
 
-Func SkillChoice_DrawRow($hGraphics, $bHovered, $sType, $iSkillId, $iX, $iY, $iW)
-    Local $sName = ""
-    Local $sDesc = ""
-    Local $iAsset = -1
+; Nom, description et icone du skill propose sur une ligne.
+Func SkillChoice_GetRowInfo($sType, $iSkillId, ByRef $sName, ByRef $sDesc, ByRef $iAsset)
+    $sName = ""
+    $sDesc = ""
+    $iAsset = -1
 
     If $sType = $SKILL_CHOICE_TYPE_PASSIVE Then
         Local $iDefIndex = SkillChoice_GetPassiveDefIndex($iSkillId)
@@ -1075,21 +1124,28 @@ Func SkillChoice_DrawRow($hGraphics, $bHovered, $sType, $iSkillId, $iX, $iY, $iW
             $iAsset = Int($g_aSkillCache[$iSkillIndex][$SKILL_DEF_ASSET_ID])
         EndIf
     EndIf
+EndFunc
+
+; Ligne proposee, de hauteur $iH (SkillChoice_EnsureRowHeights).
+Func SkillChoice_DrawRow($hGraphics, $bHovered, $sType, $iSkillId, $iX, $iY, $iW, $iH)
+    Local $sName = "", $sDesc = "", $iAsset = -1
+    SkillChoice_GetRowInfo($sType, $iSkillId, $sName, $sDesc, $iAsset)
 
     ; Fond et bordure uniquement au survol. La page en cache est dessinee sans
     ; survol ; seul l'overlay hors cache passe $bHovered = True.
     If $bHovered Then
-        RenderOutGameUi_FillRect($hGraphics, $iX - 2, $iY - 2, $iW + 4, $SKILL_CHOICE_ROW_H + 4, $SKILL_CHOICE_ROW_HOVER_BORDER_COLOR)
-        RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $SKILL_CHOICE_ROW_H, $SKILL_CHOICE_ROW_HOVER_BG_COLOR)
+        RenderOutGameUi_FillRect($hGraphics, $iX - 2, $iY - 2, $iW + 4, $iH + 4, $SKILL_CHOICE_ROW_HOVER_BORDER_COLOR)
+        RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iH, $SKILL_CHOICE_ROW_HOVER_BG_COLOR)
     EndIf
 
     If $iAsset >= 0 And $g_aAssets[$iAsset] <> 0 Then
-        Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX + 8, $iY + Int(($SKILL_CHOICE_ROW_H - Render_GetAssetHeight($iAsset)) / 2), 1)
+        Render_DrawAssetScreenToGraphics($hGraphics, $iAsset, $iX + 8, $iY + Int(($iH - Render_GetAssetHeight($iAsset)) / 2), 1)
     EndIf
 
-    Local $iTextX = $iX + 60
-    RenderOutGameUi_DrawText($hGraphics, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iW - 70, 18)
-    Render_DrawInlineTokenizedText($hGraphics, $sDesc, $iTextX, $iY + 30, $FONT_MEDIUM, $SKILL_CHOICE_TEXT_COLOR, $iW - 70)
+    Local $iTextX = $iX + $SKILL_CHOICE_ROW_TEXT_X
+    Local $iTextW = $iW - $SKILL_CHOICE_ROW_TEXT_TRIM
+    RenderOutGameUi_DrawText($hGraphics, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iTextW, 18)
+    Render_DrawInlineTokenizedText($hGraphics, $sDesc, $iTextX, $iY + $SKILL_CHOICE_ROW_DESC_Y, $FONT_MEDIUM, $SKILL_CHOICE_TEXT_COLOR, $iTextW)
 EndFunc
 
 ; Surbrillance de la ligne survolee, dessinee hors cache par-dessus le calque
@@ -1113,18 +1169,20 @@ Func SkillChoice_DrawHoverOverlay($hGraphics)
 
     Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
     Local $iContentX = $OUT_UI_LEFT_X
-    Local $iContentW = ($OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X) - $iContentX
-    Local $iRowY = $iContentTop + 64 + ($g_iSkillChoiceHoveredCard * ($SKILL_CHOICE_ROW_H + $SKILL_CHOICE_ROW_GAP))
+    Local $iContentW = SkillChoice_GetContentW()
+    SkillChoice_EnsureRowHeights()
+    Local $iRowY = $iContentTop + $SKILL_CHOICE_ROWS_Y + SkillChoice_GetRowsHeight($g_iSkillChoiceHoveredCard)
+    Local $iRowH = $g_aSkillChoiceRowH[$g_iSkillChoiceHoveredCard]
 
     ; Zoom de la fenetre (issue #1340) : la ligne est dessinee en x1 dans un
     ; calque, agrandie et decalee du defilement a la pose.
     If ZoomedPage_IsZoomed() Then
-        Local $hZone = ZoomedPage_BeginZone($hGraphics, $iRowY - 2, $iRowY + $SKILL_CHOICE_ROW_H + 2, $g_iSkillChoiceScrollY)
-        SkillChoice_DrawRow($hZone, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY, $iContentW)
+        Local $hZone = ZoomedPage_BeginZone($hGraphics, $iRowY - 2, $iRowY + $iRowH + 2, $g_iSkillChoiceScrollY)
+        SkillChoice_DrawRow($hZone, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY, $iContentW, $iRowH)
         ZoomedPage_EndZone($hGraphics)
         Return
     EndIf
-    SkillChoice_DrawRow($hGraphics, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY - $g_iSkillChoiceScrollY, $iContentW)
+    SkillChoice_DrawRow($hGraphics, True, $sType, Int(Number($aProposals[$g_iSkillChoiceHoveredCard])), $iContentX, $iRowY - $g_iSkillChoiceScrollY, $iContentW, $iRowH)
 EndFunc
 
 ; Bandeau du haut, dessine hors cache par-dessus le calque blitte et decale du
