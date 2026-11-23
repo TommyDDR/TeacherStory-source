@@ -266,7 +266,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iObjectivesX = $iStudentsX + $iStudentsW + $iColumnGap
     Local $iObjectivesW = $OUT_UI_MISSION_OFFER_OBJECTIVES_W
     Local $iActionX = $iObjectivesX + $iObjectivesW + $iColumnGap
-    Local $iActionW = $iX + $iW - $iActionX - $iPad
+    Local $iActionW = $OUT_UI_MISSION_OFFER_ACTION_W
 
     ; En-tete « La classe de **4e B** a besoin de vos connaissances en
     ; **Maths !** » : phrase traduisible (issue #1415), les passages entre ** en
