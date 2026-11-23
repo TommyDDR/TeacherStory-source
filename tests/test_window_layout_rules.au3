@@ -69,11 +69,9 @@ Func Test_WindowLayoutRules()
     _eq(WindowLayoutRules_ScrollToShow(0, 900, 50, 400, 0), 0, "rien a defiler")
 
     ; --- Colonne qui accompagne le defilement ------------------------------------
-    ; x2 : colonne de 482 en 188, cadre en 324, bas utile de la feuille en 1187.
-    _eq(WindowLayoutRules_ColumnMaxOffset(188, 482, 324, 1187), 136, "colonne : butee au haut du cadre")
-    _eq(WindowLayoutRules_ColumnMaxOffset(188, 482, 256, 707), 37, "colonne : butee au bas de la feuille")
-    _eq(WindowLayoutRules_ColumnMaxOffset(188, 560, 256, 707), 0, "colonne plus haute que la place : immobile")
-    _eq(WindowLayoutRules_ColumnMaxOffset(188, 482, 188, 1187), 0, "cadre a la hauteur de la colonne : immobile")
+    _eq(WindowLayoutRules_ColumnMaxOffset(670, 1187), 517, "colonne : butee au bas de la feuille")
+    _eq(WindowLayoutRules_ColumnMaxOffset(707, 707), 0, "colonne au bas de la feuille : immobile")
+    _eq(WindowLayoutRules_ColumnMaxOffset(748, 707), 0, "colonne plus haute que la place : immobile")
     _eq(WindowLayoutRules_ColumnOffset(0, 158, 136), 0, "pas de defilement : en place")
     _eq(WindowLayoutRules_ColumnOffset(158, 158, 136), 0, "seuil de depart : en place")
     _eq(WindowLayoutRules_ColumnOffset(159, 158, 136), 1, "un pixel de plus : elle descend d'un pixel")
