@@ -212,11 +212,11 @@ Func PadTargets_AddGame($sKey, $iX, $iY, $iW, $iH, $iClickX = -1, $iClickY = -1)
 EndFunc
 
 ; Une cible par ligne d'un tableau de hit-rects UI (colonnes x, y, largeur,
-; hauteur), cle = prefixe & indice de ligne.
-Func PadTargets_AddRows($sPrefix, ByRef $aRects, $iColX = 0, $iColY = 1, $iColW = 2, $iColH = 3)
+; hauteur), cle = prefixe & indice de ligne. $iOffsetY : decalage vertical.
+Func PadTargets_AddRows($sPrefix, ByRef $aRects, $iColX = 0, $iColY = 1, $iColW = 2, $iColH = 3, $iOffsetY = 0)
     If Not IsArray($aRects) Or UBound($aRects, 0) <> 2 Then Return
     For $i = 0 To UBound($aRects) - 1
-        PadTargets_Add($sPrefix & $i, $aRects[$i][$iColX], $aRects[$i][$iColY], $aRects[$i][$iColW], $aRects[$i][$iColH])
+        PadTargets_Add($sPrefix & $i, $aRects[$i][$iColX], $aRects[$i][$iColY] + $iOffsetY, $aRects[$i][$iColW], $aRects[$i][$iColH])
     Next
 EndFunc
 
@@ -377,13 +377,13 @@ Func __PadTargets_AddMissionChoice()
 EndFunc
 
 ; Lignes de recompense et d'objectif d'un encadre de mission.
-Func __PadTargets_AddMissionBoxSlot($sPrefix, $iSlot)
+Func __PadTargets_AddMissionBoxSlot($sPrefix, $iSlot, $iOffsetY = 0)
     PadTargets_Add($sPrefix & "reward", $g_aOutUiMissionBoxRewardRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_X], _
-            $g_aOutUiMissionBoxRewardRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_Y], _
+            $g_aOutUiMissionBoxRewardRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_Y] + $iOffsetY, _
             $g_aOutUiMissionBoxRewardRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_W], _
             $g_aOutUiMissionBoxRewardRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_H])
     PadTargets_Add($sPrefix & "objective", $g_aOutUiMissionBoxObjectiveRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_X], _
-            $g_aOutUiMissionBoxObjectiveRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_Y], _
+            $g_aOutUiMissionBoxObjectiveRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_Y] + $iOffsetY, _
             $g_aOutUiMissionBoxObjectiveRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_W], _
             $g_aOutUiMissionBoxObjectiveRects[$iSlot][$OUT_UI_MISSION_LINE_HOVER_H])
 EndFunc
@@ -410,16 +410,18 @@ EndFunc
 ; Colonne de gauche du hub et boutons du bas.
 Func __PadTargets_AddLeftPanel()
     If Mission_HasActive() Then
-        __PadTargets_AddMissionBoxSlot("panel.box.", $OUT_UI_MISSION_BOX_SLOT_HUB)
-        PadTargets_AddRows("panel.bonus.", $g_aOutUiBonusHitRects)
+        ; Zones enregistrees colonne au repos (issue #1457).
+        Local $iColumnOffsetY = RenderOutGameUi_GetLeftColumnOffsetY()
+        __PadTargets_AddMissionBoxSlot("panel.box.", $OUT_UI_MISSION_BOX_SLOT_HUB, $iColumnOffsetY)
+        PadTargets_AddRows("panel.bonus.", $g_aOutUiBonusHitRects, 0, 1, 2, 3, $iColumnOffsetY)
         ; Liste de la classe (Triangle : detail de l'eleve), geometrie de
         ; RenderOutGameUi_GetHoveredClassListStudent.
-        Local $iRowY = RenderOutGameUi_GetClassListY() + 26 + 20
+        Local $iRowY = RenderOutGameUi_GetClassListY() + 26 + 20 + $iColumnOffsetY
         Local $iRowW = $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
         For $i = 0 To RenderOutGameUi_GetDisplayedStudentRows() - 1
             PadTargets_Add("panel.student." & $i, $OUT_UI_LEFT_X, $iRowY + ($i * 21), $iRowW, 18)
         Next
-        PadTargets_Add("panel.sendstudent", $g_iOutUiSendStudentX, $g_iOutUiSendStudentY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH)
+        PadTargets_Add("panel.sendstudent", $g_iOutUiSendStudentX, $g_iOutUiSendStudentY + $iColumnOffsetY, $g_iOutUiSendStudentW, $g_iOutUiSendStudentH)
     EndIf
     If $g_iOutUiSeasonBreakW > 0 Then
         PadTargets_Add("panel.seasonbreak", $g_iOutUiSeasonBreakX, $g_iOutUiSeasonBreakY, $g_iOutUiSeasonBreakW, $g_iOutUiSeasonBreakH)

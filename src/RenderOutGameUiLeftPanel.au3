@@ -19,29 +19,45 @@ Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, 1)
 EndFunc
 
+; Bloc « Mission suivante » : hauteur du titre, marge interieure et interligne de
+; l'encadre.
+Global Const $OUT_UI_NEXT_MISSION_TITLE_H = 28
+Global Const $OUT_UI_NEXT_MISSION_PAD = 10
+Global Const $OUT_UI_NEXT_MISSION_LINE_H = 18
+
 ; Bloc « Mission suivante » affiche en HOME post-mission (aucune mission active),
 ; a la place des objectifs masques : invite le joueur a relancer un cours.
 Func RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     Local $iX = $OUT_UI_LEFT_X
-    Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()
+    Local $iY = RenderOutGameUi_GetNextMissionBoxY() + RenderOutGameUi_GetLeftColumnOffsetY()
     Local $iW = $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD
+    Local $iTextX = $iX + $OUT_UI_NEXT_MISSION_PAD
+    Local $iTextY = $iY + $OUT_UI_NEXT_MISSION_PAD
+    Local $iBoxH = RenderOutGameUi_GetNextMissionBoxHeight()
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_NextMissionTitle"), $iX, $iY, 13, $COLOR_BRAND_ORANGE, True, $iW, 20)
-    $iY += 28
-
-    Local $sText = L10n_Get("OutUi_ChooseClass")
-    Local $iPad = 10
-    Local $iLineH = 18
-    Local $iTextX = $iX + $iPad
-    Local $iTextY = $iY + $iPad
-    Local $iTextW = $iW - ($iPad * 2)
-
-    ; 1er passage en mesure pour dimensionner l'encadre, 2e passage pour dessiner.
-    Local $iTextH = RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iTextX, $iTextY, $iTextW, 10, $OUT_UI_TEXT_BLUE_COLOR, $iLineH, False)
-    Local $iBoxH = $iTextH + ($iPad * 2)
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_NextMissionTitle"), $iX, $iY - $OUT_UI_NEXT_MISSION_TITLE_H, 13, $COLOR_BRAND_ORANGE, True, $iW, 20)
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iBoxH, 0xFFEAF3F5)
     RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iBoxH, $COLOR_BRAND_TEAL_MUTED)
-    RenderOutGameUi_DrawWrappedRichText($hGraphics, $sText, $iTextX, $iTextY, $iTextW, 10, $OUT_UI_TEXT_BLUE_COLOR, $iLineH, True)
+    RenderOutGameUi_DrawWrappedRichText($hGraphics, L10n_Get("OutUi_ChooseClass"), $iTextX, $iTextY, _
+            $iW - ($OUT_UI_NEXT_MISSION_PAD * 2), 10, $OUT_UI_TEXT_BLUE_COLOR, $OUT_UI_NEXT_MISSION_LINE_H, True)
+EndFunc
+
+; Haut de l'encadre « Mission suivante » (sous son titre), colonne au repos.
+Func RenderOutGameUi_GetNextMissionBoxY()
+    Return RenderOutGameUi_GetLeftColumnTop() + 60 + RenderOutGameUi_GetSeasonBreakOffset() + $OUT_UI_NEXT_MISSION_TITLE_H
+EndFunc
+
+; Hauteur de l'encadre, mesuree une fois par texte (il change avec la langue).
+Func RenderOutGameUi_GetNextMissionBoxHeight()
+    Local Static $sMeasured = "", $iHeight = 0
+    Local $sText = L10n_Get("OutUi_ChooseClass")
+    If $sText == $sMeasured Then Return $iHeight
+    If $g_tEngine[$ENGINE_LOGICAL_GFX] = 0 Then Return 0
+    $iHeight = RenderOutGameUi_DrawWrappedRichText($g_tEngine[$ENGINE_LOGICAL_GFX], $sText, 0, 0, _
+            $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD - ($OUT_UI_NEXT_MISSION_PAD * 2), 10, _
+            $OUT_UI_TEXT_BLUE_COLOR, $OUT_UI_NEXT_MISSION_LINE_H, False) + ($OUT_UI_NEXT_MISSION_PAD * 2)
+    $sMeasured = $sText
+    Return $iHeight
 EndFunc
 
 ; Dessine un texte multi-lignes avec gras inline (portions entre marqueurs **...**)
@@ -117,12 +133,61 @@ Func RenderOutGameUi_GetDisplayedStudentRows()
     Return $iRows
 EndFunc
 
+; Haut du bouton « Envoyer un eleve », colonne au repos.
+Func RenderOutGameUi_GetSendStudentY()
+    Return RenderOutGameUi_GetClassListY() + 26 + 20 + (RenderOutGameUi_GetDisplayedStudentRows() * 21) + 4
+EndFunc
+
+; --- Colonne qui accompagne le defilement du hub (issue #1457) ------------------
+; La colonne est mise en page au repos, en haut de la feuille. Quand le defilement
+; amene son haut a $OUT_UI_LEFT_COLUMN_SCROLL_MARGIN px du haut de la fenetre, elle y
+; reste, jusqu'a ce que son bas atteigne celui de la feuille.
+; Ses calques sont poses decales, sans etre redessines. Ses zones de survol restent
+; au repos : souris, ancres d'infobulles et cibles de la manette passent par
+; RenderOutGameUi_GetLeftColumnOffsetY. Le bouton « Grandes vacances » et le bloc
+; « Mission suivante », hors calque, sont poses a leur place reelle.
+
+; Marge gardee entre le haut de la fenetre et celui de la colonne qui descend (0 :
+; elle descend au moment ou elle sortirait de la fenetre).
+Global Const $OUT_UI_LEFT_COLUMN_SCROLL_MARGIN = 14
+
+; Haut de la colonne au repos (bloc de statut).
+Func RenderOutGameUi_GetLeftColumnTop()
+    Return $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
+EndFunc
+
+; Bas de la colonne au repos : bouton « Envoyer un eleve », ou encadre « Mission
+; suivante » sans mission active.
+Func RenderOutGameUi_GetLeftColumnBottom()
+    If Mission_HasActive() Then Return RenderOutGameUi_GetSendStudentY() + $OUT_UI_SEND_STUDENT_H
+    Return RenderOutGameUi_GetNextMissionBoxY() + RenderOutGameUi_GetNextMissionBoxHeight()
+EndFunc
+
+; Plus grand decalage de la colonne.
+Func RenderOutGameUi_GetLeftColumnMaxOffsetY()
+    If RenderOutGameUi_GetPageKind() <> $OUT_UI_PAGE_HUB Then Return 0
+    Return WindowLayoutRules_ColumnMaxOffset(RenderOutGameUi_GetLeftColumnBottom(), _
+            $OUT_UI_PAPER_Y + RenderOutGameUi_GetPaperHeight() - $OUT_UI_PAPER_BOTTOM_PAD)
+EndFunc
+
+; Decalage vertical de la colonne, nul hors du hub.
+Func RenderOutGameUi_GetLeftColumnOffsetY()
+    Local $iStart = RenderOutGameUi_GetLeftColumnTop() - $OUT_UI_LEFT_COLUMN_SCROLL_MARGIN
+    If ViewScroll_GetY() <= $iStart Then Return 0
+    Return WindowLayoutRules_ColumnOffset(ViewScroll_GetY(), $iStart, RenderOutGameUi_GetLeftColumnMaxOffsetY())
+EndFunc
+
+; Vrai si le rectangle (repere du buffer) est dans la colonne.
+Func RenderOutGameUi_IsInLeftColumn($iX, $iY, $iW)
+    Return ($iX >= $OUT_UI_LEFT_X And $iX + $iW <= $OUT_UI_FRAME_X And $iY >= RenderOutGameUi_GetLeftColumnTop())
+EndFunc
+
 Func RenderOutGameUi_UpdateSendStudentRect()
     $g_iOutUiSendStudentX = $OUT_UI_LEFT_X
-    $g_iOutUiSendStudentY = RenderOutGameUi_GetClassListY() + 26 + 20 + (RenderOutGameUi_GetDisplayedStudentRows() * 21) + 4
+    $g_iOutUiSendStudentY = RenderOutGameUi_GetSendStudentY()
     ; Bouton « fin » (issue #599) : largeur ajustee au libelle + marge interieure.
     $g_iOutUiSendStudentW = RenderOutGameUi_MeasureButtonWidth($g_tEngine[$ENGINE_LOGICAL_GFX], L10n_Get("OutUi_SendStudent"), 8, False)
-    $g_iOutUiSendStudentH = 22
+    $g_iOutUiSendStudentH = $OUT_UI_SEND_STUDENT_H
 EndFunc
 
 Func RenderOutGameUi_DrawClassList($hGraphics)

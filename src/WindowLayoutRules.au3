@@ -127,6 +127,19 @@ Func WindowLayoutRules_ScrollToShow($iPos, $iStart, $iSize, $iClient, $iMax)
     Return WindowLayoutRules_ClampScroll($iPos, $iMax)
 EndFunc
 
+; Colonne de bas $iBottom qui accompagne le defilement (issue #1457) : plus grand
+; decalage, son bas ne passe pas $iLimitBottom.
+Func WindowLayoutRules_ColumnMaxOffset($iBottom, $iLimitBottom)
+    If $iBottom >= $iLimitBottom Then Return 0
+    Return $iLimitBottom - $iBottom
+EndFunc
+
+; Decalage de la colonne : immobile jusqu'au defilement $iStart, puis elle descend
+; avec lui jusqu'a $iMaxOffset.
+Func WindowLayoutRules_ColumnOffset($iScroll, $iStart, $iMaxOffset)
+    Return WindowLayoutRules_ClampScroll($iScroll - $iStart, $iMaxOffset)
+EndFunc
+
 ; Barre de defilement : longueur du curseur sur une piste de $iTrack pixels, pour
 ; un defilement maximal $iMax. Jamais sous $iMinThumb ni au-dela de la piste.
 Func WindowLayoutRules_BarThumbSize($iTrack, $iMax, $iMinThumb)
