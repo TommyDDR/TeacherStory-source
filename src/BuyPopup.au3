@@ -359,10 +359,9 @@ Func BuyPopup_Render($hGfx)
 
         Local $iQty = 0, $iCost = 0
         Local $sText = BuyPopup_GetRowText($iRow, $iQty, $iCost)
-        Local $iTextW = SkillsUi_MeasureTokenizedSmallTextWidth($hGfx, $sText, $FONT_SMALL)
         Local $iTextX = $iPanelX + $iPad
         ; Rendu tokenise : l'icone budget est posee dans le fil du texte.
         SkillsUi_DrawTokenizedSmallText($hGfx, $sText, $iTextX, $iRowY, $FONT_SMALL, _
-                $BUY_POPUP_TEXT_COLOR, $iTextW + ($SMALL_TEXT_PADDING_X * 2))
+                $BUY_POPUP_TEXT_COLOR, $iPanelW)
     Next
 EndFunc

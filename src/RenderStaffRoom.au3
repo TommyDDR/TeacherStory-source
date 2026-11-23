@@ -708,7 +708,7 @@ Func RoomChronoTip_EnsureCache($hMeasureGfx, $sHtml)
     ; longs textes s'enroulent.
     Local $iContentW = 0
     For $i = 0 To $iCount - 1
-        Local $iLineW = SkillsUi_MeasureSmallTextWidth($hMeasureGfx, $aLines[$i][1], $FONT_SMALL)
+        Local $iLineW = SkillsUi_MeasureTokenizedSmallTextWidth($hMeasureGfx, $aLines[$i][1], $FONT_SMALL)
         If $iLineW > $iContentW Then $iContentW = $iLineW
     Next
     $iContentW += 2

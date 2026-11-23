@@ -290,85 +290,52 @@ EndFunc
 
 Func SkillsUi_LayoutTokenizedSmallText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth, $bDraw)
     Local $iLineHeight = SkillsUi_GetTokenizedSmallLineHeight($hGraphics, $iSize)
-    Local $iCursorX = $iX + $SMALL_TEXT_PADDING_X
+    Local $iLineStartX = $iX + $SMALL_TEXT_PADDING_X
     Local $iCursorY = $iY + $SMALL_TEXT_PADDING_Y
-    Local $iLineStartX = $iCursorX
-    Local $iContentRight = $iLineStartX + $iLayoutWidth
-    Local $sNormalizedText = StringReplace(StringReplace(String($sText), @CRLF, @LF), @CR, @LF)
-    Local $aLines = StringSplit($sNormalizedText, @LF, 1)
+    Local $aLines = TokenTextRules_SplitLines($sText)
 
-    If Not IsArray($aLines) Then
+    For $iLine = 0 To UBound($aLines) - 1
+        Local $aItems = SkillsUi_GetMeasuredTokenItems($hGraphics, $aLines[$iLine], $iSize)
+        Local $iLineCount = TokenTextRules_Place($aItems, $iLayoutWidth)
         If $bDraw Then
-            Render_DrawSmallTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iLayoutWidth, $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
-        EndIf
-        Return $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2)
-    EndIf
-
-    For $iLine = 1 To $aLines[0]
-        Local $aParts = StringRegExp($aLines[$iLine], "(\{life2\}|\{life\}|\{boredom\}|\{budget\}|[^{}]+)", 3)
-        If IsArray($aParts) Then
-            For $i = 0 To UBound($aParts) - 1
-                Local $sPart = $aParts[$i]
-                Local $iTokenWidth = Render_GetInlineTokenIconWidth($sPart)
-                If $iTokenWidth > 0 Then
-                    If $iCursorX + $iTokenWidth > $iContentRight Then
-                        $iCursorX = $iLineStartX
-                        $iCursorY += $iLineHeight
+            For $i = 0 To UBound($aItems) - 1
+                If $aItems[$i][$TOKEN_TEXT_LINE] < 0 Then ContinueLoop
+                Local $sItem = $aItems[$i][$TOKEN_TEXT_TEXT]
+                Local $iItemX = $iLineStartX + $aItems[$i][$TOKEN_TEXT_X]
+                Local $iItemY = $iCursorY + ($aItems[$i][$TOKEN_TEXT_LINE] * $iLineHeight)
+                If $aItems[$i][$TOKEN_TEXT_IS_ICON] Then
+                    ; Planche life/ennui : decalage historique d'1 px. Le cochon
+                    ; ({budget}, 23x17) depasse la ligne, on le centre dessus.
+                    Local $iTokenY = $iItemY + 1
+                    Local $iTokenH = Render_GetInlineTokenIconHeight($sItem)
+                    If $iTokenH > $iLineHeight Then
+                        $iTokenY = $iItemY + Int(($iLineHeight - $iTokenH) / 2)
                     EndIf
-                    If $bDraw Then
-                        ; Planche life/ennui : decalage historique d'1 px. Le cochon
-                        ; ({budget}, 23x17) depasse la ligne, on le centre dessus.
-                        Local $iTokenY = $iCursorY + 1
-                        Local $iTokenH = Render_GetInlineTokenIconHeight($sPart)
-                        If $iTokenH > $iLineHeight Then
-                            $iTokenY = $iCursorY + Int(($iLineHeight - $iTokenH) / 2)
-                        EndIf
-                        Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iTokenY)
-                    EndIf
-                    $iCursorX += $iTokenWidth
-                    ContinueLoop
+                    Render_DrawInlineTokenIcon($hGraphics, $sItem, $iItemX, $iTokenY)
+                Else
+                    Render_DrawSmallTextOnGraphics($hGraphics, $sItem, $iItemX - $SMALL_TEXT_PADDING_X, $iItemY - $SMALL_TEXT_PADDING_Y, $iSize, $iColor, _
+                            $aItems[$i][$TOKEN_TEXT_WIDTH] + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
                 EndIf
-
-                Local $aWords = StringRegExp($sPart, "\S+\h*|\h+", 3)
-                If Not IsArray($aWords) Then
-                    Local $aFallbackWords[1]
-                    $aFallbackWords[0] = $sPart
-                    $aWords = $aFallbackWords
-                EndIf
-
-                For $j = 0 To UBound($aWords) - 1
-                    Local $sWord = $aWords[$j]
-                    Local $iWordWidth = SkillsUi_MeasureSmallTextWidth($hGraphics, $sWord, $iSize)
-                    If StringStripWS($sWord, 8) = "" Then
-                        If $iCursorX = $iLineStartX Then
-                            ContinueLoop
-                        EndIf
-                    ElseIf $iCursorX > $iLineStartX And $iCursorX + $iWordWidth > $iContentRight Then
-                        $iCursorX = $iLineStartX
-                        $iCursorY += $iLineHeight
-                    EndIf
-
-                    If StringStripWS($sWord, 8) = "" And $iCursorX = $iLineStartX Then
-                        ContinueLoop
-                    EndIf
-
-                    If $bDraw Then
-                        Render_DrawSmallTextOnGraphics($hGraphics, $sWord, $iCursorX - $SMALL_TEXT_PADDING_X, $iCursorY - $SMALL_TEXT_PADDING_Y, $iSize, $iColor, $iWordWidth + ($SMALL_TEXT_PADDING_X * 2), $iLineHeight + ($SMALL_TEXT_PADDING_Y * 2))
-                    EndIf
-                    $iCursorX += $iWordWidth
-                Next
             Next
         EndIf
-
-        If $iLine < $aLines[0] Then
-            $iCursorX = $iLineStartX
-            $iCursorY += $iLineHeight
-        ElseIf $iCursorX < $iLineStartX Then
-            $iCursorX = $iLineStartX
-        EndIf
+        $iCursorY += $iLineCount * $iLineHeight
     Next
 
-    Return ($iCursorY - $iY) + $iLineHeight + $SMALL_TEXT_PADDING_Y
+    Return ($iCursorY - $iY) + $SMALL_TEXT_PADDING_Y
+EndFunc
+
+; Elements d'une ligne (TokenTextRules), largeurs mesurees comprises : la meme
+; mesure sert au placement et a la largeur naturelle.
+Func SkillsUi_GetMeasuredTokenItems($hGraphics, $sLine, $iSize)
+    Local $aItems = TokenTextRules_SplitItems($sLine)
+    For $i = 0 To UBound($aItems) - 1
+        If $aItems[$i][$TOKEN_TEXT_IS_ICON] Then
+            $aItems[$i][$TOKEN_TEXT_WIDTH] = Render_GetInlineTokenIconWidth($aItems[$i][$TOKEN_TEXT_TEXT])
+        Else
+            $aItems[$i][$TOKEN_TEXT_WIDTH] = SkillsUi_MeasureSmallTextWidth($hGraphics, $aItems[$i][$TOKEN_TEXT_TEXT], $iSize)
+        EndIf
+    Next
+    Return $aItems
 EndFunc
 
 Func SkillsUi_GetTokenizedSmallLineHeight($hGraphics, $iSize)
@@ -383,24 +350,31 @@ Func SkillsUi_GetTokenizedSmallLineHeight($hGraphics, $iSize)
     Return $iLineHeight
 EndFunc
 
-; Largeur d'une phrase a icones inline tenant sur une ligne : les tokens comptent
-; pour la largeur de leur icone, pas pour celle de leurs accolades.
+; Largeur d'un texte a icones inline sans aucun retour a la ligne (celle de sa plus
+; longue ligne explicite). Les tokens comptent pour la largeur de leur icone. Au
+; moins ce que le rendu consomme mot par mot (issue #1459) : un texte dessine dans
+; cette largeur n'est donc jamais replie, quel que soit le moteur de mesure.
 Func SkillsUi_MeasureTokenizedSmallTextWidth($hGraphics, $sText, $iSize)
-    Local $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|\{budget\}|[^{}]+)", 3)
-    If Not IsArray($aParts) Then
-        Return SkillsUi_MeasureSmallTextWidth($hGraphics, $sText, $iSize)
-    EndIf
+    Local $aLines = TokenTextRules_SplitLines($sText)
+    Local $iMaxWidth = 0
+    For $iLine = 0 To UBound($aLines) - 1
+        Local $aParts = TokenTextRules_SplitParts($aLines[$iLine])
+        Local $iWidth = 0
+        For $i = 0 To UBound($aParts) - 1
+            Local $iTokenWidth = Render_GetInlineTokenIconWidth($aParts[$i])
+            If $iTokenWidth > 0 Then
+                $iWidth += $iTokenWidth
+            Else
+                $iWidth += SkillsUi_MeasureSmallTextWidth($hGraphics, $aParts[$i], $iSize)
+            EndIf
+        Next
 
-    Local $iWidth = 0
-    For $i = 0 To UBound($aParts) - 1
-        Local $iTokenWidth = Render_GetInlineTokenIconWidth($aParts[$i])
-        If $iTokenWidth > 0 Then
-            $iWidth += $iTokenWidth
-        Else
-            $iWidth += SkillsUi_MeasureSmallTextWidth($hGraphics, $aParts[$i], $iSize)
-        EndIf
+        Local $aItems = SkillsUi_GetMeasuredTokenItems($hGraphics, $aLines[$iLine], $iSize)
+        Local $iNaturalWidth = TokenTextRules_GetNaturalWidth($aItems)
+        If $iNaturalWidth > $iWidth Then $iWidth = $iNaturalWidth
+        If $iWidth > $iMaxWidth Then $iMaxWidth = $iWidth
     Next
-    Return $iWidth
+    Return $iMaxWidth
 EndFunc
 
 Func SkillsUi_MeasureSmallTextWidth($hGraphics, $sText, $iSize)

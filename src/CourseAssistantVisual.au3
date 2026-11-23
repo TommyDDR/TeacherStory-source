@@ -1388,7 +1388,7 @@ Func AssistVisual_EnsureTipCache($hMeasureGfx, $sText)
 
     ; Largeur au contenu (+2px anti-retour a la ligne), plafonnee pour que les
     ; longues descriptions s'enroulent.
-    Local $iContentW = SkillsUi_MeasureSmallTextWidth($hMeasureGfx, $sBody, $FONT_SMALL)
+    Local $iContentW = SkillsUi_MeasureTokenizedSmallTextWidth($hMeasureGfx, $sBody, $FONT_SMALL)
     If $sTitle <> "" Then
         Local $iTitleW = SkillsUi_MeasureSmallTextWidth($hMeasureGfx, $sTitle, $FONT_SMALL)
         If $iTitleW > $iContentW Then

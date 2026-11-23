@@ -2368,6 +2368,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; tous les modules qui les comptent.
 #include "CareerStats.au3"
 #include "SkillsLogic.au3"
+#include "TokenTextRules.au3"
 #include "SkillsUi.au3"
 #include "StudentAttacksDb.au3"
 #include "StudentAttacksLogic.au3"
@@ -3862,7 +3863,7 @@ Func Render_EnsureOffClassTipCache($sText, $iTextColor = $SKILLS_UI_POPUP_TEXT_C
 
     Local $hMeasureGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
     Local $iMaxPanelWidth = Render_HudScaled(122)
-    Local $iContentW = SkillsUi_MeasureSmallTextWidth($hMeasureGfx, $sText, 1) + 2
+    Local $iContentW = SkillsUi_MeasureTokenizedSmallTextWidth($hMeasureGfx, $sText, 1) + 2
     Local $iPanelWidth = $iContentW + ($SMALL_TEXT_PADDING_X * 2)
     If $iPanelWidth > $iMaxPanelWidth Then
         $iPanelWidth = $iMaxPanelWidth
