@@ -32,12 +32,9 @@ Global Const $OUT_UI_ZOOM_ZONE_W = $OUT_UI_FRAME_W
 Global Const $OUT_UI_ZOOM_ZONE_H = $OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H
 ; Ecrans plein ecran (issue #1340) : la zone agrandie la plus grande est toute la
 ; largeur interieure de la feuille (choix de mission, choix de skill, grandes
-; vacances), sur la hauteur de la feuille hors marge du haut. Taille en x1. La
-; fenetre minimale loge la plus grande des deux zones.
+; vacances), sur la hauteur de la feuille hors marge du haut. Taille en x1.
 Global Const $OUT_UI_PAGE_ZOOM_ZONE_W = $OUT_UI_CONTENT_W - (2 * $OUT_UI_PAPER_PAD_X)
 Global Const $OUT_UI_PAGE_ZOOM_ZONE_H = $OUT_UI_ZOOM_ZONE_H + $OUT_UI_PAPER_BOTTOM_PAD
-Global Const $OUT_UI_WINDOW_ZOOM_ZONE_W = ($OUT_UI_PAGE_ZOOM_ZONE_W > $OUT_UI_ZOOM_ZONE_W) ? $OUT_UI_PAGE_ZOOM_ZONE_W : $OUT_UI_ZOOM_ZONE_W
-Global Const $OUT_UI_WINDOW_ZOOM_ZONE_H = ($OUT_UI_PAGE_ZOOM_ZONE_H > $OUT_UI_ZOOM_ZONE_H) ? $OUT_UI_PAGE_ZOOM_ZONE_H : $OUT_UI_ZOOM_ZONE_H
 ; Mise en page de l'ecran affiche : le hub (zone de jeu agrandie), ou un ecran
 ; plein ecran dont une partie de la feuille est agrandie (issue #1340) :
 ;   - SIDE : tout sauf la colonne de gauche (Chez soi, classement, forums) ;
@@ -210,7 +207,6 @@ Global Const $OUT_UI_MISSION_CHOICE_SUBTITLE_H = 20
 Global Const $OUT_UI_MISSION_CHOICE_INTRO_H = 30
 Global Const $OUT_UI_MISSION_CHOICE_CARD_GAP = 10
 Global Const $OUT_UI_MISSION_CHOICE_SCROLL_STEP = 24
-Global Const $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD = 4
 Global Const $OUT_UI_MISSION_CHOICE_EXTRA_BOTTOM_SCROLL = 50
 ; Bandeau de menu superieur (issue #247) : logo + 4 icones rondes + budget,
 ; rendu sur tous les ecrans en overlay transparent. Tous les elements sont
@@ -397,8 +393,7 @@ Func RenderOutGameUi_ApplyLayout($iLogicalW, $iZoom, $iPageKind = $OUT_UI_PAGE_H
 
     $g_iOutUiZoom = $iHubZoom
     $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W + $OUT_UI_FRAME_W * ($iHubZoom - 1)
-    $g_iOutUiSheetW = $OUT_UI_PAPER_W
-    If $iPageKind <> $OUT_UI_PAGE_HUB Then $g_iOutUiSheetW = WindowLayoutRules_MinSize($OUT_UI_CONTENT_W, $iZoneW, $iZoom)
+    $g_iOutUiSheetW = RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom)
     $OUT_UI_ORIGIN_X = WindowLayoutRules_OriginX($iLogicalW, $g_iOutUiSheetW)
     $g_iOutUiSheetX = $OUT_UI_ORIGIN_X
     $OUT_UI_LEFT_X = $OUT_UI_ORIGIN_X + $OUT_UI_PAPER_PAD_X
@@ -435,6 +430,39 @@ Func RenderOutGameUi_GetPageZone($iPageKind, ByRef $iOffset, ByRef $iWidth)
             $iOffset = $OUT_UI_PAPER_PAD_X
             $iWidth = $OUT_UI_PAGE_ZOOM_ZONE_W
     EndSwitch
+EndFunc
+
+; Largeur de la feuille dessinee au zoom $iZoom. C'est la largeur du contenu de
+; l'ecran : au-dela, il n'y a que le fond.
+Func RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom)
+    If $iPageKind = $OUT_UI_PAGE_HUB Then Return WindowLayoutRules_FullSize($OUT_UI_CONTENT_W, $OUT_UI_FRAME_W, $iZoom)
+    Local $iZoneOffset = 0, $iZoneW = 0
+    RenderOutGameUi_GetPageZone($iPageKind, $iZoneOffset, $iZoneW)
+    Return WindowLayoutRules_FullSize($OUT_UI_CONTENT_W, $iZoneW, $iZoom)
+EndFunc
+
+; Taille logique de l'ecran affiche dans une zone cliente donnee (issue #1451) :
+; la zone cliente si elle loge le contenu, sinon le contenu entier, qui defile
+; (ViewScroll). $bSelfScroll : l'ecran defile lui-meme en hauteur, il se cale sur
+; la hauteur de la fenetre.
+;
+; Hub : quand il defile, l'etendue va jusqu'a permettre de centrer la vue de jeu
+; encadree. Son centre est a droite de celui de la feuille de la moitie de
+; (region gauche - marge droite), et sous celui du contenu en hauteur.
+Func RenderOutGameUi_GetLogicalWidth($iPageKind, $iZoom, $iClientW)
+    Local $iReach = 0
+    If $iPageKind = $OUT_UI_PAGE_HUB Then $iReach = $iClientW + $OUT_UI_LEFT_REGION_W - $OUT_UI_PAPER_PAD_X
+    Return WindowLayoutRules_LogicalSize($iClientW, RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom), $iReach)
+EndFunc
+
+Func RenderOutGameUi_GetLogicalHeight($iPageKind, $bSelfScroll, $iZoom, $iClientH)
+    If $bSelfScroll Then Return $iClientH
+    If $iPageKind <> $OUT_UI_PAGE_HUB Then
+        Return WindowLayoutRules_LogicalSize($iClientH, WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_PAGE_ZOOM_ZONE_H, $iZoom))
+    EndIf
+    Local $fViewCenterY = $OUT_UI_TIMELINE_Y + ($OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H / 2) * $iZoom
+    Return WindowLayoutRules_LogicalSize($iClientH, WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_ZOOM_ZONE_H, $iZoom), _
+            Ceiling($fViewCenterY + $iClientH / 2))
 EndFunc
 
 ; Mise en page de l'ecran affiche, dans l'ordre de priorite de Render_Frame : un

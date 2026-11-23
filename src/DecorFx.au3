@@ -333,16 +333,17 @@ Global Const $MOUSE_TIP_CURSOR_GAP = 24
 
 ; Coin haut-gauche d'un cartouche de $iW x $iH au curseur. Comme Tip.update de
 ; l'original, il passe au-dessus du curseur s'il deborde en bas, et reste borne
-; a la zone de jeu (HUD compris).
+; a la zone de jeu (HUD compris), a sa partie visible si la fenetre defile.
 Func MouseTip_PlaceAtCursor($iW, $iH, ByRef $iX, ByRef $iY)
     Local $iMouseX = $g_tEngine[$ENGINE_MOUSE_X]
     Local $iMouseY = $g_tEngine[$ENGINE_MOUSE_Y]
     $iX = $iMouseX - Int($iW / 2)
     $iY = $iMouseY + $MOUSE_TIP_CURSOR_GAP
-    If $iX + $iW > $g_tEngine[$ENGINE_LOGICAL_WIDTH] Then $iX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iW
-    If $iX < 0 Then $iX = 0
-    If $iY + $iH > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then $iY = $iMouseY - $MOUSE_TIP_CURSOR_GAP - $iH
-    If $iY < 0 Then $iY = 0
+    Local $iLeft, $iTop, $iRight, $iBottom
+    ViewScroll_GetPopupBounds($iLeft, $iTop, $iRight, $iBottom)
+    $iX = WindowLayoutRules_ClampToSpan($iX, $iW, $iLeft, $iRight)
+    If $iY + $iH > $iBottom Then $iY = $iMouseY - $MOUSE_TIP_CURSOR_GAP - $iH
+    If $iY < $iTop Then $iY = $iTop
 EndFunc
 
 ; Bitmap PARGB de $iW x $iH, contexte GDI+ pret pour du texte "small" et fond

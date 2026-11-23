@@ -6,26 +6,99 @@
 Func Test_WindowLayoutRules()
     _Test_Section("WindowLayoutRules")
 
-    ; --- Taille minimale : base + ce que gagne la zone de jeu (714 x 492) ------
-    _eq(WindowLayoutRules_MinSize(1350, 714, 1), 1350, "x1 : largeur de base")
-    _eq(WindowLayoutRules_MinSize(1350, 714, 2), 2064, "x2 : la zone gagne 714 px")
-    _eq(WindowLayoutRules_MinSize(1350, 714, 3), 2778, "x3 : la zone gagne 2 x 714 px")
-    _eq(WindowLayoutRules_MinSize(754, 492, 2), 1246, "x2 : hauteur")
-    _eq(WindowLayoutRules_MinSize(754, 492, 0), 754, "zoom nul ramene a 1")
+    ; --- Taille complete : base + ce que gagne la zone de jeu (714 x 492) ------
+    _eq(WindowLayoutRules_FullSize(1350, 714, 1), 1350, "x1 : largeur de base")
+    _eq(WindowLayoutRules_FullSize(1350, 714, 2), 2064, "x2 : la zone gagne 714 px")
+    _eq(WindowLayoutRules_FullSize(1350, 714, 3), 2778, "x3 : la zone gagne 2 x 714 px")
+    _eq(WindowLayoutRules_FullSize(754, 492, 2), 1246, "x2 : hauteur")
+    _eq(WindowLayoutRules_FullSize(754, 492, 0), 754, "zoom nul ramene a 1")
 
-    ; --- Taille logique : la zone cliente, jamais sous le minimum ---------------
+    ; --- Fenetre minimale : base ou vue encadree agrandie (714 x 424) -----------
+    _eq(WindowLayoutRules_MinClientSize(1350, 714, 1), 1350, "x1 : largeur de base")
+    _eq(WindowLayoutRules_MinClientSize(754, 424, 1), 754, "x1 : hauteur de base")
+    _eq(WindowLayoutRules_MinClientSize(1350, 714, 2), 1428, "x2 : largeur de la vue encadree")
+    _eq(WindowLayoutRules_MinClientSize(754, 424, 2), 848, "x2 : hauteur de la vue encadree")
+    _eq(WindowLayoutRules_MinClientSize(1350, 714, 3), 2142, "x3 : largeur de la vue encadree")
+    _eq(WindowLayoutRules_MinClientSize(754, 424, 3), 1272, "x3 : hauteur de la vue encadree")
+    _eq(WindowLayoutRules_MinClientSize(1350, 714, 0), 1350, "zoom nul ramene a 1")
+
+    ; --- Fenetre prise au changement de zoom -------------------------------------
+    _eq(WindowLayoutRules_PreferredClientSize(2064, 1428, 2544), 2064, "l'ecran loge tout : taille complete")
+    _eq(WindowLayoutRules_PreferredClientSize(2064, 1428, 1904), 1904, "sinon la zone de travail")
+    _eq(WindowLayoutRules_PreferredClientSize(1350, 1350, 1264), 1350, "jamais sous le minimum")
+
+    ; --- Taille logique : la zone cliente, ou le contenu qui defile -------------
     _eq(WindowLayoutRules_LogicalSize(1600, 1350), 1600, "fenetre elargie")
-    _eq(WindowLayoutRules_LogicalSize(1000, 1350), 1350, "jamais sous le minimum")
+    _eq(WindowLayoutRules_LogicalSize(1000, 1350), 1350, "fenetre plus petite : contenu entier")
+    _eq(WindowLayoutRules_LogicalSize(1350, 1350), 1350, "fenetre a la taille du contenu")
+    _eq(WindowLayoutRules_LogicalSize(1113, 1246, 1305), 1305, "etendu pour centrer la vue")
+    _eq(WindowLayoutRules_LogicalSize(848, 1246, 1172), 1246, "centrage deja atteint")
+    _eq(WindowLayoutRules_LogicalSize(1300, 1246, 1400), 1300, "le contenu tient : pas d'etendue")
 
-    ; --- Zoom maximal selon l'ecran (cadre 16 x 39) -----------------------------
-    _eq(WindowLayoutRules_MaxZoom(1920, 1032, 16, 39, 1350, 754, 714, 492), 1, "1080p : x1 seulement")
-    _eq(WindowLayoutRules_MaxZoom(5120, 1392, 16, 39, 1350, 754, 714, 492), 2, "5120 x 1440 : x2")
-    _eq(WindowLayoutRules_MaxZoom(2080, 1285, 16, 39, 1350, 754, 714, 492), 2, "x2 tient tout juste")
-    _eq(WindowLayoutRules_MaxZoom(2079, 1285, 16, 39, 1350, 754, 714, 492), 1, "x2 manque d'un pixel en largeur")
-    _eq(WindowLayoutRules_MaxZoom(2080, 1284, 16, 39, 1350, 754, 714, 492), 1, "x2 manque d'un pixel en hauteur")
-    _eq(WindowLayoutRules_MaxZoom(3840, 2112, 16, 39, 1350, 754, 714, 492), 3, "4K : x3")
-    _eq(WindowLayoutRules_MaxZoom(7680, 4280, 16, 39, 1350, 754, 714, 492), 3, "plafonne a x3")
-    _eq(WindowLayoutRules_MaxZoom(800, 600, 16, 39, 1350, 754, 714, 492), 1, "ecran trop petit : x1 quand meme")
+    ; --- Zoom maximal selon l'ecran (cadre 16 x 39, barre des taches 48) --------
+    _eq(WindowLayoutRules_MaxZoom(1920, 1032, 16, 39, 714, 424), 2, "1920 x 1080 : x2")
+    _eq(WindowLayoutRules_MaxZoom(1680, 1002, 16, 39, 714, 424), 2, "1680 x 1050 : x2")
+    _eq(WindowLayoutRules_MaxZoom(1444, 887, 16, 39, 714, 424), 2, "x2 tient tout juste")
+    _eq(WindowLayoutRules_MaxZoom(1443, 887, 16, 39, 714, 424), 1, "x2 manque d'un pixel en largeur")
+    _eq(WindowLayoutRules_MaxZoom(1444, 886, 16, 39, 714, 424), 1, "x2 manque d'un pixel en hauteur")
+    _eq(WindowLayoutRules_MaxZoom(2560, 1392, 16, 39, 714, 424), 3, "2560 x 1440 : x3")
+    _eq(WindowLayoutRules_MaxZoom(2158, 1311, 16, 39, 714, 424), 3, "x3 tient tout juste")
+    _eq(WindowLayoutRules_MaxZoom(2157, 1311, 16, 39, 714, 424), 2, "x3 manque d'un pixel en largeur")
+    _eq(WindowLayoutRules_MaxZoom(2158, 1310, 16, 39, 714, 424), 2, "x3 manque d'un pixel en hauteur")
+    _eq(WindowLayoutRules_MaxZoom(7680, 4280, 16, 39, 714, 424), 3, "plafonne a x3")
+    _eq(WindowLayoutRules_MaxZoom(800, 600, 16, 39, 714, 424), 1, "ecran trop petit : x1 quand meme")
+
+    ; --- Defilement : bornes, centrage, cible montree ----------------------------
+    _eq(WindowLayoutRules_MaxScroll(1350, 1350), 0, "contenu a la taille de la fenetre : rien a defiler")
+    _eq(WindowLayoutRules_MaxScroll(1350, 1600), 0, "fenetre plus grande : rien a defiler")
+    _eq(WindowLayoutRules_MaxScroll(1246, 848), 398, "depassement du contenu")
+    _eq(WindowLayoutRules_ClampScroll(-5, 398), 0, "pas avant le debut")
+    _eq(WindowLayoutRules_ClampScroll(500, 398), 398, "pas apres la fin")
+    _eq(WindowLayoutRules_ClampScroll(120.7, 398), 120, "position entiere")
+    ; x2 en 1428 x 848 : vue encadree de 1428 x 848 en (280, 324).
+    _eq(WindowLayoutRules_CenterScroll(280, 1428, 1428, 295), 280, "vue de la largeur de la fenetre : calee dessus")
+    _eq(WindowLayoutRules_CenterScroll(324, 848, 848, 398), 324, "vue de la hauteur de la fenetre : calee dessus")
+    _eq(WindowLayoutRules_CenterScroll(324, 848, 993, 253), 251, "1080p : vue centree (moitie de pixel en dessous)")
+    _eq(WindowLayoutRules_CenterScroll(324, 848, 1113, 192), 191, "1200 de haut : vue centree grace a l'etendue")
+    _eq(WindowLayoutRules_CenterScroll(100, 50, 800, 300), 0, "centrage avant le debut : borne")
+    _eq(WindowLayoutRules_ScrollToShow(100, 150, 50, 400, 600), 100, "deja visible : rien ne bouge")
+    _eq(WindowLayoutRules_ScrollToShow(100, 60, 50, 400, 600), 60, "avant la fenetre : son debut")
+    _eq(WindowLayoutRules_ScrollToShow(100, 480, 50, 400, 600), 130, "apres la fenetre : sa fin")
+    _eq(WindowLayoutRules_ScrollToShow(100, 200, 500, 400, 600), 200, "plus grand que la fenetre : son debut")
+    _eq(WindowLayoutRules_ScrollToShow(100, 980, 50, 400, 600), 600, "borne au defilement maximal")
+    _eq(WindowLayoutRules_ScrollToShow(0, 900, 50, 400, 0), 0, "rien a defiler")
+
+    ; --- Barres de defilement ------------------------------------------------------
+    _eq(WindowLayoutRules_BarThumbSize(848, 0, 28), 848, "rien a defiler : curseur plein")
+    _eq(WindowLayoutRules_BarThumbSize(848, 398, 28), 577, "curseur a l'echelle de la partie visible")
+    _eq(WindowLayoutRules_BarThumbSize(400, 100000, 28), 28, "curseur minimal")
+    _eq(WindowLayoutRules_BarThumbSize(20, 100000, 28), 20, "piste plus courte que le curseur minimal")
+    _eq(WindowLayoutRules_BarThumbSize(0, 100, 28), 0, "piste vide")
+    _eq(WindowLayoutRules_BarThumbOffset(848, 577, 0, 398), 0, "debut : curseur en haut")
+    _eq(WindowLayoutRules_BarThumbOffset(848, 577, 398, 398), 271, "fin : curseur en bas")
+    _eq(WindowLayoutRules_BarThumbOffset(848, 848, 10, 0), 0, "rien a defiler : curseur immobile")
+    _eq(WindowLayoutRules_BarScrollFromThumb(848, 577, 271, 398), 398, "curseur en bas : fin")
+    _eq(WindowLayoutRules_BarScrollFromThumb(848, 577, 300, 398), 398, "curseur tire trop loin : borne")
+    _eq(WindowLayoutRules_BarScrollFromThumb(848, 577, -10, 398), 0, "curseur tire avant le debut : borne")
+    _eq(WindowLayoutRules_BarScrollFromThumb(848, 577, 100, 398), 147, "curseur au tiers")
+    _eq(WindowLayoutRules_BarScrollFromThumb(100, 100, 10, 0), 0, "rien a defiler")
+
+    ; --- Partie visible d'une zone agrandie (infobulles) -------------------------
+    Local $iStart = 0, $iEnd = 0
+    WindowLayoutRules_VisibleSpan(0, 2000, 314, 2, 680, $iStart, $iEnd)
+    _eq($iStart & "," & $iEnd, "0,680", "vue entiere visible")
+    WindowLayoutRules_VisibleSpan(415, 1000, 314, 2, 680, $iStart, $iEnd)
+    _eq($iStart & "," & $iEnd, "51,550", "vue coupee des deux cotes, pixels entames exclus")
+    WindowLayoutRules_VisibleSpan(3000, 500, 314, 2, 680, $iStart, $iEnd)
+    _eq($iStart & "," & $iEnd, "0,680", "vue hors de la fenetre : toute la zone")
+    WindowLayoutRules_VisibleSpan(100, 500, 0, 1, 1350, $iStart, $iEnd)
+    _eq($iStart & "," & $iEnd, "100,600", "x1 : la fenetre")
+
+    ; --- Infobulle ramenee dans la partie visible ---------------------------------
+    _eq(WindowLayoutRules_ClampToSpan(200, 100, 50, 550), 200, "tient : position gardee")
+    _eq(WindowLayoutRules_ClampToSpan(500, 100, 50, 550), 450, "deborde a la fin : ramenee")
+    _eq(WindowLayoutRules_ClampToSpan(10, 100, 50, 550), 50, "deborde au debut : ramenee")
+    _eq(WindowLayoutRules_ClampToSpan(10, 900, 50, 550), 50, "trop grande : collee au debut")
 
     ; --- Bornage et cycle du bouton -------------------------------------------
     _eq(WindowLayoutRules_ClampZoom(3, 2), 2, "zoom retenu trop grand pour l'ecran")
@@ -77,7 +150,7 @@ Func Test_WindowLayoutRules()
     _eq(WindowLayoutRules_ClampWindowPos(300, 2500, 0, 1920), 0, "plus grande que l'ecran : collee a gauche")
     _eq(WindowLayoutRules_ClampWindowPos(2000, 800, 1920, 4480), 2000, "second ecran : position gardee")
 
-    ; --- Taille minimale des ecrans plein ecran : feuille entiere (979 px) -------
-    _eq(WindowLayoutRules_MinSize(1350, 979, 2), 2329, "x2 : la feuille gagne 979 px")
-    _eq(WindowLayoutRules_MinSize(1350, 979, 3), 3308, "x3 : la feuille gagne 2 x 979 px")
+    ; --- Feuille des ecrans plein ecran, entierement agrandie (979 px) -----------
+    _eq(WindowLayoutRules_FullSize(1009, 979, 2), 1988, "x2 : la feuille gagne 979 px")
+    _eq(WindowLayoutRules_FullSize(1009, 979, 3), 2967, "x3 : la feuille gagne 2 x 979 px")
 EndFunc

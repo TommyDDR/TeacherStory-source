@@ -107,11 +107,11 @@ Func FpsOverlay_BeginPresentOverlay()
     Local $hBitmap = FpsOverlay_GetBitmap()
     If $hBitmap = 0 Then Return False
 
-    ; Bord droit visible : la zone cliente, le buffer pouvant etre plus large.
-    Local $iRight = $g_tEngine[$ENGINE_WINDOW_WIDTH]
+    ; Coin haut droit de la partie visible du buffer (issue #1451).
+    Local $iRight = ViewScroll_GetX() + $g_tEngine[$ENGINE_WINDOW_WIDTH]
     If $iRight <= 0 Or $iRight > $g_tEngine[$ENGINE_LOGICAL_WIDTH] Then $iRight = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
     Local $iX = $iRight - $FPS_OVERLAY_MARGIN - $g_iFpsOverlayW
-    Local $iY = $FPS_OVERLAY_MARGIN
+    Local $iY = ViewScroll_GetY() + $FPS_OVERLAY_MARGIN
     If $iX < 0 Then $iX = 0
     Local $iW = $g_iFpsOverlayW, $iH = $g_iFpsOverlayH
     If $iX + $iW > $g_tEngine[$ENGINE_LOGICAL_WIDTH] Then $iW = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iX

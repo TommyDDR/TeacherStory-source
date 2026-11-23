@@ -275,8 +275,6 @@ Func RankingScreen_Render()
     $g_iOutUiXpRectY = Int($g_iOutUiXpRectY) - $g_iRankingScrollY
     $g_iOutUiGradeRectY = Int($g_iOutUiGradeRectY) - $g_iRankingScrollY
 
-    RankingScreen_DrawScrollBar($hDst)
-
     $g_sRankingCacheKey = $sKey
     If $g_hRankingPageCache <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hRankingPageCache, 0, 0, $iLogicalW, $iLogicalH)
@@ -319,23 +317,6 @@ EndFunc
 Func RankingScreen_ClampScroll()
     If $g_iRankingScrollY > $g_iRankingMaxScrollY Then $g_iRankingScrollY = $g_iRankingMaxScrollY
     If $g_iRankingScrollY < 0 Then $g_iRankingScrollY = 0
-EndFunc
-
-; Scrollbar a droite (calquee sur ChezSoi_DrawScrollBar).
-Func RankingScreen_DrawScrollBar($hGfx)
-    If $g_iRankingMaxScrollY <= 0 Then Return
-    Local $iTrackW = 5
-    Local $iTrackX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTrackW - $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD
-    Local $iTrackY = $OUT_UI_PAPER_Y
-    Local $iTrackH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $OUT_UI_PAPER_Y
-    Local $iContentH = $g_iRankingMaxScrollY + $iTrackH
-    Local $iThumbH = Int(($iTrackH * $iTrackH) / $iContentH)
-    If $iThumbH < 28 Then $iThumbH = 28
-    If $iThumbH > $iTrackH Then $iThumbH = $iTrackH
-    Local $iThumbY = $iTrackY
-    If $iTrackH - $iThumbH > 0 Then $iThumbY += Int((($iTrackH - $iThumbH) * $g_iRankingScrollY) / $g_iRankingMaxScrollY)
-    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iTrackY, $iTrackW, $iTrackH, $COLOR_BRAND_TEAL_FADED)
-    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
 ; Onglets (meme dessin que ChezSoi_DrawTabs, sur trois colonnes) : le bloc blanc

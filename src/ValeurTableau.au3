@@ -258,13 +258,8 @@ Func ValeurTableau_DrawHoverNamePopup($hGfx)
     Local $iX = $iMouseX - Int($g_iValeurNamePopupW / 2)
     Local $iY = $iMouseY + Render_HudScaled(15)
 
-    ; Clamp dans la zone logique pour ne pas deborder sous les bords.
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iValeurNamePopupW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iValeurNamePopupH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
+    ; Clamp dans la partie visible pour ne pas deborder sous les bords.
+    ViewScroll_ClampPopup($iX, $iY, $g_iValeurNamePopupW, $g_iValeurNamePopupH)
 
     PopupAnim_BlitBitmapHud($hGfx, "valeur_name", $g_hValeurNamePopupBmp, $iX, $iY)
 EndFunc

@@ -79,6 +79,8 @@ Global $g_fCelebrationNextFireworkMs = 0
 ; Calques : page autour (plein ecran), salle et mobilier pousse, salles de devant,
 ; et la vue composee a chaque image.
 Global $g_hCelebrationChromeBmp = 0
+; Mise en page de la page autour : elle est refaite quand l'ecran change de taille.
+Global $g_sCelebrationChromeKey = ""
 Global $g_hCelebrationBgBmp = 0
 Global $g_hCelebrationFgBmp = 0
 Global $g_hCelebrationViewBmp = 0
@@ -226,6 +228,7 @@ Func Celebration_Render($hGraphics)
     Local $fMs = Celebration_GetElapsedMs()
 
     ; Page autour : opaque, en copie.
+    Celebration_EnsureChrome()
     If $g_hCelebrationChromeBmp <> 0 Then
         _GDIPlus_GraphicsSetCompositingMode($hGraphics, 1)
         _GDIPlus_GraphicsDrawImageRect($hGraphics, $g_hCelebrationChromeBmp, 0, 0, _
@@ -393,15 +396,6 @@ Func Celebration_BuildLayers()
     Local $iSaveH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
     Local $iSaveWorldViewH = $g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT]
 
-    ; Page autour, a la taille du buffer logique.
-    Local $hChromeGfx = 0
-    $g_hCelebrationChromeBmp = Render_CreateOffscreenBitmap($iSaveW, $iSaveH, $hChromeGfx)
-    If $g_hCelebrationChromeBmp <> 0 Then
-        Render_ConfigurePixelArtGraphics($hChromeGfx, False)
-        Celebration_DrawChrome($hChromeGfx)
-        _GDIPlus_GraphicsDispose($hChromeGfx)
-    EndIf
-
     ; Contexte ecole manuel (Scene_ApplySchoolLayout vide aussi les effets).
     Scene_ApplySchoolLayout($g_tScene, $CELEB_CLASSROOM)
     Scene_SyncCameraWorldBounds()
@@ -491,6 +485,22 @@ Func Celebration_DrawPushedFurniture($hGfx)
         Render_DrawAssetWorldToGraphics($hGfx, $iAsset, $iRoomX + $CELEB_PUSHED_FURNITURE[$i][1], _
                 $iRoomY + $CELEB_PUSHED_FURNITURE[$i][2])
     Next
+EndFunc
+
+; Page autour, a la taille du buffer logique : cuite au premier dessin, et refaite
+; si la taille ou l'ecran dessous change (fin du choix de skill, fenetre
+; redimensionnee, issue #1451).
+Func Celebration_EnsureChrome()
+    Local $sKey = RenderOutGameUi_BuildLayoutCacheKey() & "|" & $g_iOutUiPageKind
+    If $g_hCelebrationChromeBmp <> 0 And $g_sCelebrationChromeKey = $sKey Then Return
+    If $g_hCelebrationChromeBmp <> 0 Then _GDIPlus_BitmapDispose($g_hCelebrationChromeBmp)
+    Local $hChromeGfx = 0
+    $g_hCelebrationChromeBmp = Render_CreateOffscreenBitmap($g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], $hChromeGfx)
+    If $g_hCelebrationChromeBmp = 0 Then Return
+    Render_ConfigurePixelArtGraphics($hChromeGfx, False)
+    Celebration_DrawChrome($hChromeGfx)
+    _GDIPlus_GraphicsDispose($hChromeGfx)
+    $g_sCelebrationChromeKey = $sKey
 EndFunc
 
 ; Page autour de la vue : fond, feuille, cadre de la zone de jeu, et les textes

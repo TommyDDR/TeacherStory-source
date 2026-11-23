@@ -94,7 +94,6 @@ Func RenderOutGameUi_DrawMissionChoicePage($hGraphics)
     RenderOutGameUi_OffsetMissionLineHoverRects($g_aOutUiMissionObjectiveHoverRects, -$g_iOutUiMissionChoiceScrollY)
     ; Les hit-rects du bandeau sont desormais poses par l'overlay DrawTopBar (avec
     ; son propre offset de scroll), plus besoin de les reajuster ici (issue #421).
-    RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $OUT_UI_LEFT_X, 0, $OUT_UI_PAPER_W - ($OUT_UI_PAPER_PAD_X * 2), $g_tEngine[$ENGINE_LOGICAL_HEIGHT])
 EndFunc
 
 ; Zones de survol et de clic des cartes : coordonnees de base -> page, avant le
@@ -214,30 +213,6 @@ Func RenderOutGameUi_DrawMissionChoice($hGraphics, $iPageOffsetY = 0)
 
         $iCardY += $iCardH + $OUT_UI_MISSION_CHOICE_CARD_GAP
     Next
-EndFunc
-
-Func RenderOutGameUi_DrawMissionChoiceScrollBar($hGraphics, $iX, $iY, $iW, $iH)
-    If $g_iOutUiMissionChoiceMaxScrollY <= 0 Then
-        Return
-    EndIf
-
-    Local $iTrackW = 5
-    Local $iTrackX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTrackW - $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD
-    Local $iTrackY = $iY
-    Local $iTrackH = $iH
-    Local $iContentH = RenderOutGameUi_GetMissionChoiceScrollableBottom()
-    Local $iThumbH = Int(($iTrackH * $iTrackH) / $iContentH)
-    If $iThumbH < 28 Then $iThumbH = 28
-    If $iThumbH > $iTrackH Then $iThumbH = $iTrackH
-
-    Local $iThumbTravel = $iTrackH - $iThumbH
-    Local $iThumbY = $iTrackY
-    If $g_iOutUiMissionChoiceMaxScrollY > 0 And $iThumbTravel > 0 Then
-        $iThumbY += Int(($iThumbTravel * $g_iOutUiMissionChoiceScrollY) / $g_iOutUiMissionChoiceMaxScrollY)
-    EndIf
-
-    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iTrackY, $iTrackW, $iTrackH, $COLOR_BRAND_TEAL_FADED)
-    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
 Func RenderOutGameUi_GetMissionOfferCardHeight($iOfferIndex)

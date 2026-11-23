@@ -28,7 +28,8 @@
 ;   L1 / R1   : page precedente / suivante du bandeau (Jouer, Chez soi,
 ;               Classement, Forums) ;
 ;   L2 / R2   : onglet precedent / suivant, ou timeline du hub ;
-;   Stick droit : molette (Input_DispatchWheel) ;
+;   Stick droit : molette (Input_DispatchWheel), et defilement horizontal de la
+;               fenetre (ViewScroll, issue #1451) ;
 ;   Carre     : raccourci de l'ecran (« Plus de choix » en classe, bouton du
 ;               chrono hors classe) ;
 ;   Start     : page « Jouer » ; Select : signalement de bug (comme F12).
@@ -72,6 +73,7 @@ Global $g_iPadRealMouseY = -99999
 Global $g_fPadRepeatHeldMs = -1
 Global $g_iPadRepeatDir = $PAD_DIR_NONE
 Global $g_fPadScrollWaitMs = -1
+Global $g_fPadScrollXWaitMs = -1
 Global $g_hPadClock = 0
 
 ; Ressources GDI du cadre (pinceaux, calque de sauvegarde des pixels recouverts).
@@ -153,10 +155,13 @@ Func PadFocus_EnterPadMode()
     $g_fPadRepeatHeldMs = -1
     $g_iPadRepeatDir = $PAD_DIR_NONE
     $g_fPadScrollWaitMs = -1
-    ; Le pointeur part de la souris : la cible par defaut est la plus proche.
+    $g_fPadScrollXWaitMs = -1
+    $g_sViewScrollShownTarget = ""
+    ; Le pointeur part de la souris : la cible par defaut est la plus proche. Il
+    ; est dans le repere du buffer, la souris dans celui de la fenetre.
     If IsArray($g_aPadRealCursor) Then
-        $g_fPadPointerX = $g_aPadRealCursor[0] / $g_tEngine[$ENGINE_DISPLAY_SCALE]
-        $g_fPadPointerY = $g_aPadRealCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE]
+        $g_fPadPointerX = $g_aPadRealCursor[0] / $g_tEngine[$ENGINE_DISPLAY_SCALE] + ViewScroll_GetX()
+        $g_fPadPointerY = $g_aPadRealCursor[1] / $g_tEngine[$ENGINE_DISPLAY_SCALE] + ViewScroll_GetY()
     EndIf
     $g_sPadFocusKey = ""
     $g_sPadFocusScreen = ""
@@ -173,12 +178,23 @@ Func PadFocus_ExitPadMode()
     $g_bHoverForceDirty = True
 EndFunc
 
-; Etat souris lu par Input_HandleMouse, au format de GUIGetCursorInfo : position
-; client, bouton gauche, bouton droit.
+; Souris reelle dans le repere de la fenetre (barres de defilement), 0 en mode
+; manette.
+Func PadFocus_GetWindowMouse()
+    If $g_bPadMode Then Return 0
+    Return $g_aPadRealCursor
+EndFunc
+
+; Etat souris lu par Input_HandleMouse, au format de GUIGetCursorInfo : position,
+; bouton gauche, bouton droit. Position dans le repere du buffer logique : celle de
+; la souris, dans la fenetre, plus le defilement (issue #1451).
 Func PadFocus_GetCursorInfo()
     If Not $g_bPadMode Then
-        If IsArray($g_aPadRealCursor) Then Return $g_aPadRealCursor
-        Return GUIGetCursorInfo($g_tEngine[$ENGINE_GUI])
+        Local $aReal = (IsArray($g_aPadRealCursor) ? $g_aPadRealCursor : GUIGetCursorInfo($g_tEngine[$ENGINE_GUI]))
+        If Not IsArray($aReal) Then Return $aReal
+        $aReal[0] += ViewScroll_GetX() * $g_tEngine[$ENGINE_DISPLAY_SCALE]
+        $aReal[1] += ViewScroll_GetY() * $g_tEngine[$ENGINE_DISPLAY_SCALE]
+        Return $aReal
     EndIf
     Local $fScale = $g_tEngine[$ENGINE_DISPLAY_SCALE]
     ; Milieu du pixel UI : Int(x / echelle) y retombe exactement.
@@ -265,17 +281,29 @@ Func PadFocus_MoveFreePointer($iDir, $bStep, $fDeltaMs)
     EndIf
     $g_fPadPointerX = PadFocus_Clamp($g_fPadPointerX + $fDx, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH] - 1)
     $g_fPadPointerY = PadFocus_Clamp($g_fPadPointerY + $fDy, 0, $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - 1)
+    ; La fenetre suit le pointeur libre quand il bouge (issue #1451).
+    If $fDx <> 0 Or $fDy <> 0 Then ViewScroll_EnsureVisible(Int($g_fPadPointerX), Int($g_fPadPointerY), 1, 1)
 EndFunc
 
-; Stick droit : crans de molette.
+; Stick droit : crans de molette, et defilement horizontal de la fenetre.
 Func PadFocus_HandleScrollStick($fDeltaMs)
     Local $iNotch = GamepadRules_ScrollTick($g_fPadScrollWaitMs, $g_fGamepadRightY, $fDeltaMs)
     If $iNotch <> 0 Then Input_DispatchWheel(120 * $iNotch)
+    ; +1 = vers la gauche, comme +1 = vers le haut.
+    Local $iNotchX = GamepadRules_ScrollTick($g_fPadScrollXWaitMs, $g_fGamepadRightX, $fDeltaMs)
+    If $iNotchX <> 0 Then ViewScroll_HandleWheelX(120 * $iNotchX)
 EndFunc
 
-; Pointeur pose sur le point de clic de la cible selectionnee.
+; Pointeur pose sur le point de clic de la cible selectionnee, ramenee dans la
+; fenetre quand elle change (issue #1451).
 Func PadFocus_UpdatePointer()
-    If $g_iPadFocusIndex < 0 Then Return
+    If $g_iPadFocusIndex < 0 Then
+        $g_sViewScrollShownTarget = ""
+        Return
+    EndIf
+    ViewScroll_FollowTarget($g_sPadFocusScreen & "|" & $g_aPadTargets[$g_iPadFocusIndex][$PAD_TGT_KEY], _
+            $g_aPadTargets[$g_iPadFocusIndex][$PAD_TGT_X], $g_aPadTargets[$g_iPadFocusIndex][$PAD_TGT_Y], _
+            $g_aPadTargets[$g_iPadFocusIndex][$PAD_TGT_W], $g_aPadTargets[$g_iPadFocusIndex][$PAD_TGT_H])
     $g_fPadPointerX = $g_aPadTargets[$g_iPadFocusIndex][$PAD_TGT_CLICK_X]
     $g_fPadPointerY = $g_aPadTargets[$g_iPadFocusIndex][$PAD_TGT_CLICK_Y]
 EndFunc

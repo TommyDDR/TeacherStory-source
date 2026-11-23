@@ -269,13 +269,8 @@ Func Render_DrawStaffRoomCoffeeHoverPopup($hGfx)
     Local $iX = $iMouseX - Int($g_iStaffRoomCoffeePopupW / 2)
     Local $iY = $iMouseY + Render_HudScaled(15)
 
-    ; Clamp dans la zone logique pour ne pas deborder sous les bords.
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomCoffeePopupW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomCoffeePopupH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
+    ; Clamp dans la partie visible pour ne pas deborder sous les bords.
+    ViewScroll_ClampPopup($iX, $iY, $g_iStaffRoomCoffeePopupW, $g_iStaffRoomCoffeePopupH)
 
     PopupAnim_BlitBitmapHud($hGfx, "staff_coffee", $g_hStaffRoomCoffeePopupBmp, $iX, $iY)
 EndFunc
@@ -415,13 +410,8 @@ Func Render_DrawStaffRoomDecorHoverPopup($hGfx)
     Local $iX = $iMouseX - Int($g_iStaffRoomDecorPopupW / 2)
     Local $iY = $iMouseY + Render_HudScaled(15)
 
-    ; Clamp dans la zone logique pour ne pas deborder sous les bords.
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomDecorPopupW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomDecorPopupH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
+    ; Clamp dans la partie visible pour ne pas deborder sous les bords.
+    ViewScroll_ClampPopup($iX, $iY, $g_iStaffRoomDecorPopupW, $g_iStaffRoomDecorPopupH)
 
     PopupAnim_BlitBitmapHud($hGfx, "staff_decor", $g_hStaffRoomDecorPopupBmp, $iX, $iY)
 EndFunc
@@ -1312,12 +1302,7 @@ Func Render_DrawStaffRoomEinsteinHoverPopup($hGfx)
     Local $iX = $iMouseX - Int($g_iStaffRoomDecorPopupW / 2)
     Local $iY = $iMouseY + Render_HudScaled(15)
 
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomDecorPopupW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomDecorPopupH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
+    ViewScroll_ClampPopup($iX, $iY, $g_iStaffRoomDecorPopupW, $g_iStaffRoomDecorPopupH)
 
     PopupAnim_BlitBitmapHud($hGfx, "staff_decor", $g_hStaffRoomDecorPopupBmp, $iX, $iY)
 EndFunc
@@ -1658,12 +1643,7 @@ Func Render_DrawStaffRoomPeggyHoverPopup($hGfx)
     Local $iX = $iMouseX - Int($g_iStaffRoomDecorPopupW / 2)
     Local $iY = $iMouseY + Render_HudScaled(15)
 
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomDecorPopupW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomDecorPopupH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
+    ViewScroll_ClampPopup($iX, $iY, $g_iStaffRoomDecorPopupW, $g_iStaffRoomDecorPopupH)
 
     PopupAnim_BlitBitmapHud($hGfx, "staff_decor", $g_hStaffRoomDecorPopupBmp, $iX, $iY)
 EndFunc
@@ -2034,12 +2014,7 @@ Func Render_DrawStaffRoomEddyHoverPopup($hGfx)
     Local $iX = $iMouseX - Int($g_iStaffRoomDecorPopupW / 2)
     Local $iY = $iMouseY + Render_HudScaled(15)
 
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $g_iStaffRoomDecorPopupW
-    If $iX > $iMaxX Then $iX = $iMaxX
-    If $iX < 0 Then $iX = 0
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $g_iStaffRoomDecorPopupH
-    If $iY > $iMaxY Then $iY = $iMaxY
-    If $iY < 0 Then $iY = 0
+    ViewScroll_ClampPopup($iX, $iY, $g_iStaffRoomDecorPopupW, $g_iStaffRoomDecorPopupH)
 
     PopupAnim_BlitBitmapHud($hGfx, "staff_decor", $g_hStaffRoomDecorPopupBmp, $iX, $iY)
 EndFunc

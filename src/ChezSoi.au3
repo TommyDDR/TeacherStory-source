@@ -573,7 +573,7 @@ EndFunc
 
 ; Rendu identique à l'écran de choix de mission : le contenu est dessiné dans un
 ; bitmap de page (plus haut que l'écran), dont on blitte la tranche visible selon
-; le défilement, puis on dessine une scrollbar à droite.
+; le défilement ; la barre de défilement est celle de la fenêtre (ViewScroll).
 ; L'écran étant statique tant que rien ne change (cf. Game_Update qui ne simule
 ; rien), le résultat plein écran est mis en cache : on ne reconstruit le bitmap
 ; que lorsque la clé d'invalidation change, sinon on re-blitte simplement.
@@ -683,8 +683,6 @@ Func ChezSoi_Render()
     Next
     ; Idem pour l'interrupteur des silhouettes (issue #1394).
     $g_aChezSoiMissingToggleRect[0][1] = Int($g_aChezSoiMissingToggleRect[0][1]) - $g_iChezSoiScrollY
-
-    ChezSoi_DrawScrollBar($hDst)
 
     $g_sChezSoiCacheKey = $sKey
     If $g_hChezSoiPageCache <> 0 Then
@@ -1169,30 +1167,6 @@ EndFunc
 Func ChezSoi_ClampScroll()
     If $g_iChezSoiScrollY < 0 Then $g_iChezSoiScrollY = 0
     If $g_iChezSoiScrollY > $g_iChezSoiMaxScrollY Then $g_iChezSoiScrollY = $g_iChezSoiMaxScrollY
-EndFunc
-
-; Scrollbar verticale à droite, calquée sur RenderOutGameUi_DrawMissionChoiceScrollBar.
-Func ChezSoi_DrawScrollBar($hGfx)
-    If $g_iChezSoiMaxScrollY <= 0 Then
-        Return
-    EndIf
-    Local $iTrackW = 5
-    Local $iTrackX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTrackW - $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD
-    Local $iTrackY = $OUT_UI_PAPER_Y
-    Local $iTrackH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $OUT_UI_PAPER_Y
-    Local $iContentH = $g_iChezSoiMaxScrollY + $iTrackH
-    Local $iThumbH = Int(($iTrackH * $iTrackH) / $iContentH)
-    If $iThumbH < 28 Then $iThumbH = 28
-    If $iThumbH > $iTrackH Then $iThumbH = $iTrackH
-
-    Local $iThumbTravel = $iTrackH - $iThumbH
-    Local $iThumbY = $iTrackY
-    If $iThumbTravel > 0 Then
-        $iThumbY += Int(($iThumbTravel * $g_iChezSoiScrollY) / $g_iChezSoiMaxScrollY)
-    EndIf
-
-    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iTrackY, $iTrackW, $iTrackH, $COLOR_BRAND_TEAL_FADED)
-    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
 ; Molette : défile le contenu de l'écran Chez soi. Retourne True si consommé.

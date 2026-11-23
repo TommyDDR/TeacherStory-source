@@ -4,12 +4,15 @@
 ; Fenetre redimensionnable et zoom de la zone de jeu (issue #1338)
 ; ----------------------------------------------------------------------------
 ; La fenetre s'affiche pixel pour pixel et se redimensionne librement, jamais
-; en dessous de sa taille minimale au zoom courant. Le zoom (x1, x2, x3) se
+; en dessous de sa taille minimale au zoom courant : la taille de base, ou la vue
+; de jeu encadree agrandie si elle est plus grande (issue #1451). Un contenu plus
+; grand que la fenetre defile (ViewScroll). Le zoom (x1, x2, x3) se
 ; choisit au bouton « Zoom » a gauche des boutons du bas, parmi ceux que l'ecran
 ; permet. Il ne grossit que la zone de jeu du hub (timeline + cadre de la vue),
 ; par un facteur entier : RenderOutGameUi_ApplyLayout. Sur les ecrans plein
 ; ecran, il grossit le contenu de la feuille hors colonne de gauche (ZoomedPage,
-; issue #1340). Changer de zoom remet la fenetre a la taille minimale de ce zoom.
+; issue #1340). Changer de zoom donne a la fenetre la taille complete du hub a ce
+; zoom, ou toute la zone de travail si l'ecran ne la loge pas.
 ; La place en plus agrandit
 ; la zone logique : le contenu reste centre horizontalement et colle en haut, le
 ; fond remplit le reste, les pages defilantes montrent plus de lignes.
@@ -67,7 +70,11 @@ Func WindowZoom_Init()
     $g_bWindowStartMaximized = (Int(Save_GetSetting($WINDOW_SETTING_MAXIMIZED, 0)) = 1)
     WindowZoom_RefreshMaxZoom()
     $g_iWindowZoom = WindowLayoutRules_ClampZoom(Int(Save_GetSetting($WINDOW_SETTING_ZOOM, $GAME_DEFAULT_SCALE)), $g_iWindowZoomMax)
-    WindowZoom_EnsureClientFitsZoom(Not $bRestored)
+    If $bRestored Then
+        WindowZoom_EnsureClientFitsZoom()
+    Else
+        WindowZoom_ResizeToPreferred(True)
+    EndIf
     WindowZoom_ApplyLayout()
 EndFunc
 
@@ -83,15 +90,14 @@ Func WindowZoom_RegisterMessages()
     GUIRegisterMsg($WM_MOVE, WindowZoom_WMSizeOrMove)
 EndFunc
 
-; Zone cliente minimale au zoom $iZoom : la taille de base, plus ce que gagne en
-; grossissant la plus grande zone agrandie, celle du hub ou celle des ecrans
-; plein ecran (issue #1340), pour que tous les ecrans tiennent sans deborder.
+; Zone cliente minimale au zoom $iZoom (issue #1451) : la taille de base, ou la
+; vue de jeu encadree agrandie si elle est plus grande. Le reste defile.
 Func WindowZoom_MinClientWidth($iZoom)
-    Return WindowLayoutRules_MinSize($GAME_BASE_WIDTH, $OUT_UI_WINDOW_ZOOM_ZONE_W, $iZoom)
+    Return WindowLayoutRules_MinClientSize($GAME_BASE_WIDTH, $OUT_UI_FRAME_W, $iZoom)
 EndFunc
 
 Func WindowZoom_MinClientHeight($iZoom)
-    Return WindowLayoutRules_MinSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_WINDOW_ZOOM_ZONE_H, $iZoom)
+    Return WindowLayoutRules_MinClientSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_FRAME_H, $iZoom)
 EndFunc
 
 ; Taille minimale de la fenetre au zoom courant, cadre compris. Avant la mesure
@@ -120,9 +126,9 @@ Func WindowZoom_ApplyPendingLayout()
     WindowZoom_ApplyLayout()
 EndFunc
 
-; Taille logique = zone cliente, jamais sous le minimum du zoom. Le buffer
-; logique n'est refait que si elle change ; le zoom lui-meme est lu par la mise
-; en page de l'UI (RenderOutGameUi_UpdateLayout).
+; Relit la zone cliente et le zoom que l'ecran permet, puis refait la taille
+; logique ; le zoom lui-meme est lu par la mise en page de l'UI
+; (RenderOutGameUi_UpdateLayout).
 Func WindowZoom_ApplyLayout()
     Local $hGui = $g_tEngine[$ENGINE_GUI]
     If $hGui = 0 Then Return
@@ -138,10 +144,22 @@ Func WindowZoom_ApplyLayout()
 
     $g_tEngine[$ENGINE_WINDOW_WIDTH] = $aClient[0]
     $g_tEngine[$ENGINE_WINDOW_HEIGHT] = $aClient[1]
-    Local $iWidth = WindowLayoutRules_LogicalSize($aClient[0], WindowZoom_MinClientWidth($g_iWindowZoom))
-    Local $iHeight = WindowLayoutRules_LogicalSize($aClient[1], WindowZoom_MinClientHeight($g_iWindowZoom))
-    If $iWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH] And $iHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then Return
-    Render_ResizeLogicalTarget($iWidth, $iHeight)
+    WindowZoom_SyncLogicalSize()
+EndFunc
+
+; Taille logique de l'ecran affiche (issue #1451), et defilement qui va avec. Le
+; buffer logique n'est refait que si elle change. Appelee au changement de fenetre
+; et en debut d'image : un ecran qui s'ouvre ou se ferme n'a pas le meme contenu.
+Func WindowZoom_SyncLogicalSize()
+    If $g_tEngine[$ENGINE_GUI] = 0 Then Return
+    Local $iPageKind = RenderOutGameUi_GetPageKind()
+    Local $bSelfScroll = (ViewScroll_GetSelfPage() <> $VIEW_SCROLL_PAGE_NONE)
+    Local $iWidth = RenderOutGameUi_GetLogicalWidth($iPageKind, $g_iWindowZoom, $g_tEngine[$ENGINE_WINDOW_WIDTH])
+    Local $iHeight = RenderOutGameUi_GetLogicalHeight($iPageKind, $bSelfScroll, $g_iWindowZoom, $g_tEngine[$ENGINE_WINDOW_HEIGHT])
+    If $iWidth <> $g_tEngine[$ENGINE_LOGICAL_WIDTH] Or $iHeight <> $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
+        Render_ResizeLogicalTarget($iWidth, $iHeight)
+    EndIf
+    ViewScroll_Sync($iPageKind, $bSelfScroll)
 EndFunc
 
 ; Cadre = taille exterieure - zone cliente.
@@ -171,17 +189,16 @@ Func WindowZoom_GetWorkArea()
     Return $aWork
 EndFunc
 
+; Plus grand zoom dont la vue de jeu encadree tient dans l'ecran (issue #1451).
 Func WindowZoom_RefreshMaxZoom()
     Local $aWork = WindowZoom_GetWorkArea()
     $g_iWindowZoomMax = WindowLayoutRules_MaxZoom($aWork[2] - $aWork[0], $aWork[3] - $aWork[1], _
-            $g_iWindowFrameW, $g_iWindowFrameH, $GAME_BASE_WIDTH, $GAME_BASE_LOGICAL_HEIGHT, _
-            $OUT_UI_WINDOW_ZOOM_ZONE_W, $OUT_UI_WINDOW_ZOOM_ZONE_H)
+            $g_iWindowFrameW, $g_iWindowFrameH, $OUT_UI_FRAME_W, $OUT_UI_FRAME_H)
 EndFunc
 
 ; Agrandit la fenetre (a l'etat normal) si elle est plus petite que sa taille
-; minimale au zoom courant, en la gardant dans la zone de travail. $bCenter : la
-; centre sur l'ecran quand elle change de taille (pas de position retenue).
-Func WindowZoom_EnsureClientFitsZoom($bCenter)
+; minimale au zoom courant, en la gardant dans la zone de travail.
+Func WindowZoom_EnsureClientFitsZoom()
     Local $hGui = $g_tEngine[$ENGINE_GUI]
     If BitAND(WinGetState($hGui), $WINDOW_STATE_MAXIMIZED) Then Return
     Local $aPos = WinGetPos($hGui)
@@ -193,8 +210,28 @@ Func WindowZoom_EnsureClientFitsZoom($bCenter)
     If $iW < $iMinW Then $iW = $iMinW
     If $iH < $iMinH Then $iH = $iMinH
     If $iW = $aPos[2] And $iH = $aPos[3] Then Return
+    WindowZoom_MoveInWorkArea($aPos[0], $aPos[1], $iW, $iH, WindowZoom_GetWorkArea())
+EndFunc
 
+; Changement de zoom (issue #1340) : la fenetre a l'etat normal prend la taille
+; complete du hub au nouveau zoom, qu'il monte ou descende, ou toute la zone de
+; travail sur l'axe ou l'ecran ne la loge pas (issue #1451). Le coin haut-gauche
+; reste en place, la fenetre restant dans la zone de travail ; $bCenter la centre
+; sur l'ecran (pas de position retenue). Agrandie : inchangee.
+Func WindowZoom_ResizeToPreferred($bCenter = False)
+    Local $hGui = $g_tEngine[$ENGINE_GUI]
+    If BitAND(WinGetState($hGui), $WINDOW_STATE_MAXIMIZED) Then Return
+    Local $aPos = WinGetPos($hGui)
+    If Not IsArray($aPos) Then Return
     Local $aWork = WindowZoom_GetWorkArea()
+    Local $iW = $g_iWindowFrameW + WindowLayoutRules_PreferredClientSize( _
+            WindowLayoutRules_FullSize($GAME_BASE_WIDTH, $OUT_UI_ZOOM_ZONE_W, $g_iWindowZoom), _
+            WindowZoom_MinClientWidth($g_iWindowZoom), $aWork[2] - $aWork[0] - $g_iWindowFrameW)
+    Local $iH = $g_iWindowFrameH + WindowLayoutRules_PreferredClientSize( _
+            WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_ZOOM_ZONE_H, $g_iWindowZoom), _
+            WindowZoom_MinClientHeight($g_iWindowZoom), $aWork[3] - $aWork[1] - $g_iWindowFrameH)
+    If $iW = $aPos[2] And $iH = $aPos[3] Then Return
+
     Local $iX = $aPos[0]
     Local $iY = $aPos[1]
     If $bCenter Then
@@ -202,20 +239,6 @@ Func WindowZoom_EnsureClientFitsZoom($bCenter)
         $iY = $aWork[1] + Int(($aWork[3] - $aWork[1] - $iH) / 2)
     EndIf
     WindowZoom_MoveInWorkArea($iX, $iY, $iW, $iH, $aWork)
-EndFunc
-
-; Changement de zoom (issue #1340) : la fenetre a l'etat normal prend la taille
-; minimale du nouveau zoom, qu'il monte ou descende. Le coin haut-gauche reste
-; en place, la fenetre restant dans la zone de travail. Agrandie : inchangee.
-Func WindowZoom_ResizeToZoomMin()
-    Local $hGui = $g_tEngine[$ENGINE_GUI]
-    If BitAND(WinGetState($hGui), $WINDOW_STATE_MAXIMIZED) Then Return
-    Local $aPos = WinGetPos($hGui)
-    If Not IsArray($aPos) Then Return
-    Local $iW = WindowZoom_MinClientWidth($g_iWindowZoom) + $g_iWindowFrameW
-    Local $iH = WindowZoom_MinClientHeight($g_iWindowZoom) + $g_iWindowFrameH
-    If $iW = $aPos[2] And $iH = $aPos[3] Then Return
-    WindowZoom_MoveInWorkArea($aPos[0], $aPos[1], $iW, $iH, WindowZoom_GetWorkArea())
 EndFunc
 
 ; Pose la fenetre en ($iX, $iY), taille $iW x $iH, ramenee dans la zone de
@@ -276,7 +299,7 @@ EndFunc
 ; Bouton « Zoom » (rangee des boutons du bas, a gauche de « Signaler un bug »)
 ; ---------------------------------------------------------------------------
 
-; Le zoom est possible si l'ecran loge la fenetre minimale au moins en x2.
+; Le zoom est possible si l'ecran loge la vue de jeu encadree au moins en x2.
 Func WindowZoom_IsAvailable()
     Return $g_iWindowZoomMax >= 2
 EndFunc
@@ -336,12 +359,12 @@ Func WindowZoom_HandleClick($iMouseX, $iMouseY)
     Return True
 EndFunc
 
-; Nouveau zoom : retenu, fenetre remise a la taille minimale de ce zoom (issue
-; #1340), mise en page refaite tout de suite.
+; Nouveau zoom : retenu, fenetre mise a la taille de ce zoom (issue #1340), mise
+; en page refaite tout de suite, vue de jeu recentree.
 Func WindowZoom_SetZoom($iZoom)
     $g_iWindowZoom = WindowLayoutRules_ClampZoom($iZoom, $g_iWindowZoomMax)
     Save_SetSetting($WINDOW_SETTING_ZOOM, $g_iWindowZoom)
-    WindowZoom_ResizeToZoomMin()
+    WindowZoom_ResizeToPreferred()
     WindowZoom_ApplyLayout()
     $g_bWindowLayoutPending = False
     RenderOutGameUi_RequestRedraw()
