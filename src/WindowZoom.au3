@@ -228,7 +228,7 @@ Func WindowZoom_ResizeToPreferred($bCenter = False)
             WindowLayoutRules_FullSize($GAME_BASE_WIDTH, $OUT_UI_ZOOM_ZONE_W, $g_iWindowZoom), _
             WindowZoom_MinClientWidth($g_iWindowZoom), $aWork[2] - $aWork[0] - $g_iWindowFrameW)
     Local $iH = $g_iWindowFrameH + WindowLayoutRules_PreferredClientSize( _
-            WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_ZOOM_ZONE_H, $g_iWindowZoom), _
+            RenderOutGameUi_GetHubHeight($g_iWindowZoom), _
             WindowZoom_MinClientHeight($g_iWindowZoom), $aWork[3] - $aWork[1] - $g_iWindowFrameH)
     If $iW = $aPos[2] And $iH = $aPos[3] Then Return
 

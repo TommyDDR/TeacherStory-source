@@ -31,17 +31,18 @@ Global Const $OUT_UI_TIMELINE_FRAME_GAP = 68
 Global Const $OUT_UI_ZOOM_ZONE_W = $OUT_UI_FRAME_W
 Global Const $OUT_UI_ZOOM_ZONE_H = $OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H
 ; Ecrans plein ecran (issue #1340) : la zone agrandie la plus grande est toute la
-; largeur interieure de la feuille (choix de mission, choix de skill, grandes
-; vacances), sur la hauteur de la feuille hors marge du haut. Taille en x1.
+; largeur interieure de la feuille (choix de skill, grandes vacances), sur la hauteur de la feuille hors marge du haut. Taille en x1.
 Global Const $OUT_UI_PAGE_ZOOM_ZONE_W = $OUT_UI_CONTENT_W - (2 * $OUT_UI_PAPER_PAD_X)
 Global Const $OUT_UI_PAGE_ZOOM_ZONE_H = $OUT_UI_ZOOM_ZONE_H + $OUT_UI_PAPER_BOTTOM_PAD
 ; Mise en page de l'ecran affiche : le hub (zone de jeu agrandie), ou un ecran
 ; plein ecran dont une partie de la feuille est agrandie (issue #1340) :
 ;   - SIDE : tout sauf la colonne de gauche (Chez soi, classement, forums) ;
-;   - WIDE : toute la largeur interieure de la feuille (choix de mission, choix
-;     de skill, grandes vacances, recapitulatif de fin de mission) ;
-;   - BILAN : les deux colonnes de droite du bilan de cours.
-Global Enum $OUT_UI_PAGE_HUB = 0, $OUT_UI_PAGE_SIDE, $OUT_UI_PAGE_WIDE, $OUT_UI_PAGE_BILAN
+;   - WIDE : toute la largeur interieure de la feuille (choix de skill, grandes
+;     vacances, recapitulatif de fin de mission) ;
+;   - BILAN : les deux colonnes de droite du bilan de cours ;
+;   - MISSION : toute la largeur interieure d'une feuille plus etroite, a la
+;     mesure des cartes du choix de mission (issue #1454).
+Global Enum $OUT_UI_PAGE_HUB = 0, $OUT_UI_PAGE_SIDE, $OUT_UI_PAGE_WIDE, $OUT_UI_PAGE_BILAN, $OUT_UI_PAGE_MISSION
 ; Geometrie dependant de la largeur de la fenetre et du zoom de la zone de jeu :
 ; variables, recalculees par RenderOutGameUi_ApplyLayout (issue #1338). Le zoom
 ; grossit la timeline et le cadre depuis le coin haut-gauche de la timeline ; la
@@ -151,7 +152,8 @@ Global $g_iOutUiXpBarFxW = 0
 ; dessin (RenderOutGameUi_DrawVolumeButtons) et la feuille qui doit les englober
 ; pour poser le bouton « Aide » en dessous (RenderOutGameUi_GetPaperHeight, #611).
 Global Const $OUT_UI_VOLUME_BTN_H = 24
-Global Const $OUT_UI_VOLUME_BTN_MARGIN = 10
+; Ecart entre le cadre de la zone de jeu et la rangee des boutons.
+Global Const $OUT_UI_VOLUME_BTN_FRAME_GAP = 13
 ; Marge sous les boutons de volume pour que la feuille les contienne (serree :
 ; l'espace vertical restant sous la zone de jeu doit aussi loger le bouton Aide).
 Global Const $OUT_UI_PAPER_VOLUME_PAD = 4
@@ -201,6 +203,11 @@ Global Const $OUT_UI_MISSION_OFFER_PAD = 12
 Global Const $OUT_UI_MISSION_OFFER_COLUMN_GAP = 24
 Global Const $OUT_UI_MISSION_OFFER_STUDENTS_W = 320
 Global Const $OUT_UI_MISSION_OFFER_OBJECTIVES_W = 205
+; Colonne de la difficulte et du bouton « Choisir cette mission », et largeur
+; d'une carte : en x2, la feuille tient dans un ecran de 1680 px (issue #1454).
+Global Const $OUT_UI_MISSION_OFFER_ACTION_W = 200
+Global Const $OUT_UI_MISSION_OFFER_W = (2 * $OUT_UI_MISSION_OFFER_PAD) + $OUT_UI_MISSION_OFFER_STUDENTS_W + _
+        $OUT_UI_MISSION_OFFER_OBJECTIVES_W + $OUT_UI_MISSION_OFFER_ACTION_W + (2 * $OUT_UI_MISSION_OFFER_COLUMN_GAP)
 Global Const $OUT_UI_MISSION_CHOICE_TOP_PAD = 20
 Global Const $OUT_UI_MISSION_CHOICE_TITLE_H = 24
 Global Const $OUT_UI_MISSION_CHOICE_SUBTITLE_H = 20
@@ -392,7 +399,7 @@ Func RenderOutGameUi_ApplyLayout($iLogicalW, $iZoom, $iPageKind = $OUT_UI_PAGE_H
     EndIf
 
     $g_iOutUiZoom = $iHubZoom
-    $OUT_UI_PAPER_W = $OUT_UI_CONTENT_W + $OUT_UI_FRAME_W * ($iHubZoom - 1)
+    $OUT_UI_PAPER_W = RenderOutGameUi_GetSheetWidth($iPageKind, $iHubZoom)
     $g_iOutUiSheetW = RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom)
     $OUT_UI_ORIGIN_X = WindowLayoutRules_OriginX($iLogicalW, $g_iOutUiSheetW)
     $g_iOutUiSheetX = $OUT_UI_ORIGIN_X
@@ -426,6 +433,9 @@ Func RenderOutGameUi_GetPageZone($iPageKind, ByRef $iOffset, ByRef $iWidth)
             ; (titre du cours, personnage) et son ecart.
             $iOffset = MissionEnd_GetBilanZoneOffset()
             $iWidth = $OUT_UI_CONTENT_W - $OUT_UI_PAPER_PAD_X - $iOffset
+        Case $OUT_UI_PAGE_MISSION
+            $iOffset = $OUT_UI_PAPER_PAD_X
+            $iWidth = $OUT_UI_MISSION_OFFER_W
         Case Else
             $iOffset = $OUT_UI_PAPER_PAD_X
             $iWidth = $OUT_UI_PAGE_ZOOM_ZONE_W
@@ -438,7 +448,9 @@ Func RenderOutGameUi_GetSheetWidth($iPageKind, $iZoom)
     If $iPageKind = $OUT_UI_PAGE_HUB Then Return WindowLayoutRules_FullSize($OUT_UI_CONTENT_W, $OUT_UI_FRAME_W, $iZoom)
     Local $iZoneOffset = 0, $iZoneW = 0
     RenderOutGameUi_GetPageZone($iPageKind, $iZoneOffset, $iZoneW)
-    Return WindowLayoutRules_FullSize($OUT_UI_CONTENT_W, $iZoneW, $iZoom)
+    Local $iBaseW = $OUT_UI_CONTENT_W
+    If $iPageKind = $OUT_UI_PAGE_MISSION Then $iBaseW = $iZoneW + (2 * $OUT_UI_PAPER_PAD_X)
+    Return WindowLayoutRules_FullSize($iBaseW, $iZoneW, $iZoom)
 EndFunc
 
 ; Taille logique de l'ecran affiche dans une zone cliente donnee (issue #1451) :
@@ -461,8 +473,14 @@ Func RenderOutGameUi_GetLogicalHeight($iPageKind, $bSelfScroll, $iZoom, $iClient
         Return WindowLayoutRules_LogicalSize($iClientH, WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_PAGE_ZOOM_ZONE_H, $iZoom))
     EndIf
     Local $fViewCenterY = $OUT_UI_TIMELINE_Y + ($OUT_UI_TIMELINE_FRAME_GAP + $OUT_UI_FRAME_H / 2) * $iZoom
-    Return WindowLayoutRules_LogicalSize($iClientH, WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_ZOOM_ZONE_H, $iZoom), _
-            Ceiling($fViewCenterY + $iClientH / 2))
+    Return WindowLayoutRules_LogicalSize($iClientH, RenderOutGameUi_GetHubHeight($iZoom), Ceiling($fViewCenterY + $iClientH / 2))
+EndFunc
+
+; Hauteur du contenu du hub : celle de base, plus ce que gagnent la zone de jeu et
+; la rangee du bas (drapeaux agrandis).
+Func RenderOutGameUi_GetHubHeight($iZoom)
+    Return WindowLayoutRules_FullSize($GAME_BASE_LOGICAL_HEIGHT, $OUT_UI_ZOOM_ZONE_H, $iZoom) + _
+            RenderOutGameUi_GetBottomRowHeight($iZoom) - $OUT_UI_VOLUME_BTN_H
 EndFunc
 
 ; Mise en page de l'ecran affiche, dans l'ordre de priorite de Render_Frame : un
@@ -475,7 +493,8 @@ Func RenderOutGameUi_GetPageKind()
         If MissionEnd_IsRecapPhase() Then Return $OUT_UI_PAGE_WIDE
         Return $OUT_UI_PAGE_BILAN
     EndIf
-    If Mission_ShouldChooseOffer() Then Return $OUT_UI_PAGE_WIDE
+    ; La fete jouee par-dessus dessine le cadre du hub : feuille entiere.
+    If Mission_ShouldChooseOffer() Then Return (Celebration_IsActive() ? $OUT_UI_PAGE_WIDE : $OUT_UI_PAGE_MISSION)
     Return $OUT_UI_PAGE_HUB
 EndFunc
 
@@ -1208,7 +1227,8 @@ Func RenderOutGameUi_GetPaperHeight()
     ; le bouton « Aide » se pose alors proprement en dessous, sans les chevaucher.
     ; Hors du mode « choix d'offre » ou ces boutons ne sont pas dessines.
     If Not Mission_ShouldChooseOffer() Then
-        Local $iVolRequiredH = RenderOutGameUi_GetVolumeButtonsTopY() + $OUT_UI_VOLUME_BTN_H + $OUT_UI_PAPER_VOLUME_PAD - $OUT_UI_PAPER_Y
+        Local $iVolRequiredH = RenderOutGameUi_GetBottomRowY() + RenderOutGameUi_GetBottomRowHeight($g_iOutUiZoom) + _
+                $OUT_UI_PAPER_VOLUME_PAD - $OUT_UI_PAPER_Y
         If $iVolRequiredH > $iPaperH Then
             $iPaperH = $iVolRequiredH
         EndIf
@@ -2090,15 +2110,20 @@ Func RenderOutGameUi_DrawBottomButtons($hGraphics)
             9, $COLOR_BRAND_TEAL, False, $iTextW + 8, $iTextH + 4)
 EndFunc
 
-; Y du haut des boutons de volume Musique / Sons (bas de la zone de jeu + marge).
-; Partage entre leur dessin et la feuille qui doit les englober (issue #611) pour
-; que les deux restent d'accord sur leur position quel que soit l'etat mission.
-Func RenderOutGameUi_GetVolumeButtonsTopY()
-    Local $iGameBottom = $OUT_UI_GAME_Y + RenderOutGameUi_GetGameZoneOffsetY() + $GAME_VIEW_HEIGHT * $g_iOutUiZoom
-    If $iGameBottom > $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
-        $iGameBottom = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
-    EndIf
-    Return $iGameBottom + 3 * $OUT_UI_VOLUME_BTN_MARGIN
+; Rangee des boutons du bas (langue, zoom, bug, musique, sons) : haut, sous le
+; cadre agrandi de la zone de jeu. Partage entre leur dessin et la feuille qui
+; doit les englober (issue #611) pour que les deux restent d'accord sur leur
+; position quel que soit l'etat mission.
+Func RenderOutGameUi_GetBottomRowY()
+    Return $OUT_UI_FRAME_Y + RenderOutGameUi_GetGameZoneOffsetY() + $OUT_UI_FRAME_H * $g_iOutUiZoom + $OUT_UI_VOLUME_BTN_FRAME_GAP
+EndFunc
+
+; Hauteur de la rangee : les boutons restent en x1, les drapeaux sont agrandis et
+; peuvent les depasser. Boutons et drapeaux y sont centres.
+Func RenderOutGameUi_GetBottomRowHeight($iZoom)
+    Local $iFlagsH = LanguageSelector_GetHeight($iZoom)
+    If $iFlagsH > $OUT_UI_VOLUME_BTN_H Then Return $iFlagsH
+    Return $OUT_UI_VOLUME_BTN_H
 EndFunc
 
 ; Etat des trois boutons du bas (issue #1193) : survol de chacun, icone des deux
@@ -2114,7 +2139,7 @@ Func RenderOutGameUi_BuildVolumeButtonsKey()
             "|" & Sound_GetVolumeIconIndex(Sound_GetMusicVolume()) & "|" & Sound_GetVolumeIconIndex(Sound_GetSfxVolume()) & _
             "|" & WindowZoom_BuildButtonKey() & _
             "|" & LanguageSelector_BuildKey() & _
-            "|" & RenderOutGameUi_GetVolumeButtonsTopY()
+            "|" & RenderOutGameUi_GetBottomRowY()
 EndFunc
 
 ; A appeler une fois par frame, AVANT de decider si l'UI hors-jeu est redessinee
@@ -2149,7 +2174,9 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     ; Hauteur = texte (size 9, ~14px) + marge interieure « fin » haut et bas.
     Local $iBtnH = $OUT_UI_VOLUME_BTN_H
     Local $iBtnGap = 8
-    Local $iBtnY = RenderOutGameUi_GetVolumeButtonsTopY()
+    Local $iRowY = RenderOutGameUi_GetBottomRowY()
+    Local $iRowH = RenderOutGameUi_GetBottomRowHeight($g_iOutUiZoom)
+    Local $iBtnY = $iRowY + Int(($iRowH - $iBtnH) / 2)
     Local $iRightX = $iGameRight
 
     ; Ordre visuel gauche -> droite : Musique, Sons. On part de la droite (Sons
@@ -2164,8 +2191,8 @@ Func RenderOutGameUi_DrawVolumeButtons($hGraphics)
     $iRightX -= $iBtnGap
     WindowZoom_DrawButton($hGraphics, $iRightX, $iBtnY, $iBtnH)
     ; Drapeaux du selecteur de langue (issue #1415) : meme rangee, cales sur le
-    ; bord gauche de la zone de jeu.
-    LanguageSelector_Draw($hGraphics, $OUT_UI_GAME_X, $iBtnY, $iBtnH)
+    ; bord gauche de la zone de jeu et agrandis comme elle.
+    LanguageSelector_Draw($hGraphics, $OUT_UI_GAME_X, $iRowY, $iRowH, $g_iOutUiZoom)
 EndFunc
 
 ; Bouton « Signaler un bug » (issue #1096) aligne sur son bord DROIT : meme fond
