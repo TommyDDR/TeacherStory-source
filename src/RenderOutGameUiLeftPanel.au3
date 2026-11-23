@@ -149,7 +149,7 @@ EndFunc
 
 ; Marge gardee entre le haut de la fenetre et celui de la colonne qui descend (0 :
 ; elle descend au moment ou elle sortirait de la fenetre).
-Global Const $OUT_UI_LEFT_COLUMN_SCROLL_MARGIN = 30
+Global Const $OUT_UI_LEFT_COLUMN_SCROLL_MARGIN = 14
 
 ; Haut de la colonne au repos (bloc de statut).
 Func RenderOutGameUi_GetLeftColumnTop()
