@@ -244,9 +244,13 @@ Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPo
     Local $iPopupY = 0
     Local $bDrawBelow = False
 
+    ; Partie visible de la cible : la popup y reste (issue #1451).
+    Local $iBoundsL, $iBoundsT, $iBoundsR, $iBoundsB
+    ViewScroll_GetPopupBounds($iBoundsL, $iBoundsT, $iBoundsR, $iBoundsB)
+
     ; Choix above / below selon l'espace dispo autour de l'ancrage.
-    Local $iAvailableAbove = $iAnchorY - $iPointerH - $iPopupMargin
-    Local $iAvailableBelow = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - ($iAnchorY + $iBelowOffsetY) - $iPopupMargin
+    Local $iAvailableAbove = $iAnchorY - $iBoundsT - $iPointerH - $iPopupMargin
+    Local $iAvailableBelow = $iBoundsB - ($iAnchorY + $iBelowOffsetY) - $iPopupMargin
     If $iAvailableAbove < 0 Then $iAvailableAbove = 0
     If $iAvailableBelow < 0 Then $iAvailableBelow = 0
 
@@ -262,14 +266,14 @@ Func Render_DrawPopupChrome($hGraphics, $iAnchorX, $iAnchorY, $iPopupWidth, $iPo
         $iPopupY = $iAnchorY - $iPopupHeight - $iPointerH
     EndIf
 
-    ; Clamping pour rester dans l'ecran.
-    If $iPopupX < $iPopupMargin Then $iPopupX = $iPopupMargin
-    If $iPopupX + $iPopupWidth > $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPopupMargin Then
-        $iPopupX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPopupWidth - $iPopupMargin
+    ; Clamping pour rester dans la partie visible.
+    If $iPopupX < $iBoundsL + $iPopupMargin Then $iPopupX = $iBoundsL + $iPopupMargin
+    If $iPopupX + $iPopupWidth > $iBoundsR - $iPopupMargin Then
+        $iPopupX = $iBoundsR - $iPopupWidth - $iPopupMargin
     EndIf
-    If $iPopupY < $iPopupMargin Then $iPopupY = $iPopupMargin
-    Local $iPopupMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $iPopupHeight - $iPopupMargin
-    If $iPopupMaxY < $iPopupMargin Then $iPopupMaxY = $iPopupMargin
+    If $iPopupY < $iBoundsT + $iPopupMargin Then $iPopupY = $iBoundsT + $iPopupMargin
+    Local $iPopupMaxY = $iBoundsB - $iPopupHeight - $iPopupMargin
+    If $iPopupMaxY < $iBoundsT + $iPopupMargin Then $iPopupMaxY = $iBoundsT + $iPopupMargin
     If $iPopupY > $iPopupMaxY Then $iPopupY = $iPopupMaxY
 
     Local $iPointerX = $iAnchorX

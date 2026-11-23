@@ -296,8 +296,6 @@ Func ForumScreen_Render()
     $g_iOutUiXpRectY = Int($g_iOutUiXpRectY) - $g_iForumScrollY
     $g_iOutUiGradeRectY = Int($g_iOutUiGradeRectY) - $g_iForumScrollY
 
-    ForumScreen_DrawScrollBar($hDst)
-
     $g_sForumCacheKey = $sKey
     If $g_hForumPageCache <> 0 Then
         _GDIPlus_GraphicsDrawImageRect($hGfx, $g_hForumPageCache, 0, 0, $iLogicalW, $iLogicalH)
@@ -358,23 +356,6 @@ EndFunc
 Func ForumScreen_ClampScroll()
     If $g_iForumScrollY > $g_iForumMaxScrollY Then $g_iForumScrollY = $g_iForumMaxScrollY
     If $g_iForumScrollY < 0 Then $g_iForumScrollY = 0
-EndFunc
-
-; Scrollbar a droite (calquee sur RankingScreen_DrawScrollBar).
-Func ForumScreen_DrawScrollBar($hGfx)
-    If $g_iForumMaxScrollY <= 0 Then Return
-    Local $iTrackW = 5
-    Local $iTrackX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTrackW - $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD
-    Local $iTrackY = $OUT_UI_PAPER_Y
-    Local $iTrackH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $OUT_UI_PAPER_Y
-    Local $iContentH = $g_iForumMaxScrollY + $iTrackH
-    Local $iThumbH = Int(($iTrackH * $iTrackH) / $iContentH)
-    If $iThumbH < 28 Then $iThumbH = 28
-    If $iThumbH > $iTrackH Then $iThumbH = $iTrackH
-    Local $iThumbY = $iTrackY
-    If $iTrackH - $iThumbH > 0 Then $iThumbY += Int((($iTrackH - $iThumbH) * $g_iForumScrollY) / $g_iForumMaxScrollY)
-    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iTrackY, $iTrackW, $iTrackH, $COLOR_BRAND_TEAL_FADED)
-    RenderOutGameUi_FillRect($hGfx, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
 EndFunc
 
 ; Onglets (meme dessin que RankingScreen_DrawTabs, une colonne par onglet).

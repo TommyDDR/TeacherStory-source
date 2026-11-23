@@ -1968,6 +1968,9 @@ Global $g_tInputKeyboardState = 0
 ; frame, avant le rendu, pour que toute l'image voie le meme defilement.
 Global $g_iInputWheelUpCount = 0
 Global $g_iInputWheelDownCount = 0
+; Les memes avec Maj enfoncee : defilement horizontal (issue #1451).
+Global $g_iInputWheelLeftCount = 0
+Global $g_iInputWheelRightCount = 0
 ; Cache des glows pre-fondus (issue #565) : l'alpha du pulse variait chaque
 ; frame et forcait un DrawImage a matrice couleur (chemin lent). On quantifie
 ; l'alpha sur $GLOW_FADE_LEVELS niveaux et on pre-rend chaque niveau une fois ;
@@ -2566,6 +2569,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "Quality.au3"
 ; Compteur d'images par seconde a l'ecran, touche D.
 #include "FpsOverlay.au3"
+; Defilement de la fenetre quand le contenu la depasse (issue #1451).
+#include "ViewScroll.au3"
 ; Fenetre redimensionnable et bouton « Zoom » (issue #1338).
 #include "WindowZoom.au3"
 ; Mode photo de developpement, touche F7 (issue #1413) : apres tous les modules
@@ -2950,12 +2955,13 @@ Func Game_ShowLoadingScreen()
     _GDIPlus_BrushDispose($hBrush)
 
     ; Texte en police big (issue #1100), deja chargee par Render_CreateTargets.
-    ; Centre sur les deux axes par le format, dans un cadre couvrant l'ecran :
-    ; aucune mesure necessaire.
+    ; Centre sur les deux axes par le format, dans un cadre couvrant la partie
+    ; visible de l'ecran (issue #1451) : aucune mesure necessaire.
     Local $hFormat = _GDIPlus_StringFormatCreate()
     _GDIPlus_StringFormatSetAlign($hFormat, 1)
     _GDIPlus_StringFormatSetLineAlign($hFormat, 1)
-    Local $tLayout = _GDIPlus_RectFCreate(0, 0, $iWidth, $iHeight)
+    Local $tLayout = _GDIPlus_RectFCreate(ViewScroll_GetX(), ViewScroll_GetY(), _
+            $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT])
     Local $hTextBrush = Render_CreateSolidBrush($COLOR_WHITE)
     _GDIPlus_GraphicsDrawStringEx($hGraphics, L10n_Get("Loading"), Render_GetBigFont($LOADING_TEXT_FONT_LEVEL), _
             $tLayout, $hFormat, $hTextBrush)
@@ -5529,6 +5535,17 @@ Func Input_HandleMouse()
         $g_tEngine[$ENGINE_MOUSE_LEFT_DOWN] = $bLeftDown
         $bMouseRightDown = $bRightDown
 
+        ; Barres de defilement de la fenetre (issue #1451) : par-dessus tout, meme
+        ; sous une fenetre modale. Rien d'autre n'est survole ni clique.
+        If ViewScroll_HandleMouse($bLeftDown, $bLeftPressed) Then
+            Input_ResetSceneHover()
+            RenderOutGameUi_UpdateTopBarHover(-1, -1)
+            $g_bMouseInGameView = False
+            $g_tEngine[$ENGINE_MOUSE_X] = -1
+            $g_tEngine[$ENGINE_MOUSE_Y] = -1
+            Return
+        EndIf
+
         ; Bulle du tutoriel (issue #1204) : par-dessus tout, interface verrouillee
         ; (interfaceLocked de l'original). Un clic gauche n'importe ou, zone de
         ; jeu ou non, passe a la bulle suivante ; rien d'autre n'est survole.
@@ -6441,6 +6458,9 @@ EndFunc
 Func Render_Frame()
     ; Page « reste » du profiler (issue #1191) : ce qui tourne entre les sections.
     If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_RE_LAYOUT)
+    ; Un ecran ouvert ou ferme depuis l'image precedente n'a pas la meme taille
+    ; de contenu (issue #1451).
+    WindowZoom_SyncLogicalSize()
     RenderOutGameUi_UpdateLayout()
     ; Les ecrans plein ecran (chez soi, choix de skill, bilan) recouvrent toute
     ; l'UI hors-jeu sans toucher sa cle de cache : on l'invalide tant qu'ils sont
@@ -7122,17 +7142,21 @@ Func Render_Present()
     PopupAnim_EndFrame()
 
     ; Pixel pour pixel (issue #1338) : le zoom ne grossit que la zone de jeu, au
-    ; rendu. Le buffer n'est jamais plus petit que la zone cliente.
+    ; rendu. Le buffer n'est jamais plus petit que la zone cliente ; plus grand, sa
+    ; partie visible est copiee, decalee du defilement (issue #1451).
     ; Cadre de la selection a la manette (issue #1421) : pose juste pour la
     ; copie a l'ecran, puis les pixels recouverts sont rendus au buffer.
     ; Compteur d'images par seconde (touche D) : meme principe, pose avant le
     ; cadre de la manette qui reste au-dessus, et rendu au buffer apres lui.
+    ; Barres de defilement (issue #1451) : idem, sous les deux autres.
+    Local $bScrollOverlay = ViewScroll_BeginPresentOverlay()
     Local $bFpsOverlay = FpsOverlay_BeginPresentOverlay()
     Local $bPadOverlay = PadFocus_BeginPresentOverlay()
-    _WinAPI_BitBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_LOGICAL_WIDTH], $g_tEngine[$ENGINE_LOGICAL_HEIGHT], _
-            $g_tEngine[$ENGINE_PRESENT_MEM_DC], 0, 0, $SRCCOPY)
+    _WinAPI_BitBlt($g_tEngine[$ENGINE_PRESENT_DC], 0, 0, $g_tEngine[$ENGINE_WINDOW_WIDTH], $g_tEngine[$ENGINE_WINDOW_HEIGHT], _
+            $g_tEngine[$ENGINE_PRESENT_MEM_DC], ViewScroll_GetX(), ViewScroll_GetY(), $SRCCOPY)
     If $bPadOverlay Then PadFocus_EndPresentOverlay()
     If $bFpsOverlay Then FpsOverlay_EndPresentOverlay()
+    If $bScrollOverlay Then ViewScroll_EndPresentOverlay()
 
     ; Brosses partagees evincees du cache pendant la frame : detruites seulement
     ; maintenant, tous les draws ayant ete emis (cf. Render_GetSolidBrush).
@@ -7148,6 +7172,15 @@ EndFunc
 Func Game_WMMouseWheel($hWnd, $iMsg, $wParam, $lParam)
     Local $iWheelDelta = BitShift(BitAND($wParam, 0xFFFF0000), 16)
     If $iWheelDelta > 32767 Then $iWheelDelta -= 65536
+    ; Maj + molette (MK_SHIFT) : defilement horizontal (issue #1451).
+    If BitAND($wParam, 0x0004) Then
+        If $iWheelDelta > 0 Then
+            $g_iInputWheelLeftCount += 1
+        ElseIf $iWheelDelta < 0 Then
+            $g_iInputWheelRightCount += 1
+        EndIf
+        Return 0
+    EndIf
     If $iWheelDelta > 0 Then
         $g_iInputWheelUpCount += 1
     ElseIf $iWheelDelta < 0 Then
@@ -7161,29 +7194,42 @@ EndFunc
 Func Input_ApplyPendingWheel()
     Local $iUp = $g_iInputWheelUpCount
     Local $iDown = $g_iInputWheelDownCount
-    If $iUp = 0 And $iDown = 0 Then Return
+    Local $iLeft = $g_iInputWheelLeftCount
+    Local $iRight = $g_iInputWheelRightCount
+    If $iUp = 0 And $iDown = 0 And $iLeft = 0 And $iRight = 0 Then Return
     ; Retrait de ce qui a ete lu (pas une remise a zero) : un cran arrive entre
     ; les deux lectures reste pour la frame suivante.
     $g_iInputWheelUpCount -= $iUp
     $g_iInputWheelDownCount -= $iDown
+    $g_iInputWheelLeftCount -= $iLeft
+    $g_iInputWheelRightCount -= $iRight
     For $i = 1 To $iUp
         Input_DispatchWheel(120)
     Next
     For $i = 1 To $iDown
         Input_DispatchWheel(-120)
     Next
+    For $i = 1 To $iLeft
+        ViewScroll_HandleWheelX(120)
+    Next
+    For $i = 1 To $iRight
+        ViewScroll_HandleWheelX(-120)
+    Next
 EndFunc
 
 ; Un cran de molette ($iWheelDelta > 0 : vers le haut) au premier ecran qui le
-; consomme. Renvoie True si consomme.
+; consomme, sinon a la fenetre (hub et ecrans sans defilement propre, issue
+; #1451). Renvoie True si consomme.
 Func Input_DispatchWheel($iWheelDelta)
     If DebugAttackPicker_HandleScroll($iWheelDelta) Then Return True
+    ; Grandes vacances et fete, au-dessus des ecrans qui defilent eux-memes.
+    If GrandesVacances_IsActive() Or Celebration_IsActive() Then Return ViewScroll_HandleWheel($iWheelDelta)
     If ChezSoi_HandleScroll($iWheelDelta) Then Return True
     If RankingScreen_HandleScroll($iWheelDelta) Then Return True
     If ForumScreen_HandleScroll($iWheelDelta) Then Return True
     If SkillChoice_HandleScroll($iWheelDelta) Then Return True
-    If RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta) Then Return True
-    Return False
+    If Not MissionEnd_IsActive() And RenderOutGameUi_HandleMissionChoiceScroll($iWheelDelta) Then Return True
+    Return ViewScroll_HandleWheel($iWheelDelta)
 EndFunc
 
 Func Game_SyncFrame($hFrameTimer)

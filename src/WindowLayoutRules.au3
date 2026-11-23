@@ -9,7 +9,8 @@
 ; haut-gauche, par un facteur entier (pixels pleins). La feuille, la colonne de
 ; gauche, le bandeau, les boutons et le fond restent en x1 ; la feuille s'etend
 ; pour loger la zone agrandie. La fenetre peut etre plus grande que le minimum :
-; le contenu reste centre horizontalement et colle en haut.
+; le contenu reste centre horizontalement et colle en haut. Elle peut etre plus
+; petite que le contenu : l'ecran defile (ViewScroll, issue #1451).
 ; Ecrans plein ecran (issue #1340) : meme principe, la zone agrandie est le
 ; contenu de la feuille hors colonne de gauche (ou toute la feuille).
 ; ============================================================================
@@ -17,29 +18,126 @@
 ; Zoom maximal propose au joueur.
 Global Const $WINDOW_ZOOM_MAX = 3
 
-; Taille minimale sur un axe au zoom $iZoom : la taille de base, plus ce que la
-; zone de jeu ($iZone en x1) gagne en grossissant.
-Func WindowLayoutRules_MinSize($iBase, $iZone, $iZoom)
+; Taille complete du contenu sur un axe au zoom $iZoom : la taille de base, plus
+; ce que la zone agrandie ($iZone en x1) gagne en grossissant.
+Func WindowLayoutRules_FullSize($iBase, $iZone, $iZoom)
     If $iZoom < 1 Then $iZoom = 1
     Return $iBase + $iZone * ($iZoom - 1)
 EndFunc
 
-; Taille logique sur un axe : la zone cliente, jamais sous le minimum.
-Func WindowLayoutRules_LogicalSize($iClient, $iMin)
-    If $iClient < $iMin Then Return $iMin
-    Return $iClient
+; Zone cliente minimale sur un axe au zoom $iZoom (issue #1451) : la taille de
+; base, ou la vue de jeu encadree agrandie ($iView en x1) si elle est plus grande.
+Func WindowLayoutRules_MinClientSize($iBase, $iView, $iZoom)
+    If $iZoom < 1 Then $iZoom = 1
+    If $iView * $iZoom > $iBase Then Return $iView * $iZoom
+    Return $iBase
 EndFunc
 
-; Plus grand zoom (1..$iZoomCap) dont la fenetre minimale, cadre compris, tient
-; dans la zone de travail de l'ecran. Toujours au moins 1.
-Func WindowLayoutRules_MaxZoom($iWorkW, $iWorkH, $iFrameW, $iFrameH, $iBaseW, $iBaseH, $iZoneW, $iZoneH, $iZoomCap = $WINDOW_ZOOM_MAX)
+; Zone cliente prise sur un axe au changement de zoom (issue #1451) : la taille
+; complete du hub si l'ecran la loge ($iAvailable : zone de travail, cadre
+; deduit), sinon toute la place disponible, jamais sous le minimum.
+Func WindowLayoutRules_PreferredClientSize($iFull, $iMin, $iAvailable)
+    Local $iSize = ($iFull < $iAvailable ? $iFull : $iAvailable)
+    If $iSize < $iMin Then Return $iMin
+    Return $iSize
+EndFunc
+
+; Taille logique sur un axe : la zone cliente si elle loge le contenu, sinon le
+; contenu entier, qui defile. $iReach : etendue voulue quand il defile, pour que
+; le defilement atteigne le centrage de la vue de jeu.
+Func WindowLayoutRules_LogicalSize($iClient, $iContent, $iReach = 0)
+    If $iClient >= $iContent Then Return $iClient
+    If $iReach > $iContent Then Return $iReach
+    Return $iContent
+EndFunc
+
+; Plus grand zoom (1..$iZoomCap) dont la vue de jeu encadree ($iViewW x $iViewH en
+; x1) peut etre visible en entier (issue #1451) : agrandie, cadre de fenetre
+; compris, elle tient dans la zone de travail de l'ecran. Toujours au moins 1.
+Func WindowLayoutRules_MaxZoom($iWorkW, $iWorkH, $iFrameW, $iFrameH, $iViewW, $iViewH, $iZoomCap = $WINDOW_ZOOM_MAX)
     Local $iBest = 1
     For $iZoom = 2 To $iZoomCap
-        If WindowLayoutRules_MinSize($iBaseW, $iZoneW, $iZoom) + $iFrameW > $iWorkW Then ExitLoop
-        If WindowLayoutRules_MinSize($iBaseH, $iZoneH, $iZoom) + $iFrameH > $iWorkH Then ExitLoop
+        If $iViewW * $iZoom + $iFrameW > $iWorkW Then ExitLoop
+        If $iViewH * $iZoom + $iFrameH > $iWorkH Then ExitLoop
         $iBest = $iZoom
     Next
     Return $iBest
+EndFunc
+
+; ---------------------------------------------------------------------------
+; Defilement de la fenetre (issue #1451)
+; ---------------------------------------------------------------------------
+
+; Defilement maximal sur un axe : ce que le contenu logique depasse de la fenetre.
+Func WindowLayoutRules_MaxScroll($iLogical, $iClient)
+    If $iLogical <= $iClient Then Return 0
+    Return $iLogical - $iClient
+EndFunc
+
+Func WindowLayoutRules_ClampScroll($iPos, $iMax)
+    $iPos = Int($iPos)
+    If $iPos > $iMax Then $iPos = $iMax
+    If $iPos < 0 Then $iPos = 0
+    Return $iPos
+EndFunc
+
+; Defilement qui centre le segment [$iStart, $iStart + $iSize[ dans la fenetre.
+Func WindowLayoutRules_CenterScroll($iStart, $iSize, $iClient, $iMax)
+    Return WindowLayoutRules_ClampScroll(Floor($iStart + ($iSize - $iClient) / 2), $iMax)
+EndFunc
+
+; Plus petit defilement qui montre tout le segment depuis $iPos. Segment plus
+; grand que la fenetre : son debut.
+Func WindowLayoutRules_ScrollToShow($iPos, $iStart, $iSize, $iClient, $iMax)
+    If $iSize >= $iClient Or $iStart < $iPos Then
+        $iPos = $iStart
+    ElseIf $iStart + $iSize > $iPos + $iClient Then
+        $iPos = $iStart + $iSize - $iClient
+    EndIf
+    Return WindowLayoutRules_ClampScroll($iPos, $iMax)
+EndFunc
+
+; Barre de defilement : longueur du curseur sur une piste de $iTrack pixels, pour
+; un defilement maximal $iMax. Jamais sous $iMinThumb ni au-dela de la piste.
+Func WindowLayoutRules_BarThumbSize($iTrack, $iMax, $iMinThumb)
+    If $iTrack <= 0 Then Return 0
+    Local $iThumb = Int(($iTrack * $iTrack) / ($iTrack + $iMax))
+    If $iThumb < $iMinThumb Then $iThumb = $iMinThumb
+    If $iThumb > $iTrack Then $iThumb = $iTrack
+    Return $iThumb
+EndFunc
+
+; Ecart du curseur au debut de la piste, et l'inverse (curseur qu'on fait glisser).
+Func WindowLayoutRules_BarThumbOffset($iTrack, $iThumb, $iPos, $iMax)
+    If $iMax <= 0 Or $iTrack <= $iThumb Then Return 0
+    Return Int((($iTrack - $iThumb) * $iPos) / $iMax)
+EndFunc
+
+Func WindowLayoutRules_BarScrollFromThumb($iTrack, $iThumb, $iOffset, $iMax)
+    If $iMax <= 0 Or $iTrack <= $iThumb Then Return 0
+    Return WindowLayoutRules_ClampScroll(Round(($iOffset * $iMax) / ($iTrack - $iThumb)), $iMax)
+EndFunc
+
+; Partie visible d'une zone agrandie, en x1 : coin $iOrigin, taille $iSize en x1,
+; fenetre [$iScroll, $iScroll + $iClient[. Pixels entames exclus. Rien de visible :
+; toute la zone.
+Func WindowLayoutRules_VisibleSpan($iScroll, $iClient, $iOrigin, $iZoom, $iSize, ByRef $iStart, ByRef $iEnd)
+    If $iZoom < 1 Then $iZoom = 1
+    $iStart = Ceiling(($iScroll - $iOrigin) / $iZoom)
+    $iEnd = Floor(($iScroll + $iClient - $iOrigin) / $iZoom)
+    If $iStart < 0 Then $iStart = 0
+    If $iEnd > $iSize Then $iEnd = $iSize
+    If $iEnd > $iStart Then Return
+    $iStart = 0
+    $iEnd = $iSize
+EndFunc
+
+; Infobulle de taille $iSize placee en $iPos, ramenee dans [$iMin, $iMax[. Trop
+; grande : collee au debut.
+Func WindowLayoutRules_ClampToSpan($iPos, $iSize, $iMin, $iMax)
+    If $iPos + $iSize > $iMax Then $iPos = $iMax - $iSize
+    If $iPos < $iMin Then $iPos = $iMin
+    Return $iPos
 EndFunc
 
 ; Zoom ramene dans [1, $iMaxZoom].

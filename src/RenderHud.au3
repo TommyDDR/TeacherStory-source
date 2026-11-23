@@ -969,9 +969,7 @@ Func Render_DrawHudItemDetailsToGraphics($hGraphics, $iHudY)
 
     $iPanelX = $iSlotX + Int(($iSlotW - $iPanelWidth) / 2)
     $iPanelY = $iSlotY - $iPanelHeight - Render_HudScaled(2)
-    If $iPanelY < 0 Then
-        $iPanelY = 0
-    EndIf
+    ViewScroll_ClampHudPopup($iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight)
 
     $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrush)
@@ -1076,9 +1074,7 @@ Func Render_DrawAssistantTipPanelToGraphics($hGraphics, $sTitle, $sBodyText, $iC
 
     Local $iPanelX = $iCenterX - Int($iPanelWidth / 2)
     Local $iPanelY = $iAnchorTopY - $iPanelHeight - Render_HudScaled(2)
-    If $iPanelY < 0 Then
-        $iPanelY = 0
-    EndIf
+    ViewScroll_ClampHudPopup($iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight)
 
     Local $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrush)
@@ -1219,16 +1215,7 @@ Func Render_DrawHudTipPopupToGraphics($hGraphics, $sText, $iAnchorCenterX, $iAnc
 
     Local $iPanelX = $iAnchorCenterX - Int($iPanelWidth / 2)
     Local $iPanelY = $iAnchorTopY - $iPanelHeight - Render_HudScaled(2)
-    If $iPanelY < 0 Then
-        $iPanelY = 0
-    EndIf
-    If $iPanelX < 0 Then
-        $iPanelX = 0
-    EndIf
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPanelWidth
-    If $iPanelX > $iMaxX Then
-        $iPanelX = $iMaxX
-    EndIf
+    ViewScroll_ClampPopup($iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight)
 
     Local $hBrush = Render_CreateSolidBrush($SKILLS_UI_POPUP_BG_COLOR)
     _GDIPlus_GraphicsFillRect($hGraphics, $iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight, $hBrush)

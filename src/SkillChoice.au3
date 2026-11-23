@@ -981,29 +981,6 @@ Func SkillChoice_OffsetCardRects($iOffsetY)
     Next
 EndFunc
 
-Func SkillChoice_DrawScrollBar($hGraphics)
-    If $g_iSkillChoiceMaxScrollY <= 0 Then
-        Return
-    EndIf
-
-    Local $iTrackW = 5
-    Local $iTrackX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iTrackW - $OUT_UI_MISSION_CHOICE_SCROLLBAR_RIGHT_PAD
-    Local $iTrackH = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
-    Local $iContentH = SkillChoice_ComputePageBottom() + $SKILL_CHOICE_EXTRA_BOTTOM_SCROLL
-    Local $iThumbH = Int(($iTrackH * $iTrackH) / $iContentH)
-    If $iThumbH < 28 Then $iThumbH = 28
-    If $iThumbH > $iTrackH Then $iThumbH = $iTrackH
-
-    Local $iThumbTravel = $iTrackH - $iThumbH
-    Local $iThumbY = 0
-    If $iThumbTravel > 0 Then
-        $iThumbY = Int(($iThumbTravel * $g_iSkillChoiceScrollY) / $g_iSkillChoiceMaxScrollY)
-    EndIf
-
-    RenderOutGameUi_FillRect($hGraphics, $iTrackX, 0, $iTrackW, $iTrackH, $COLOR_BRAND_TEAL_FADED)
-    RenderOutGameUi_FillRect($hGraphics, $iTrackX, $iThumbY, $iTrackW, $iThumbH, $COLOR_BRAND_TEAL)
-EndFunc
-
 Func SkillChoice_Draw($hGraphics)
     If Not $g_bSkillChoiceActive Or $hGraphics = 0 Then
         Return
@@ -1076,7 +1053,6 @@ Func SkillChoice_Draw($hGraphics)
 
     ZoomedPage_ScaleRectCols($g_aSkillChoiceCardRects, 0, 1, 2, 3)
     SkillChoice_OffsetCardRects(-$g_iSkillChoiceScrollY)
-    SkillChoice_DrawScrollBar($hGraphics)
 EndFunc
 
 Func SkillChoice_DrawRow($hGraphics, $bHovered, $sType, $iSkillId, $iX, $iY, $iW)

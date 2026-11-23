@@ -118,9 +118,7 @@ Func SkillsUi_DrawHudDetailsToGraphics($hGraphics, $iHudY)
 
     Local $iPanelX = $iSlotX + Int(($iSlotWidth - $iPanelWidth) / 2)
     Local $iPanelY = $iSlotY - $iPanelHeight - Render_HudScaled(2)
-    If $iPanelY < 0 Then
-        $iPanelY = 0
-    EndIf
+    ViewScroll_ClampHudPopup($iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight)
 
     PopupAnim_BlitBitmapHud($hGraphics, "hud_skill", $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
 EndFunc
@@ -146,21 +144,8 @@ Func SkillsUi_DrawRestRoomWorldHoverPopupToGraphics($hGraphics)
     Local $iPanelX = $iMouseX - Int($iPanelWidth / 2)
     Local $iPanelY = $iMouseY + Render_HudScaled(15)
 
-    ; Clamp dans la zone logique pour ne pas deborder sous le bord droit/bas.
-    Local $iMaxX = $g_tEngine[$ENGINE_LOGICAL_WIDTH] - $iPanelWidth
-    If $iPanelX > $iMaxX Then
-        $iPanelX = $iMaxX
-    EndIf
-    If $iPanelX < 0 Then
-        $iPanelX = 0
-    EndIf
-    Local $iMaxY = $g_tEngine[$ENGINE_LOGICAL_HEIGHT] - $iPanelHeight
-    If $iPanelY > $iMaxY Then
-        $iPanelY = $iMaxY
-    EndIf
-    If $iPanelY < 0 Then
-        $iPanelY = 0
-    EndIf
+    ; Clamp dans la partie visible pour ne pas deborder sous le bord droit/bas.
+    ViewScroll_ClampPopup($iPanelX, $iPanelY, $iPanelWidth, $iPanelHeight)
 
     PopupAnim_BlitBitmapHud($hGraphics, "restroom_skill", $g_aSkillsUiPopupCache[$iEntry][$SKILLS_UI_POPUP_BMP], $iPanelX, $iPanelY)
 EndFunc

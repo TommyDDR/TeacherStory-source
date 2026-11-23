@@ -445,6 +445,14 @@ Func PopupAnim_KeepAliveTarget($hGfx)
     Next
 EndFunc
 
+; Oublie les cles de contenu : chaque popup est redessinee a sa prochaine demande.
+; La partie visible de la fenetre, qui borne les popups, a change (issue #1451).
+Func PopupAnim_InvalidateKeys()
+    For $i = 0 To UBound($g_aPopupAnim) - 1
+        $g_aPopupAnim[$i][$PA_KEY] = ""
+    Next
+EndFunc
+
 ; --- Cycle de vie -----------------------------------------------------------
 
 Func PopupAnim_Reset()
