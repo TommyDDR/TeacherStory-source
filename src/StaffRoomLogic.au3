@@ -97,6 +97,11 @@ Func StaffRoom_HasActiveChrono()
     Return ($g_sStaffRoomDeadline <> "" And StaffRoom_GetRemainingSeconds() > 0)
 EndFunc
 
+; Chrono demarre et arrive a 0 (issue #1461).
+Func StaffRoom_IsChronoExpired()
+    Return RestChronoRules_IsExpired($g_sStaffRoomDeadline, StaffRoom_GetRemainingSeconds())
+EndFunc
+
 Func StaffRoom_EnsureChronoStarted()
     If Not StaffRoom_HasActiveChrono() Then
         StaffRoom_StartChrono()

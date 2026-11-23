@@ -60,6 +60,7 @@
 #include "test_student_look.au3"
 #include "test_scene_score.au3"
 #include "test_home_medic.au3"
+#include "test_rest_chrono.au3"
 #include "test_decor_anims.au3"
 #include "test_off_class_ambience.au3"
 #include "test_quality_rules.au3"
@@ -185,6 +186,7 @@ Test_TutorialRules()
 Test_StudentLook()
 Test_SceneScore()
 Test_HomeMedic()
+Test_RestChrono()
 Test_DecorAnims()
 Test_OffClassAmbience()
 Test_QualityRules()
