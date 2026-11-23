@@ -12,7 +12,8 @@
 ; le contenu reste centre horizontalement et colle en haut. Elle peut etre plus
 ; petite que le contenu : l'ecran defile (ViewScroll, issue #1451).
 ; Ecrans plein ecran (issue #1340) : meme principe, la zone agrandie est le
-; contenu de la feuille hors colonne de gauche (ou toute la feuille).
+; contenu de la feuille hors colonne de gauche (ou toute la feuille). Elle se
+; resserre a la largeur de la fenetre, jusqu'a un plancher (issue #1452).
 ; ============================================================================
 
 ; Zoom maximal propose au joueur.
@@ -62,6 +63,35 @@ Func WindowLayoutRules_MaxZoom($iWorkW, $iWorkH, $iFrameW, $iFrameH, $iViewW, $i
         $iBest = $iZoom
     Next
     Return $iBest
+EndFunc
+
+; ---------------------------------------------------------------------------
+; Resserrement des ecrans hors hub (issue #1452)
+; ---------------------------------------------------------------------------
+
+; Taille resserree : la normale si la place $iRoom la loge, sinon la place, jamais
+; sous le plancher.
+Func WindowLayoutRules_TightSize($iNormal, $iMin, $iRoom)
+    If $iRoom >= $iNormal Then Return $iNormal
+    If $iRoom < $iMin Then Return $iMin
+    Return $iRoom
+EndFunc
+
+; Largeur en x1 de la zone agrandie d'un ecran, a cote de $iFixed pixels qui ne
+; grossissent pas, dans $iAvail pixels ecran (0 : sans limite).
+Func WindowLayoutRules_TightZone($iNormal, $iMin, $iFixed, $iZoom, $iAvail)
+    If $iAvail <= 0 Then Return $iNormal
+    If $iZoom < 1 Then $iZoom = 1
+    Return WindowLayoutRules_TightSize($iNormal, $iMin, Floor(($iAvail - $iFixed) / $iZoom))
+EndFunc
+
+; Taille d'un element d'un bloc large de $iW : $iNormal a partir de la largeur
+; normale du bloc, $iMin a son plancher, proportionnelle entre les deux. Arrondie
+; en dessous : la somme des elements tient dans le bloc.
+Func WindowLayoutRules_TightColumn($iNormal, $iMin, $iW, $iNormalW, $iMinW)
+    If $iW >= $iNormalW Then Return $iNormal
+    If $iW <= $iMinW Then Return $iMin
+    Return $iMin + Floor((($iNormal - $iMin) * ($iW - $iMinW)) / ($iNormalW - $iMinW))
 EndFunc
 
 ; ---------------------------------------------------------------------------

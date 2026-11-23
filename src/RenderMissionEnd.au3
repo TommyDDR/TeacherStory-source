@@ -5,7 +5,6 @@ Global Const $MISSION_END_TEXT_COLOR = $COLOR_BRAND_TEAL
 ; Bouton « gras » de fin de cours / mission (issue #599) : largeur ajustee au
 ; libelle ; hauteur = texte size 12 gras (~18px) + marge interieure 10px x2.
 Global Const $MISSION_END_BUTTON_H = 38
-Global Const $MISSION_END_COL_GAP = 16
 ; Bas du recap (issue #1388) : ecart entre les blocs empiles au-dessus du bouton
 ; (encart du cadeau de Noel, « Niveau de vie augmente ») et ce qui les surmonte.
 Global Const $MISSION_END_RECAP_STACK_GAP = 16
@@ -17,10 +16,22 @@ Global Const $MISSION_END_XMAS_CARD_TITLE_GAP = 8
 Global Const $MISSION_END_XMAS_CARD_BODY_SIZE = 11
 Global Const $MISSION_END_XMAS_CARD_ICON_SIZE = 32
 Global Const $MISSION_END_XMAS_CARD_ICON_GAP = 10
-; Largeur de la colonne de gauche du bilan (bilan du cours + personnage). La
-; colonne de droite reprend $OUT_UI_MID_RIGHT_W ; celle du milieu s'adapte pour
-; garder $MISSION_END_COL_GAP de marge de chaque cote (issue #589).
-Global Const $MISSION_END_LEFT_COL_W = 400
+; Ecart du haut de la page aux colonnes du milieu et de droite, ecart entre les
+; blocs de la colonne du milieu, et hauteurs fixes de ses blocs.
+Global Const $MISSION_END_SIDE_TOP = 32
+Global Const $MISSION_END_BLOCK_GAP = 16
+Global Const $MISSION_END_EXPERIENCE_H = 98
+Global Const $MISSION_END_BUDGET_H = 42
+; Hauteurs minimales des textes replies de la colonne du milieu.
+Global Const $MISSION_END_PERFECT_TEXT_H = 32
+Global Const $MISSION_END_GAMEOVER_TEXT_H = 48
+; Place gardee sous la colonne du milieu quand la feuille s'allonge.
+Global Const $MISSION_END_MIDDLE_BOTTOM_PAD = 8
+; Bas de la feuille du bilan mesure (MissionEnd_GetBilanSheetBottom), et ce qu'elle
+; gagne en hauteur sur la page affichee.
+Global $g_iMissionEndSheetBottom = 0
+Global $g_sMissionEndSheetBottomKey = ""
+Global $g_iMissionEndBilanExtraH = 0
 ; Les valeurs numeriques (xp / budget gagnes) sont remontees de ce nombre de px
 ; pour mieux s'aligner avec leurs libelles et icones (issue #589).
 Global Const $MISSION_END_VALUE_RAISE = 3
@@ -884,13 +895,19 @@ Func MissionEnd_Draw($hGraphics)
     RenderOutGameUi_DrawBackgroundDecorations($hGraphics, 0)
     ; Feuille a sa taille finale : son bas suit l'agrandissement du contenu par le
     ; zoom de la fenetre (issue #1340).
-    RenderOutGameUi_DrawSheet($hGraphics, $OUT_UI_PAPER_Y, _
-            ZoomedPage_ToPageY($OUT_UI_PAPER_Y + RenderOutGameUi_GetPaperHeight()) - $OUT_UI_PAPER_Y)
-    Local $iZoneBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H
+    ; Bilan : elle s'allonge avec la colonne du milieu, repliee (issue #1452).
+    Local $iSheetBottom = $OUT_UI_PAPER_Y + RenderOutGameUi_GetPaperHeight()
+    $g_iMissionEndBilanExtraH = 0
+    If Not MissionEnd_IsRecapPhase() Then
+        Local $iBilanBottom = MissionEnd_GetBilanSheetBottom(ZoomedPage_GetZoneW())
+        $g_iMissionEndBilanExtraH = $iBilanBottom - MissionEnd_GetBilanBaseSheetBottom()
+        If $iBilanBottom > $iSheetBottom Then $iSheetBottom = $iBilanBottom
+    EndIf
+    RenderOutGameUi_DrawSheet($hGraphics, $OUT_UI_PAPER_Y, ZoomedPage_ToPageY($iSheetBottom) - $OUT_UI_PAPER_Y)
 
     If $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP Then
         ; Recapitulatif : tout le contenu de la feuille est agrandi.
-        Local $hRecapZone = ZoomedPage_BeginZone($hGraphics, $OUT_UI_TIMELINE_Y, $iZoneBottom)
+        Local $hRecapZone = ZoomedPage_BeginZone($hGraphics, $OUT_UI_TIMELINE_Y, $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H)
         MissionEnd_DrawRecap($hRecapZone)
         ZoomedPage_EndZone($hGraphics)
         ZoomedPage_ScaleRectCols($g_aMissionEndBonusItemRects, 0, 1, 2, 3)
@@ -899,11 +916,11 @@ Func MissionEnd_Draw($hGraphics)
     EndIf
 
     Local $iContentTop = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
-    Local $iContentBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H - 8
-    Local $iSideContentTop = $iContentTop + 32
+    Local $iContentBottom = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H + $g_iMissionEndBilanExtraH - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H - 8
+    Local $iSideContentTop = $iContentTop + $MISSION_END_SIDE_TOP
 
     Local $iLeftX = $OUT_UI_LEFT_X
-    Local $iLeftW = $MISSION_END_LEFT_COL_W
+    Local $iLeftW = $g_iOutUiBilanLeftW
 
     Local $iRightW = $OUT_UI_MID_RIGHT_W
     Local $iRightX = $OUT_UI_PAPER_X + $OUT_UI_PAPER_W - $OUT_UI_PAPER_PAD_X - $iRightW
@@ -916,8 +933,8 @@ Func MissionEnd_Draw($hGraphics)
     MissionEnd_DrawLeftPanel($hGraphics, $iLeftX, $iContentTop, $iLeftW, $iContentBottom - $iContentTop)
     ; Colonnes du milieu et de droite : agrandies par le zoom de la fenetre (issue
     ; #1340), la colonne de gauche reste en x1.
-    Local $hZone = ZoomedPage_BeginZone($hGraphics, $iContentTop, $iZoneBottom)
-    MissionEnd_DrawMiddlePanel($hZone, $iMiddleX, $iSideContentTop, $iMiddleW)
+    Local $hZone = ZoomedPage_BeginZone($hGraphics, $iContentTop, $iSheetBottom)
+    MissionEnd_LayoutMiddlePanel($hZone, $iMiddleX, $iSideContentTop, $iMiddleW, True)
     MissionEnd_DrawRightPanel($hZone, $iRightX, $iSideContentTop, $iRightW, $iContentBottom - $iSideContentTop)
     ZoomedPage_EndZone($hGraphics)
     MissionEnd_ScaleZoneRects()
@@ -925,10 +942,30 @@ Func MissionEnd_Draw($hGraphics)
     ; (MissionEnd_DrawContinueButtonOverlay), pour le survol (issue #599).
 EndFunc
 
-; Partie du bilan agrandie par le zoom de la fenetre (issue #1340) : colonnes du
-; milieu et de droite, decalage depuis le bord gauche de la feuille en x1.
-Func MissionEnd_GetBilanZoneOffset()
-    Return $OUT_UI_PAPER_PAD_X + $MISSION_END_LEFT_COL_W + $MISSION_END_COL_GAP
+; Bas normal de la feuille du bilan (coordonnees de base) : celui de la feuille du
+; hub, rangee des boutons du bas comprise.
+Func MissionEnd_GetBilanBaseSheetBottom()
+    Return $OUT_UI_TIMELINE_Y + $OUT_UI_ZOOM_ZONE_H + $OUT_UI_VOLUME_BTN_FRAME_GAP + _
+            RenderOutGameUi_GetBottomRowHeight(1) + $OUT_UI_PAPER_VOLUME_PAD
+EndFunc
+
+; Bas de la feuille du bilan (coordonnees de base) pour une zone large de $iZoneW :
+; la feuille s'allonge si la colonne du milieu, repliee, la depasse (issue #1452).
+; Mesure une fois par largeur et contenu.
+Func MissionEnd_GetBilanSheetBottom($iZoneW)
+    Local $iBottom = MissionEnd_GetBilanBaseSheetBottom()
+    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    If $hGfx = 0 Then Return $iBottom
+    Local $sKey = $iZoneW & "|" & L10n_Locale() & "|" & MissionEnd_BuildCacheKey()
+    If $sKey == $g_sMissionEndSheetBottomKey Then Return $g_iMissionEndSheetBottom
+
+    Local $iMiddleW = $iZoneW - $MISSION_END_COL_GAP - $OUT_UI_MID_RIGHT_W
+    Local $iMiddleBottom = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + $MISSION_END_SIDE_TOP + _
+            MissionEnd_LayoutMiddlePanel($hGfx, 0, 0, $iMiddleW, False) + $MISSION_END_MIDDLE_BOTTOM_PAD
+    If $iMiddleBottom > $iBottom Then $iBottom = $iMiddleBottom
+    $g_iMissionEndSheetBottom = $iBottom
+    $g_sMissionEndSheetBottomKey = $sKey
+    Return $iBottom
 EndFunc
 
 Func MissionEnd_IsRecapPhase()
@@ -1264,7 +1301,12 @@ Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
     Local $sCourseName = Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
     RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iY, 14, $MISSION_END_TEXT_COLOR, True, $iW, 22)
     Local $iPrefixWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPrefix, 14, True)
-    RenderOutGameUi_DrawText($hGraphics, $sCourseName, $iX + $iPrefixWidth, $iY, 14, $MISSION_END_TITLE_COLOR, True, $iW - $iPrefixWidth + 20, 22)
+    ; Colonne resserree (issue #1452) : le cours passe sous le libelle s'il deborde.
+    If $iPrefixWidth + RenderOutGameUi_MeasureTextWidth($hGraphics, $sCourseName, 14, True) > $iW Then
+        RenderOutGameUi_DrawText($hGraphics, $sCourseName, $iX, $iY + 22, 14, $MISSION_END_TITLE_COLOR, True, $iW, 22)
+    Else
+        RenderOutGameUi_DrawText($hGraphics, $sCourseName, $iX + $iPrefixWidth, $iY, 14, $MISSION_END_TITLE_COLOR, True, $iW - $iPrefixWidth + 20, 22)
+    EndIf
 
     Local $iCharacterAsset = MissionEnd_GetCharacterAsset()
     If $iCharacterAsset < 0 Or $g_aAssets[$iCharacterAsset] = 0 Then
@@ -1282,24 +1324,30 @@ Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
     Render_DrawAssetScreenToGraphics($hGraphics, $iCharacterAsset, $iDrawX, $iDrawY, 1)
 EndFunc
 
-Func MissionEnd_DrawMiddlePanel($hGraphics, $iX, $iY, $iW)
+; Colonne du milieu du bilan. Mesure ($bDraw = False) et dessin partagent le meme
+; code ; renvoie la hauteur.
+Func MissionEnd_LayoutMiddlePanel($hGraphics, $iX, $iY, $iW, $bDraw)
     Local $iCurY = $iY
 
     If $g_iMissionEndCause = $MISSION_END_CAUSE_VICTORY_PERFECT Then
-        $iCurY += MissionEnd_DrawPerfectBlock($hGraphics, $iX, $iCurY, $iW)
-        $iCurY += 16
+        $iCurY += MissionEnd_LayoutPerfectBlock($hGraphics, $iX, $iCurY, $iW, $bDraw) + $MISSION_END_BLOCK_GAP
     ElseIf $g_iMissionEndCause = $MISSION_END_CAUSE_GAMEOVER Then
-        $iCurY += MissionEnd_DrawGameOverBlock($hGraphics, $iX, $iCurY, $iW)
-        $iCurY += 16
+        $iCurY += MissionEnd_LayoutGameOverBlock($hGraphics, $iX, $iCurY, $iW, $bDraw) + $MISSION_END_BLOCK_GAP
     EndIf
 
-    $iCurY += MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iCurY, $iW)
-    $iCurY += 16
-    $iCurY += MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iCurY, $iW)
-    $iCurY += 16
-    $iCurY += MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iCurY, $iW)
-    $iCurY += 16
-    MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iCurY, $iW)
+    If $bDraw Then MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iCurY, $iW)
+    $iCurY += $MISSION_END_EXPERIENCE_H + $MISSION_END_BLOCK_GAP
+    If $bDraw Then MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iCurY, $iW)
+    $iCurY += $MISSION_END_BUDGET_H + $MISSION_END_BLOCK_GAP
+    $iCurY += MissionEnd_LayoutConfiscatedBlock($hGraphics, $iX, $iCurY, $iW, $bDraw) + $MISSION_END_BLOCK_GAP
+    $iCurY += MissionEnd_LayoutNextAssistantBlock($hGraphics, $iX, $iCurY, $iW, $bDraw)
+    Return $iCurY - $iY
+EndFunc
+
+; Hauteur d'un texte replie a $iW (taille 10), au moins $iMinH.
+Func MissionEnd_GetBlockTextHeight($hGraphics, $sText, $iW, $iMinH)
+    Local $iH = MissionEnd_MeasureWrappedTextHeight($hGraphics, $sText, $iW, 10)
+    Return ($iH > $iMinH ? $iH : $iMinH)
 EndFunc
 
 Func MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iY, $iLeftAsset, $sValue, $iRightAsset, $sTrailingText)
@@ -1320,16 +1368,16 @@ Func MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iY, $iLeftAsset, $sValue, $i
     EndIf
 EndFunc
 
-Func MissionEnd_DrawPerfectBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_PerfectTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
-
+Func MissionEnd_LayoutPerfectBlock($hGraphics, $iX, $iY, $iW, $bDraw)
     Local $mPerfect[]
     $mPerfect["n"] = $g_iMissionEndRemainingTurns
     Local $sLine = L10n_Get("MissionEnd_PerfectIntro", $mPerfect)
-    Local $iLineH = 32
-    RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
-
+    Local $iLineH = MissionEnd_GetBlockTextHeight($hGraphics, $sLine, $iW, $MISSION_END_PERFECT_TEXT_H)
     Local $iIconY = $iY + 22 + $iLineH + 4
+    If Not $bDraw Then Return $iIconY + 40 - $iY
+
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_PerfectTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
     MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iIconY, _
             $ASSET_WWW_POINT, String($g_iMissionEndPerfectXpBonus), $ASSET_WWW_ICON_SMALL_XP, L10n_Get("MissionEnd_XpBonusLabel"))
 
@@ -1339,12 +1387,13 @@ Func MissionEnd_DrawPerfectBlock($hGraphics, $iX, $iY, $iW)
     Return $iIconY + 40 - $iY
 EndFunc
 
-Func MissionEnd_DrawGameOverBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_GameOverTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
-
+Func MissionEnd_LayoutGameOverBlock($hGraphics, $iX, $iY, $iW, $bDraw)
     Local $sLine = L10n_Get("MissionEnd_GameOverText")
-    Local $iLineH = 48
-    RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
+    Local $iLineH = MissionEnd_GetBlockTextHeight($hGraphics, $sLine, $iW, $MISSION_END_GAMEOVER_TEXT_H)
+    If $bDraw Then
+        RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_GameOverTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+        RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
+    EndIf
 
     Return 22 + $iLineH
 EndFunc
@@ -1382,7 +1431,6 @@ Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iLineY + 3, 1)
     EndIf
 
-    Return 22 + 56 + 20
 EndFunc
 
 Func MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iY, $iW)
@@ -1398,18 +1446,19 @@ Func MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iY, $iW)
     If $g_aAssets[$ASSET_WWW_COIN] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iIconX, $iLineY + 1, 1)
     EndIf
-
-    Return 42
 EndFunc
 
-Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ConfiscatedItems"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+Func MissionEnd_LayoutConfiscatedBlock($hGraphics, $iX, $iY, $iW, $bDraw)
+    If $bDraw Then RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ConfiscatedItems"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     Local $iContentY = $iY + 22
-    $g_aMissionEndCraftedRects[$MISSION_END_CRAFTED_SLOT_CONFISCATED][2] = 0
-    $g_aMissionEndCraftedRects[$MISSION_END_CRAFTED_SLOT_CONFISCATED][3] = 0
+    If $bDraw Then
+        $g_aMissionEndCraftedRects[$MISSION_END_CRAFTED_SLOT_CONFISCATED][2] = 0
+        $g_aMissionEndCraftedRects[$MISSION_END_CRAFTED_SLOT_CONFISCATED][3] = 0
+    EndIf
     Local $hImage = ($g_iMissionEndConfiscatedItemId >= 0) ? CollectionItems_GetImageById($g_iMissionEndConfiscatedItemId) : 0
     If $hImage = 0 Then
+        If Not $bDraw Then Return 42
         $g_iMissionEndConfiscatedRectW = 0
         $g_iMissionEndConfiscatedRectH = 0
         RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NoConfiscatedItems"), $iX, $iContentY, 10, $MISSION_END_TEXT_COLOR, False, $iW, 16)
@@ -1420,23 +1469,23 @@ Func MissionEnd_DrawConfiscatedBlock($hGraphics, $iX, $iY, $iW)
     ; place sous celle-ci et la hauteur rendue au panneau suit (US #781).
     Local $iImageW = _GDIPlus_ImageGetWidth($hImage)
     Local $iImageH = _GDIPlus_ImageGetHeight($hImage)
-    Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iX, $iContentY, $iImageW, $iImageH)
-
-    ; Zone de survol de l'image : popup nom / description / prochain assistant.
-    $g_iMissionEndConfiscatedRectX = $iX
-    $g_iMissionEndConfiscatedRectY = $iContentY
-    $g_iMissionEndConfiscatedRectW = $iImageW
-    $g_iMissionEndConfiscatedRectH = $iImageH
-
     Local $iBadgeY = $iContentY + $iImageH + $MISSION_END_CONFISCATED_GAP
-    MissionEnd_DrawConfiscatedPointsBadge($hGraphics, $iX, $iBadgeY, $g_iMissionEndConfiscatedPoints)
+    If $bDraw Then
+        Render_DrawImageWithAlphaToGraphics($hGraphics, $hImage, $iX, $iContentY, $iImageW, $iImageH)
+        ; Zone de survol de l'image : popup nom / description / prochain assistant.
+        $g_iMissionEndConfiscatedRectX = $iX
+        $g_iMissionEndConfiscatedRectY = $iContentY
+        $g_iMissionEndConfiscatedRectW = $iImageW
+        $g_iMissionEndConfiscatedRectH = $iImageH
+        MissionEnd_DrawConfiscatedPointsBadge($hGraphics, $iX, $iBadgeY, $g_iMissionEndConfiscatedPoints)
+    EndIf
     Local $iBottomY = $iBadgeY + $MISSION_END_CONFISCATED_BADGE_H
 
     ; Objet assemble complete par cette confiscation (issue #1401).
     If $g_iMissionEndCraftedItemId >= 0 Then
         $iBottomY += $MISSION_END_CRAFTED_GAP
         $iBottomY += MissionEnd_DrawCraftedLine($hGraphics, $g_iMissionEndCraftedItemId, $iX, $iBottomY, $iW, _
-                $MISSION_END_CRAFTED_SLOT_CONFISCATED)
+                $MISSION_END_CRAFTED_SLOT_CONFISCATED, $bDraw)
     EndIf
 
     Return $iBottomY - $iY
@@ -1447,8 +1496,8 @@ EndFunc
 ; des valeurs, puis l'image a taille reelle, centree sur le nom, survolable
 ; (emplacement $iSlot de $g_aMissionEndCraftedRects, issue #1405). Si le tout
 ; deborde de $iW, le nom et l'image passent a la ligne sous le libelle. Renvoie
-; la hauteur occupee.
-Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW, $iSlot)
+; la hauteur occupee ; $bDraw a False ne fait que la mesurer.
+Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW, $iSlot, $bDraw = True)
     Local $sPrefix = L10n_Get("MissionEnd_Crafted") & " "
     Local $sName = CollectionItems_GetNameById($iItemId)
     Local $hImage = CollectionItems_GetImageById($iItemId)
@@ -1472,6 +1521,7 @@ Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW, $iSlot)
         $iNameX = $iX
     EndIf
     Local $iRowH = ($iImageH > $MISSION_END_CRAFTED_TEXT_H) ? $iImageH : $MISSION_END_CRAFTED_TEXT_H
+    If Not $bDraw Then Return $iRowY - $iY + $iRowH
     Local $iTextY = $iRowY + Int(($iRowH - $MISSION_END_CRAFTED_TEXT_H) / 2)
     Local $iPrefixY = $bWrap ? $iY : $iTextY
 
@@ -1556,7 +1606,7 @@ Func MissionEnd_DrawConfiscatedPointsBadge($hGraphics, $iX, $iY, $iPoints)
             $ifontSize, $COLOR_WHITE, True, $MISSION_END_CONFISCATED_BADGE_W, $MISSION_END_CONFISCATED_BADGE_H)
 EndFunc
 
-Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
+Func MissionEnd_LayoutNextAssistantBlock($hGraphics, $iX, $iY, $iW, $bDraw)
     ; Carte blanche arrondie : le rect recu est celui du bloc ; le contenu se
     ; place a $OUT_UI_INFO_BLOCK_MARGIN px des quatre bords (issue #597).
     Local $iContentX = $iX + $OUT_UI_INFO_BLOCK_MARGIN
@@ -1573,20 +1623,44 @@ Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
         $iIconH = Render_GetAssetHeight($ASSET_WWW_ICON_WHAT)
     EndIf
 
-    Local $iContentH = 22 + $iIconH
-    If $iContentH < 64 Then
-        $iContentH = 64
+    Local $iTextX = $iContentX + $iIconW + 8
+    Local $iTextW = $iContentW - $iIconW - 8
+    If $iTextW < 80 Then
+        $iTextW = 80
     EndIf
-    Local $iBlockH = $iContentH + ($OUT_UI_INFO_BLOCK_MARGIN * 2)
-
-    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iBlockH, $COLOR_WHITE)
-
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NextAssistant"), $iContentX, $iContentY, 13, $MISSION_END_TITLE_COLOR, True, $iContentW, 20)
 
     ; Assistant(s) debloque(s) pendant ce cours : la jauge s'affiche pleine et le
     ; texte annonce le(s) nom(s) plutot que la phrase explicative (issue #369).
     Local $aNewly = AssistantUnlock_GetNewlyUnlocked()
     Local $bJustUnlocked = (UBound($aNewly) > 0)
+    Local $sText = L10n_Get("MissionEnd_AssistantHint")
+    If $bJustUnlocked Then
+        Local $sNames = ""
+        For $i = 0 To UBound($aNewly) - 1
+            If $i > 0 Then
+                $sNames &= ", "
+            EndIf
+            $sNames &= StaffRoom_GetAssistantNameByRosterIndex(Int($aNewly[$i]))
+        Next
+        Local $mNames[]
+        $mNames["names"] = $sNames
+        $sText = L10n_Get("MissionEnd_NewAssistantUnlocked", $mNames)
+    EndIf
+
+    ; La carte grandit avec le texte quand il est plus haut que l'icone.
+    Local $iTextH = MissionEnd_MeasureWrappedTextHeight($hGraphics, $sText, $iTextW, 9)
+    If $iTextH < $iIconH Then $iTextH = $iIconH
+    Local $iContentH = 22 + $iTextH
+    If $iContentH < 64 Then
+        $iContentH = 64
+    EndIf
+    Local $iBlockH = $iContentH + ($OUT_UI_INFO_BLOCK_MARGIN * 2)
+
+    If Not $bDraw Then Return $iBlockH
+
+    RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iBlockH, $COLOR_WHITE)
+
+    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NextAssistant"), $iContentX, $iContentY, 13, $MISSION_END_TITLE_COLOR, True, $iContentW, 20)
 
     If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
         ; Jauge de progression : icone « vide » en fond, puis portion gauche de
@@ -1605,29 +1679,8 @@ Func MissionEnd_DrawNextAssistantBlock($hGraphics, $iX, $iY, $iW)
     $g_iMissionEndAssistantRectW = $iIconW
     $g_iMissionEndAssistantRectH = $iIconH
 
-    Local $iTextX = $iContentX + $iIconW + 8
-    Local $iTextW = $iContentW - $iIconW - 8
-    If $iTextW < 80 Then
-        $iTextW = 80
-    EndIf
-
-    ; Si des assistants viennent d'etre debloques pendant ce cours, on annonce
-    ; leur nom a la place de la phrase explicative (issue #369).
-    Local $sText = L10n_Get("MissionEnd_AssistantHint")
-    If $bJustUnlocked Then
-        Local $sNames = ""
-        For $i = 0 To UBound($aNewly) - 1
-            If $i > 0 Then
-                $sNames &= ", "
-            EndIf
-            $sNames &= StaffRoom_GetAssistantNameByRosterIndex(Int($aNewly[$i]))
-        Next
-        Local $mNames[]
-        $mNames["names"] = $sNames
-        $sText = L10n_Get("MissionEnd_NewAssistantUnlocked", $mNames)
-    EndIf
     RenderOutGameUi_DrawText($hGraphics, $sText, _
-            $iTextX, $iIconY, 9, $MISSION_END_TEXT_COLOR, False, $iTextW, $iIconH)
+            $iTextX, $iIconY, 9, $MISSION_END_TEXT_COLOR, False, $iTextW, $iTextH)
 
     ; Zone de survol du bloc entier (carte complete) pour la popup explicative ;
     ; l'icone WHAT conserve sa propre popup (points restants, issue #425/#369).
@@ -1689,7 +1742,7 @@ EndFunc
 ; est dans la partie agrandie par le zoom de la fenetre (issue #1340) : dessine
 ; en x1 dans un calque etire, son rect de clic passe en coordonnees ecran.
 Func MissionEnd_DrawContinueButtonAt($hGraphics, $sLabel, $iX, $iW)
-    Local $iY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
+    Local $iY = $OUT_UI_PAPER_Y + $OUT_UI_PAPER_H + $g_iMissionEndBilanExtraH - $OUT_UI_PAPER_BOTTOM_PAD - $MISSION_END_BUTTON_H
     Local $iH = $MISSION_END_BUTTON_H
     Local $bHovered = ZoomedPage_IsBaseRectHoveredNow($iX, $iY, $iW, $iH)
 

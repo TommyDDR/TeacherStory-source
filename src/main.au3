@@ -6607,6 +6607,8 @@ Func Render_Frame()
     ; sont hors de la vue de jeu, le buffer les conserve entre deux redessins.
     If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_RE_VOLUME)
     If $bRedrawOutGameUi Then RenderOutGameUi_DrawVolumeButtons($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Popups de la timeline, meme principe que les infobulles ci-dessous.
+    RenderOutGameUi_DrawTimelinePopups($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Infobulle du bouton « Zoom » grise (issue #1338) : chaque frame, elle
     ; deborde sur la vue de jeu qui vient d'etre redessinee.
     If Not Mission_ShouldChooseOffer() Then WindowZoom_DrawTip($g_tEngine[$ENGINE_LOGICAL_GFX])

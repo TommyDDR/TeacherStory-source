@@ -32,6 +32,10 @@ Global Const $GV_ICON = 40
 Global Const $GV_ICON_GAP = 6
 Global Const $GV_BTN_H = 24
 
+; Bas de la feuille mesuré (GrandesVacances_GetSheetBottom).
+Global $g_iGvSheetBottom = 0
+Global $g_sGvSheetBottomKey = ""
+
 Global $g_bGrandesVacancesActive = False
 ; Écran d'origine : True = ouvert depuis « Chez soi » (retour vers Chez soi),
 ; False = ouvert depuis le hub (retour vers le jeu).
@@ -184,8 +188,17 @@ EndFunc
 ; === Rendu ==================================================================
 
 Func GrandesVacances_BuildCacheKey()
-    Local $sKey = "gv|from" & ($g_bGvFromChezSoi ? 1 : 0) & "|z" & ZoomedPage_GetZoom()
-    $sKey &= "|sel" & $g_sGvSelType & ":" & $g_iGvSelId
+    Local $sKey = "gv|from" & ($g_bGvFromChezSoi ? 1 : 0) & "|z" & ZoomedPage_GetZoom() & "w" & ZoomedPage_GetZoneW()
+    $sKey &= GrandesVacances_BuildContentKey()
+    ; Survol des boutons Confirmer / Rester : leur couleur change avec la souris,
+    ; la page en cache doit donc être reconstruite à chaque transition (issue #599).
+    $sKey &= "|bh" & (GrandesVacances_IsConfirmHovered() ? 1 : 0) & (GrandesVacances_IsStayHovered() ? 1 : 0)
+    Return $sKey
+EndFunc
+
+; Ce dont dépendent les textes et les grilles de la page.
+Func GrandesVacances_BuildContentKey()
+    Local $sKey = "|" & L10n_Locale() & "|sel" & $g_sGvSelType & ":" & $g_iGvSelId
     ; Signature de déblocages : change à un déblocage ou une montée de niveau.
     $sKey &= "|sig" & UBound($g_aSkillChoices) & ":" & Int($g_tScene[$SCENE_PROF_LEVEL]) & ":" & Int($g_tScene[$SCENE_PROF_GRADE])
     ; Signature des conservés : change à chaque conservation (grisage + panneau droit).
@@ -196,10 +209,34 @@ Func GrandesVacances_BuildCacheKey()
         EndIf
     Next
     $sKey &= "|cons" & $iConservedSig
-    ; Survol des boutons Confirmer / Rester : leur couleur change avec la souris,
-    ; la page en cache doit donc être reconstruite à chaque transition (issue #599).
-    $sKey &= "|bh" & (GrandesVacances_IsConfirmHovered() ? 1 : 0) & (GrandesVacances_IsStayHovered() ? 1 : 0)
     Return $sKey
+EndFunc
+
+; Bas de la feuille (coordonnées de base) pour une zone large de $iZoneW : la
+; feuille s'allonge avec les textes et les grilles repliés (issue #1452). Mesuré
+; une fois par largeur et contenu.
+Func GrandesVacances_GetSheetBottom($iZoneW)
+    Local $hGfx = $g_tEngine[$ENGINE_LOGICAL_GFX]
+    If $hGfx = 0 Then Return $OUT_UI_PAGE_SHEET_BOTTOM
+    Local $sKey = $iZoneW & GrandesVacances_BuildContentKey()
+    If $sKey == $g_sGvSheetBottomKey Then Return $g_iGvSheetBottom
+
+    Local $iLeftW = 0, $iRightW = 0
+    GrandesVacances_GetPanelWidths($iZoneW + (2 * $OUT_UI_PAPER_PAD_X), $iLeftW, $iRightW)
+    Local $iBottom = GrandesVacances_LayoutLeftPanel($hGfx, 0, $OUT_UI_PAPER_Y, $iLeftW, False)
+    Local $iRightBottom = GrandesVacances_LayoutRightPanel($hGfx, 0, $OUT_UI_PAPER_Y, $iRightW, False)
+    If $iRightBottom > $iBottom Then $iBottom = $iRightBottom
+    $iBottom += $GV_PAD
+    If $iBottom < $OUT_UI_PAGE_SHEET_BOTTOM Then $iBottom = $OUT_UI_PAGE_SHEET_BOTTOM
+    $g_iGvSheetBottom = $iBottom
+    $g_sGvSheetBottomKey = $sKey
+    Return $iBottom
+EndFunc
+
+; Panneaux de la feuille : gauche ~66 %, droit ~33 %.
+Func GrandesVacances_GetPanelWidths($iPaperW, ByRef $iLeftW, ByRef $iRightW)
+    $iLeftW = Int($iPaperW * 2 / 3)
+    $iRightW = $iPaperW - $iLeftW
 EndFunc
 
 Func GrandesVacances_EnsurePageCache($iW, $iH)
@@ -245,19 +282,19 @@ Func GrandesVacances_Render()
     Local $iZoneX = $OUT_UI_PAPER_X
     Local $iZoneY = $OUT_UI_PAPER_Y
     Local $iZoneW = $OUT_UI_PAPER_W
-    Local $iZoneH = $OUT_UI_PAPER_H
+    Local $iZoneH = GrandesVacances_GetSheetBottom(ZoomedPage_GetZoneW()) - $iZoneY
     ; Feuille a sa taille finale ; les deux panneaux sont agrandis par le zoom de
     ; la fenetre (issue #1340), mis en page en x1.
     RenderOutGameUi_DrawSheet($hDst, $iZoneY, ZoomedPage_ToPageY($iZoneY + $iZoneH) - $iZoneY)
 
-    Local $iLeftW = Int($iZoneW * 2 / 3)
-    Local $iRightW = $iZoneW - $iLeftW
+    Local $iLeftW = 0, $iRightW = 0
+    GrandesVacances_GetPanelWidths($iZoneW, $iLeftW, $iRightW)
     Local $iLeftX = $iZoneX
     Local $iRightX = $iLeftX + $iLeftW
 
     Local $hZone = ZoomedPage_BeginZone($hDst, $iZoneY, $iZoneY + $iZoneH)
-    GrandesVacances_DrawLeftPanel($hZone, $iLeftX, $iZoneY, $iLeftW, $iZoneH)
-    GrandesVacances_DrawRightPanel($hZone, $iRightX, $iZoneY, $iRightW, $iZoneH)
+    GrandesVacances_LayoutLeftPanel($hZone, $iLeftX, $iZoneY, $iLeftW, True)
+    GrandesVacances_LayoutRightPanel($hZone, $iRightX, $iZoneY, $iRightW, True)
     ZoomedPage_EndZone($hDst)
 
     ; Zones de clic et de survol : coordonnees de base -> ecran (la page ne
@@ -273,20 +310,21 @@ Func GrandesVacances_Render()
     EndIf
 EndFunc
 
-Func GrandesVacances_DrawLeftPanel($hGfx, $iX, $iY, $iW, $iH)
+; Mesure ($bDraw = False) et dessin partagent le meme code ; renvoie le bas.
+Func GrandesVacances_LayoutLeftPanel($hGfx, $iX, $iY, $iW, $bDraw)
     Local $iContentX = $iX + $GV_PAD
     Local $iContentW = $iW - (2 * $GV_PAD)
     Local $iCursorY = $iY + $GV_PAD
 
     ; Zone informative : titre + description.
-    RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_Title"), $iContentX, $iCursorY, 16, $GV_TITLE_COLOR, True, $iContentW, 26)
+    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_Title"), $iContentX, $iCursorY, 16, $GV_TITLE_COLOR, True, $iContentW, 26)
     $iCursorY += 30
 
     ; Intro en gras (sans puce).
     Local $sIntro = GrandesVacances_GetIntroText()
     Local $iIntroH = GrandesVacances_MeasureWrappedHeight($hGfx, $sIntro, 9, True, $iContentW)
     If $iIntroH < 14 Then $iIntroH = 14
-    RenderOutGameUi_DrawText($hGfx, $sIntro, $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, True, $iContentW, $iIntroH + 4)
+    If $bDraw Then RenderOutGameUi_DrawText($hGfx, $sIntro, $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, True, $iContentW, $iIntroH + 4)
     $iCursorY += $iIntroH + 6
 
     ; Puces : le glyphe « • » reste calé à gauche, le texte est rendu dans une
@@ -298,53 +336,54 @@ Func GrandesVacances_DrawLeftPanel($hGfx, $iX, $iY, $iW, $iH)
     For $i = 0 To UBound($aBullets) - 1
         Local $iLineH = GrandesVacances_MeasureWrappedHeight($hGfx, $aBullets[$i], 9, False, $iBulletTextW)
         If $iLineH < 14 Then $iLineH = 14
-        RenderOutGameUi_DrawText($hGfx, "•", $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, False, $iBulletIndent, 16)
-        RenderOutGameUi_DrawText($hGfx, $aBullets[$i], $iContentX + $iBulletIndent, $iCursorY, 9, $GV_TEXT_COLOR, False, $iBulletTextW, $iLineH + 4)
+        If $bDraw Then RenderOutGameUi_DrawText($hGfx, "•", $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, False, $iBulletIndent, 16)
+        If $bDraw Then RenderOutGameUi_DrawText($hGfx, $aBullets[$i], $iContentX + $iBulletIndent, $iCursorY, 9, $GV_TEXT_COLOR, False, $iBulletTextW, $iLineH + 4)
         $iCursorY += $iLineH + 4
     Next
     $iCursorY += 40
 
     ; Bloc de choix de la compétence à conserver.
-    RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_NextYearTitle"), $iContentX, $iCursorY, 13, $GV_TEXT_COLOR, True, $iContentW, 20)
+    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_NextYearTitle"), $iContentX, $iCursorY, 13, $GV_TEXT_COLOR, True, $iContentW, 20)
     $iCursorY += 22
-    RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_ChooseSkill"), $iContentX, $iCursorY, 10, $GV_TEXT_COLOR, False, $iContentW, 16)
+    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_ChooseSkill"), $iContentX, $iCursorY, 10, $GV_TEXT_COLOR, False, $iContentW, 16)
     $iCursorY += 20
 
     ; Grille des compétences sélectionnables (multi-lignes).
-    Local $iGridBottom = GrandesVacances_DrawSkillGrid($hGfx, $iContentX, $iCursorY, $iContentW)
+    Local $iGridBottom = GrandesVacances_LayoutSkillGrid($hGfx, $iContentX, $iCursorY, $iContentW, $bDraw)
     $iCursorY = $iGridBottom + 12
 
     ; Case (empty.png ou compétence choisie) + bouton « Oui ... ».
     Local $iBoxX = $iContentX
     Local $iBoxY = $iCursorY
-    GrandesVacances_DrawBox($hGfx, $iBoxX, $iBoxY)
-    GrandesVacances_DrawConfirmButton($hGfx, $iBoxX + $GV_ICON + 12, $iBoxY + Int(($GV_ICON - $GV_BTN_H) / 2))
+    If $bDraw Then GrandesVacances_DrawBox($hGfx, $iBoxX, $iBoxY)
+    If $bDraw Then GrandesVacances_DrawConfirmButton($hGfx, $iBoxX + $GV_ICON + 12, $iBoxY + Int(($GV_ICON - $GV_BTN_H) / 2))
     $iCursorY += $GV_ICON + 16
 
     ; Zone « Pas décidé ? ».
-    RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_NotDecided"), $iContentX, $iCursorY, 11, $GV_TEXT_COLOR, True, $iContentW, 18)
+    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_NotDecided"), $iContentX, $iCursorY, 11, $GV_TEXT_COLOR, True, $iContentW, 18)
     $iCursorY += 18
     Local $sNote = L10n_Get("Vacances_NotDecidedNote")
     Local $iNoteH = GrandesVacances_MeasureWrappedHeight($hGfx, $sNote, 9, False, $iContentW)
     If $iNoteH < 14 Then $iNoteH = 14
-    RenderOutGameUi_DrawText($hGfx, $sNote, $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, False, $iContentW, $iNoteH + 4)
+    If $bDraw Then RenderOutGameUi_DrawText($hGfx, $sNote, $iContentX, $iCursorY, 9, $GV_TEXT_COLOR, False, $iContentW, $iNoteH + 4)
     $iCursorY += $iNoteH + 10
 
     ; Bouton « Je reste au grade actuel ».
-    GrandesVacances_DrawStayButton($hGfx, $iContentX, $iCursorY)
+    If $bDraw Then GrandesVacances_DrawStayButton($hGfx, $iContentX, $iCursorY)
+    Return $iCursorY + $GV_BTN_H
 EndFunc
 
 ; Grille des compétences débloquées sélectionnables. La compétence choisie (dans
 ; la case) est exclue, les autres se décalent pour ne pas laisser de trou. Les
 ; compétences déjà conservées sont semi-transparentes et non cliquables.
 ; Retourne le bas (y) de la grille.
-Func GrandesVacances_DrawSkillGrid($hGfx, $iX, $iY, $iW)
+Func GrandesVacances_LayoutSkillGrid($hGfx, $iX, $iY, $iW, $bDraw)
     Local $aList = GrandesVacances_BuildUnlockedList()
     Local $iStep = $GV_ICON + $GV_ICON_GAP
     Local $iCols = Int(($iW + $GV_ICON_GAP) / $iStep)
     If $iCols < 1 Then $iCols = 1
 
-    ReDim $g_aGvSkillRects[0][6]
+    If $bDraw Then ReDim $g_aGvSkillRects[0][6]
     Local $iRectN = 0
     Local $iSlot = 0
     For $i = 0 To UBound($aList) - 1
@@ -354,9 +393,11 @@ Func GrandesVacances_DrawSkillGrid($hGfx, $iX, $iY, $iW)
         If GrandesVacances_HasSelection() And $sType = $g_sGvSelType And $iId = $g_iGvSelId Then
             ContinueLoop
         EndIf
+        $iSlot += 1
+        If Not $bDraw Then ContinueLoop
 
-        Local $iIconX = $iX + (Mod($iSlot, $iCols) * $iStep)
-        Local $iIconY = $iY + (Int($iSlot / $iCols) * $iStep)
+        Local $iIconX = $iX + (Mod($iSlot - 1, $iCols) * $iStep)
+        Local $iIconY = $iY + (Int(($iSlot - 1) / $iCols) * $iStep)
         Local $iAsset = GrandesVacances_GetSkillAsset($sType, $iId)
         ; Non sélectionnable = déjà conservée OU prérequis de chaîne non conservé.
         Local $bSelectable = GrandesVacances_IsSelectable($sType, $iId)
@@ -374,7 +415,6 @@ Func GrandesVacances_DrawSkillGrid($hGfx, $iX, $iY, $iW)
             $g_aGvSkillRects[$iRectN][5] = $iId
             $iRectN += 1
         EndIf
-        $iSlot += 1
     Next
 
     If $iSlot < 1 Then
@@ -439,7 +479,8 @@ Func GrandesVacances_DrawStayButton($hGfx, $iX, $iY)
     $g_aGvStayRect[3] = $GV_BTN_H
 EndFunc
 
-Func GrandesVacances_DrawRightPanel($hGfx, $iX, $iY, $iW, $iH)
+; Mesure ($bDraw = False) et dessin partagent le meme code ; renvoie le bas.
+Func GrandesVacances_LayoutRightPanel($hGfx, $iX, $iY, $iW, $bDraw)
     Local $iInnerPad = 10
     ; Marges verticales haut/bas du cadre jaune.
     Local $iVMargin = 40
@@ -472,6 +513,7 @@ Func GrandesVacances_DrawRightPanel($hGfx, $iX, $iY, $iW, $iH)
     ; La zone jaune s'adapte à son contenu (intro + skills), avec une marge
     ; verticale de $iVMargin en haut et en bas.
     Local $iBoxH = $iVMargin + $iIntroH + $iInnerPad + $iSkillsAreaH + $iVMargin
+    If Not $bDraw Then Return $iBoxY + $iBoxH
     RenderOutGameUi_FillRect($hGfx, $iBoxX, $iBoxY, $iBoxW, $iBoxH, $GV_YELLOW_BG)
     RenderOutGameUi_DrawRect($hGfx, $iBoxX, $iBoxY, $iBoxW, $iBoxH, $GV_YELLOW_BORDER)
 
@@ -485,6 +527,7 @@ Func GrandesVacances_DrawRightPanel($hGfx, $iX, $iY, $iW, $iH)
         Local $iAsset = GrandesVacances_GetSkillAsset($aConserved[$i][0], Int($aConserved[$i][1]))
         SkillChoice_DrawIconScaled($hGfx, $iAsset, $iIconX, $iIconY, $GV_ICON, 1.0)
     Next
+    Return $iBoxY + $iBoxH
 EndFunc
 
 ; Phrase d'introduction (affichée en gras, sans puce, au-dessus des puces).

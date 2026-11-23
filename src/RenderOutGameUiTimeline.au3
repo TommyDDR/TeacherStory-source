@@ -340,6 +340,16 @@ Func RenderOutGameUi_GetTimelineCellPopupTitle($iCell)
     Return $sTitle
 EndFunc
 
+; Popups de la timeline, agrandies comme elle par le zoom de la zone de jeu. A
+; appeler chaque frame apres la vue de jeu : sur un hub defile, elles passent sous
+; le haut de la fenetre et debordent sur elle.
+Func RenderOutGameUi_DrawTimelinePopups($hGraphics)
+    ZoomedPage_BeginPopup($g_iOutUiZoom)
+    RenderOutGameUi_DrawTimelinePopup($hGraphics)
+    RenderOutGameUi_DrawTimelineLimitPopup($hGraphics)
+    ZoomedPage_EndPopup()
+EndFunc
+
 ; Popup au survol d'une case, au-dessus de son centre visible, dans le style de
 ; la popup d'experience. Sur la case active, la 2e ligne est en italique.
 Func RenderOutGameUi_DrawTimelinePopup($hGraphics)

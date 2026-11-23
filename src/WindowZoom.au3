@@ -155,7 +155,7 @@ Func WindowZoom_SyncLogicalSize()
     Local $iPageKind = RenderOutGameUi_GetPageKind()
     Local $bSelfScroll = (ViewScroll_GetSelfPage() <> $VIEW_SCROLL_PAGE_NONE)
     Local $iWidth = RenderOutGameUi_GetLogicalWidth($iPageKind, $g_iWindowZoom, $g_tEngine[$ENGINE_WINDOW_WIDTH])
-    Local $iHeight = RenderOutGameUi_GetLogicalHeight($iPageKind, $bSelfScroll, $g_iWindowZoom, $g_tEngine[$ENGINE_WINDOW_HEIGHT])
+    Local $iHeight = RenderOutGameUi_GetLogicalHeight($iPageKind, $bSelfScroll, $g_iWindowZoom, $g_tEngine[$ENGINE_WINDOW_HEIGHT], $iWidth)
     If $iWidth <> $g_tEngine[$ENGINE_LOGICAL_WIDTH] Or $iHeight <> $g_tEngine[$ENGINE_LOGICAL_HEIGHT] Then
         Render_ResizeLogicalTarget($iWidth, $iHeight)
     EndIf

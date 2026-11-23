@@ -1825,7 +1825,9 @@ Func Render_DrawInlineTokenIcon($hGraphics, $sToken, $iX, $iY)
     _GDIPlus_GraphicsDrawImageRectRect($hGraphics, $g_aAssets[$ASSET_LIFE_ENNUI_BIG], $iSrcX, 0, $iSrcWidth, 11, $iX, $iY, $iSrcWidth, 11)
 EndFunc
 
-Func Render_DrawInlineTokenizedText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iMaxWidth)
+; Texte replie a $iMaxWidth, icones comprises. Renvoie sa hauteur ; $bDraw a False
+; ne fait que la mesurer.
+Func Render_DrawInlineTokenizedText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iMaxWidth, $bDraw = True)
     Local $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
     Local $iCursorX = $iX
     Local $iCursorY = $iY
@@ -1833,7 +1835,7 @@ Func Render_DrawInlineTokenizedText($hGraphics, $sText, $iX, $iY, $iSize, $iColo
     Local $iContentRight = $iX + $iMaxWidth
 
     If Not IsArray($aParts) Then
-        Render_DrawBigTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iMaxWidth, $iLineHeight + 4)
+        If $bDraw Then Render_DrawBigTextOnGraphics($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $iMaxWidth, $iLineHeight + 4)
         Return $iLineHeight
     EndIf
 
@@ -1845,7 +1847,7 @@ Func Render_DrawInlineTokenizedText($hGraphics, $sText, $iX, $iY, $iSize, $iColo
                 $iCursorX = $iX
                 $iCursorY += $iLineHeight
             EndIf
-            Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iCursorY + 1)
+            If $bDraw Then Render_DrawInlineTokenIcon($hGraphics, $sPart, $iCursorX, $iCursorY + 1)
             $iCursorX += $iTokenWidth
             ContinueLoop
         EndIf
@@ -1873,7 +1875,7 @@ Func Render_DrawInlineTokenizedText($hGraphics, $sText, $iX, $iY, $iSize, $iColo
                 ContinueLoop
             EndIf
 
-            Render_DrawBigTextOnGraphics($hGraphics, $sWord, $iCursorX, $iCursorY, $iSize, $iColor, $iWordWidth + 4, $iLineHeight + 4)
+            If $bDraw Then Render_DrawBigTextOnGraphics($hGraphics, $sWord, $iCursorX, $iCursorY, $iSize, $iColor, $iWordWidth + 4, $iLineHeight + 4)
             $iCursorX += $iWordWidth
         Next
     Next

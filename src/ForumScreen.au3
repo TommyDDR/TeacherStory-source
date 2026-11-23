@@ -226,7 +226,7 @@ Func ForumScreen_Render()
 
     ; Mesure memoisee par vue (onglet + sujet ouvert) : la mesure enroule du
     ; texte, trop cher a refaire a chaque image.
-    Local $sView = $g_iForumTab & "|" & $g_iForumOpen & "|z" & ZoomedPage_GetZoom()
+    Local $sView = $g_iForumTab & "|" & $g_iForumOpen & "|z" & ZoomedPage_GetZoom() & "w" & ZoomedPage_GetZoneW()
     If $g_sForumBottomView <> $sView Then
         $g_iForumZoneBottom = ForumScreen_GetZoneBottom($hGfx)
         $g_iForumBottom = ForumScreen_GetContentBottom($g_iForumZoneBottom)
@@ -345,7 +345,7 @@ EndFunc
 
 ; Vue, defilement, survol, non lus (un sujet ouvert passe lu) et bloc XP.
 Func ForumScreen_BuildCacheKey()
-    Local $sKey = "forum|t" & $g_iForumTab & "|o" & $g_iForumOpen & "|s" & $g_iForumScrollY & "|m" & $g_iForumMaxScrollY & "|z" & ZoomedPage_GetZoom()
+    Local $sKey = "forum|t" & $g_iForumTab & "|o" & $g_iForumOpen & "|s" & $g_iForumScrollY & "|m" & $g_iForumMaxScrollY & "|z" & ZoomedPage_GetZoom() & "w" & ZoomedPage_GetZoneW()
     $sKey &= "|h" & $g_iForumHoverRow & "|u" & Forum_GetUnreadCount()
     $sKey &= "|lvl" & Int($g_tScene[$SCENE_PROF_LEVEL]) & "|xp" & Int($g_tScene[$SCENE_PROF_XP])
     $sKey &= "|gr" & Int($g_tScene[$SCENE_PROF_GRADE]) & "|bud" & Int($g_tScene[$SCENE_PROF_BUDGET])
@@ -386,8 +386,14 @@ Func ForumScreen_DrawTabs($hGfx, $iX, $iY, $iW, $iContentH)
         Local $sLabel = L10n_Get($aKeys[$i])
         Local $iUnread = ForumScreen_GetTabUnreadCount($i)
         If $iUnread > 0 Then $sLabel &= " (" & $iUnread & ")"
-        Local $iTw = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, 10, True)
-        RenderOutGameUi_DrawText($hGfx, $sLabel, $iTabX + Int(($iTabW - $iTw) / 2), $iY + 8, 10, $iFg, True, $iTw + 8, 16)
+        ; Onglet resserre (issue #1452) : police plus petite si le libelle deborde.
+        Local $iFont = 10
+        Local $iTw = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, $iFont, True)
+        If $iTw > $iTabW Then
+            $iFont = 9
+            $iTw = RenderOutGameUi_MeasureTextWidth($hGfx, $sLabel, $iFont, True)
+        EndIf
+        RenderOutGameUi_DrawText($hGfx, $sLabel, $iTabX + Int(($iTabW - $iTw) / 2), $iY + 8, $iFont, $iFg, True, $iTw + 8, 16)
         $g_aForumTabRects[$i][0] = $iTabX
         $g_aForumTabRects[$i][1] = $iY
         $g_aForumTabRects[$i][2] = $iTabW

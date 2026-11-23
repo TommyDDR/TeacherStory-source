@@ -153,4 +153,37 @@ Func Test_WindowLayoutRules()
     ; --- Feuille des ecrans plein ecran, entierement agrandie (979 px) -----------
     _eq(WindowLayoutRules_FullSize(1009, 979, 2), 1988, "x2 : la feuille gagne 979 px")
     _eq(WindowLayoutRules_FullSize(1009, 979, 3), 2967, "x3 : la feuille gagne 2 x 979 px")
+
+    ; --- Ecrans resserres a la largeur de la fenetre (issue #1452) ---------------
+    _eq(WindowLayoutRules_TightSize(400, 340, 500), 400, "assez de place : taille normale")
+    _eq(WindowLayoutRules_TightSize(400, 340, 400), 400, "juste la place : taille normale")
+    _eq(WindowLayoutRules_TightSize(400, 340, 370), 370, "resserree a la place")
+    _eq(WindowLayoutRules_TightSize(400, 340, 100), 340, "jamais sous le plancher")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 1, 1350), 979, "x1 : largeur normale")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 2, 1988), 979, "x2 : la feuille entiere tient tout juste")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 2, 1904), 937, "x2 sur 1920 x 1080 : feuille de 1904 px")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 2, 1905), 937, "demi-pixel perdu")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 2, 1428), 699, "x2, fenetre minimale : le plancher tient")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 3, 2142), 704, "x3, fenetre minimale : au-dessus du plancher")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 2, 1000), 699, "plus petit : plancher, l'ecran defile")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 2, 0), 979, "sans limite : largeur normale")
+    _eq(WindowLayoutRules_TightZone(979, 699, 30, 0, 800), 770, "zoom nul ramene a 1")
+    ; La taille logique prise au plancher redonne la meme zone.
+    _eq(WindowLayoutRules_TightZone(714, 683, 295, 2, 295 + 2 * 683), 683, "largeur du plancher : meme zone")
+    _eq(WindowLayoutRules_TightZone(714, 683, 295, 2, 1664), 684, "Chez soi en x2 sur 1680 : tient sans defiler")
+    _eq(WindowLayoutRules_TightColumn(320, 296, 797, 797, 699), 320, "bloc a sa largeur normale")
+    _eq(WindowLayoutRules_TightColumn(320, 296, 900, 797, 699), 320, "bloc plus large : taille normale")
+    _eq(WindowLayoutRules_TightColumn(320, 296, 699, 797, 699), 296, "bloc a son plancher")
+    _eq(WindowLayoutRules_TightColumn(320, 296, 500, 797, 699), 296, "bloc plus etroit : plancher")
+    _eq(WindowLayoutRules_TightColumn(320, 296, 748, 797, 699), 308, "a mi-chemin")
+    ; Carte du choix de mission : tableau, deux ecarts, objectifs et bouton tiennent
+    ; dans la carte a toute largeur.
+    Local $iOverflows = 0
+    For $iW = 690 To 810
+        Local $iCard = ($iW < 699 ? 699 : $iW)
+        Local $iSum = 24 + WindowLayoutRules_TightColumn(320, 296, $iW, 797, 699) + 205 + _
+                WindowLayoutRules_TightColumn(200, 150, $iW, 797, 699) + 2 * WindowLayoutRules_TightColumn(24, 12, $iW, 797, 699)
+        If $iSum > $iCard Then $iOverflows += 1
+    Next
+    _eq($iOverflows, 0, "les colonnes tiennent toujours dans la carte")
 EndFunc
