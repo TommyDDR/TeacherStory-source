@@ -1187,7 +1187,7 @@ Func Render_DrawHudTipPopupToGraphics($hGraphics, $sText, $iAnchorCenterX, $iAnc
     ; corps, +2px de marge anti-retour a la ligne, plafonnee pour que les textes
     ; longs s'enroulent quand meme.
     Local $iMaxPanelWidth = Render_HudScaled(122)
-    Local $iContentW = SkillsUi_MeasureSmallTextWidth($hGraphics, $sBody, 1)
+    Local $iContentW = SkillsUi_MeasureTokenizedSmallTextWidth($hGraphics, $sBody, 1)
     If $sTitle <> "" Then
         Local $iTitleW = SkillsUi_MeasureSmallTextWidth($hGraphics, $sTitle, 1)
         If $iTitleW > $iContentW Then

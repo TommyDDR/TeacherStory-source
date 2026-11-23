@@ -39,11 +39,8 @@ Func Render_DrawTitleBodyPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sTit
     ; titre plus large que ce plafond peut elargir la popup (il reste mono-ligne).
     Local $iMaxTextWidth = 184
     Local $iTextWidth = $iMaxTextWidth
-    Local $aBodyMeasure = Render_MeasureSmallText($hGraphics, $sBody, $iBodyTextSize)
-    If IsArray($aBodyMeasure) Then
-        Local $iBodyNaturalW = Int($aBodyMeasure[0]) - (2 * $SMALL_TEXT_PADDING_X) + 4
-        If $iBodyNaturalW < $iTextWidth Then $iTextWidth = $iBodyNaturalW
-    EndIf
+    Local $iBodyNaturalW = SkillsUi_MeasureTokenizedSmallTextWidth($hGraphics, $sBody, $iBodyTextSize) + 4
+    If $iBodyNaturalW < $iTextWidth Then $iTextWidth = $iBodyNaturalW
     If $bHasTitle Then
         Local $iTitleNaturalW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sTitle, 10, True) + 4
         If $iTitleNaturalW > $iTextWidth Then $iTextWidth = $iTitleNaturalW

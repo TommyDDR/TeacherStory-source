@@ -974,25 +974,6 @@ EndFunc
 
 ;--- Popup de choix : geometrie, survol, clic -------------------------------
 
-; Largeur visuelle du libelle d'une ligne (tokens icone {life}... compris).
-Func RaiseHand_MeasureRowTextWidth($hGfx, $sText)
-    Local $aParts = StringRegExp($sText, "(\{life2\}|\{life\}|\{boredom\}|[^{}]+)", 3)
-    If Not IsArray($aParts) Then
-        Return SkillsUi_MeasureSmallTextWidth($hGfx, $sText, $FONT_SMALL)
-    EndIf
-
-    Local $iWidth = 0
-    For $i = 0 To UBound($aParts) - 1
-        Local $iTokenW = Render_GetInlineTokenIconWidth($aParts[$i])
-        If $iTokenW > 0 Then
-            $iWidth += $iTokenW
-        Else
-            $iWidth += SkillsUi_MeasureSmallTextWidth($hGfx, $aParts[$i], $FONT_SMALL)
-        EndIf
-    Next
-    Return $iWidth
-EndFunc
-
 Func RaiseHand_GetRowCostText($iRow)
     If $iRow < 0 Or $iRow >= UBound($g_aRaiseHandChoices) Then Return ""
     Local $iCost = Int($g_aRaiseHandChoices[$iRow][$RH_ROW_COST])
@@ -1023,7 +1004,7 @@ Func RaiseHand_ComputeChoiceLayout($hGfx, ByRef $iPanelX, ByRef $iPanelY, ByRef 
     For $i = 0 To $iCount - 1
         ; Le rendu du texte decale le curseur de $SMALL_TEXT_PADDING_X : la
         ; largeur de contenu doit le prevoir des deux cotes.
-        Local $iRowW = RaiseHand_MeasureRowTextWidth($hGfx, String($g_aRaiseHandChoices[$i][$RH_ROW_TEXT])) + ($SMALL_TEXT_PADDING_X * 2)
+        Local $iRowW = SkillsUi_MeasureTokenizedSmallTextWidth($hGfx, String($g_aRaiseHandChoices[$i][$RH_ROW_TEXT]), $FONT_SMALL) + ($SMALL_TEXT_PADDING_X * 2)
         Local $sCost = RaiseHand_GetRowCostText($i)
         If $sCost <> "" Then
             $iRowW += $iGap + SkillsUi_MeasureSmallTextWidth($hGfx, $sCost, $FONT_SMALL) + Render_ScaledOffset(2) + $iHeartW
@@ -1138,9 +1119,8 @@ Func RaiseHand_DrawChoicePopup($hGfx)
         EndIf
 
         Local $sText = String($g_aRaiseHandChoices[$i][$RH_ROW_TEXT])
-        Local $iTextW = RaiseHand_MeasureRowTextWidth($hGfx, $sText)
         SkillsUi_DrawTokenizedSmallText($hGfx, $sText, $iPanelX + $iPad, $iRowY, $FONT_SMALL, _
-                $RAISE_HAND_CHOICE_TEXT_COLOR, $iTextW + ($SMALL_TEXT_PADDING_X * 2))
+                $RAISE_HAND_CHOICE_TEXT_COLOR, $iPanelW)
 
         Local $sCost = RaiseHand_GetRowCostText($i)
         If $sCost = "" Then ContinueLoop
