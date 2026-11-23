@@ -45,6 +45,14 @@ Global Const $OUT_UI_SIDE_MAIN_OFFSET = 3
 Global Const $OUT_UI_PAGE_WIDE_MIN_W = 699
 Global Const $OUT_UI_PAGE_SIDE_MIN_W = 566
 Global Const $OUT_UI_PAGE_HOME_MIN_W = $OUT_UI_SIDE_MAIN_OFFSET + $GAME_VIEW_WIDTH
+; Ecart entre les colonnes du bilan.
+Global Const $MISSION_END_COL_GAP = 16
+; Largeur de la colonne de gauche du bilan (bilan du cours + personnage). La
+; colonne de droite reprend $OUT_UI_MID_RIGHT_W ; celle du milieu s'adapte pour
+; garder $MISSION_END_COL_GAP de marge de chaque cote (issue #589).
+Global Const $MISSION_END_LEFT_COL_W = 400
+; Son plancher quand la page se resserre (issue #1452) : l'image du personnage.
+Global Const $MISSION_END_LEFT_COL_MIN_W = 340
 ; Mise en page de l'ecran affiche : le hub (zone de jeu agrandie), ou un ecran
 ; plein ecran dont une partie de la feuille est agrandie (issue #1340) :
 ;   - SIDE : tout sauf la colonne de gauche (classement, forums) ;

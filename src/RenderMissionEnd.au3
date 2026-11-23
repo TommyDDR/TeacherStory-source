@@ -5,7 +5,6 @@ Global Const $MISSION_END_TEXT_COLOR = $COLOR_BRAND_TEAL
 ; Bouton « gras » de fin de cours / mission (issue #599) : largeur ajustee au
 ; libelle ; hauteur = texte size 12 gras (~18px) + marge interieure 10px x2.
 Global Const $MISSION_END_BUTTON_H = 38
-Global Const $MISSION_END_COL_GAP = 16
 ; Bas du recap (issue #1388) : ecart entre les blocs empiles au-dessus du bouton
 ; (encart du cadeau de Noel, « Niveau de vie augmente ») et ce qui les surmonte.
 Global Const $MISSION_END_RECAP_STACK_GAP = 16
@@ -17,12 +16,6 @@ Global Const $MISSION_END_XMAS_CARD_TITLE_GAP = 8
 Global Const $MISSION_END_XMAS_CARD_BODY_SIZE = 11
 Global Const $MISSION_END_XMAS_CARD_ICON_SIZE = 32
 Global Const $MISSION_END_XMAS_CARD_ICON_GAP = 10
-; Largeur de la colonne de gauche du bilan (bilan du cours + personnage). La
-; colonne de droite reprend $OUT_UI_MID_RIGHT_W ; celle du milieu s'adapte pour
-; garder $MISSION_END_COL_GAP de marge de chaque cote (issue #589).
-Global Const $MISSION_END_LEFT_COL_W = 400
-; Son plancher quand la page se resserre (issue #1452) : l'image du personnage.
-Global Const $MISSION_END_LEFT_COL_MIN_W = 340
 ; Ecart du haut de la page aux colonnes du milieu et de droite, ecart entre les
 ; blocs de la colonne du milieu, et hauteurs fixes de ses blocs.
 Global Const $MISSION_END_SIDE_TOP = 32
