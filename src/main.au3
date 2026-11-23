@@ -2735,6 +2735,8 @@ Func Game_Init()
     ; aucune cause persistee. Apres MissionEnd_RestoreFromState, qui a la
     ; priorite sur un bilan deja persiste.
     MissionEnd_EnsureCourseEndedOnLoad()
+    ; Meme filet hors classe : objectif atteint sans recap ouvert (issue #1464).
+    MissionEnd_EnsureObjectiveValidatedOnLoad()
     Hud_SyncDisplayedResources()
 
     $g_tCamera[$CAMERA_X] = 270

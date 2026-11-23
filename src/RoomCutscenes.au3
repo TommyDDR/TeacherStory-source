@@ -450,6 +450,11 @@ Func Room_CorrectEffect($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 Func Room_OnCorrectEnd()
+    ; Notes pas encore montees (animations coupees, ecran du bandeau ouvert
+    ; pendant la correction) : appliquees avant le test de l'objectif, qui les
+    ; manquait (issue #1464). En animations normales, la file est deja vide.
+    Teacher_FlushCorrectCopiesGrades()
+
     ; Fin commune des actions d'intercours (issue #812) : termine le mode
     ; "special anim", libere la phase d'action et consomme le tour.
     OffClass_FinishAction()
