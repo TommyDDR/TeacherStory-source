@@ -124,12 +124,16 @@ EndFunc
 
 ; --- Colonne qui accompagne le defilement du hub (issue #1457) ------------------
 ; La colonne est mise en page au repos, en haut de la feuille. Quand le defilement
-; de la fenetre l'en ferait sortir par le haut, elle reste collee au haut de la
-; fenetre, jusqu'a la hauteur du cadre de la zone de jeu ou au bas de la feuille.
+; amene son haut a $OUT_UI_LEFT_COLUMN_SCROLL_MARGIN px du haut de la fenetre, elle y
+; reste, jusqu'a la hauteur du cadre de la zone de jeu ou au bas de la feuille.
 ; Ses calques sont poses decales, sans etre redessines. Ses zones de survol restent
 ; au repos : souris, ancres d'infobulles et cibles de la manette passent par
 ; RenderOutGameUi_GetLeftColumnOffsetY. Seul le bouton « Grandes vacances », hors
 ; calque, est pose et enregistre a sa place reelle.
+
+; Marge gardee entre le haut de la fenetre et celui de la colonne qui descend (0 :
+; elle descend au moment ou elle sortirait de la fenetre).
+Global Const $OUT_UI_LEFT_COLUMN_SCROLL_MARGIN = 30
 
 ; Haut de la colonne au repos (bloc de statut).
 Func RenderOutGameUi_GetLeftColumnTop()
@@ -148,9 +152,9 @@ EndFunc
 
 ; Decalage vertical de la colonne, nul hors du hub.
 Func RenderOutGameUi_GetLeftColumnOffsetY()
-    Local $iTop = RenderOutGameUi_GetLeftColumnTop()
-    If ViewScroll_GetY() <= $iTop Then Return 0
-    Return WindowLayoutRules_ColumnOffset(ViewScroll_GetY(), $iTop, RenderOutGameUi_GetLeftColumnMaxOffsetY())
+    Local $iStart = RenderOutGameUi_GetLeftColumnTop() - $OUT_UI_LEFT_COLUMN_SCROLL_MARGIN
+    If ViewScroll_GetY() <= $iStart Then Return 0
+    Return WindowLayoutRules_ColumnOffset(ViewScroll_GetY(), $iStart, RenderOutGameUi_GetLeftColumnMaxOffsetY())
 EndFunc
 
 ; Vrai si le rectangle (repere du buffer) est dans la colonne.

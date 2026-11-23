@@ -137,10 +137,10 @@ Func WindowLayoutRules_ColumnMaxOffset($iTop, $iH, $iLimitTop, $iLimitBottom)
     Return $iMax
 EndFunc
 
-; Decalage de la colonne : immobile tant que son haut est dans la fenetre, puis
-; collee au haut de la fenetre jusqu'a $iMaxOffset.
-Func WindowLayoutRules_ColumnOffset($iScroll, $iTop, $iMaxOffset)
-    Return WindowLayoutRules_ClampScroll($iScroll - $iTop, $iMaxOffset)
+; Decalage de la colonne : immobile jusqu'au defilement $iStart, puis elle descend
+; avec lui jusqu'a $iMaxOffset.
+Func WindowLayoutRules_ColumnOffset($iScroll, $iStart, $iMaxOffset)
+    Return WindowLayoutRules_ClampScroll($iScroll - $iStart, $iMaxOffset)
 EndFunc
 
 ; Barre de defilement : longueur du curseur sur une piste de $iTrack pixels, pour
