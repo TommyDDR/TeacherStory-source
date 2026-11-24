@@ -979,6 +979,9 @@ Func SickLeave_OnVoluntaryFadeOutEnd()
     ; la salle des profs) : le lit n'existe qu'a home, comme pour le craquage
     ; nerveux (cf. MissionEnd_Continue).
     Scene_SetActiveScene($SCENE_TYPE_HOME)
+    ; Nouvel intercours : chrono plein. Le precedent, garde entre deux lieux hors
+    ; classe, pourrait reveiller James aussitot couche (issue #1461).
+    StaffRoom_StartChrono()
     $g_tScene[$SCENE_PROF_X] = 185
     $g_tScene[$SCENE_PROF_Y] = 100
     SickLeave_StartVoluntaryFadeInCutscene()

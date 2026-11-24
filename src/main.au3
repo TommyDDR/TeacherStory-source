@@ -133,6 +133,9 @@
 ; dependance au jeu (tests/test_home_medic.au3).
 #include "MedicClipsData.au3"
 #include "HomeMedicRules.au3"
+; Fin du chrono hors classe (#1461) : regles pures, sans dependance au jeu
+; (tests/test_rest_chrono.au3), lues par StaffRoomLogic.au3 et RestChrono.au3.
+#include "RestChronoRules.au3"
 ; Animations de decor tirees du .fla de l'original (#1177) : feuilles generees
 ; par tools/build_decor_anims.au3 et choix purs (etapes, lumiere des fenetres).
 ; Sans dependance au jeu (tests/test_decor_anims.au3), lus par DecorAnims.au3.
@@ -2555,6 +2558,9 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Tutoriel de l'original (issue #1204) : apres le blocage des actions, qui
 ; rythme sa file, et les modules dont il lit les ancrages.
 #include "Tutorial.au3"
+; Fin du chrono hors classe (issue #1461) : apres les modules dont il lit
+; l'occupation de l'ecran.
+#include "RestChrono.au3"
 ; Signalement de bug en jeu (issue #1096) : apres tous les modules dont il lit
 ; l'etat (scene, mission, son, saisie).
 #include "BugReportUi.au3"
@@ -2713,7 +2719,8 @@ Func Game_Init()
     Render_LoadAssets()
     Render_PrewarmHudEffectCaches()
     Render_PrewarmTeacherGlowCache()
-    If Save_LoadGame() Then
+    Local $bGameLoaded = Save_LoadGame()
+    If $bGameLoaded Then
         Game_FinalizeLoadedState()
     EndIf
     ; Si des offres sont presentes en base sans mission active, on les recharge
@@ -2744,6 +2751,9 @@ Func Game_Init()
     $g_tEngine[$ENGINE_FPS_TIMER] = TimerInit()
     Render_RebuildStaticScene()
     Sound_Init()
+    ; Chrono hors classe ecoule pendant l'absence du joueur (issue #1461) : en
+    ; dernier, l'arrivee en cours joue ses sons et recadre la camera.
+    If $bGameLoaded Then RestChrono_OnGameLoaded()
 EndFunc
 
 Func Game_FatalStartupError($sMessage)
@@ -6300,6 +6310,8 @@ Func Game_Update()
     Xmas_Update()
     ; Tutoriel (issue #1204) : sa file suit le blocage des actions de la frame.
     Tutorial_Update()
+    ; Chrono hors classe a 0 : depart automatique (issue #1461).
+    RestChrono_Update()
 
     ; Animations coupees (US #1075) : en dernier, pour que rien de ce qui a ete
     ; lance dans la frame ne soit rendu.
