@@ -65,11 +65,6 @@ Func PadTargets_Build()
         __PadTargets_AddBuyPopup()
         Return
     EndIf
-    If RaiseHand_IsChoiceOpen() Then
-        PadTargets_SetScreen("raisehand")
-        __PadTargets_AddRaiseHandChoice()
-        Return
-    EndIf
     If GrandesVacances_IsActive() Then
         PadTargets_SetScreen("gv")
         __PadTargets_AddGrandesVacances()
@@ -107,6 +102,15 @@ Func PadTargets_Build()
     EndIf
     ; Detail d'un eleve ouvert : un clic le ferme (Input_HandleMouse).
     If StudentInfo_IsDetailOpen() Then Return
+    ; Reponse a une main levee : modale dans la zone de jeu seulement, la colonne
+    ; de gauche et les boutons du bas restent accessibles (issue #1478).
+    If RaiseHand_IsChoiceOpen() Then
+        PadTargets_SetScreen("raisehand")
+        $g_sPadTargetsDefaultPrefix = "raisehand.row."
+        __PadTargets_AddRaiseHandChoice()
+        __PadTargets_AddLeftPanel()
+        Return
+    EndIf
 
     __PadTargets_AddGame()
 EndFunc

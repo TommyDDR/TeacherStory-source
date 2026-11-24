@@ -5693,19 +5693,6 @@ Func Input_HandleMouse()
             Return
         EndIf
 
-        ; Popup de reponse a un eleve qui leve la main (US #735) : modale, et
-        ; SANS annulation (le prof doit repondre). Le survol met en avant la
-        ; ligne visee, un clic gauche sur une ligne resout ; tout autre clic est
-        ; consomme sans effet.
-        If RaiseHand_IsChoiceOpen() Then
-            Input_ResetSceneHover()
-            RaiseHand_UpdateChoiceHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-            If $bLeftPressed Then
-                RaiseHand_HandleChoiceClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
-            EndIf
-            Return
-        EndIf
-
         ; Survol de l'assistant de cours (US #739) : hors du gate de survol, car
         ; l'assistant se deplace en permanence — sous un curseur immobile le gate
         ; ne rafraichirait le survol qu'une frame sur 12. Calcule AVANT le gate :
@@ -5869,6 +5856,24 @@ Func Input_HandleMouse()
                 StudentInfo_CloseDetail()
             EndIf
             Return
+        EndIf
+
+        ; Popup de reponse a un eleve qui leve la main (US #735) : modale dans la
+        ; zone de jeu seulement (issue #1478), et SANS annulation (le prof doit
+        ; repondre). Le survol met en avant la ligne visee, un clic gauche sur une
+        ; ligne resout ; tout autre clic dans la zone est consomme sans effet. Hors
+        ; de la zone, l'interface reste utilisable ; la position y est une
+        ; coordonnee UI, a ne jamais tester contre les lignes.
+        If RaiseHand_IsChoiceOpen() Then
+            If $bMouseInGameView Then
+                Input_ResetSceneHover()
+                RaiseHand_UpdateChoiceHover($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                If $bLeftPressed Then
+                    RaiseHand_HandleChoiceClick($g_tEngine[$ENGINE_MOUSE_X], $g_tEngine[$ENGINE_MOUSE_Y])
+                EndIf
+                Return
+            EndIf
+            RaiseHand_UpdateChoiceHover(-1, -1)
         EndIf
 
         If $g_tScene[$SCENE_SELECTION_MODE] <> 1 Then

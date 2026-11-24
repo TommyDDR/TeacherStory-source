@@ -344,7 +344,7 @@ EndFunc
 Func PadFocus_IsTopBarBlocked()
     Return (Tutorial_IsVisible() Or ValeurTableau_IsOpen() Or KidsDrawing_IsOpen() Or ErrorOverlay_IsOpen() Or _
             MessageOverlay_IsOpen() Or PetUnlockOverlay_IsOpen() Or DebugAttackPicker_IsOpen() Or BuyPopup_IsOpen() Or _
-            HelpTutoPopup_IsOpen() Or ControlsHelp_IsOpen() Or RaiseHand_IsChoiceOpen())
+            HelpTutoPopup_IsOpen() Or ControlsHelp_IsOpen())
 EndFunc
 
 ; Page du bandeau affichee (0 = Jouer).
