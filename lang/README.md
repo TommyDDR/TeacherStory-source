@@ -63,6 +63,19 @@ Les polices du jeu n'ont ni guillemets typographiques (`‘ ’ “ ”`), ni
 caractère de points de suspension (`…`), ni `º`, ni fractions (`¼`). Utiliser
 `'`, `"`, `...`, `°` (« n.° ») et des chiffres.
 
+## Textes du launcher
+
+Le launcher doit fonctionner sans le dossier du jeu : il ne lit pas `lang/`, ses
+textes (`Launcher_*` et `BugReport_*` de `ui.txt`) sont embarqués dans l'exe.
+Après en avoir changé un, régénérer `launcher/LauncherTextsData.au3` :
+
+```
+"C:\Program Files (x86)\AutoIt3\AutoIt3.exe" tools\dump_launcher_texts.au3
+```
+
+Le test `tests/test_launcher_texts.au3` échoue tant que ce fichier n'est pas à
+jour.
+
 ## Après une modification du seed
 
 Une colonne traduisible ajoutée ou retirée dans `src/SaveSchema.au3`

@@ -53,6 +53,12 @@
     Notes de version affichees par le launcher (texte libre, retours a la ligne
     admis).
 
+.PARAMETER NotesEn
+    Notes en anglais, pour les joueurs en anglais (-Notes si absentes).
+
+.PARAMETER NotesEs
+    Notes en espagnol, pour les joueurs en espagnol (-Notes si absentes).
+
 .PARAMETER BaseUrl
     Adresse du dossier ou le zip sera publie : l'URL du manifest vaut
     <BaseUrl>/TeacherStory-<version>.zip. Par defaut, la Release v<version> du
@@ -80,6 +86,10 @@ param(
     [string]$Version,
 
     [string]$Notes = '',
+
+    [string]$NotesEn = '',
+
+    [string]$NotesEs = '',
 
     [string]$BaseUrl = '',
 
@@ -389,6 +399,12 @@ $manifest = [ordered]@{
     sha256  = $hash
     size    = $zipSize
     notes   = $Notes.Replace("`r`n", "`n")
+}
+# Notes par langue, facultatives : un launcher qui ne les connait pas lit notes.
+foreach ($entry in @(@('notes_en', $NotesEn), @('notes_es', $NotesEs))) {
+    if ($entry[1].Trim() -ne '') {
+        $manifest[$entry[0]] = $entry[1].Replace("`r`n", "`n").Trim()
+    }
 }
 $ManifestPath = Join-Path $DistDir 'latest.json'
 [System.IO.File]::WriteAllText($ManifestPath, ($manifest | ConvertTo-Json) + "`n", $Utf8NoBom)

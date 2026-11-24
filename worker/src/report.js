@@ -25,7 +25,7 @@ const ISSUE_LONG_FIELD = 8000;
 const ISSUE_TITLE_LENGTH = 80;
 
 const SHORT_FIELDS = [
-  "created_at", "game_version", "launcher_version", "os",
+  "created_at", "game_version", "launcher_version", "os", "language",
   "contact", "scene", "screen", "mission", "course", "turn",
 ];
 const LONG_FIELDS = ["message", "description"];
@@ -141,6 +141,7 @@ export function buildIssueBody(report, attachment) {
     ["Version du jeu", report.game_version],
     ["Launcher", report.launcher_version],
     ["Windows", report.os],
+    ["Langue", report.language],
     ["Créé le", report.created_at],
     ["Scène", report.scene],
     ["Écran", report.screen],

@@ -14,6 +14,7 @@
 #include "test_version.au3"
 #include "test_log.au3"
 #include "test_launcher.au3"
+#include "test_launcher_texts.au3"
 #include "test_bug_report.au3"
 #include "test_localization.au3"
 #include "test_l10n_usage.au3"
@@ -141,6 +142,7 @@ Test_GamePaths()
 Test_Version()
 Test_Log()
 Test_Launcher()
+Test_LauncherTexts()
 Test_BugReport()
 Test_Localization()
 Test_L10nUsage()

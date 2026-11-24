@@ -7,7 +7,7 @@
 ; espagnol ($L10N_LOCALES, Localization.au3).
 ;
 ; Au demarrage (Language_InitAtStartup, apres l'ouverture de la sauvegarde), la
-; langue est, par priorite :
+; langue est, par priorite (avant elle, L10n_ResolveEarlyLocale, sans la base) :
 ;   1. l'argument de ligne de commande /lang <code> (test, sans rien enregistrer) ;
 ;   2. le reglage enregistre (app_settings, cle $LANGUAGE_SETTING_KEY) ;
 ;   3. la langue de Windows si elle est jouable ;
@@ -28,7 +28,7 @@ Global Const $LANGUAGE_SETTING_KEY = "language"
 
 ; Langue de demarrage, selon les priorites ci-dessus.
 Func Language_ResolveStartupLocale()
-    Local $sCmd = Language_GetCommandLineLocale()
+    Local $sCmd = L10n_GetCommandLineLocale()
     If $sCmd <> "" Then Return $sCmd
 
     Local $sSaved = Save_GetSetting($LANGUAGE_SETTING_KEY, "")
@@ -40,25 +40,14 @@ Func Language_ResolveStartupLocale()
     Return $L10N_DEFAULT_LOCALE
 EndFunc
 
-; Locale passee par /lang <code> (ou -lang <code>), "" sinon ou si elle n'est
-; pas jouable.
-Func Language_GetCommandLineLocale()
-    For $i = 1 To $CmdLine[0] - 1
-        Local $sArg = StringLower($CmdLine[$i])
-        If $sArg = "/lang" Or $sArg = "-lang" Then
-            If L10n_IsSupportedLocale($CmdLine[$i + 1]) Then Return L10n_NormalizeLocale($CmdLine[$i + 1])
-            Return ""
-        EndIf
-    Next
-    Return ""
-EndFunc
-
 ; A appeler une fois la sauvegarde ouverte et AVANT le chargement des
 ; definitions (objets, skills...) : charge la langue de demarrage et traduit les
 ; donnees de reference qu'elles vont lire.
 Func Language_InitAtStartup()
     Local $sLocale = Language_ResolveStartupLocale()
     If $sLocale <> L10n_Locale() Then L10n_Init($sLocale)
+    ; Copie du reglage pour le launcher et les messages d'avant la sauvegarde.
+    L10n_WritePreferredLocale(Game_UserDataPath($GAME_SETTINGS_FILE_NAME), Save_GetSetting($LANGUAGE_SETTING_KEY, ""))
     Save_ApplyReferenceTranslations(L10n_GetDataMap())
     Log_Info("Langue : " & L10n_Locale())
 EndFunc
@@ -74,6 +63,7 @@ Func Language_Set($sLocale)
     Save_ApplyReferenceTranslations(L10n_GetDataMap())
     Language_RefreshReferenceTexts()
     Save_SetSetting($LANGUAGE_SETTING_KEY, $sLocale)
+    L10n_WritePreferredLocale(Game_UserDataPath($GAME_SETTINGS_FILE_NAME), $sLocale)
     Language_InvalidateTextCaches()
     Log_Info("Langue changee : " & $sLocale)
     Return True

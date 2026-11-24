@@ -65,6 +65,7 @@ Func Test_BugReport()
     _ok(StringLen($aInfo[$BUGREPORT_OS]) > 0, "rapport vierge : OS renseigne")
     $aInfo[$BUGREPORT_MESSAGE] = '"TeacherStoryGame.exe" (41234) : ==> Variable used without being declared.:'
     $aInfo[$BUGREPORT_EXIT_CODE] = 1
+    $aInfo[$BUGREPORT_LANGUAGE] = "es"
     $aInfo[$BUGREPORT_FILES] = "game.log|launcher.log"
     Local $sJson = BugReport_BuildJson($aInfo)
     _ok(StringInStr($sJson, '"format": 1,') > 0, "json : format 1")
@@ -73,6 +74,7 @@ Func Test_BugReport()
     _eq(__Launcher_JsonString($sJson, "game_version"), "0.2.0", "json : version du jeu")
     _eq(__Launcher_JsonString($sJson, "launcher_version"), "0.2.1", "json : version du launcher")
     _eq(__Launcher_JsonString($sJson, "message"), $aInfo[$BUGREPORT_MESSAGE], "json : message relu (guillemets echappes)")
+    _eq(__Launcher_JsonString($sJson, "language"), "es", "json : langue du joueur")
     _eq(__Launcher_JsonString($sJson, "description"), "", "json : description vide pour un crash")
     _ok(StringInStr($sJson, '"exit_code": 1,') > 0, "json : code de sortie numerique")
     _ok(StringInStr($sJson, '"save_included": false,') > 0, "json : sauvegarde non jointe")

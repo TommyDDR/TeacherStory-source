@@ -83,13 +83,15 @@ EndFunc
 ; Lit le JSON plat de latest.json dans $aManifest. False si une cle manque ou
 ; si une valeur est invalide (version x.y.z, URL, SHA-256 hexadecimal, taille).
 ; Pas de lecteur JSON en AutoIt : le format, produit par tools\build_release.ps1,
-; est fixe, et chaque cle est lue par motif.
-Func Launcher_ParseManifest($sJson, ByRef $aManifest)
+; est fixe, et chaque cle est lue par motif. Notes : celles de la langue $sLocale
+; ("notes_en", "notes_es", facultatives), sinon "notes" (francais).
+Func Launcher_ParseManifest($sJson, ByRef $aManifest, $sLocale = "")
     Local $aOut[$MANIFEST_MAX]
     $aOut[$MANIFEST_VERSION] = __Launcher_JsonString($sJson, "version")
     $aOut[$MANIFEST_URL] = __Launcher_JsonString($sJson, "url")
     $aOut[$MANIFEST_SHA256] = StringLower(__Launcher_JsonString($sJson, "sha256"))
-    $aOut[$MANIFEST_NOTES] = __Launcher_JsonString($sJson, "notes")
+    $aOut[$MANIFEST_NOTES] = ($sLocale = "" ? "" : __Launcher_JsonString($sJson, "notes_" & $sLocale))
+    If $aOut[$MANIFEST_NOTES] = "" Then $aOut[$MANIFEST_NOTES] = __Launcher_JsonString($sJson, "notes")
     Local $aSize = StringRegExp($sJson, '"size"\s*:\s*(\d+)', 1)
     $aOut[$MANIFEST_SIZE] = (@error ? 0 : Number($aSize[0]))
 
@@ -377,12 +379,17 @@ Func Launcher_IsCrash($iExitCode, $sOutput)
     Return ($iExitCode <> 0 And $iExitCode <> $LAUNCHER_EXIT_CODE_UNKNOWN)
 EndFunc
 
-; Code de sortie lisible : decimal, ou hexadecimal pour un code d'exception
-; Windows (0xC0000005 = acces memoire invalide).
+; Code de sortie lisible, pour les journaux.
 Func Launcher_DescribeExitCode($iExitCode)
     If $iExitCode = $LAUNCHER_EXIT_CODE_UNKNOWN Then Return "code inconnu"
-    If $iExitCode > 0xFFFF Then Return "code 0x" & Hex($iExitCode, 8)
-    Return "code " & $iExitCode
+    Return "code " & Launcher_FormatExitCode($iExitCode)
+EndFunc
+
+; Code de sortie en decimal, ou en hexadecimal pour un code d'exception Windows
+; (0xC0000005 = acces memoire invalide).
+Func Launcher_FormatExitCode($iExitCode)
+    If $iExitCode > 0xFFFF Then Return "0x" & Hex($iExitCode, 8)
+    Return String($iExitCode)
 EndFunc
 
 ; Le dossier accepte-t-il l'ecriture (pas Program Files, pas en lecture seule) ?

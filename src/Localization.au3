@@ -1,5 +1,6 @@
 #include-once
 #include "engine\GamePaths.au3"
+#include "Locale.au3"
 
 ; Localisation (i18n) - socle (issue #469), plusieurs langues (issue #1415).
 ;
@@ -34,11 +35,6 @@ Global $g_mL10nData[]            ; locale active   : table.id.colonne -> texte
 
 Const $L10N_MAX_EXPAND_DEPTH = 12
 
-; Langue de reference et langues jouables (issue #1415), dans l'ordre du
-; selecteur de langue. Le francais doit rester la premiere : c'est le repli.
-Global Const $L10N_DEFAULT_LOCALE = "fr"
-Global Const $L10N_LOCALES = "fr|en|es"
-
 ; --- API publique -----------------------------------------------------------
 
 ; Charge la locale active (+ repli "fr" si differente). Retourne True si le
@@ -66,43 +62,6 @@ Func L10n_Init($sLocale = $L10N_DEFAULT_LOCALE)
     EndIf
 
     Return ($iUi > 0)
-EndFunc
-
-; Langues jouables, dans l'ordre du selecteur.
-Func L10n_GetLocales()
-    Return StringSplit($L10N_LOCALES, "|", 2)
-EndFunc
-
-; True si $sLocale est une langue jouable.
-Func L10n_IsSupportedLocale($sLocale)
-    Local $sClean = StringLower(StringStripWS(String($sLocale), 3))
-    If $sClean = "" Then Return False
-    Return StringInStr("|" & $L10N_LOCALES & "|", "|" & $sClean & "|") > 0
-EndFunc
-
-; Code de locale nettoye (minuscules), ou le francais si la langue n'est pas jouable.
-Func L10n_NormalizeLocale($sLocale)
-    Local $sClean = StringLower(StringStripWS(String($sLocale), 3))
-    If L10n_IsSupportedLocale($sClean) Then Return $sClean
-    Return $L10N_DEFAULT_LOCALE
-EndFunc
-
-; Locale jouable deduite d'un code de langue Windows ($sOsLang au format de
-; @OSLang, ex. "040C"), ou "" si la langue du systeme n'est pas jouable. Seul
-; l'octet de poids faible compte : c'est la langue, l'autre octet est le pays
-; (fr-FR 040C, fr-BE 080C, en-GB 0809, es-MX 080A...).
-Func L10n_LocaleFromOsLang($sOsLang = @OSLang)
-    Local $sHex = StringRight(StringStripWS(String($sOsLang), 3), 2)
-    If Not StringRegExp($sHex, "^[0-9A-Fa-f]{2}$") Then Return ""
-    Switch Dec($sHex)
-        Case 0x0C
-            Return "fr"
-        Case 0x09
-            Return "en"
-        Case 0x0A
-            Return "es"
-    EndSwitch
-    Return ""
 EndFunc
 
 ; Traductions des donnees de reference de la locale active : Map
