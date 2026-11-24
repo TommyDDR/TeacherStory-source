@@ -24,6 +24,7 @@
 ;   launcher_version  version du launcher ("dev" lance depuis ses sources, ""
 ;                     si inconnue)
 ;   os                version de Windows, build, architecture
+;   language          langue du joueur : "fr", "en", "es" ("" si inconnue)
 ;   exit_code         code de sortie du jeu, null s'il n'y en a pas
 ;   message           erreur captee, sans chemin personnel ("" si aucune)
 ;   description       texte du joueur ("" pour un crash)
@@ -60,6 +61,7 @@ Global Enum _
         $BUGREPORT_GAME_VERSION, _
         $BUGREPORT_LAUNCHER_VERSION, _
         $BUGREPORT_OS, _
+        $BUGREPORT_LANGUAGE, _
         $BUGREPORT_EXIT_CODE, _
         $BUGREPORT_MESSAGE, _
         $BUGREPORT_DESCRIPTION, _
@@ -82,6 +84,7 @@ Func BugReport_NewInfo($sType, $sGameVersion, $sLauncherVersion)
     $aInfo[$BUGREPORT_GAME_VERSION] = $sGameVersion
     $aInfo[$BUGREPORT_LAUNCHER_VERSION] = $sLauncherVersion
     $aInfo[$BUGREPORT_OS] = @OSVersion & " " & @OSBuild & " " & @OSArch
+    $aInfo[$BUGREPORT_LANGUAGE] = ""
     $aInfo[$BUGREPORT_EXIT_CODE] = ""
     $aInfo[$BUGREPORT_MESSAGE] = ""
     $aInfo[$BUGREPORT_DESCRIPTION] = ""
@@ -134,6 +137,7 @@ Func BugReport_BuildJson(ByRef $aInfo)
             '  "game_version": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_GAME_VERSION]) & '",' & @CRLF & _
             '  "launcher_version": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_LAUNCHER_VERSION]) & '",' & @CRLF & _
             '  "os": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_OS]) & '",' & @CRLF & _
+            '  "language": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_LANGUAGE]) & '",' & @CRLF & _
             '  "exit_code": ' & BugReport_JsonNumberOrNull($aInfo[$BUGREPORT_EXIT_CODE]) & "," & @CRLF & _
             '  "message": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_MESSAGE]) & '",' & @CRLF & _
             '  "description": "' & BugReport_JsonEscape($aInfo[$BUGREPORT_DESCRIPTION]) & '",' & @CRLF & _

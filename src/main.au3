@@ -2657,9 +2657,9 @@ Func Room_FormatRemainingTime()
 EndFunc
 
 Func Game_Init()
-    ; Francais d'abord, pour les messages d'erreur du demarrage ; la langue du
-    ; joueur est posee des que la sauvegarde est ouverte (issue #1415).
-    L10n_Init($L10N_DEFAULT_LOCALE)
+    ; Langue des messages du demarrage, sans la sauvegarde (issue #1467) ; celle
+    ; du joueur est confirmee des qu'elle est ouverte (issue #1415).
+    L10n_Init(L10n_ResolveEarlyLocale(Game_UserDataPath($GAME_SETTINGS_FILE_NAME)))
     _GDIPlus_Startup()
     Game_SetTimerPrecision(True)
     State_Init()
@@ -2784,11 +2784,6 @@ Func Game_EnsureSingleInstance()
     $hMutex = _Singleton(Game_ResolveSingleInstanceMutexName(Game_UserDataDir()), 1)
     If $hMutex <> 0 Or @error <> 183 Then Return
 
-    ; Langue du message : la sauvegarde (et son reglage de langue) ne doit pas
-    ; etre ouverte ici ; /lang puis la langue de Windows, sinon le francais.
-    Local $sLocale = Language_GetCommandLineLocale()
-    If $sLocale = "" Then $sLocale = L10n_LocaleFromOsLang(@OSLang)
-    If $sLocale <> "" And $sLocale <> L10n_Locale() Then L10n_Init($sLocale)
     MsgBox(64, $GAME_TITLE, L10n_Get("GameAlreadyRunning"))
     Game_FocusRunningInstance()
 

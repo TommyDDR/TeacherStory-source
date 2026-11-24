@@ -642,6 +642,33 @@ BugReport_SendBusy=Trop de rapports ont été envoyés depuis votre connexion : 
 BugReport_SendTooLarge=Le rapport est trop gros pour être envoyé (10 Mo au plus).
 BugReport_KeptLocally=Le rapport est gardé sur votre ordinateur : ::file::. Le dossier des rapports va s'ouvrir, vous pouvez envoyer ce fichier vous-même à l'auteur du jeu.
 
+# --- Launcher (issue #1467) : apres un changement ici ou dans BugReport_*, relancer tools/dump_launcher_texts.au3 ---
+Launcher_UpdateAvailable=Une nouvelle version de Teacher Story est disponible : ::version::
+Launcher_InstalledVersion=Version installée : ::version::
+Launcher_NoNotes=(pas de notes de version)
+Launcher_Update=Mettre à jour
+Launcher_Later=Plus tard
+Launcher_FolderNotWritable=Teacher Story est installé dans un dossier qui ne peut pas être modifié (Program Files, par exemple). Déplacez le dossier du jeu ailleurs, dans Documents par exemple, pour recevoir les mises à jour.
+Launcher_GameRunning=Teacher Story est déjà ouvert. Fermez-le, puis relancez Teacher Story pour installer la mise à jour.
+Launcher_Downloading=Téléchargement de la version ::version::...
+Launcher_Verifying=Vérification...
+Launcher_Installing=Installation...
+Launcher_UpdateFailed=La mise à jour a échoué : ::reason::.
+Launcher_FailDownload=téléchargement interrompu
+Launcher_FailVerify=fichier téléchargé incomplet ou altéré
+Launcher_FailExtract=extraction impossible
+Launcher_FailReplace=remplacement du jeu impossible (un fichier du jeu est-il ouvert ?)
+Launcher_InstalledWillStart=La version installée va démarrer.
+Launcher_GameMissing=Le jeu est introuvable (dossier game). Téléchargez à nouveau Teacher Story.
+Launcher_CannotStart=Impossible de lancer le jeu.
+Launcher_CrashTitle=Le jeu a planté.
+Launcher_CrashIntro=Un rapport aide à corriger le problème. Envoyé à l'auteur du jeu, il contient le message ci-dessous, la version du jeu et de Windows, et les journaux du jeu.
+Launcher_CrashNoMessage=Le jeu s'est arrêté brutalement (::code::).
+Launcher_ExitCode=code ::code::
+Launcher_ExitCodeUnknown=code inconnu
+Launcher_CrashDescription=Que faisiez-vous au moment du plantage ? (facultatif)
+Launcher_Close=Fermer
+
 # --- Case au cadenas cliquee : infobulle (issue #1269). Reprend LockedSlot, la banque de l'original remplacee par la premiere depense de budget ---
 LockedSlotTip=Action supplémentaire|Vous débloquez cet emplacement d'action supplémentaire lors de votre première dépense de budget. Cet avantage sera acquis à vie !
 

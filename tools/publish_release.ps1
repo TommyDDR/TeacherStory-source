@@ -24,12 +24,19 @@
 
     Notes de version : -Notes, sinon titres des PR mergees depuis la version
     precedente (corps des commits de merge GitHub), sinon texte par defaut.
+    Sans -NotesEn / -NotesEs, les joueurs de ces langues voient les memes notes.
 
 .PARAMETER Version
     Numero de version x.y.z, superieur a toutes les versions publiees.
 
 .PARAMETER Notes
     Notes affichees par le launcher (texte libre, retours a la ligne admis).
+
+.PARAMETER NotesEn
+    Notes affichees aux joueurs en anglais.
+
+.PARAMETER NotesEs
+    Notes affichees aux joueurs en espagnol.
 
 .PARAMETER DryRun
     Tout construire et controler, sans rien publier ni taguer.
@@ -47,6 +54,10 @@ param(
     [string]$Version,
 
     [string]$Notes = '',
+
+    [string]$NotesEn = '',
+
+    [string]$NotesEs = '',
 
     [switch]$DryRun
 )
@@ -197,6 +208,9 @@ $Notes = $Notes.Replace("`r`n", "`n").Trim()
 $NotesFile = Join-Path $env:TEMP "teacherstory_notes_$Version.md"
 [System.IO.File]::WriteAllText($NotesFile, $Notes + "`n", $Utf8NoBom)
 Write-Host $Notes
+if ($NotesEn.Trim() -eq '' -or $NotesEs.Trim() -eq '') {
+    Write-Host 'Notes non traduites (-NotesEn, -NotesEs) : les joueurs de ces langues verront celles-ci.'
+}
 
 Step 'Au3Check et tests'
 $AutoIt = Find-AutoItDir
@@ -207,7 +221,7 @@ Invoke-TestSuite (Join-Path $AutoIt 'AutoIt3.exe')
 Invoke-TestSuite (Join-Path $AutoIt 'AutoIt3_x64.exe')
 
 Step 'Build'
-& (Join-Path $PSScriptRoot 'build_release.ps1') -Version $Version -Notes $Notes
+& (Join-Path $PSScriptRoot 'build_release.ps1') -Version $Version -Notes $Notes -NotesEn $NotesEn -NotesEs $NotesEs
 $Zip = Join-Path $RepoRoot "dist\TeacherStory-$Version.zip"
 $Sha = "$Zip.sha256"
 $Manifest = Join-Path $RepoRoot 'dist\latest.json'

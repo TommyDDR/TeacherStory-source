@@ -54,6 +54,8 @@ Le script :
 
 Notes de version (affichées par le launcher, « Mettre à jour / Plus tard ») :
 `-Notes`, sinon les titres des PR mergées depuis la version précédente.
+`-NotesEn` et `-NotesEs` les remplacent pour les joueurs en anglais et en
+espagnol ; sans elles, ils voient les notes en français.
 
 Les versions suivent `x.y.z` et ne font que croître : une version publiée ne se
 republie jamais. Une version défectueuse se corrige en publiant vite la
@@ -86,7 +88,7 @@ Le rapport est un zip créé dans `%LOCALAPPDATA%\TeacherStory\reports\`, nommé
 `TeacherStory-crash-<version>-<AAAAMMJJ-HHMMSS>.zip`, puis envoyé au serveur
 des rapports (voir [Réception des rapports](#réception-des-rapports)) :
 
-- `report.json` : version du jeu et du launcher, Windows, horodatage, code de
+- `report.json` : version du jeu et du launcher, Windows, langue, horodatage, code de
   sortie, message d'erreur, texte et contact du joueur (format décrit en tête
   de `src/BugReport.au3`) ;
 - `game.log` et son archive `game.1.log`, `launcher.log` ;

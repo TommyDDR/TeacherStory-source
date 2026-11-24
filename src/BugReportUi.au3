@@ -70,6 +70,7 @@ Func BugReportUi_Open()
     EndIf
     ; Version du launcher inconnue du jeu : "" (cf. BugReport.au3).
     Local $aInfo = BugReport_NewInfo($BUGREPORT_TYPE_PLAYER, $GAME_VERSION, "")
+    $aInfo[$BUGREPORT_LANGUAGE] = L10n_Locale()
     BugReportUi_FillGameContext($aInfo)
     Log_Info("Signalement de bug ouvert : " & $aInfo[$BUGREPORT_SCENE] & _
             ($aInfo[$BUGREPORT_SCREEN] = "" ? "" : ", ecran " & $aInfo[$BUGREPORT_SCREEN]))

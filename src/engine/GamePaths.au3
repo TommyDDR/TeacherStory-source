@@ -22,6 +22,8 @@ Global Const $GAME_REPORTS_DIR_NAME = "reports"
 ; Journal du launcher (#1093), a cote de game.log : joint aux rapports de bug du
 ; launcher comme du jeu.
 Global Const $GAME_LAUNCHER_LOG_FILE_NAME = "launcher.log"
+; Copie de la langue du joueur, lisible sans ouvrir la sauvegarde (#1467).
+Global Const $GAME_SETTINGS_FILE_NAME = "settings.ini"
 
 ; Dossier du jeu : celui de l'exe en compile, le parent de src\ en dev.
 Func Game_ResolveBaseDir($bCompiled, $sScriptDir)

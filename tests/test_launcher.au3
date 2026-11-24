@@ -63,6 +63,11 @@ Func Test_Launcher()
     _eq($aManifest[$MANIFEST_SIZE], 1234, "manifest : taille")
     _eq($aManifest[$MANIFEST_NOTES], "Nouveaut" & ChrW(0xE9) & "s :" & @LF & "- ""Sonnerie"" corrig" & ChrW(0xE9) & "e\fin", _
             "manifest : notes decodees (\n, \"", \\, \u00e9)")
+    Local $sMultiJson = StringReplace($sJson, '  "notes":', '  "notes_en": "News",' & @CRLF & '  "notes":')
+    _ok(Launcher_ParseManifest($sMultiJson, $aManifest, "en"), "manifest a notes par langue lu")
+    _eq($aManifest[$MANIFEST_NOTES], "News", "manifest : notes de la langue")
+    Launcher_ParseManifest($sMultiJson, $aManifest, "es")
+    _ok(StringLeft($aManifest[$MANIFEST_NOTES], 8) == "Nouveaut", "manifest : langue sans notes = notes communes")
     Local $aBad[$MANIFEST_MAX]
     _ok(Not Launcher_ParseManifest(StringReplace($sJson, '"0.2.0"', '"0.2"'), $aBad), "manifest refuse : version invalide")
     _ok(Not Launcher_ParseManifest(StringReplace($sJson, StringUpper($sSha), "abc"), $aBad), "manifest refuse : empreinte invalide")
