@@ -4,6 +4,7 @@
 #include "..\src\BugReportCapture.au3"
 #include "..\src\BugReportUpload.au3"
 #include "..\launcher\LauncherCore.au3"
+#include "..\src\Localization.au3"
 #include "_assert.au3"
 
 ; Tests des rapports de bug (issues #1095, #1096 et #1097).
@@ -27,9 +28,52 @@
 ;      surcharge acceptee en HTTPS ou vers localhost seulement ; issue selon le
 ;      code HTTP ; reference lue dans la reponse ; zip absent ou trop gros
 ;      refuse avant tout envoi ; Worker injoignable = echec signale, sans
-;      erreur COM fatale.
+;      erreur COM fatale. Contre un serveur HTTP local (#1469) : rapport recu,
+;      serveur en panne, reponse d'un proxy, refus, envoi annule.
 
 Global $g_sTestBugReportDir = ""
+
+; Serveur HTTP minimal, servi par le rappel d'attente de l'envoi.
+Global $g_iTestBugReportListen = -1
+Global $g_iTestBugReportSocket = -1
+Global $g_sTestBugReportResponse = ""
+Global $g_iTestBugReportReceived = 0
+
+Func _Test_BugReportServe()
+    If $g_iTestBugReportSocket = -1 Then
+        $g_iTestBugReportSocket = TCPAccept($g_iTestBugReportListen)
+        Return True
+    EndIf
+    Local $bData = TCPRecv($g_iTestBugReportSocket, 65536, 1)
+    If @error Then Return True
+    ; Corps entierement lu (plus rien a recevoir) avant de repondre.
+    If BinaryLen($bData) > 0 Then
+        $g_iTestBugReportReceived += BinaryLen($bData)
+        Return True
+    EndIf
+    If $g_iTestBugReportReceived > 0 And $g_sTestBugReportResponse <> "" Then
+        TCPSend($g_iTestBugReportSocket, $g_sTestBugReportResponse)
+        $g_sTestBugReportResponse = ""
+    EndIf
+    Return True
+EndFunc
+
+Func _Test_BugReportCancel()
+    Return False
+EndFunc
+
+; Envoie $sZip a un serveur qui repond $iStatus et $sBody. Renvoie l'issue, le
+; code HTTP dans @extended.
+Func _Test_BugReportSendTo($sZip, $iStatus, $sBody, ByRef $sRef)
+    $g_iTestBugReportSocket = -1
+    $g_iTestBugReportReceived = 0
+    $g_sTestBugReportResponse = "HTTP/1.1 " & $iStatus & " Test" & @CRLF & "Content-Type: application/json" & @CRLF & _
+            "Content-Length: " & StringLen($sBody) & @CRLF & "Connection: close" & @CRLF & @CRLF & $sBody
+    Local $iResult = BugReportUpload_Send($sZip, "test", $sRef, "_Test_BugReportServe")
+    Local $iHttp = @extended
+    If $g_iTestBugReportSocket <> -1 Then TCPCloseSocket($g_iTestBugReportSocket)
+    Return SetExtended($iHttp, $iResult)
+EndFunc
 
 Func _Test_BugReportWrite($sPath, $sText)
     Local $hFile = FileOpen($sPath, 2 + 8 + 256)
@@ -207,8 +251,26 @@ Func _Test_BugReportUpload($sZip)
     _eq(BugReportUpload_ResultFromStatus(201), $BUGREPORTUPLOAD_SENT, "envoi : 201 = envoye")
     _eq(BugReportUpload_ResultFromStatus(413), $BUGREPORTUPLOAD_TOO_LARGE, "envoi : 413 = trop gros")
     _eq(BugReportUpload_ResultFromStatus(429), $BUGREPORTUPLOAD_BUSY, "envoi : 429 = trop d'envois")
-    _ok(BugReportUpload_ResultFromStatus(400) = $BUGREPORTUPLOAD_FAILED And BugReportUpload_ResultFromStatus(502) = $BUGREPORTUPLOAD_FAILED _
-            And BugReportUpload_ResultFromStatus(503) = $BUGREPORTUPLOAD_FAILED, "envoi : autres codes = echec")
+    _ok(BugReportUpload_ResultFromStatus(400) = $BUGREPORTUPLOAD_REFUSED And BugReportUpload_ResultFromStatus(404) = $BUGREPORTUPLOAD_REFUSED, _
+            "envoi : autres 4xx = refuse")
+    _ok(BugReportUpload_ResultFromStatus(502) = $BUGREPORTUPLOAD_SERVER And BugReportUpload_ResultFromStatus(503) = $BUGREPORTUPLOAD_SERVER _
+            And BugReportUpload_ResultFromStatus(302) = $BUGREPORTUPLOAD_SERVER, "envoi : 5xx ou code inattendu = serveur en panne")
+    _eq(BugReportUpload_ResultFromError($BUGREPORTUPLOAD_ERR_NETWORK, "80072EFD"), $BUGREPORTUPLOAD_FAILED, "envoi : connexion impossible")
+    _eq(BugReportUpload_ResultFromError($BUGREPORTUPLOAD_ERR_NETWORK, "80072EE2"), $BUGREPORTUPLOAD_TIMEOUT, "envoi : delai WinHttp depasse")
+    _eq(BugReportUpload_ResultFromError($BUGREPORTUPLOAD_ERR_TIMEOUT, ""), $BUGREPORTUPLOAD_TIMEOUT, "envoi : delai total depasse")
+    _eq(BugReportUpload_ResultFromError($BUGREPORTUPLOAD_ERR_CANCELLED, ""), $BUGREPORTUPLOAD_CANCELLED, "envoi : annule")
+    _eq(BugReportUpload_DescribeFailure($BUGREPORTUPLOAD_SERVER, 503, ""), "serveur en panne ou reponse inattendue, HTTP 503", "envoi : code HTTP journalise")
+    _eq(BugReportUpload_DescribeFailure($BUGREPORTUPLOAD_FAILED, 0, "80072EFD"), "serveur injoignable, erreur 0x80072EFD", "envoi : erreur reseau journalisee")
+    ; Chaque echec a sa raison, dans les textes de toutes les langues.
+    L10n_Init("fr")
+    Local $sMissingKeys = "", $mFailureKeys[]
+    For $iResult = $BUGREPORTUPLOAD_FAILED To $BUGREPORTUPLOAD_CANCELLED
+        Local $sFailureKey = BugReportUpload_GetFailureKey($iResult)
+        $mFailureKeys[$sFailureKey] = True
+        If Not L10n_Has($sFailureKey) Then $sMissingKeys &= " " & $sFailureKey
+    Next
+    _eq($sMissingKeys, "", "envoi : textes des echecs presents")
+    _eq(UBound(MapKeys($mFailureKeys)), $BUGREPORTUPLOAD_CANCELLED, "envoi : un texte par echec")
     _eq(BugReportUpload_ParseRef('{"ref":"0a1b2c3d"}'), "0a1b2c3d", "envoi : reference lue")
     _eq(BugReportUpload_ParseRef('{"error": "issue_failed"}'), "", "envoi : reponse sans reference")
 
@@ -230,6 +292,30 @@ Func _Test_BugReportUpload($sZip)
     _eq(BugReportUpload_Send($sZip, "test", $sRef), $BUGREPORTUPLOAD_FAILED, "envoi : Worker injoignable = echec, sans crash")
     EnvSet($BUGREPORTUPLOAD_URL_ENV, "http://example.com/report")
     _eq(BugReportUpload_Send($sZip, "test", $sRef), $BUGREPORTUPLOAD_FAILED, "envoi : adresse refusee = echec")
+    _ok($g_sBugReportUploadComError = "", "envoi : pas d'erreur reseau sans tentative")
+
+    TCPStartup()
+    Local $iPort = 0
+    For $i = 0 To 19
+        $iPort = Random(20000, 60000, 1)
+        $g_iTestBugReportListen = TCPListen("127.0.0.1", $iPort)
+        If $g_iTestBugReportListen > 0 Then ExitLoop
+    Next
+    EnvSet($BUGREPORTUPLOAD_URL_ENV, "http://127.0.0.1:" & $iPort & "/report")
+    Local $iResult = _Test_BugReportSendTo($sZip, 201, '{"ref":"0a1b2c3d"}', $sRef)
+    Local $iHttp = @extended
+    _ok($iResult = $BUGREPORTUPLOAD_SENT And $iHttp = 201 And $sRef = "0a1b2c3d", "envoi : rapport recu, reference lue")
+    _ok($g_iTestBugReportReceived > FileGetSize($sZip), "envoi : zip entier recu")
+    $iResult = _Test_BugReportSendTo($sZip, 503, '{"error":"not_configured"}', $sRef)
+    $iHttp = @extended
+    _ok($iResult = $BUGREPORTUPLOAD_SERVER And $iHttp = 503, "envoi : serveur en panne")
+    $iResult = _Test_BugReportSendTo($sZip, 400, '{"error":"invalid_report"}', $sRef)
+    _eq($iResult, $BUGREPORTUPLOAD_REFUSED, "envoi : rapport refuse")
+    $iResult = _Test_BugReportSendTo($sZip, 200, '<html>portail</html>', $sRef)
+    _ok($iResult = $BUGREPORTUPLOAD_SERVER And $sRef = "", "envoi : 200 sans reference (proxy) n'est pas un envoi")
+    _eq(BugReportUpload_Send($sZip, "test", $sRef, "_Test_BugReportCancel"), $BUGREPORTUPLOAD_CANCELLED, "envoi : annule par le joueur")
+    TCPCloseSocket($g_iTestBugReportListen)
+    TCPShutdown()
     _ok(FileExists($sZip), "envoi : zip local jamais supprime par l'envoi")
     EnvSet($BUGREPORTUPLOAD_URL_ENV, $sSavedUrl)
 EndFunc

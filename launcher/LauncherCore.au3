@@ -2,6 +2,8 @@
 #include <Crypt.au3>
 #include <InetConstants.au3>
 #include <AutoItConstants.au3>
+#include <Misc.au3>
+#include <WinAPIHObj.au3>
 #include "..\src\Log.au3"
 
 ; Coeur du launcher de Teacher Story (issue #1093) : toute la logique de mise a
@@ -29,7 +31,19 @@ Global Const $LAUNCHER_GAME_EXE = "TeacherStoryGame.exe"
 Global Const $LAUNCHER_PACKAGE_ROOT = "TeacherStory"
 Global Const $LAUNCHER_STAGING_DIR = "update.tmp"
 Global Const $LAUNCHER_OLD_SUFFIX = ".old"
+Global Const $LAUNCHER_NEW_SUFFIX = ".new"
 Global Const $LAUNCHER_DEFAULT_MANIFEST_URL = "https://github.com/TommyDDR/TeacherStory-releases/releases/latest/download/latest.json"
+
+; Telechargement (issue #1469) : causes d'un echec (@error de Launcher_Download),
+; delai sans octet recu avant abandon, nombre d'essais et pause entre eux.
+Global Enum $LAUNCHER_DOWNLOAD_ERR_FAILED = 1, $LAUNCHER_DOWNLOAD_ERR_CANCELLED, $LAUNCHER_DOWNLOAD_ERR_TIMEOUT, $LAUNCHER_DOWNLOAD_ERR_STALLED
+Global Const $LAUNCHER_DOWNLOAD_STALL_MS = 30000
+Global Const $LAUNCHER_DOWNLOAD_ATTEMPTS = 3
+Global Const $LAUNCHER_DOWNLOAD_RETRY_MS = 2000
+
+; Place d'un jeu extrait, en multiple de la taille du zip (1,2 mesure pour la
+; 1.2.0 : les ressources sont deja compressees), marge comprise.
+Global Const $LAUNCHER_EXTRACT_RATIO = 2
 
 ; Capture des crashs (issue #1095).
 Global Const $LAUNCHER_EXIT_CODE_UNKNOWN = -1
@@ -165,35 +179,109 @@ EndFunc
 ; Telecharge $sSource dans $sDest (copie si source locale). $iTimeoutMs : delai
 ; maximal sans fin de transfert (0 = aucun). $sProgressFunc : nom d'une fonction
 ; appelee avec (octets recus, octets attendus) pendant le transfert, et qui
-; renvoie False pour annuler ("" = aucune). True si le fichier est complet.
-Func Launcher_Download($sSource, $sDest, $iTimeoutMs = 0, $sProgressFunc = "")
+; renvoie False pour annuler ("" = aucune). $iStallMs : delai maximal sans octet
+; recu (0 = aucun). True si le fichier est complet, False sinon, @error disant
+; pourquoi ($LAUNCHER_DOWNLOAD_ERR_*).
+Func Launcher_Download($sSource, $sDest, $iTimeoutMs = 0, $sProgressFunc = "", $iStallMs = 0)
     FileDelete($sDest)
     If Launcher_IsLocalSource($sSource) Then
-        Return FileCopy(Launcher_LocalPath($sSource), $sDest, 1 + 8) = 1
+        If FileCopy(Launcher_LocalPath($sSource), $sDest, 1 + 8) = 1 Then Return True
+        Return SetError($LAUNCHER_DOWNLOAD_ERR_FAILED, 0, False)
     EndIf
 
     Local $hDownload = InetGet($sSource, $sDest, $INET_FORCERELOAD, $INET_DOWNLOADBACKGROUND)
-    If $hDownload = 0 Then Return False
+    If $hDownload = 0 Then Return SetError($LAUNCHER_DOWNLOAD_ERR_FAILED, 0, False)
     Local $hTimer = TimerInit()
+    Local $hStallTimer = TimerInit()
+    Local $iLastRead = 0
+    Local $iError = 0
     While Not InetGetInfo($hDownload, $INET_DOWNLOADCOMPLETE)
+        Local $iRead = InetGetInfo($hDownload, $INET_DOWNLOADREAD)
+        If $iRead <> $iLastRead Then
+            $iLastRead = $iRead
+            $hStallTimer = TimerInit()
+        EndIf
         If $iTimeoutMs > 0 And TimerDiff($hTimer) > $iTimeoutMs Then
-            InetClose($hDownload)
-            FileDelete($sDest)
-            Return False
+            $iError = $LAUNCHER_DOWNLOAD_ERR_TIMEOUT
+        ElseIf $iStallMs > 0 And TimerDiff($hStallTimer) > $iStallMs Then
+            $iError = $LAUNCHER_DOWNLOAD_ERR_STALLED
+        ElseIf $sProgressFunc <> "" Then
+            If Not Call($sProgressFunc, $iRead, InetGetInfo($hDownload, $INET_DOWNLOADSIZE)) Then $iError = $LAUNCHER_DOWNLOAD_ERR_CANCELLED
         EndIf
-        If $sProgressFunc <> "" Then
-            If Not Call($sProgressFunc, InetGetInfo($hDownload, $INET_DOWNLOADREAD), InetGetInfo($hDownload, $INET_DOWNLOADSIZE)) Then
-                InetClose($hDownload)
-                FileDelete($sDest)
-                Return False
-            EndIf
-        EndIf
+        If $iError <> 0 Then ExitLoop
         Sleep(20)
     WEnd
-    Local $bSuccess = InetGetInfo($hDownload, $INET_DOWNLOADSUCCESS)
+    If $iError = 0 And Not InetGetInfo($hDownload, $INET_DOWNLOADSUCCESS) Then $iError = $LAUNCHER_DOWNLOAD_ERR_FAILED
     InetClose($hDownload)
-    If Not $bSuccess Then FileDelete($sDest)
-    Return $bSuccess And FileExists($sDest)
+    If $iError = 0 And Not FileExists($sDest) Then $iError = $LAUNCHER_DOWNLOAD_ERR_FAILED
+    If $iError <> 0 Then
+        FileDelete($sDest)
+        Return SetError($iError, 0, False)
+    EndIf
+    Return True
+EndFunc
+
+; Launcher_Download en $iAttempts essais au plus, separes de $iRetryMs.
+; $sAttemptFunc : nom d'une fonction appelee avec (numero, nombre d'essais) avant
+; chaque nouvel essai ("" = aucune). $sProgressFunc est aussi appelee pendant la
+; pause, pour pouvoir annuler. @error : cause du dernier echec.
+Func Launcher_DownloadWithRetries($sSource, $sDest, $iAttempts, $iRetryMs, $iStallMs, $sProgressFunc = "", $sAttemptFunc = "")
+    For $iAttempt = 1 To $iAttempts
+        If $iAttempt > 1 Then
+            If $sAttemptFunc <> "" Then Call($sAttemptFunc, $iAttempt, $iAttempts)
+            Local $hPause = TimerInit()
+            While TimerDiff($hPause) < $iRetryMs
+                If $sProgressFunc <> "" Then
+                    If Not Call($sProgressFunc, 0, 0) Then Return SetError($LAUNCHER_DOWNLOAD_ERR_CANCELLED, 0, False)
+                EndIf
+                Sleep(20)
+            WEnd
+        EndIf
+        If Launcher_Download($sSource, $sDest, 0, $sProgressFunc, $iStallMs) Then Return True
+        Local $iError = @error
+        If $iError = $LAUNCHER_DOWNLOAD_ERR_CANCELLED Then Return SetError($iError, 0, False)
+        Log_Warn("Telechargement : essai " & $iAttempt & "/" & $iAttempts & " en echec (" & Launcher_DescribeDownloadError($iError) & ")")
+    Next
+    Return SetError($iError, 0, False)
+EndFunc
+
+; Cause d'un telechargement en echec, pour les journaux.
+Func Launcher_DescribeDownloadError($iError)
+    Switch $iError
+        Case $LAUNCHER_DOWNLOAD_ERR_CANCELLED
+            Return "annule"
+        Case $LAUNCHER_DOWNLOAD_ERR_TIMEOUT
+            Return "delai depasse"
+        Case $LAUNCHER_DOWNLOAD_ERR_STALLED
+            Return "plus aucune donnee recue"
+    EndSwitch
+    Return "connexion impossible ou interrompue"
+EndFunc
+
+; Espace disque manquant, en Mo (0 : il y en a assez), pour telecharger un zip
+; de $iZipBytes octets dans $sUpdateDir et l'extraire dans $sInstallDir. Espace
+; illisible (partage reseau...) : suppose suffisant.
+Func Launcher_GetMissingSpaceMb($iZipBytes, $sUpdateDir, $sInstallDir)
+    Local $nFreeUpdate = DriveSpaceFree($sUpdateDir)
+    If @error Then $nFreeUpdate = -1
+    Local $nFreeInstall = DriveSpaceFree($sInstallDir)
+    If @error Then $nFreeInstall = -1
+    Return Launcher_ComputeMissingSpaceMb($iZipBytes, (StringLeft($sUpdateDir, 2) = StringLeft($sInstallDir, 2)), $nFreeUpdate, $nFreeInstall)
+EndFunc
+
+; Calcul de Launcher_GetMissingSpaceMb : espaces libres en Mo, -1 si inconnus.
+Func Launcher_ComputeMissingSpaceMb($iZipBytes, $bSameDrive, $nFreeUpdate, $nFreeInstall)
+    Local $nZip = $iZipBytes / 1048576
+    Local $nExtracted = $nZip * $LAUNCHER_EXTRACT_RATIO
+    If $bSameDrive Then Return __Launcher_MissingMb($nZip + $nExtracted, $nFreeInstall)
+    Local $iUpdate = __Launcher_MissingMb($nZip, $nFreeUpdate)
+    Local $iInstall = __Launcher_MissingMb($nExtracted, $nFreeInstall)
+    Return ($iUpdate > $iInstall ? $iUpdate : $iInstall)
+EndFunc
+
+Func __Launcher_MissingMb($nNeeded, $nFree)
+    If $nFree < 0 Or $nFree >= $nNeeded Then Return 0
+    Return Ceiling($nNeeded - $nFree)
 EndFunc
 
 ; Texte d'une source (manifest), "" en cas d'echec ou de delai depasse.
@@ -240,7 +328,9 @@ EndFunc
 ; Remplace game\ par celui du paquet extrait. game\ est d'abord renomme en
 ; game.old\ : en cas d'echec du remplacement, il est remis en place et rien n'a
 ; change. game.old\ est supprime aussitot si possible, sinon au lancement
-; suivant (Launcher_CleanupLeftovers). False si le jeu n'a pas ete remplace.
+; suivant (Launcher_CleanupLeftovers). Une coupure entre les deux renommages est
+; reparee au lancement suivant (Launcher_RestoreInterruptedUpdate). False si le
+; jeu n'a pas ete remplace.
 Func Launcher_ApplyUpdate($sInstallDir, $sStagingDir)
     Local $sGame = $sInstallDir & "\" & $LAUNCHER_GAME_DIR
     Local $sOld = $sGame & $LAUNCHER_OLD_SUFFIX
@@ -248,14 +338,22 @@ Func Launcher_ApplyUpdate($sInstallDir, $sStagingDir)
     Local $sNewGame = $sStagedRoot & "\" & $LAUNCHER_GAME_DIR
     If Not FileExists($sNewGame & "\" & $LAUNCHER_GAME_EXE) Then Return False
 
-    If FileExists($sOld) Then DirRemove($sOld, 1)
-    If FileExists($sOld) Then Return False
-    If FileExists($sGame) Then
+    If FileExists($sGame & "\" & $LAUNCHER_GAME_EXE) Then
+        If FileExists($sOld) Then DirRemove($sOld, 1)
+        If FileExists($sOld) Then Return False
         ; Echoue si un fichier du jeu est ouvert (jeu lance a cote du launcher).
         If Not DirMove($sGame, $sOld) Then Return False
+    ElseIf FileExists($sGame) Then
+        ; Sans son exe, game\ n'est pas un jeu ; game.old\, s'il existe, en est
+        ; alors la seule copie et n'est pas touche.
+        DirRemove($sGame, 1)
+        If FileExists($sGame) Then Return False
     EndIf
     If Not DirMove($sNewGame, $sGame) Then
-        If FileExists($sOld) Then DirMove($sOld, $sGame)
+        If FileExists($sOld) Then
+            If FileExists($sGame) Then DirRemove($sGame, 1)
+            If Not DirMove($sOld, $sGame) Then Log_Error("Jeu precedent non remis en place : il le sera au prochain lancement")
+        EndIf
         Return False
     EndIf
 
@@ -272,26 +370,76 @@ Func Launcher_NeedsSelfUpdate($sCurrentExe, $sStagingDir)
 EndFunc
 
 ; Remplace l'exe en cours d'execution : Windows interdit de l'ecraser mais
-; autorise de le renommer. L'ancien devient <exe>.old (supprime au lancement
-; suivant), le nouveau prend sa place. En cas d'echec, l'ancien est remis.
+; autorise de le renommer. Le nouveau est d'abord copie en entier en <exe>.new :
+; la bascule ne tient plus qu'a deux renommages. L'ancien devient <exe>.old
+; (supprime au lancement suivant). En cas d'echec, l'ancien est remis.
 Func Launcher_ReplaceSelf($sCurrentExe, $sStagingDir)
     Local $sNewExe = Launcher_GetStagedRoot($sStagingDir) & "\" & $LAUNCHER_EXE
     Local $sOld = $sCurrentExe & $LAUNCHER_OLD_SUFFIX
+    Local $sReady = $sCurrentExe & $LAUNCHER_NEW_SUFFIX
+    If Not FileCopy($sNewExe, $sReady, 1) Or FileGetSize($sReady) <> FileGetSize($sNewExe) Then
+        FileDelete($sReady)
+        Return False
+    EndIf
     FileDelete($sOld)
-    If Not FileMove($sCurrentExe, $sOld, 1) Then Return False
-    If Not FileCopy($sNewExe, $sCurrentExe, 1) Then
+    If Not FileMove($sCurrentExe, $sOld, 1) Then
+        FileDelete($sReady)
+        Return False
+    EndIf
+    If Not FileMove($sReady, $sCurrentExe, 1) Then
         FileMove($sOld, $sCurrentExe, 1)
+        FileDelete($sReady)
         Return False
     EndIf
     Return True
 EndFunc
 
+; Mise a jour coupee (launcher tue, panne de courant) entre le renommage de
+; game\ en game.old\ et l'arrivee du nouveau jeu : game.old\ est la seule copie
+; du jeu, elle est remise en place. True si c'est fait.
+Func Launcher_RestoreInterruptedUpdate($sInstallDir)
+    Local $sGame = $sInstallDir & "\" & $LAUNCHER_GAME_DIR
+    Local $sOld = $sGame & $LAUNCHER_OLD_SUFFIX
+    If FileExists($sGame & "\" & $LAUNCHER_GAME_EXE) Then Return False
+    If Not FileExists($sOld & "\" & $LAUNCHER_GAME_EXE) Then Return False
+    If FileExists($sGame) Then DirRemove($sGame, 1)
+    If FileExists($sGame) Then Return False
+    Return DirMove($sOld, $sGame) = 1
+EndFunc
+
 ; Restes d'une mise a jour precedente : game.old\, ancien launcher, dossier
-; d'extraction. Sans effet s'il n'y en a pas.
+; d'extraction. Sans effet s'il n'y en a pas. game.old\ n'est supprime que si le
+; jeu est bien la.
 Func Launcher_CleanupLeftovers($sInstallDir, $sSelfExe)
-    DirRemove($sInstallDir & "\" & $LAUNCHER_GAME_DIR & $LAUNCHER_OLD_SUFFIX, 1)
+    Launcher_RestoreInterruptedUpdate($sInstallDir)
+    Local $sGame = $sInstallDir & "\" & $LAUNCHER_GAME_DIR
+    If FileExists($sGame & "\" & $LAUNCHER_GAME_EXE) Then DirRemove($sGame & $LAUNCHER_OLD_SUFFIX, 1)
     FileDelete($sSelfExe & $LAUNCHER_OLD_SUFFIX)
+    FileDelete($sSelfExe & $LAUNCHER_NEW_SUFFIX)
     DirRemove($sInstallDir & "\" & $LAUNCHER_STAGING_DIR, 1)
+EndFunc
+
+; --- Verrou de la mise a jour (issue #1469) -----------------------------------------
+
+; Un seul launcher a la fois nettoie et met a jour une installation : un second
+; effacerait le dossier d'extraction du premier. Mutex nomme d'apres le dossier
+; d'installation, libere par Windows meme apres un crash. True si le verrou est
+; pris ($hLock, a rendre par Launcher_ReleaseLock), False si un autre launcher le
+; tient. Mutex impossible a creer : pas de verrou, mais pas de blocage non plus.
+Func Launcher_AcquireLock($sInstallDir, ByRef $hLock)
+    ; Flag 1 : _Singleton renvoie 0 avec @error = 183 au lieu de faire Exit -1.
+    $hLock = _Singleton(Launcher_GetLockName($sInstallDir), 1)
+    Return Not ($hLock = 0 And @error = 183)
+EndFunc
+
+; Antislashs remplaces (reserves dans un nom de mutex), casse ignoree.
+Func Launcher_GetLockName($sInstallDir)
+    Return "Local\TeacherStoryLauncher." & StringReplace(StringLower($sInstallDir), "\", "_")
+EndFunc
+
+Func Launcher_ReleaseLock(ByRef $hLock)
+    If $hLock <> 0 Then _WinAPI_CloseHandle($hLock)
+    $hLock = 0
 EndFunc
 
 ; --- Capture des crashs du jeu (issue #1095) ---------------------------------------
