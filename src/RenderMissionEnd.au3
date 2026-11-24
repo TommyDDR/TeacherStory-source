@@ -244,6 +244,7 @@ Func MissionEnd_TriggerObjectiveValidatedFromHub()
     If Not Mission_HasActive() Or Not Mission_IsObjectiveReached() Then
         Return False
     EndIf
+    Log_Info("Objectif de mission atteint hors classe : " & Mission_GetClassDisplayName())
 
     $g_bMissionEndSequence = True
     $g_iMissionEndPhase = $MISSION_END_PHASE_RECAP
@@ -297,6 +298,14 @@ Func MissionEnd_RestoreFromState()
         $g_iMissionEndPerfectXpBonus = 0
         $g_iMissionEndPerfectCoinBonus = 0
     EndIf
+EndFunc
+
+; Filet au chargement (issue #1464) : partie hors classe dont l'objectif est
+; atteint sans que le recap ait ete ouvert. Apres MissionEnd_RestoreFromState, qui
+; a la priorite : un recap deja persiste ne doit pas recrediter l'XP.
+Func MissionEnd_EnsureObjectiveValidatedOnLoad()
+    If MissionEnd_IsActive() Or Not Scene_IsRestRoom() Then Return False
+    Return MissionEnd_TriggerObjectiveValidatedFromHub()
 EndFunc
 
 ; Fermeture du jeu alors qu'une cause de fin de cours est POSEE MAIS PAS ENCORE

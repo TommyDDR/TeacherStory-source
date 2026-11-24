@@ -112,6 +112,18 @@ Func Test_OffClassScenes()
     _ok(StringInStr($sNames, "$BUBBLE_SPEECH_BOY_RGB") > 0 And StringInStr($sNames, "$BUBBLE_SPEECH_GIRL_RGB") > 0, _
             "les prenoms prennent la couleur de parole de l'eleve")
 
+    ; --- Objectif atteint par la correction (#1464) ------------------------------
+    ; Les notes encore en file sont appliquees avant le test de l'objectif.
+    Local $sCorrectEnd = _Test_OffClassFuncBody("RoomCutscenes.au3", "Room_OnCorrectEnd")
+    Local $iFlush = StringInStr($sCorrectEnd, "Teacher_FlushCorrectCopiesGrades()", 1)
+    _ok($iFlush > 0 And $iFlush < StringInStr($sCorrectEnd, "Mission_IsObjectiveReached()", 1), "notes appliquees avant le test de l'objectif")
+    Local $sGameInit = _Test_OffClassFuncBody("main.au3", "Game_Init")
+    Local $iEnsure = StringInStr($sGameInit, "MissionEnd_EnsureObjectiveValidatedOnLoad()", 1)
+    _ok($iEnsure > StringInStr($sGameInit, "MissionEnd_RestoreFromState()", 1) And $iEnsure > 0, "au chargement, apres le recap restaure")
+    Local $sEnsure = _Test_OffClassFuncBody("RenderMissionEnd.au3", "MissionEnd_EnsureObjectiveValidatedOnLoad")
+    _ok(StringInStr($sEnsure, "MissionEnd_IsActive()", 1) > 0 And StringInStr($sEnsure, "Not Scene_IsRestRoom()", 1) > 0, _
+            "hors classe seulement, et jamais par-dessus un recap deja ouvert")
+
     ; --- Partage d'experience ---------------------------------------------------
     Local $sShare = _Test_OffClassFuncBody("RoomCutscenes.au3", "Room_BuildShareExperienceCutscene")
     _ok($sShare <> "", "la cinematique du partage existe")
