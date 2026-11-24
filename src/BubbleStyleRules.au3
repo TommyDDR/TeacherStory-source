@@ -9,6 +9,10 @@
 ; sprite, et le fondu d'apparition et de disparition (Tweenie). Le dessin vit
 ; dans SpeechBubble.au3.
 ;
+; Ecart a l'original (issue #1481) : say et event y sont toujours au-dessus du
+; sprite, quitte a sortir de la vue. Ici, une bulle coupee par le haut passe sous
+; le personnage, pointe en haut.
+;
 ; Reperes. Une bulle est posee dans gscroller, a la resolution de l'ecran, a la
 ; position du sprite de son personnage (updateBubbles : buffer.localToGlobal(
 ; sprite.x, sprite.y)). Toutes les coordonnees ci-dessous sont donc en pixels
@@ -89,6 +93,15 @@ Global Const $BUBBLE_APPEAR_MS = 300
 Global Const $BUBBLE_FADE_OUT_MS = 500
 Global Const $BUBBLE_SLIDE_PX = 3
 Global Const $BUBBLE_EVENT_SLIDE_PX = 10
+
+; --- Bulle sous le personnage (issue #1481) -------------------------------------
+; Echelle du monde a l'ecran : getHead() = sprite.y + headY est en unites monde.
+Global Const $BUBBLE_HEAD_WORLD_SCALE = 2
+; Halo le plus large (event : lisere puis halo du wrapper).
+Global Const $BUBBLE_HALO_PX = 2
+; Une bulle passee dessous ne remonte qu'avec cette marge sous le haut de la vue :
+; pas de va-et-vient quand la camera ou le personnage bouge.
+Global Const $BUBBLE_RETURN_ABOVE_MARGIN = 8
 
 ; --- headY des personnages (pixels ecran) --------------------------------------
 Global Const $BUBBLE_HEAD_Y_DEFAULT = 0
@@ -293,7 +306,10 @@ EndFunc
 ;             pointe a ay = h - 10 (- 30 au-dela de 60 px), y = headY - ay ;
 ;   event   : w = max(25, tw + 15), h = th + 5, texte en (5, 0) + goutiere,
 ;             x = -w/2, y = headY - 50.
-Func BubbleStyle_Layout($iKind, $iTextW, $iTextH, $iHeadY, $bLeft)
+; $bBelow (say et event) : bulle sous la tete, pointe en haut. Le point vise est
+; la tete (getHead) ; une fois le glissement fini, la pointe en est aussi loin en
+; dessous qu'elle l'est au-dessus en temps normal.
+Func BubbleStyle_Layout($iKind, $iTextW, $iTextH, $iHeadY, $bLeft, $bBelow = False)
     Local $aBox[$BUBBLE_LAYOUT_COLS]
     Local $iW = 0, $iH = 0
     Switch $iKind
@@ -333,16 +349,50 @@ Func BubbleStyle_Layout($iKind, $iTextW, $iTextH, $iHeadY, $bLeft)
             ; Std.int(-w * 0.5) et Std.int(w * 0.5) : troncature vers zero.
             $aBox[$BUBBLE_LAYOUT_X] = Int(-$iW / 2)
             Local $iTailX = Int($iW / 2)
+            Local $iTailBaseY = $iH, $iTailTipY = $iH + $BUBBLE_TAIL_H
+            If $bBelow Then
+                ; Symetrique de la pointe par rapport a la tete, glissement compris
+                ; (vers le haut : la position de depart est plus basse d'autant).
+                Local $iSlide = BubbleStyle_SlidePx($iKind)
+                Local $iTipAboveY = $aBox[$BUBBLE_LAYOUT_Y] + $iTailTipY + $iSlide
+                Local $iTipBelowY = 2 * $iHeadY * $BUBBLE_HEAD_WORLD_SCALE - $iTipAboveY
+                $aBox[$BUBBLE_LAYOUT_Y] = $iTipBelowY + $BUBBLE_TAIL_H + $iSlide
+                $iTailBaseY = 0
+                $iTailTipY = -$BUBBLE_TAIL_H
+            EndIf
             $aBox[$BUBBLE_LAYOUT_TAIL_X1] = $iTailX
-            $aBox[$BUBBLE_LAYOUT_TAIL_Y1] = $iH
+            $aBox[$BUBBLE_LAYOUT_TAIL_Y1] = $iTailBaseY
             $aBox[$BUBBLE_LAYOUT_TAIL_X2] = $iTailX + $BUBBLE_TAIL_W
-            $aBox[$BUBBLE_LAYOUT_TAIL_Y2] = $iH
+            $aBox[$BUBBLE_LAYOUT_TAIL_Y2] = $iTailBaseY
             $aBox[$BUBBLE_LAYOUT_TAIL_X3] = $iTailX + Int($BUBBLE_TAIL_W / 2)
-            $aBox[$BUBBLE_LAYOUT_TAIL_Y3] = $iH + $BUBBLE_TAIL_H
+            $aBox[$BUBBLE_LAYOUT_TAIL_Y3] = $iTailTipY
     EndSwitch
     $aBox[$BUBBLE_LAYOUT_W] = $iW
     $aBox[$BUBBLE_LAYOUT_H] = $iH
     Return $aBox
+EndFunc
+
+; Bord haut de la bulle posee au-dessus, halo compris et glissement fini,
+; relativement au point du sprite.
+Func BubbleStyle_AboveTop($iKind, $iTextW, $iTextH, $iHeadY)
+    Local $aBox = BubbleStyle_Layout($iKind, $iTextW, $iTextH, $iHeadY, False)
+    Return $aBox[$BUBBLE_LAYOUT_Y] + BubbleStyle_SlidePx($iKind) - $BUBBLE_HALO_PX
+EndFunc
+
+; Bord bas de la bulle posee dessous, halo compris et glissement fini.
+Func BubbleStyle_BelowBottom($iKind, $iTextW, $iTextH, $iHeadY)
+    Local $aBox = BubbleStyle_Layout($iKind, $iTextW, $iTextH, $iHeadY, False, True)
+    Return $aBox[$BUBBLE_LAYOUT_Y] + $aBox[$BUBBLE_LAYOUT_H] - BubbleStyle_SlidePx($iKind) + $BUBBLE_HALO_PX
+EndFunc
+
+; De quel cote poser la bulle ? $bBelow : son cote actuel. $iAboveTop et
+; $iBelowBottom : les bords ci-dessus, en pixels de la vue, haute de $iViewH.
+; ambiant, sur le cote du personnage, ne se retourne pas.
+Func BubbleStyle_PickBelow($iKind, $bBelow, $iAboveTop, $iBelowBottom, $iViewH)
+    If $iKind = $BUBBLE_KIND_AMBIANT Then Return False
+    If $iBelowBottom > $iViewH Then Return False
+    If $bBelow Then Return ($iAboveTop < $BUBBLE_RETURN_ABOVE_MARGIN)
+    Return ($iAboveTop < 0)
 EndFunc
 
 ; ============================================================================
@@ -374,9 +424,17 @@ Func BubbleStyle_Alpha($fAppearMs, $fFadeMs)
     Return $fAlpha
 EndFunc
 
-; Glissement vers le bas, en pixels entiers (fl_pixel).
-Func BubbleStyle_SlideY($iKind, $fAppearMs)
-    Local $iSlide = ($iKind = $BUBBLE_KIND_EVENT) ? $BUBBLE_EVENT_SLIDE_PX : $BUBBLE_SLIDE_PX
+; Amplitude du glissement d'apparition.
+Func BubbleStyle_SlidePx($iKind)
+    If $iKind = $BUBBLE_KIND_EVENT Then Return $BUBBLE_EVENT_SLIDE_PX
+    Return $BUBBLE_SLIDE_PX
+EndFunc
+
+; Glissement vers la tete, en pixels entiers (fl_pixel) : vers le bas, ou vers le
+; haut pour une bulle posee sous le personnage.
+Func BubbleStyle_SlideY($iKind, $fAppearMs, $bBelow = False)
+    Local $iSlide = BubbleStyle_SlidePx($iKind)
+    If $bBelow Then $iSlide = -$iSlide
     Return Round($iSlide * BubbleStyle_EaseOut($fAppearMs / $BUBBLE_APPEAR_MS))
 EndFunc
 

@@ -30,7 +30,9 @@
 ; l'ancienne ne revient pas.
 ;
 ; La bulle est cuite dans un bitmap a son changement de contenu, puis blittee
-; a chaque frame avec son opacite et son glissement.
+; a chaque frame avec son opacite et son glissement. Coupee par le haut de la vue,
+; elle passe sous le personnage (issue #1481) : le cote est revu a chaque frame
+; et la bulle recuite quand il change.
 ; ============================================================================
 
 ; Fonctions de soumission, appelees dans cet ordre a chaque frame.
@@ -51,7 +53,8 @@ Global Const $g_aSpeechBubbleSubmitters[11] = [ _
 Global Const $SPEECH_BUBBLE_MARGIN = 3
 
 Global Enum $SB_ID = 0, $SB_STAMP, $SB_KEY, $SB_KIND, $SB_TEXT, $SB_SPEECH, $SB_BG, $SB_LEFT, $SB_WRAP, _
-        $SB_X, $SB_Y, $SB_HEAD_Y, $SB_APPEAR, $SB_FADE, $SB_FRAME, $SB_BMP, $SB_OX, $SB_OY, $SB_BW, $SB_BH, $SB_FIELDS
+        $SB_X, $SB_Y, $SB_HEAD_Y, $SB_APPEAR, $SB_FADE, $SB_FRAME, $SB_BMP, $SB_OX, $SB_OY, $SB_BW, $SB_BH, _
+        $SB_BELOW, $SB_ABOVE_TOP, $SB_BELOW_BOTTOM, $SB_FIELDS
 
 Global $g_aSpeechBubbles[0][$SB_FIELDS]
 Global $g_iSpeechBubbleFrame = 0
@@ -96,6 +99,7 @@ Func SpeechBubble_Submit($sId, $iStamp, $iKind, $sText, $iSpeechRgb, $iBgRgb, $b
         $g_aSpeechBubbles[$i][$SB_KEY] = ""
         $g_aSpeechBubbles[$i][$SB_APPEAR] = TimerInit()
         $g_aSpeechBubbles[$i][$SB_BMP] = 0
+        $g_aSpeechBubbles[$i][$SB_BELOW] = False
     EndIf
     ; Encore declaree : pas de fondu de sortie.
     $g_aSpeechBubbles[$i][$SB_FADE] = 0
@@ -193,7 +197,17 @@ Func SpeechBubble__Remove($iIndex)
     ReDim $g_aSpeechBubbles[$iCount - 1][$SB_FIELDS]
 EndFunc
 
+; Cote de la bulle $i, d'apres les bords mesures a sa cuisson.
+Func SpeechBubble__PickBelow($i)
+    Return BubbleStyle_PickBelow($g_aSpeechBubbles[$i][$SB_KIND], $g_aSpeechBubbles[$i][$SB_BELOW], _
+            $g_aSpeechBubbles[$i][$SB_Y] + $g_aSpeechBubbles[$i][$SB_ABOVE_TOP], _
+            $g_aSpeechBubbles[$i][$SB_Y] + $g_aSpeechBubbles[$i][$SB_BELOW_BOTTOM], $GAME_VIEW_HEIGHT)
+EndFunc
+
 Func SpeechBubble__DrawEntry($hGraphics, $i, $fFadeMs)
+    If $g_aSpeechBubbles[$i][$SB_BMP] <> 0 And SpeechBubble__PickBelow($i) <> $g_aSpeechBubbles[$i][$SB_BELOW] Then
+        SpeechBubble__DisposeBitmap($i)
+    EndIf
     If $g_aSpeechBubbles[$i][$SB_BMP] = 0 Then SpeechBubble__Bake($hGraphics, $i)
     If $g_aSpeechBubbles[$i][$SB_BMP] = 0 Then Return
     Local $fAppearMs = TimerDiff($g_aSpeechBubbles[$i][$SB_APPEAR])
@@ -201,12 +215,13 @@ Func SpeechBubble__DrawEntry($hGraphics, $i, $fFadeMs)
     If $fAlpha <= 0 Then Return
     Local $iX = $g_aSpeechBubbles[$i][$SB_X] + $g_aSpeechBubbles[$i][$SB_OX]
     Local $iY = $g_aSpeechBubbles[$i][$SB_Y] + $g_aSpeechBubbles[$i][$SB_OY] _
-            + BubbleStyle_SlideY($g_aSpeechBubbles[$i][$SB_KIND], $fAppearMs)
+            + BubbleStyle_SlideY($g_aSpeechBubbles[$i][$SB_KIND], $fAppearMs, $g_aSpeechBubbles[$i][$SB_BELOW])
     Render_DrawImageWithAlphaToGraphics($hGraphics, $g_aSpeechBubbles[$i][$SB_BMP], $iX, $iY, _
             $g_aSpeechBubbles[$i][$SB_BW], $g_aSpeechBubbles[$i][$SB_BH], $fAlpha)
 EndFunc
 
-; Cuit la bulle $i : halo, fond, pointe et texte, a pleine opacite.
+; Cuit la bulle $i : halo, fond, pointe et texte, a pleine opacite. Le cote se
+; decide ici, une fois le texte mesure.
 Func SpeechBubble__Bake($hMeasureGfx, $i)
     Local $iKind = $g_aSpeechBubbles[$i][$SB_KIND]
     Local $iSpeech = $g_aSpeechBubbles[$i][$SB_SPEECH]
@@ -219,7 +234,12 @@ Func SpeechBubble__Bake($hMeasureGfx, $i)
     SuperText_Layout($hMeasureGfx, $g_aSpeechBubbles[$i][$SB_TEXT], $iTextArgb, $g_aSpeechBubbles[$i][$SB_WRAP], _
             $aItems, $iTextW, $iTextH, $iLineH)
 
-    Local $aBox = BubbleStyle_Layout($iKind, $iTextW, $iTextH, $g_aSpeechBubbles[$i][$SB_HEAD_Y], $g_aSpeechBubbles[$i][$SB_LEFT])
+    Local $iHeadY = $g_aSpeechBubbles[$i][$SB_HEAD_Y]
+    $g_aSpeechBubbles[$i][$SB_ABOVE_TOP] = BubbleStyle_AboveTop($iKind, $iTextW, $iTextH, $iHeadY)
+    $g_aSpeechBubbles[$i][$SB_BELOW_BOTTOM] = BubbleStyle_BelowBottom($iKind, $iTextW, $iTextH, $iHeadY)
+    $g_aSpeechBubbles[$i][$SB_BELOW] = SpeechBubble__PickBelow($i)
+    Local $aBox = BubbleStyle_Layout($iKind, $iTextW, $iTextH, $iHeadY, $g_aSpeechBubbles[$i][$SB_LEFT], _
+            $g_aSpeechBubbles[$i][$SB_BELOW])
 
     ; Boite englobante (fond + pointe), halos compris.
     Local $iMinX = $aBox[$BUBBLE_LAYOUT_X], $iMinY = $aBox[$BUBBLE_LAYOUT_Y]
@@ -319,7 +339,9 @@ Func SpeechBubble__CreateInnerPath(ByRef $aBox, $iRx, $iRy)
     Local $iX1 = $iRx + $aBox[$BUBBLE_LAYOUT_TAIL_X1], $iY1 = $iRy + $aBox[$BUBBLE_LAYOUT_TAIL_Y1]
     Local $iX2 = $iRx + $aBox[$BUBBLE_LAYOUT_TAIL_X2]
     Local $iX3 = $iRx + $aBox[$BUBBLE_LAYOUT_TAIL_X3], $iY3 = $iRy + $aBox[$BUBBLE_LAYOUT_TAIL_Y3]
-    Local $aTail[4][2] = [[3, 0], [$iX1 + 1, $iY1 - 1], [$iX2 - 1, $iY1 - 1], [$iX3, $iY3 - 1.5]]
+    ; Vers l'interieur du fond : le haut pour une pointe en bas, et inversement.
+    Local $iIn = ($iY3 < $iY1) ? 1 : -1
+    Local $aTail[4][2] = [[3, 0], [$iX1 + 1, $iY1 + $iIn], [$iX2 - 1, $iY1 + $iIn], [$iX3, $iY3 + 1.5 * $iIn]]
     _GDIPlus_PathAddPolygon($hPath, $aTail)
     Return $hPath
 EndFunc
