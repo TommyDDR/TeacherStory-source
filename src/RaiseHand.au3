@@ -146,7 +146,6 @@ Global Enum _
         $RH_ROW_KIND = 0, _
         $RH_ROW_VALUE, _      ; soin / degats / id d'etat selon la nature
         $RH_ROW_COST, _       ; cout en self-control (0 = pas de libelle)
-        $RH_ROW_TEXT, _
         $RH_ROW_MAX
 
 ; Phases de la resolution (enchainement replique -> effet -> replique).
@@ -859,6 +858,8 @@ EndFunc
 ; Tutoriel (issue #1204) : query() vide la file ; une question y ajoute la bulle
 ; de son menu de reponses (HW_Question, l. 5457).
 Func RaiseHand_OnChoiceOpened()
+    ; Un detail d'eleve reste ouvert masquerait la question (issue #1478).
+    StudentInfo_CloseDetail()
     Tutorial_FlushQueue()
     If $g_iRaiseHandRequest = $RH_REQ_QUESTION Then Tutorial_OnQuestionChoiceOpened()
 EndFunc
@@ -902,7 +903,8 @@ EndFunc
 
 ; Libelle d'une ligne, DERIVE de sa nature et de sa valeur : une ligne ne
 ; contient donc rien d'irreproductible, ce qui permet a la sauvegarde (US #770)
-; de ne stocker que (nature, valeur, cout) et de reconstruire le texte.
+; de ne stocker que (nature, valeur, cout). Resolu au rendu, jamais garde : la
+; langue peut changer popup ouverte (issue #1478).
 Func RaiseHand_BuildRowText($iKind, $iValue)
     Switch $iKind
         Case $RH_ANS_YES
@@ -922,13 +924,17 @@ Func RaiseHand_BuildRowText($iKind, $iValue)
     EndSwitch
 EndFunc
 
+; Libelle de la ligne $iRow de la popup ouverte, dans la langue courante.
+Func RaiseHand_GetRowText($iRow)
+    Return String(RaiseHand_BuildRowText(Int($g_aRaiseHandChoices[$iRow][$RH_ROW_KIND]), Int($g_aRaiseHandChoices[$iRow][$RH_ROW_VALUE])))
+EndFunc
+
 Func RaiseHand_AppendChoice($iKind, $iValue, $iCost)
     Local $iRow = UBound($g_aRaiseHandChoices)
     ReDim $g_aRaiseHandChoices[$iRow + 1][$RH_ROW_MAX]
     $g_aRaiseHandChoices[$iRow][$RH_ROW_KIND] = $iKind
     $g_aRaiseHandChoices[$iRow][$RH_ROW_VALUE] = $iValue
     $g_aRaiseHandChoices[$iRow][$RH_ROW_COST] = $iCost
-    $g_aRaiseHandChoices[$iRow][$RH_ROW_TEXT] = RaiseHand_BuildRowText($iKind, $iValue)
 EndFunc
 
 Func RaiseHand_BuildYesNoChoices()
@@ -1004,7 +1010,7 @@ Func RaiseHand_ComputeChoiceLayout($hGfx, ByRef $iPanelX, ByRef $iPanelY, ByRef 
     For $i = 0 To $iCount - 1
         ; Le rendu du texte decale le curseur de $SMALL_TEXT_PADDING_X : la
         ; largeur de contenu doit le prevoir des deux cotes.
-        Local $iRowW = SkillsUi_MeasureTokenizedSmallTextWidth($hGfx, String($g_aRaiseHandChoices[$i][$RH_ROW_TEXT]), $FONT_SMALL) + ($SMALL_TEXT_PADDING_X * 2)
+        Local $iRowW = SkillsUi_MeasureTokenizedSmallTextWidth($hGfx, RaiseHand_GetRowText($i), $FONT_SMALL) + ($SMALL_TEXT_PADDING_X * 2)
         Local $sCost = RaiseHand_GetRowCostText($i)
         If $sCost <> "" Then
             $iRowW += $iGap + SkillsUi_MeasureSmallTextWidth($hGfx, $sCost, $FONT_SMALL) + Render_ScaledOffset(2) + $iHeartW
@@ -1055,8 +1061,9 @@ Func RaiseHand_UpdateChoiceHover($iMouseX, $iMouseY)
     $g_iRaiseHandChoiceHover = RaiseHand_GetChoiceRowAt($iMouseX, $iMouseY)
 EndFunc
 
-; Clic modal : seul un clic sur une ligne resout. La popup n'a pas d'annulation
-; (le prof DOIT repondre) : un clic ailleurs est consomme sans effet.
+; Clic modal dans la zone de jeu : seul un clic sur une ligne resout. La popup
+; n'a pas d'annulation (le prof DOIT repondre) : un clic ailleurs dans la zone est
+; consomme sans effet.
 Func RaiseHand_HandleChoiceClick($iMouseX, $iMouseY)
     If Not $g_bRaiseHandChoiceOpen Then Return False
 
@@ -1080,6 +1087,9 @@ EndFunc
 
 Func RaiseHand_DrawChoicePopup($hGfx)
     If Not $g_bRaiseHandChoiceOpen Or $hGfx = 0 Then Return
+    ; Detail d'un eleve ouvert depuis la liste de la classe (issue #1478) : il
+    ; verrouille la zone de jeu, la popup revient a sa fermeture.
+    If StudentInfo_IsDetailOpen() Then Return
 
     Local $iCount = UBound($g_aRaiseHandChoices)
     Local $iPanelX = 0, $iPanelY = 0, $iPanelW = 0, $iPanelH = 0
@@ -1118,7 +1128,7 @@ Func RaiseHand_DrawChoicePopup($hGfx)
             _GDIPlus_BrushDispose($hHover)
         EndIf
 
-        Local $sText = String($g_aRaiseHandChoices[$i][$RH_ROW_TEXT])
+        Local $sText = RaiseHand_GetRowText($i)
         SkillsUi_DrawTokenizedSmallText($hGfx, $sText, $iPanelX + $iPad, $iRowY, $FONT_SMALL, _
                 $RAISE_HAND_CHOICE_TEXT_COLOR, $iPanelW)
 
@@ -1510,7 +1520,6 @@ Func RaiseHand_DeserializeChoices($sRows, ByRef $aChoices)
         $aChoices[$iRow][$RH_ROW_KIND] = $iKind
         $aChoices[$iRow][$RH_ROW_VALUE] = $iValue
         $aChoices[$iRow][$RH_ROW_COST] = Int($aCells[2])
-        $aChoices[$iRow][$RH_ROW_TEXT] = RaiseHand_BuildRowText($iKind, $iValue)
     Next
     Return UBound($aChoices)
 EndFunc

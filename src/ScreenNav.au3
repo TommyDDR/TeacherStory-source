@@ -47,9 +47,10 @@ EndFunc
 
 ; Retour arriere. Renvoie True si quelque chose a ete ferme ou quitte.
 Func ScreenNav_HandleBack()
-    ; Interface verrouillee : la bulle du tutoriel et la reponse a une main levee
-    ; (sans annulation) attendent un clic.
-    If Tutorial_IsVisible() Or RaiseHand_IsChoiceOpen() Then Return False
+    ; Interface verrouillee : la bulle du tutoriel attend un clic. La reponse a
+    ; une main levee n'a pas d'annulation : elle n'est pas dans la liste, seul ce
+    ; qui est ouvert par-dessus se ferme (issue #1478).
+    If Tutorial_IsVisible() Then Return False
 
     ; 1. Fenetre modale ouverte : la fermer, comme un clic.
     If MessageOverlay_IsOpen() Then
