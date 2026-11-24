@@ -389,11 +389,14 @@ EndFunc
 ; ($BUGREPORTUPLOAD_*), $sRef la reference du rapport.
 Func BugReportUi_SendReport($sZip, ByRef $sRef)
     Local $iUpload = BugReportUpload_Send($sZip, "TeacherStory/" & $GAME_VERSION & " (jeu)", $sRef, "BugReportUi_OnUploadWait")
-    Local $iStatus = @extended
     If $iUpload = $BUGREPORTUPLOAD_SENT Then
         Log_Info("Rapport envoye" & ($sRef = "" ? "" : ", reference " & $sRef))
     Else
-        Log_Warn("Envoi du rapport en echec (" & BugReportUpload_DescribeFailure($iUpload, $iStatus, $g_sBugReportUploadComError) & ") : garde dans " & $GAME_REPORTS_DIR_NAME)
+        Log_Warn("Envoi du rapport en echec (" & BugReportUpload_DescribeFailure($iUpload, $g_aBugReportUploadTrace) & ") : garde dans " & $GAME_REPORTS_DIR_NAME)
+        ; Le zip date d'avant l'envoi : son journal recoit la ligne de l'echec.
+        If $iUpload <> $BUGREPORTUPLOAD_CANCELLED And Not BugReport_RefreshFile($sZip, Game_UserDataDir() & "\" & $GAME_LOGS_DIR_NAME & "\" & $LOG_FILE_NAME) Then
+            Log_Warn("Journal du rapport garde non mis a jour")
+        EndIf
     EndIf
     Return $iUpload
 EndFunc
