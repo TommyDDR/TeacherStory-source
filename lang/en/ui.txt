@@ -459,6 +459,7 @@ OutUi_YourObjectives=Your objectives:
 OutUi_Difficulty=Difficulty:
 OutUi_PsyFiles=Psychologist's files:
 OutUi_UnknownCharacter=Unknown character
+OutUi_UnknownCharacterShort=Unknown
 OutUi_DifficultyPopupTitle=Difficulty of this class.
 OutUi_DifficultyPopupBody=The higher it is, the more difficult the pupils' characters are said to be.
 OutUi_RevealPopup=Reveal the character and current score of every pupil.

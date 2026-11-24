@@ -1128,7 +1128,7 @@ Func MissionEnd_MeasureCenteredWrappedTextHeight($hGraphics, $sText, $iW, $iSize
 EndFunc
 
 Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_Rewards"), $iX, $iY, 14, $OUT_UI_TEXT_BLUE_COLOR, True, $iW, 22)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_Rewards"), $iX, $iY, 14, $OUT_UI_TEXT_BLUE_COLOR, True, $iW, 22)
 
     ; Objectif dans son cadre (comme les autres ecrans) mais sans la ligne
     ; XP/cours restants : cadre plus bas et plus large, avec la coche verte
@@ -1137,7 +1137,7 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
     Local $iBoxW = 230
     Local $iBoxH = 30
     RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iBoxY, $iBoxW, $iBoxH, $COLOR_LIGHT_GREY, $OUT_UI_MISSION_BOX_RADIUS, $COLOR_BRAND_TEAL_MUTED)
-    RenderOutGameUi_DrawText($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iBoxY + 9, 10, $COLOR_BRAND_TEAL, False, $iBoxW - 16, 16)
+    RenderOutGameUi_DrawTextFit($hGraphics, Mission_GetObjectiveText(), $iX + 8, $iBoxY + 9, 10, $COLOR_BRAND_TEAL, False, $iBoxW - 16, 16)
 
     ; Coche a taille reelle : elle deborde volontairement du cadre (trop bas).
     If $g_aAssets[$ASSET_WWW_GREEN_TICK_BIG] <> 0 Then
@@ -1151,13 +1151,12 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
     Local $sXp = String(Mission_GetCurrentXpReward())
     Local $iXpX = $iX + $iBoxW + 12
     Local $iXpY = $iBoxY + Int(($iBoxH - 18) / 2)
-    RenderOutGameUi_DrawText($hGraphics, $sXp, $iXpX, $iXpY, 13, $MISSION_END_TITLE_COLOR, True, 50, 18)
+    Local $iXpValW = RenderOutGameUi_DrawTextInline($hGraphics, $sXp, $iXpX, $iXpY, 13, $MISSION_END_TITLE_COLOR, True, 18)
     If $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] <> 0 Then
-        Local $iXpValW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXp, 13, True)
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iXpX + $iXpValW + 4, $iXpY + 3, 1)
     EndIf
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ObjectiveInTime"), $iX, $iBoxY + $iBoxH + 12, 11, $MISSION_END_TEXT_COLOR, True, $iW, 18)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_ObjectiveInTime"), $iX, $iBoxY + $iBoxH + 12, 11, $MISSION_END_TEXT_COLOR, True, $iW, 18)
 
     ; Objectifs bonus (issue #1187) : meme presentation que l'objectif principal --
     ; cadre, coche s'il est atteint, recompense a droite (budget), ligne de bilan
@@ -1180,8 +1179,7 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
             EndIf
             Local $sBudget = String(BonusStudent_GetRewardBudget($i))
             Local $iRewardY = $iBonusBoxY + Int(($iBoxH - 18) / 2)
-            RenderOutGameUi_DrawText($hGraphics, $sBudget, $iXpX, $iRewardY, 13, $MISSION_END_TITLE_COLOR, True, 50, 18)
-            Local $iRewardX = $iXpX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sBudget, 13, True) + 4
+            Local $iRewardX = $iXpX + RenderOutGameUi_DrawTextInline($hGraphics, $sBudget, $iXpX, $iRewardY, 13, $MISSION_END_TITLE_COLOR, True, 18) + 4
             If $g_aAssets[$ASSET_WWW_COIN] <> 0 Then
                 Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iRewardX, $iRewardY + 3, 1)
                 $iRewardX += Render_GetAssetWidth($ASSET_WWW_COIN)
@@ -1190,7 +1188,7 @@ Func MissionEnd_DrawRecapRewards($hGraphics, $iX, $iY, $iW)
             ; la meme popup au survol.
             MissionEnd_DrawBonusItem($hGraphics, $i, $iRewardX + 10, $iBonusBoxY + Int($iBoxH / 2))
         EndIf
-        RenderOutGameUi_DrawText($hGraphics, BonusStudent_GetRecapText($i), $iX, $iBonusBoxY + $iBoxH + 12, 11, _
+        RenderOutGameUi_DrawTextFit($hGraphics, BonusStudent_GetRecapText($i), $iX, $iBonusBoxY + $iBoxH + 12, 11, _
                 $bReached ? $MISSION_END_TEXT_COLOR : $COLOR_BONUS_FAILED, True, $iW, 18)
         ; Objet assemble complete par l'objet gagne (issue #1401), sous le bilan :
         ; les objectifs suivants descendent d'autant.
@@ -1308,13 +1306,13 @@ EndFunc
 Func MissionEnd_DrawLeftPanel($hGraphics, $iX, $iY, $iW, $iH)
     Local $sPrefix = L10n_Get("MissionEnd_CourseSummaryPrefix") & " "
     Local $sCourseName = Mission_GetCourseTypeName($g_tMission[$MISSION_COURSE_TYPE])
-    RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iY, 14, $MISSION_END_TEXT_COLOR, True, $iW, 22)
+    RenderOutGameUi_DrawTextFit($hGraphics, $sPrefix, $iX, $iY, 14, $MISSION_END_TEXT_COLOR, True, $iW, 22)
     Local $iPrefixWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPrefix, 14, True)
     ; Colonne resserree (issue #1452) : le cours passe sous le libelle s'il deborde.
     If $iPrefixWidth + RenderOutGameUi_MeasureTextWidth($hGraphics, $sCourseName, 14, True) > $iW Then
-        RenderOutGameUi_DrawText($hGraphics, $sCourseName, $iX, $iY + 22, 14, $MISSION_END_TITLE_COLOR, True, $iW, 22)
+        RenderOutGameUi_DrawTextFit($hGraphics, $sCourseName, $iX, $iY + 22, 14, $MISSION_END_TITLE_COLOR, True, $iW, 22)
     Else
-        RenderOutGameUi_DrawText($hGraphics, $sCourseName, $iX + $iPrefixWidth, $iY, 14, $MISSION_END_TITLE_COLOR, True, $iW - $iPrefixWidth + 20, 22)
+        RenderOutGameUi_DrawTextFit($hGraphics, $sCourseName, $iX + $iPrefixWidth, $iY, 14, $MISSION_END_TITLE_COLOR, True, $iW - $iPrefixWidth + 20, 22)
     EndIf
 
     Local $iCharacterAsset = MissionEnd_GetCharacterAsset()
@@ -1365,15 +1363,14 @@ Func MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iY, $iLeftAsset, $sValue, $i
         Render_DrawAssetScreenToGraphics($hGraphics, $iLeftAsset, $iCurX, $iY, 1)
         $iCurX += Render_GetAssetWidth($iLeftAsset) + 4
     EndIf
-    RenderOutGameUi_DrawText($hGraphics, $sValue, $iCurX, $iY - $MISSION_END_VALUE_RAISE, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
     ; Icone de droite collee juste apres la valeur (largeur mesuree), pas a un pas fixe (issue #589).
-    $iCurX += RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 11, True) + 4
+    $iCurX += RenderOutGameUi_DrawTextInline($hGraphics, $sValue, $iCurX, $iY - $MISSION_END_VALUE_RAISE, 11, $MISSION_END_TITLE_COLOR, True, 16) + 4
     If $iRightAsset >= 0 And $g_aAssets[$iRightAsset] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $iRightAsset, $iCurX, $iY, 1)
         $iCurX += Render_GetAssetWidth($iRightAsset) + 4
     EndIf
     If $sTrailingText <> "" Then
-        RenderOutGameUi_DrawText($hGraphics, $sTrailingText, $iCurX, $iY - $MISSION_END_VALUE_RAISE, 10, $MISSION_END_TEXT_COLOR, False, 320, 16)
+        RenderOutGameUi_DrawTextFit($hGraphics, $sTrailingText, $iCurX, $iY - $MISSION_END_VALUE_RAISE, 10, $MISSION_END_TEXT_COLOR, False, 320, 16)
     EndIf
 EndFunc
 
@@ -1385,7 +1382,7 @@ Func MissionEnd_LayoutPerfectBlock($hGraphics, $iX, $iY, $iW, $bDraw)
     Local $iIconY = $iY + 22 + $iLineH + 4
     If Not $bDraw Then Return $iIconY + 40 - $iY
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_PerfectTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_PerfectTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
     RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
     MissionEnd_DrawIconValueIcon($hGraphics, $iX, $iIconY, _
             $ASSET_WWW_POINT, String($g_iMissionEndPerfectXpBonus), $ASSET_WWW_ICON_SMALL_XP, L10n_Get("MissionEnd_XpBonusLabel"))
@@ -1400,7 +1397,7 @@ Func MissionEnd_LayoutGameOverBlock($hGraphics, $iX, $iY, $iW, $bDraw)
     Local $sLine = L10n_Get("MissionEnd_GameOverText")
     Local $iLineH = MissionEnd_GetBlockTextHeight($hGraphics, $sLine, $iW, $MISSION_END_GAMEOVER_TEXT_H)
     If $bDraw Then
-        RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_GameOverTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+        RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_GameOverTitle"), $iX, $iY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
         RenderOutGameUi_DrawText($hGraphics, $sLine, $iX, $iY + 22, 10, $MISSION_END_TEXT_COLOR, False, $iW, $iLineH)
     EndIf
 
@@ -1417,7 +1414,7 @@ Func MissionEnd_DrawXpBarFx($hGraphics)
 EndFunc
 
 Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_Experience"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_Experience"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     ; Enregistre la zone de survol de la barre d'XP : permet d'afficher la popup
     ; d'experience au survol sur l'ecran de bilan (issue #349). Largeur fixe
@@ -1430,12 +1427,10 @@ Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
 
     Local $iTotalXp = Int($g_tScene[$SCENE_PROF_XP_EARNED_IN_CLASS]) + Int($g_iMissionEndPerfectXpBonus)
     Local $iLineY = $iY + 22 + 56
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_YouGain"), $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
-    Local $iValueX = $iX + 85
+    Local $iValueX = $iX + RenderOutGameUi_DrawTextInline($hGraphics, L10n_Get("MissionEnd_YouGain"), $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 16)
     Local $sValue = String($iTotalXp)
-    RenderOutGameUi_DrawText($hGraphics, $sValue, $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
     ; Icone collee juste apres la valeur (largeur mesuree), pas a une position fixe (issue #589).
-    Local $iIconX = $iValueX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 11, True) + 4
+    Local $iIconX = $iValueX + RenderOutGameUi_DrawTextInline($hGraphics, $sValue, $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 16) + 4
     If $g_aAssets[$ASSET_WWW_ICON_SMALL_XP] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iLineY + 3, 1)
     EndIf
@@ -1443,22 +1438,20 @@ Func MissionEnd_DrawExperienceBlock($hGraphics, $iX, $iY, $iW)
 EndFunc
 
 Func MissionEnd_DrawBudgetBlock($hGraphics, $iX, $iY, $iW)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_Budget"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_Budget"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     Local $iLineY = $iY + 22
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_YouGain"), $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 85, 16)
-    Local $iValueX = $iX + 85
+    Local $iValueX = $iX + RenderOutGameUi_DrawTextInline($hGraphics, L10n_Get("MissionEnd_YouGain"), $iX, $iLineY, 10, $MISSION_END_TEXT_COLOR, False, 16)
     Local $sValue = String($g_iMissionEndBudgetGain)
-    RenderOutGameUi_DrawText($hGraphics, $sValue, $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 40, 16)
     ; Icone collee juste apres la valeur (largeur mesuree), pas a une position fixe (issue #589).
-    Local $iIconX = $iValueX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 11, True) + 4
+    Local $iIconX = $iValueX + RenderOutGameUi_DrawTextInline($hGraphics, $sValue, $iValueX, $iLineY, 11, $MISSION_END_TITLE_COLOR, True, 16) + 4
     If $g_aAssets[$ASSET_WWW_COIN] <> 0 Then
         Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_COIN, $iIconX, $iLineY + 1, 1)
     EndIf
 EndFunc
 
 Func MissionEnd_LayoutConfiscatedBlock($hGraphics, $iX, $iY, $iW, $bDraw)
-    If $bDraw Then RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ConfiscatedItems"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_ConfiscatedItems"), $iX, $iY, 13, $MISSION_END_TEXT_COLOR, True, $iW, 20)
 
     Local $iContentY = $iY + 22
     If $bDraw Then
@@ -1470,7 +1463,7 @@ Func MissionEnd_LayoutConfiscatedBlock($hGraphics, $iX, $iY, $iW, $bDraw)
         If Not $bDraw Then Return 42
         $g_iMissionEndConfiscatedRectW = 0
         $g_iMissionEndConfiscatedRectH = 0
-        RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NoConfiscatedItems"), $iX, $iContentY, 10, $MISSION_END_TEXT_COLOR, False, $iW, 16)
+        RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_NoConfiscatedItems"), $iX, $iContentY, 10, $MISSION_END_TEXT_COLOR, False, $iW, 16)
         Return 42
     EndIf
 
@@ -1534,8 +1527,8 @@ Func MissionEnd_DrawCraftedLine($hGraphics, $iItemId, $iX, $iY, $iW, $iSlot, $bD
     Local $iTextY = $iRowY + Int(($iRowH - $MISSION_END_CRAFTED_TEXT_H) / 2)
     Local $iPrefixY = $bWrap ? $iY : $iTextY
 
-    RenderOutGameUi_DrawText($hGraphics, $sPrefix, $iX, $iPrefixY, 10, $MISSION_END_TEXT_COLOR, False, $iW, $MISSION_END_CRAFTED_TEXT_H)
-    RenderOutGameUi_DrawText($hGraphics, $sName, $iNameX, $iTextY, 10, $MISSION_END_TITLE_COLOR, True, $iW, $MISSION_END_CRAFTED_TEXT_H)
+    RenderOutGameUi_DrawTextFit($hGraphics, $sPrefix, $iX, $iPrefixY, 10, $MISSION_END_TEXT_COLOR, False, $iW, $MISSION_END_CRAFTED_TEXT_H)
+    RenderOutGameUi_DrawTextInline($hGraphics, $sName, $iNameX, $iTextY, 10, $MISSION_END_TITLE_COLOR, True, $MISSION_END_CRAFTED_TEXT_H)
     If $hImage <> 0 Then
         Local $iImageX = $iNameX + $iNameW + $MISSION_END_CRAFTED_IMAGE_GAP
         Local $iImageY = $iRowY + Int(($iRowH - $iImageH) / 2)
@@ -1600,11 +1593,12 @@ Func MissionEnd_DrawConfiscatedPointsBadge($hGraphics, $iX, $iY, $iPoints)
     EndIf
     _GDIPlus_GraphicsSetSmoothingMode($hGraphics, 0)
 
-    Local $ifontSize = 8
     Local $mPoints[]
     $mPoints["point"] = $iPoints
     $mPoints["s"] = L10n_PluralMark($iPoints)
     Local $sLabel = L10n_Get("MissionEnd_ConfiscatedPoints", $mPoints)
+    ; Libelle plus long que le badge (issue #1476) : police reduite.
+    Local $ifontSize = TextFitRules_GetSize(RenderOutGameUi_MeasureTextWidth, $hGraphics, $sLabel, 8, True, $MISSION_END_CONFISCATED_BADGE_W)
     ; Libelle centre dans les deux axes : la hauteur du texte est mesuree, pas
     ; supposee, pour rester centre si la police du badge change.
     Local $iTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sLabel, $ifontSize, True)
@@ -1612,7 +1606,7 @@ Func MissionEnd_DrawConfiscatedPointsBadge($hGraphics, $iX, $iY, $iPoints)
     Local $iTextX = $iX + Int(($MISSION_END_CONFISCATED_BADGE_W - $iTextW) / 2)
     Local $iTextY = $iY + Int(($MISSION_END_CONFISCATED_BADGE_H - $iTextH) / 2)
     RenderOutGameUi_DrawText($hGraphics, $sLabel, $iTextX, $iTextY, _
-            $ifontSize, $COLOR_WHITE, True, $MISSION_END_CONFISCATED_BADGE_W, $MISSION_END_CONFISCATED_BADGE_H)
+            $ifontSize, $COLOR_WHITE, True, $iTextW + 8, $MISSION_END_CONFISCATED_BADGE_H)
 EndFunc
 
 Func MissionEnd_LayoutNextAssistantBlock($hGraphics, $iX, $iY, $iW, $bDraw)
@@ -1669,7 +1663,7 @@ Func MissionEnd_LayoutNextAssistantBlock($hGraphics, $iX, $iY, $iW, $bDraw)
 
     RenderOutGameUi_DrawInfoBlockBg($hGraphics, $iX, $iY, $iW, $iBlockH, $COLOR_WHITE)
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_NextAssistant"), $iContentX, $iContentY, 13, $MISSION_END_TITLE_COLOR, True, $iContentW, 20)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_NextAssistant"), $iContentX, $iContentY, 13, $MISSION_END_TITLE_COLOR, True, $iContentW, 20)
 
     If $g_aAssets[$ASSET_WWW_ICON_WHAT] <> 0 Then
         ; Jauge de progression : icone « vide » en fond, puis portion gauche de
@@ -1703,7 +1697,7 @@ EndFunc
 
 Func MissionEnd_DrawRightPanel($hGraphics, $iX, $iY, $iW, $iH)
     Local $iCurY = $iY
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("MissionEnd_ObjectiveOngoing"), $iX, $iCurY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("MissionEnd_ObjectiveOngoing"), $iX, $iCurY, 13, $MISSION_END_TITLE_COLOR, True, $iW, 20)
     $iCurY += 24
 
     Local $iListW = $iW - $OUT_UI_LEFT_SECTION_RIGHT_PAD

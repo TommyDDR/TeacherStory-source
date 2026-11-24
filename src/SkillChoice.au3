@@ -1080,8 +1080,8 @@ Func SkillChoice_Draw($hGraphics)
     Local $hZoneGraphics = ZoomedPage_BeginZone($hPageGraphics, $iContentTop, $iContentBottom, $g_iSkillChoiceScrollY, True)
     Local $mLevel[]
     $mLevel["n"] = $iLevel
-    RenderOutGameUi_DrawText($hZoneGraphics, L10n_Get("SkillChoice_LevelTitle", $mLevel), $iContentX, $iContentTop, 16, $SKILL_CHOICE_TITLE_COLOR, True, $iContentW, 26)
-    RenderOutGameUi_DrawText($hZoneGraphics, L10n_Get("SkillChoice_ChooseNew"), $iContentX, $iContentTop + 34, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iContentW, 20)
+    RenderOutGameUi_DrawTextFit($hZoneGraphics, L10n_Get("SkillChoice_LevelTitle", $mLevel), $iContentX, $iContentTop, 16, $SKILL_CHOICE_TITLE_COLOR, True, $iContentW, 26)
+    RenderOutGameUi_DrawTextFit($hZoneGraphics, L10n_Get("SkillChoice_ChooseNew"), $iContentX, $iContentTop + 34, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iContentW, 20)
 
     Local $iRowY = $iContentTop + $SKILL_CHOICE_ROWS_Y
     ReDim $g_aSkillChoiceCardRects[$iRowCount][4]
@@ -1144,7 +1144,7 @@ Func SkillChoice_DrawRow($hGraphics, $bHovered, $sType, $iSkillId, $iX, $iY, $iW
 
     Local $iTextX = $iX + $SKILL_CHOICE_ROW_TEXT_X
     Local $iTextW = $iW - $SKILL_CHOICE_ROW_TEXT_TRIM
-    RenderOutGameUi_DrawText($hGraphics, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iTextW, 18)
+    RenderOutGameUi_DrawTextFit($hGraphics, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TITLE_COLOR, True, $iTextW, 18)
     Render_DrawInlineTokenizedText($hGraphics, $sDesc, $iTextX, $iY + $SKILL_CHOICE_ROW_DESC_Y, $FONT_MEDIUM, $SKILL_CHOICE_TEXT_COLOR, $iTextW)
 EndFunc
 
@@ -1365,7 +1365,7 @@ Func SkillChoice_DrawCurrentSkillsPanel($hGraphics, $iY)
 
     Local $sPanelTitle = L10n_Get("SkillChoice_CurrentTitle")
     Local $iTitleW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sPanelTitle, 13, True)
-    RenderOutGameUi_DrawText($hGraphics, $sPanelTitle, $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iTitleW) / 2), $iY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $OUT_UI_PAPER_W, 20)
+    RenderOutGameUi_DrawTextFit($hGraphics, $sPanelTitle, $OUT_UI_PAPER_X + Int(($OUT_UI_PAPER_W - $iTitleW) / 2), $iY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $OUT_UI_PAPER_W, 20)
 
     Local $iPanelY = $iY + 26
     RenderOutGameUi_FillRect($hGraphics, $iPanelX, $iPanelY, $iPanelW, $iPanelH, $SKILL_CHOICE_GRID_PANEL_BG_COLOR)

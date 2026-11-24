@@ -10,7 +10,7 @@ Func RenderOutGameUi_DrawObjectivesPanel($hGraphics)
     Local $iX = $OUT_UI_LEFT_X
     Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y + 60 + RenderOutGameUi_GetSeasonBreakOffset()
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ObjectivesTitle"), $iX, $iY, 13, $COLOR_BRAND_ORANGE, True, 150, 20)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_ObjectivesTitle"), $iX, $iY, 13, $COLOR_BRAND_ORANGE, True, 150, 20)
     $iY += 28
     RenderOutGameUi_DrawMissionBox($hGraphics, $iX, $iY, $OUT_UI_LEFT_W - $OUT_UI_LEFT_SECTION_RIGHT_PAD, $OUT_UI_MISSION_BOX_SLOT_HUB)
     $iY += $OUT_UI_MISSION_BOX_H + $OUT_UI_MISSION_BOX_BOTTOM_GAP
@@ -35,7 +35,7 @@ Func RenderOutGameUi_DrawNextMissionPanel($hGraphics)
     Local $iTextY = $iY + $OUT_UI_NEXT_MISSION_PAD
     Local $iBoxH = RenderOutGameUi_GetNextMissionBoxHeight()
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_NextMissionTitle"), $iX, $iY - $OUT_UI_NEXT_MISSION_TITLE_H, 13, $COLOR_BRAND_ORANGE, True, $iW, 20)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_NextMissionTitle"), $iX, $iY - $OUT_UI_NEXT_MISSION_TITLE_H, 13, $COLOR_BRAND_ORANGE, True, $iW, 20)
     RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iW, $iBoxH, 0xFFEAF3F5)
     RenderOutGameUi_DrawRect($hGraphics, $iX, $iY, $iW, $iBoxH, $COLOR_BRAND_TEAL_MUTED)
     RenderOutGameUi_DrawWrappedRichText($hGraphics, L10n_Get("OutUi_ChooseClass"), $iTextX, $iTextY, _

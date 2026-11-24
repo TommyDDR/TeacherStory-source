@@ -512,7 +512,7 @@ Func Celebration_DrawChrome($hGfx)
     Local $iX = $OUT_UI_LEFT_X
     Local $iY = $OUT_UI_PAPER_MARGIN_TOP + $OUT_UI_CONTENT_Y
     Local $iW = $OUT_UI_LEFT_W
-    RenderOutGameUi_DrawText($hGfx, L10n_Get("Celebration_Title"), $iX, $iY, $CELEB_TITLE_SIZE, $COLOR_BRAND_ORANGE, True, $iW, 40)
+    RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Celebration_Title"), $iX, $iY, $CELEB_TITLE_SIZE, $COLOR_BRAND_ORANGE, True, $iW, 40)
     RenderOutGameUi_DrawText($hGfx, L10n_Get("Celebration_Text"), $iX, $iY + 44, $CELEB_TEXT_SIZE, $COLOR_BRAND_TEAL, False, $iW, 120)
     RenderOutGameUi_DrawText($hGfx, L10n_Get("Celebration_Hint"), $iX, $iY + 170, $CELEB_TEXT_SIZE, $COLOR_BRAND_TEAL, True, $iW, 40)
 EndFunc

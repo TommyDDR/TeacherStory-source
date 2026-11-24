@@ -317,7 +317,7 @@ Func GrandesVacances_LayoutLeftPanel($hGfx, $iX, $iY, $iW, $bDraw)
     Local $iCursorY = $iY + $GV_PAD
 
     ; Zone informative : titre + description.
-    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_Title"), $iContentX, $iCursorY, 16, $GV_TITLE_COLOR, True, $iContentW, 26)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Vacances_Title"), $iContentX, $iCursorY, 16, $GV_TITLE_COLOR, True, $iContentW, 26)
     $iCursorY += 30
 
     ; Intro en gras (sans puce).
@@ -343,9 +343,9 @@ Func GrandesVacances_LayoutLeftPanel($hGfx, $iX, $iY, $iW, $bDraw)
     $iCursorY += 40
 
     ; Bloc de choix de la compétence à conserver.
-    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_NextYearTitle"), $iContentX, $iCursorY, 13, $GV_TEXT_COLOR, True, $iContentW, 20)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Vacances_NextYearTitle"), $iContentX, $iCursorY, 13, $GV_TEXT_COLOR, True, $iContentW, 20)
     $iCursorY += 22
-    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_ChooseSkill"), $iContentX, $iCursorY, 10, $GV_TEXT_COLOR, False, $iContentW, 16)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Vacances_ChooseSkill"), $iContentX, $iCursorY, 10, $GV_TEXT_COLOR, False, $iContentW, 16)
     $iCursorY += 20
 
     ; Grille des compétences sélectionnables (multi-lignes).
@@ -360,7 +360,7 @@ Func GrandesVacances_LayoutLeftPanel($hGfx, $iX, $iY, $iW, $bDraw)
     $iCursorY += $GV_ICON + 16
 
     ; Zone « Pas décidé ? ».
-    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Vacances_NotDecided"), $iContentX, $iCursorY, 11, $GV_TEXT_COLOR, True, $iContentW, 18)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Vacances_NotDecided"), $iContentX, $iCursorY, 11, $GV_TEXT_COLOR, True, $iContentW, 18)
     $iCursorY += 18
     Local $sNote = L10n_Get("Vacances_NotDecidedNote")
     Local $iNoteH = GrandesVacances_MeasureWrappedHeight($hGfx, $sNote, 9, False, $iContentW)

@@ -1251,7 +1251,7 @@ EndFunc
 ; Peint le cadre et le titre (cle i18n $sTitleKey) d'un encart de $iCount cases.
 Func ChezSoi_DrawIconBlockFrame($hGfx, $iX, $iY, $iW, $iCount, $sTitleKey)
     RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, ChezSoi_GetIconBlockHeight($iW, $iCount), $COLOR_HIGHLIGHT_YELLOW)
-    RenderOutGameUi_DrawText($hGfx, L10n_Get($sTitleKey), $iX + $CHEZ_SOI_ICON_BLOCK_PAD, $iY + $CHEZ_SOI_ICON_BLOCK_PAD, 11, $SKILL_CHOICE_TEXT_COLOR, True, $iW - ($CHEZ_SOI_ICON_BLOCK_PAD * 2), $CHEZ_SOI_ICON_BLOCK_TITLE_H)
+    RenderOutGameUi_DrawTextFit($hGfx, L10n_Get($sTitleKey), $iX + $CHEZ_SOI_ICON_BLOCK_PAD, $iY + $CHEZ_SOI_ICON_BLOCK_PAD, 11, $SKILL_CHOICE_TEXT_COLOR, True, $iW - ($CHEZ_SOI_ICON_BLOCK_PAD * 2), $CHEZ_SOI_ICON_BLOCK_TITLE_H)
 EndFunc
 
 ; Coin haut-gauche de la case $i (0-based) d'un encart pose en ($iX, $iY).
@@ -1323,7 +1323,7 @@ EndFunc
 ; Retourne la hauteur totale occupée (titre inclus).
 Func ChezSoi_DrawHomePanel($hGfx, $iX, $iY)
     Local $sTitle = L10n_Get("ChezSoi_HomePanelTitle")
-    RenderOutGameUi_DrawText($hGfx, $sTitle, $iX, $iY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $GAME_VIEW_WIDTH, 20)
+    RenderOutGameUi_DrawTextFit($hGfx, $sTitle, $iX, $iY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $GAME_VIEW_WIDTH, 20)
 
     Local $iPanelW = $GAME_VIEW_WIDTH
     Local $iPanelH = $GAME_VIEW_HEIGHT
@@ -1612,7 +1612,7 @@ Func ChezSoi_LayoutCollectionTab($hGfx, $iX, $iY, $iW, $bDraw)
             Next
             $mRare["owned"] = $iRareOwned
             $mRare["total"] = CollectionItems_GetCountFromRarity($CHEZ_SOI_COLLECTION_RARE_MIN)
-            RenderOutGameUi_DrawText($hGfx, L10n_Get("ChezSoi_RareItemsTitle", $mRare), $iItemsX, $iTitleY, _
+            RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("ChezSoi_RareItemsTitle", $mRare), $iItemsX, $iTitleY, _
                     $CHEZ_SOI_COLLECTION_TITLE_FONT, $COLOR_BRAND_TEAL_DARK, True, $iItemsW, $CHEZ_SOI_COLLECTION_TITLE_H)
             ChezSoi_LayoutCollectionRows($hGfx, $aRare, $iItemsX, $iRareY, $iItemsW, True)
         EndIf
