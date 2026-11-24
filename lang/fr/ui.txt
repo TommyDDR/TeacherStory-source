@@ -488,6 +488,7 @@ OutUi_YourObjectives=Vos objectifs :
 OutUi_Difficulty=Difficulté :
 OutUi_PsyFiles=Dossiers du psy :
 OutUi_UnknownCharacter=Caractère inconnu
+OutUi_UnknownCharacterShort=Inconnu
 OutUi_DifficultyPopupTitle=Difficulté de cette classe.
 OutUi_DifficultyPopupBody=Plus elle est élevée, plus les caractères des élèves sont réputés difficiles à gérer.
 OutUi_RevealPopup=Révéler le caractère et la note actuelle de tous les élèves.

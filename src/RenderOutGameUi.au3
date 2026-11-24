@@ -1,5 +1,6 @@
 #include-once
 #include <GDIPlus.au3>
+#include "TextFitRules.au3"
 
 Global Const $OUT_UI_CONTENT_Y = 14
 Global Const $OUT_UI_PAPER_MARGIN_TOP = 50 + $OUT_UI_TOPBAR_RESERVED_H
@@ -103,11 +104,22 @@ Global $g_hOutUiZoomDC = 0
 Global $g_hOutUiZoomBitmap = 0
 Global $g_hOutUiZoomOldBitmap = 0
 Global Const $OUT_UI_LEFT_SECTION_RIGHT_PAD = 14
+; Place de l'icone de difficulte, depuis le bord gauche du nom de la classe.
+Global Const $OUT_UI_CLASS_DIFFICULTY_X = 105
 Global Const $OUT_UI_BONUS_ICON_W = 20
 Global Const $OUT_UI_BONUS_BOX_H = 28
 Global Const $OUT_UI_BONUS_RIGHT_PAD = $OUT_UI_LEFT_SECTION_RIGHT_PAD
 ; Style GDI+ italique pour RenderOutGameUi_DrawText (le $bBold accepte aussi un style).
 Global Const $OUT_UI_FONT_ITALIC = 2
+; Largeurs deja mesurees, par police, style et texte : la mesure GDI+ coute autant
+; que le dessin. Le texte est dans la cle, une entree reste donc juste apres un
+; changement de langue ; elle n'est videe que pour rendre la memoire.
+Global $g_mOutUiTextWidths[]
+Global Const $OUT_UI_TEXT_WIDTHS_MAX = 512
+; Marge de la zone d'un texte mesure : GDI+ coupe une zone trop juste.
+Global Const $OUT_UI_TEXT_LAYOUT_SLACK = 8
+; Descente du haut du texte par point de police retire (ascendante d'Arial, 96 dpi).
+Global Const $OUT_UI_TEXT_FIT_DROP = 1.2
 
 ; Couleurs partagees par les ecrans hors-jeu (bilan, recapitulatif, ...).
 Global Const $OUT_UI_TEXT_BLUE_COLOR = $COLOR_BRAND_TEAL
@@ -227,6 +239,9 @@ Global Const $OUT_UI_MISSION_OFFER_STUDENTS_W = 320
 Global Const $OUT_UI_MISSION_OFFER_OBJECTIVES_W = 205
 ; Colonne « Caractere » du tableau des eleves : son ecart au bord du tableau.
 Global Const $OUT_UI_MISSION_OFFER_CHARACTER_X = 128
+; Colonne du caractere : titre, puis valeur.
+Global Const $OUT_UI_MISSION_OFFER_CHARACTER_HEADER_W = 104
+Global Const $OUT_UI_MISSION_OFFER_CHARACTER_W = 110
 ; Colonne de la difficulte et du bouton « Choisir cette mission », et largeur
 ; d'une carte : en x2, la feuille tient dans un ecran de 1680 px (issue #1454).
 Global Const $OUT_UI_MISSION_OFFER_ACTION_W = 200
@@ -1355,8 +1370,9 @@ Func RenderOutGameUi_DrawTopStatusAt($hGraphics, $iX, $iY, $iW, $bRegisterXpRect
     EndIf
     Local $iTextY = $iY + Int(($iH - 18) / 2)
     Local $iXpY = RenderOutGameUi_GetXpBarY($iY)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_LevelLabel"), $iX + 40, $iTextY, 11, $COLOR_BRAND_TEAL, True, 85, 18)
-    RenderOutGameUi_DrawText($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iX + 93, $iTextY, 11, $COLOR_BRAND_ORANGE, True, 28, 18)
+    Local $iLevelX = $iX + 40
+    $iLevelX += RenderOutGameUi_DrawTextInline($hGraphics, L10n_Get("OutUi_LevelLabel"), $iLevelX, $iTextY, 11, $COLOR_BRAND_TEAL, True, 18)
+    RenderOutGameUi_DrawTextInline($hGraphics, String(Int($g_tScene[$SCENE_PROF_LEVEL])), $iLevelX, $iTextY, 11, $COLOR_BRAND_ORANGE, True, 18)
     If $bRegisterXpRect Then
         $g_iOutUiXpRectX = $iX + 112
         $g_iOutUiXpRectY = $iXpY
@@ -1710,7 +1726,7 @@ Func RenderOutGameUi_DrawObjectiveBox($hGraphics, $iX, $iY, $iW, $sObjective, $b
     Local $iObjectiveY = $iY + $iInset - $OUT_UI_MISSION_BOX_INK_TOP
     Local $iRewardY = $iObjectiveY + $OUT_UI_MISSION_BOX_LINE_GAP
 
-    RenderOutGameUi_DrawText($hGraphics, $sObjective, $iTextX, $iObjectiveY, 10, $COLOR_BRAND_TEAL, False, $iTextW, 16)
+    RenderOutGameUi_DrawTextFit($hGraphics, $sObjective, $iTextX, $iObjectiveY, 10, $COLOR_BRAND_TEAL, False, $iTextW, 16)
 
     Local $sXpReward = String(Int($iXpReward))
     Local $iXpRewardW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sXpReward, 10, True)
@@ -1719,7 +1735,7 @@ Func RenderOutGameUi_DrawObjectiveBox($hGraphics, $iX, $iY, $iW, $sObjective, $b
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_SMALL_XP, $iIconX, $iRewardY + 2, 1)
     Local $iRemainingX = $iIconX + Render_GetAssetWidth($ASSET_WWW_ICON_SMALL_XP) + 5
     Local $iRemainingMaxW = ($iTextX + $iTextW) - $iRemainingX
-    RenderOutGameUi_DrawText($hGraphics, $sRemaining, $iRemainingX, $iRewardY, 9, $COLOR_BRAND_TEAL, False, $iRemainingMaxW, 16)
+    RenderOutGameUi_DrawTextFit($hGraphics, $sRemaining, $iRemainingX, $iRewardY, 9, $COLOR_BRAND_TEAL, False, $iRemainingMaxW, 16)
 
     If $iRow < 0 Then
         Return
@@ -1996,21 +2012,21 @@ Func RenderOutGameUi_DrawClassResultsBox($hGraphics, $iX, $iY, $iW, $iH, $sCapti
 
     Local $iCurY = $iY + $iTopPad
     If $sCaption <> "" Then
-        RenderOutGameUi_DrawText($hGraphics, $sCaption, $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 12, $OUT_UI_TEXT_BLUE_COLOR, True, $iW - ($OUT_UI_INFO_BLOCK_MARGIN * 2), 18)
+        RenderOutGameUi_DrawTextFit($hGraphics, $sCaption, $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 12, $OUT_UI_TEXT_BLUE_COLOR, True, $iW - ($OUT_UI_INFO_BLOCK_MARGIN * 2), 18)
         $iCurY += $iCaptionH
     EndIf
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 100, 16)
-    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iNoteRight, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 60, 16)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 100, 16)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iNoteRight, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, True, 16)
     $iCurY += $iHeaderH
 
     For $i = 0 To $iStudentCount - 1
         If ($iCurY + $iRowH) > ($iY + $iBoxH) Then
             ExitLoop
         EndIf
-        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
+        RenderOutGameUi_DrawTextFit($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 10, $OUT_UI_TEXT_BLUE_COLOR, False, 100, 16)
         RenderOutGameUi_DrawTextRight($hGraphics, RenderOutGameUi_FormatStudentGrade($g_aStudents[$i][$STUDENT_GRADE]), _
-                $iNoteRight, $iCurY, 10, RenderOutGameUi_GetGradeColor($g_aStudents[$i][$STUDENT_GRADE]), False, 60, 16)
+                $iNoteRight, $iCurY, 10, RenderOutGameUi_GetGradeColor($g_aStudents[$i][$STUDENT_GRADE]), False, 16)
         If $bShowEvolution And Int($g_aStudents[$i][$STUDENT_HP]) <= 0 And $g_aAssets[$ASSET_WWW_ICON_EVOLV_UP] <> 0 Then
             Local $iEvolvW = Render_GetAssetWidth($ASSET_WWW_ICON_EVOLV_UP)
             Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_WWW_ICON_EVOLV_UP, $iX + $iW - $iEvolvW - $OUT_UI_INFO_BLOCK_MARGIN, $iCurY, 1)
@@ -2022,7 +2038,6 @@ EndFunc
 Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     Local $iBoxX = $iX + $OUT_UI_BONUS_ICON_W + 5
     Local $iBoxW = ($iX + $OUT_UI_LEFT_W) - $iBoxX - $OUT_UI_BONUS_RIGHT_PAD
-    Local $BONUS_OBJECTIF_WIDTH = 90
 
     ; Memorise la zone survolable du bloc (issue #433) : reutilisee par
     ; RenderOutGameUi_UpdateHover pour declencher soulignement + popup.
@@ -2047,14 +2062,13 @@ Func RenderOutGameUi_DrawBonusBox($hGraphics, $iX, $iY, $iIndex = 0)
     Local $iTextX = $iX + 30
     Local $iTextY = $iY + 6
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, $COLOR_BRAND_TEAL, False, $BONUS_OBJECTIF_WIDTH, 14)
-    Local $iEnAttenteX = $iTextX + $BONUS_OBJECTIF_WIDTH
-    Local $sValue = L10n_Get("OutUi_Pending")
-    RenderOutGameUi_DrawText($hGraphics, $sValue, $iEnAttenteX, $iTextY - 1, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_LEFT_W - 116, 14)
+    ; « en attente » suit le libelle, mesure dans la langue courante (issue #1476).
+    Local $iEnAttenteX = $iTextX + RenderOutGameUi_DrawTextInline($hGraphics, L10n_Get("OutUi_BonusObjective") & " ", $iTextX, $iTextY, 9, $COLOR_BRAND_TEAL, False, 14)
+    Local $iEnAttenteW = RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_Pending"), $iEnAttenteX, $iTextY - 1, 9, $COLOR_BRAND_TEAL, True, _
+            $iBoxX + $iBoxW - $iEnAttenteX, 14)
 
     ; Soulignement de la ligne « Objectif bonus : en attente » au survol du bloc.
     If $bHover Then
-        Local $iEnAttenteW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sValue, 9, True)
         RenderOutGameUi_FillRect($hGraphics, $iTextX, $iTextY + 13, ($iEnAttenteX + $iEnAttenteW) - $iTextX, 1, $COLOR_BRAND_TEAL)
     EndIf
 EndFunc
@@ -2107,14 +2121,16 @@ Func RenderOutGameUi_DrawBonusTick($hGraphics, $iBoxRight, $iBoxY, $iBoxH)
 EndFunc
 
 Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton = True)
-    RenderOutGameUi_DrawText($hGraphics, Mission_GetClassDisplayName(), $iX, $iY, 12, $COLOR_BRAND_ORANGE, True, 115, 18)
+    Local $iClassNameW = RenderOutGameUi_DrawTextInline($hGraphics, Mission_GetClassDisplayName(), $iX, $iY, 12, $COLOR_BRAND_ORANGE, True, 18)
+    ; L'icone garde sa place, sauf derriere un nom plus long (issue #1476).
+    If $iClassNameW < $OUT_UI_CLASS_DIFFICULTY_X Then $iClassNameW = $OUT_UI_CLASS_DIFFICULTY_X
     Local $iDifficultyAsset = $ASSET_WWW_ICON_DIFF_1 + Mission_GetDifficulty() - 1
-    Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iX + 105, $iY - 2, 1)
+    Render_DrawAssetScreenToGraphics($hGraphics, $iDifficultyAsset, $iX + $iClassNameW, $iY - 2, 1)
 
     $iY += 26
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 7, $iY, 10, $COLOR_BRAND_TEAL, True, 115, 16)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_ColFirstName"), $iX + 7, $iY, 10, $COLOR_BRAND_TEAL, True, 115, 16)
     Local $iClassRightX = $iX + $OUT_UI_LEFT_W - 20 - $OUT_UI_LEFT_SECTION_RIGHT_PAD
-    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iClassRightX, $iY, 10, $COLOR_BRAND_TEAL, True, 55, 16)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iClassRightX, $iY, 10, $COLOR_BRAND_TEAL, True, 16)
     $iY += 20
 
     Local $iRows = RenderOutGameUi_GetDisplayedStudentRows()
@@ -2133,10 +2149,10 @@ Func RenderOutGameUi_DrawClassInfo($hGraphics, $iX, $iY, $bDrawSendStudentButton
                 RenderOutGameUi_FillRect($hGraphics, $iX, $iY, $iRowW, 18, BitOR(BitShift($iFlashAlpha, -24), 0xFFFCCA))
             EndIf
         EndIf
-        RenderOutGameUi_DrawText($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 7, $iY, 10, $COLOR_BRAND_TEAL, False, 90, 16)
+        RenderOutGameUi_DrawTextFit($hGraphics, String($g_aStudents[$i][$STUDENT_NAME]), $iX + 7, $iY, 10, $COLOR_BRAND_TEAL, False, 90, 16)
         Local $fGrade = Number($g_aStudents[$i][$STUDENT_GRADE])
         Local $iGradeColor = RenderOutGameUi_GetGradeColor($fGrade)
-        RenderOutGameUi_DrawTextRight($hGraphics, Student_FormatGrade($fGrade) & " / 20", $iClassRightX, $iY, 10, $iGradeColor, False, 65, 16)
+        RenderOutGameUi_DrawTextRight($hGraphics, Student_FormatGrade($fGrade) & " / 20", $iClassRightX, $iY, 10, $iGradeColor, False, 16)
         $iY += 21
     Next
 
@@ -2722,15 +2738,42 @@ Func RenderOutGameUi_DrawTextCentered($hGraphics, $sText, $iX, $iY, $iW, $iH, $i
     _GDIPlus_BrushDispose($hBrush)
 EndFunc
 
-Func RenderOutGameUi_DrawTextRight($hGraphics, $sText, $iRightX, $iY, $iSize, $iColor, $bBold = False, $iLayoutW = 80, $iLayoutH = 24)
+; Texte d'une ligne aligne a droite sur $iRightX, jamais coupe.
+Func RenderOutGameUi_DrawTextRight($hGraphics, $sText, $iRightX, $iY, $iSize, $iColor, $bBold = False, $iLayoutH = 24)
     Local $iTextWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, $iSize, $bBold)
-    RenderOutGameUi_DrawText($hGraphics, $sText, $iRightX - $iTextWidth, $iY, $iSize, $iColor, $bBold, $iLayoutW, $iLayoutH)
+    RenderOutGameUi_DrawText($hGraphics, $sText, $iRightX - $iTextWidth, $iY, $iSize, $iColor, $bBold, _
+            $iTextWidth + $OUT_UI_TEXT_LAYOUT_SLACK, $iLayoutH)
+EndFunc
+
+; Texte d'une ligne suivi d'un autre element (issue #1476) : jamais coupe, rend la
+; largeur dessinee, a laquelle poser la suite.
+Func RenderOutGameUi_DrawTextInline($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $bBold = False, $iLayoutH = 24)
+    Local $iTextWidth = RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, $iSize, $bBold)
+    RenderOutGameUi_DrawText($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $bBold, $iTextWidth + $OUT_UI_TEXT_LAYOUT_SLACK, $iLayoutH)
+    Return $iTextWidth
+EndFunc
+
+; Texte d'une ligne dans une largeur bornee (issue #1476) : police reduite puis texte
+; abrege s'il deborde de $iMaxW. La ligne de base reste a sa place. Rend la largeur
+; dessinee.
+Func RenderOutGameUi_DrawTextFit($hGraphics, $sText, $iX, $iY, $iSize, $iColor, $bBold, $iMaxW, $iLayoutH = 24)
+    Local $iFitSize = TextFitRules_GetSize(RenderOutGameUi_MeasureTextWidth, $hGraphics, $sText, $iSize, $bBold, $iMaxW)
+    $sText = TextFitRules_Abridge(RenderOutGameUi_MeasureTextWidth, $hGraphics, $sText, $iFitSize, $bBold, $iMaxW)
+    Return RenderOutGameUi_DrawTextInline($hGraphics, $sText, $iX, $iY + Int(($iSize - $iFitSize) * $OUT_UI_TEXT_FIT_DROP + 0.5), _
+            $iFitSize, $iColor, $bBold, $iLayoutH)
+EndFunc
+
+Func RenderOutGameUi_ClearTextWidths()
+    Local $mEmpty[]
+    $g_mOutUiTextWidths = $mEmpty
 EndFunc
 
 Func RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, $iSize, $bBold = False)
     If $g_hFontFamily = 0 Or $sText = "" Then
         Return 0
     EndIf
+    Local $sKey = Int($iSize) & "|" & BitAND(Int($bBold), 3) & "|" & $sText
+    If MapExists($g_mOutUiTextWidths, $sKey) Then Return $g_mOutUiTextWidths[$sKey]
     Local $hFont = Render_GetStyledFont($iSize, $bBold)
     If $hFont = 0 Then
         Return 0
@@ -2739,7 +2782,10 @@ Func RenderOutGameUi_MeasureTextWidth($hGraphics, $sText, $iSize, $bBold = False
     If Not Render_MeasureStringWH($hGraphics, $sText, $hFont, $g_hStringFormat, 1000, 100, $fW, $fH) Then
         Return 0
     EndIf
-    Return Int($fW + 0.5)
+    If UBound($g_mOutUiTextWidths) >= $OUT_UI_TEXT_WIDTHS_MAX Then RenderOutGameUi_ClearTextWidths()
+    Local $iTextWidth = Int($fW + 0.5)
+    $g_mOutUiTextWidths[$sKey] = $iTextWidth
+    Return $iTextWidth
 EndFunc
 
 Func RenderOutGameUi_MeasureTextHeight($hGraphics, $sText, $iSize, $bBold = False)

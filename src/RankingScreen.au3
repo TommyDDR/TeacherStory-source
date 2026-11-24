@@ -269,7 +269,7 @@ Func RankingScreen_Render()
 
     ; Colonne de contenu : agrandie par le zoom de la fenetre (issue #1340).
     Local $hZoneGfx = ZoomedPage_BeginZone($hPageGfx, $iBaseY, $g_iRankingZoneBottom, $g_iRankingScrollY, True)
-    RenderOutGameUi_DrawText($hZoneGfx, L10n_Get("Ranking_Title"), $iMainX, $iBaseY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iMainW, 20)
+    RenderOutGameUi_DrawTextFit($hZoneGfx, L10n_Get("Ranking_Title"), $iMainX, $iBaseY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iMainW, 20)
     Local $iTabsY = RankingScreen_GetTabsY($iBaseY)
     Local $iContentY = RankingScreen_GetContentY($iTabsY)
     Local $iInnerX = $iMainX + $RANKING_BOX_PAD
@@ -409,7 +409,7 @@ Func RankingScreen_LayoutTeachers($hGfx, $iX, $iY, $iW, $bDraw)
     ; repartent de zero, celui-ci reste consultable jusqu'au mois suivant.
     If Ranking_HasLastMonth() Then
         $iCurY += $RANKING_LAST_MONTH_GAP
-        If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_LastMonthTitle"), $iX, $iCurY, 11, _
+        If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Ranking_LastMonthTitle"), $iX, $iCurY, 11, _
                 $SKILL_CHOICE_TEXT_COLOR, True, $iW, 18)
         $iCurY += $RANKING_LAST_MONTH_TITLE_H
         Local $aLast = Ranking_GetLastMonthOrder()
@@ -428,9 +428,9 @@ Func RankingScreen_DrawLastMonthLine($hGfx, $iRow, $iRank, $iX, $iY, $iW)
     Local $iFg = (($iRank = 0) ? $COLOR_BRAND_ORANGE : $COLOR_BRAND_TEAL_DARK)
     If Mod($iRank, 2) = 1 Then RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, $RANKING_LAST_MONTH_LINE_H, $COLOR_LIGHT_GREY)
     RenderOutGameUi_DrawText($hGfx, String($iRank + 1) & ".", $iX + 10, $iY + 2, 10, $iFg, True, 30, 16)
-    RenderOutGameUi_DrawText($hGfx, Ranking_GetTeacherName($iRow), $iX + 40, $iY + 2, 10, $iFg, $bJames, 260, 16)
+    RenderOutGameUi_DrawTextFit($hGfx, Ranking_GetTeacherName($iRow), $iX + 40, $iY + 2, 10, $iFg, $bJames, 260, 16)
     RenderOutGameUi_DrawTextRight($hGfx, L10n_Get("Ranking_Score", __L10n_P("n", Int($g_aRankingTeachers[$iRow][$RANKING_T_LAST_MONTH]))), _
-            $iX + $iW - 12, $iY + 2, 10, $iFg, $bJames, 120, 16)
+            $iX + $iW - 12, $iY + 2, 10, $iFg, $bJames, 16)
 EndFunc
 
 Func RankingScreen_DrawTeacherRow($hGfx, $iRow, $iRank, $iX, $iY, $iW)
@@ -466,21 +466,21 @@ Func RankingScreen_DrawTeacherRow($hGfx, $iRow, $iRank, $iX, $iY, $iW)
     Local $sName = Ranking_GetTeacherName($iRow)
     Local $sProfile = ($bJames ? L10n_Get("Ranking_JamesProfile") : String($g_aRankingTeachers[$iRow][$RANKING_T_PROFILE]))
     Local $iTextX = $iPortraitX + $RANKING_PORTRAIT + 12
-    RenderOutGameUi_DrawText($hGfx, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TEXT_COLOR, True, 260, 18)
-    RenderOutGameUi_DrawText($hGfx, $sProfile, $iTextX, $iY + 26, 9, $COLOR_BRAND_TEAL_MUTED, False, 260, 16)
+    RenderOutGameUi_DrawTextFit($hGfx, $sName, $iTextX, $iY + 8, 11, $SKILL_CHOICE_TEXT_COLOR, True, 260, 18)
+    RenderOutGameUi_DrawTextFit($hGfx, $sProfile, $iTextX, $iY + 26, 9, $COLOR_BRAND_TEAL_MUTED, False, 260, 16)
 
     ; A droite : score de la periode et dernier gain, puis titres.
     Local $iTitles = Int($g_aRankingTeachers[$iRow][$RANKING_T_TITLES])
     Local $sTitles = L10n_Get(($iTitles > 1 ? "Ranking_TitlesPlural" : "Ranking_TitlesSingular"), __L10n_P("n", $iTitles))
     Local $iRight = $iX + $iW - 12
-    RenderOutGameUi_DrawTextRight($hGfx, $sTitles, $iRight, $iY + 17, 9, $COLOR_BRAND_TEAL_DARK, False, 120, 16)
+    RenderOutGameUi_DrawTextRight($hGfx, $sTitles, $iRight, $iY + 17, 9, $COLOR_BRAND_TEAL_DARK, False, 16)
     Local $iScoreRight = $iRight - WindowLayoutRules_TightColumn($RANKING_TITLES_W, $RANKING_TITLES_MIN_W, $iW, _
             $RANKING_INNER_W, $RANKING_INNER_MIN_W)
     RenderOutGameUi_DrawTextRight($hGfx, L10n_Get("Ranking_Score", __L10n_P("n", Int($g_aRankingTeachers[$iRow][$RANKING_T_SCORE]))), _
-            $iScoreRight, $iY + 8, 12, $COLOR_BRAND_ORANGE, True, 120, 20)
+            $iScoreRight, $iY + 8, 12, $COLOR_BRAND_ORANGE, True, 20)
     Local $iGain = Int($g_aRankingTeachers[$iRow][$RANKING_T_LAST_GAIN])
     If $iGain > 0 And $g_iRankingMissionsInPeriod > 0 Then
-        RenderOutGameUi_DrawTextRight($hGfx, "+" & $iGain, $iScoreRight, $iY + 28, 9, $COLOR_BONUS_REACHED, True, 60, 16)
+        RenderOutGameUi_DrawTextRight($hGfx, "+" & $iGain, $iScoreRight, $iY + 28, 9, $COLOR_BONUS_REACHED, True, 16)
     EndIf
 EndFunc
 
@@ -506,7 +506,7 @@ Func RankingScreen_LayoutRecords($hGfx, $iX, $iY, $iW, $bDraw)
     Local $iCurY = $iY + RankingScreen_DrawIntro($hGfx, L10n_Get("Ranking_RecordsIntro"), $iX, $iY, $iW, $bDraw)
     Local $aKeys[7] = [$RANKING_RECORD_MISSIONS_DONE, $RANKING_RECORD_BEST_CLASS_AVERAGE, $RANKING_RECORD_SHORTEST_MISSION, _
             $RANKING_RECORD_IN_TIME_STREAK, $RANKING_RECORD_MAX_ASLEEP, $RANKING_RECORD_MAX_BEATEN, "titles"]
-    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_RecordsSection"), $iX, $iCurY, 11, $COLOR_BRAND_ORANGE, True, $iW, 18)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Ranking_RecordsSection"), $iX, $iCurY, 11, $COLOR_BRAND_ORANGE, True, $iW, 18)
     $iCurY += $RANKING_SECTION_TITLE_H
     For $i = 0 To UBound($aKeys) - 1
         If $bDraw Then RankingScreen_DrawValueLine($hGfx, $i, L10n_Get("Ranking_Record_" & $aKeys[$i]), _
@@ -516,7 +516,7 @@ Func RankingScreen_LayoutRecords($hGfx, $iX, $iY, $iW, $bDraw)
 
     ; Statistiques de carriere (issue #1317).
     $iCurY += $RANKING_SECTION_GAP
-    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_StatsSection"), $iX, $iCurY, 11, $COLOR_BRAND_ORANGE, True, $iW, 18)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Ranking_StatsSection"), $iX, $iCurY, 11, $COLOR_BRAND_ORANGE, True, $iW, 18)
     $iCurY += $RANKING_SECTION_TITLE_H
     Local $aStats = CareerStatsRules_GetDisplayKeys()
     For $i = 0 To UBound($aStats) - 1
@@ -530,8 +530,8 @@ EndFunc
 ; Ligne libelle / valeur, fond gris une ligne sur deux ($iIndex pair).
 Func RankingScreen_DrawValueLine($hGfx, $iIndex, $sLabel, $sValue, $iX, $iY, $iW)
     If Mod($iIndex, 2) = 0 Then RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, $RANKING_LINE_H, $COLOR_LIGHT_GREY)
-    RenderOutGameUi_DrawText($hGfx, $sLabel, $iX + 8, $iY + 4, 10, $SKILL_CHOICE_TEXT_COLOR, False, $iW - 160, 18)
-    RenderOutGameUi_DrawTextRight($hGfx, $sValue, $iX + $iW - 8, $iY + 4, 10, $COLOR_BRAND_ORANGE, True, 150, 18)
+    RenderOutGameUi_DrawTextFit($hGfx, $sLabel, $iX + 8, $iY + 4, 10, $SKILL_CHOICE_TEXT_COLOR, False, $iW - 160, 18)
+    RenderOutGameUi_DrawTextRight($hGfx, $sValue, $iX + $iW - 8, $iY + 4, 10, $COLOR_BRAND_ORANGE, True, 18)
 EndFunc
 
 ; Valeur affichee d'un record (« - » s'il n'est pas encore etabli).
@@ -550,7 +550,7 @@ EndFunc
 Func RankingScreen_LayoutHonor($hGfx, $iX, $iY, $iW, $bDraw)
     Local $iCurY = $iY + RankingScreen_DrawIntro($hGfx, L10n_Get("Ranking_HonorIntro"), $iX, $iY, $iW, $bDraw)
     If UBound($g_aRankingHonorBest) = 0 Then
-        If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_HonorEmpty"), $iX, $iCurY, 10, $COLOR_BRAND_TEAL_MUTED, False, $iW, 18)
+        If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Ranking_HonorEmpty"), $iX, $iCurY, 10, $COLOR_BRAND_TEAL_MUTED, False, $iW, 18)
         Return ($iCurY + 18) - $iY
     EndIf
     $iCurY += RankingScreen_LayoutHonorSection($hGfx, "Ranking_HonorBest", $g_aRankingHonorBest, $iX, $iCurY, $iW, $bDraw)
@@ -565,7 +565,7 @@ EndFunc
 ; note). Renvoie sa hauteur.
 Func RankingScreen_LayoutHonorSection($hGfx, $sTitleKey, ByRef $aRows, $iX, $iY, $iW, $bDraw)
     Local $iCurY = $iY
-    If $bDraw Then RenderOutGameUi_DrawText($hGfx, L10n_Get($sTitleKey), $iX, $iCurY, 11, $COLOR_BRAND_ORANGE, True, $iW, 18)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, L10n_Get($sTitleKey), $iX, $iCurY, 11, $COLOR_BRAND_ORANGE, True, $iW, 18)
     $iCurY += $RANKING_SECTION_TITLE_H
     For $i = 0 To UBound($aRows) - 1
         If $bDraw Then
@@ -576,11 +576,11 @@ Func RankingScreen_LayoutHonorSection($hGfx, $sTitleKey, ByRef $aRows, $iX, $iY,
             Local $iClassX = WindowLayoutRules_TightColumn($RANKING_HONOR_CLASS_X, $RANKING_HONOR_CLASS_MIN_X, _
                     $iW, $RANKING_INNER_W, $RANKING_INNER_MIN_W)
             RenderOutGameUi_DrawText($hGfx, String($i + 1), $iX + 8, $iCurY + 4, 10, $COLOR_BRAND_TEAL_DARK, True, 24, 18)
-            RenderOutGameUi_DrawText($hGfx, $sName, $iX + 36, $iCurY + 4, 10, $SKILL_CHOICE_TEXT_COLOR, True, $iCharacterX - 40, 18)
-            RenderOutGameUi_DrawText($hGfx, Data_GetCharacterNameById($aRows[$i][2]), $iX + $iCharacterX, $iCurY + 4, 10, $COLOR_BRAND_TEAL_MUTED, False, $iClassX - $iCharacterX - 10, 18)
-            RenderOutGameUi_DrawText($hGfx, $aRows[$i][3], $iX + $iClassX, $iCurY + 4, 10, $COLOR_BRAND_TEAL_MUTED, False, 110, 18)
+            RenderOutGameUi_DrawTextFit($hGfx, $sName, $iX + 36, $iCurY + 4, 10, $SKILL_CHOICE_TEXT_COLOR, True, $iCharacterX - 40, 18)
+            RenderOutGameUi_DrawTextFit($hGfx, Data_GetCharacterNameById($aRows[$i][2]), $iX + $iCharacterX, $iCurY + 4, 10, $COLOR_BRAND_TEAL_MUTED, False, $iClassX - $iCharacterX - 10, 18)
+            RenderOutGameUi_DrawTextFit($hGfx, $aRows[$i][3], $iX + $iClassX, $iCurY + 4, 10, $COLOR_BRAND_TEAL_MUTED, False, 110, 18)
             RenderOutGameUi_DrawTextRight($hGfx, L10n_Get("Ranking_GradeValue", __L10n_P("grade", RankingRules_FormatGrade($aRows[$i][4]))), _
-                    $iX + $iW - 8, $iCurY + 4, 10, $COLOR_BRAND_ORANGE, True, 80, 18)
+                    $iX + $iW - 8, $iCurY + 4, 10, $COLOR_BRAND_ORANGE, True, 18)
         EndIf
         $iCurY += $RANKING_LINE_H
     Next
@@ -621,12 +621,12 @@ EndFunc
 
 Func RankingScreen_DrawSideBlock($hGfx, $iX, $iY, $iW)
     RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, RankingScreen_GetSideBlockHeight(), $COLOR_HIGHLIGHT_YELLOW)
-    RenderOutGameUi_DrawText($hGfx, L10n_Get("Ranking_SideTitle"), $iX + $RANKING_SIDE_PAD, $iY + $RANKING_SIDE_PAD, 11, _
+    RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Ranking_SideTitle"), $iX + $RANKING_SIDE_PAD, $iY + $RANKING_SIDE_PAD, 11, _
             $SKILL_CHOICE_TEXT_COLOR, True, $iW - (2 * $RANKING_SIDE_PAD), 18)
     Local $aLines = RankingScreen_GetSideLines()
     Local $iLineY = $iY + $RANKING_SIDE_PAD + 20
     For $i = 0 To UBound($aLines) - 1
-        RenderOutGameUi_DrawText($hGfx, $aLines[$i], $iX + $RANKING_SIDE_PAD, $iLineY, 9, $COLOR_BRAND_TEAL_DARK, ($i = 2), _
+        RenderOutGameUi_DrawTextFit($hGfx, $aLines[$i], $iX + $RANKING_SIDE_PAD, $iLineY, 9, $COLOR_BRAND_TEAL_DARK, ($i = 2), _
                 $iW - (2 * $RANKING_SIDE_PAD), $RANKING_SIDE_LINE_H)
         $iLineY += $RANKING_SIDE_LINE_H
     Next

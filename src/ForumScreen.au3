@@ -265,7 +265,7 @@ Func ForumScreen_Render()
 
     ; Colonne de contenu : agrandie par le zoom de la fenetre (issue #1340).
     Local $hZoneGfx = ZoomedPage_BeginZone($hPageGfx, $iBaseY, $g_iForumZoneBottom, $g_iForumScrollY, True)
-    RenderOutGameUi_DrawText($hZoneGfx, L10n_Get("Forum_Title"), $iMainX, $iBaseY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iMainW, 20)
+    RenderOutGameUi_DrawTextFit($hZoneGfx, L10n_Get("Forum_Title"), $iMainX, $iBaseY, 13, $SKILL_CHOICE_TEXT_COLOR, True, $iMainW, 20)
     Local $iTabsY = ForumScreen_GetTabsY($iBaseY)
     Local $iContentY = ForumScreen_GetContentY($iTabsY)
     Local $iInnerX = $iMainX + $FORUM_BOX_PAD
@@ -479,8 +479,8 @@ Func ForumScreen_DrawListRow($hGfx, $iRow, $iIndex, $iX, $iY, $iW)
     ForumScreen_DrawAuthorPortrait($hGfx, $iAuthor, $iX + 6, $iPortraitY)
     Local $iTextX = $iX + 6 + $FORUM_PORTRAIT + 10
     Local $iTextW = $iW - ($iTextX - $iX) - 60
-    RenderOutGameUi_DrawText($hGfx, $sTitle, $iTextX, $iY + 7, 11, ($bRead ? $SKILL_CHOICE_TEXT_COLOR : $COLOR_BRAND_ORANGE), True, $iTextW, 18)
-    RenderOutGameUi_DrawText($hGfx, $sMeta, $iTextX, $iY + 27, 9, $COLOR_BRAND_TEAL_MUTED, False, $iTextW, 16)
+    RenderOutGameUi_DrawTextFit($hGfx, $sTitle, $iTextX, $iY + 7, 11, ($bRead ? $SKILL_CHOICE_TEXT_COLOR : $COLOR_BRAND_ORANGE), True, $iTextW, 18)
+    RenderOutGameUi_DrawTextFit($hGfx, $sMeta, $iTextX, $iY + 27, 9, $COLOR_BRAND_TEAL_MUTED, False, $iTextW, 16)
     If Not $bRead Then
         Local $iNewW = Render_GetAssetWidth($ASSET_WWW_ICON_NEW)
         Local $iNewH = Render_GetAssetHeight($ASSET_WWW_ICON_NEW)
@@ -543,7 +543,7 @@ Func ForumScreen_LayoutOpen($hGfx, $iX, $iY, $iW, $bDraw)
 
     Local $sTitle, $sMeta, $iAuthor, $bRead
     ForumScreen_GetRowInfo($g_iForumOpen, $sTitle, $sMeta, $iAuthor, $bRead)
-    If $bDraw Then RenderOutGameUi_DrawText($hGfx, $sTitle, $iX, $iCurY, 13, $COLOR_BRAND_ORANGE, True, $iW, 22)
+    If $bDraw Then RenderOutGameUi_DrawTextFit($hGfx, $sTitle, $iX, $iCurY, 13, $COLOR_BRAND_ORANGE, True, $iW, 22)
     $iCurY += 28
 
     ; Messages : une astuce n'en a qu'un ; un fil genere, ceux de son modele.
@@ -575,7 +575,7 @@ Func ForumScreen_LayoutPost($hGfx, $iAuthor, $sText, $iIndex, $iX, $iY, $iW, $bD
     RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, $iH, (Mod($iIndex, 2) = 0 ? $COLOR_LIGHT_GREY : $COLOR_WHITE))
     RenderOutGameUi_DrawRect($hGfx, $iX, $iY, $iW - 1, $iH - 1, $COLOR_LIGHT_GREY)
     ForumScreen_DrawAuthorPortrait($hGfx, $iAuthor, $iX + $FORUM_POST_PAD, $iY + $FORUM_POST_PAD)
-    RenderOutGameUi_DrawText($hGfx, Forum_GetAuthorName($iAuthor), $iTextX, $iY + $FORUM_POST_PAD, 11, $COLOR_BRAND_TEAL_DARK, True, $iTextW, 18)
+    RenderOutGameUi_DrawTextFit($hGfx, Forum_GetAuthorName($iAuthor), $iTextX, $iY + $FORUM_POST_PAD, 11, $COLOR_BRAND_TEAL_DARK, True, $iTextW, 18)
     RenderOutGameUi_DrawWrappedRichText($hGfx, $sText, $iTextX, $iY + $FORUM_POST_PAD + 20, $iTextW, _
             $FORUM_POST_FONT, $SKILL_CHOICE_TEXT_COLOR, $FORUM_POST_LINE_H, True)
     Return $iH
@@ -613,12 +613,12 @@ EndFunc
 
 Func ForumScreen_DrawSideBlock($hGfx, $iX, $iY, $iW)
     RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, ForumScreen_GetSideBlockHeight(), $COLOR_HIGHLIGHT_YELLOW)
-    RenderOutGameUi_DrawText($hGfx, L10n_Get("Forum_SideTitle"), $iX + $FORUM_SIDE_PAD, $iY + $FORUM_SIDE_PAD, 11, _
+    RenderOutGameUi_DrawTextFit($hGfx, L10n_Get("Forum_SideTitle"), $iX + $FORUM_SIDE_PAD, $iY + $FORUM_SIDE_PAD, 11, _
             $SKILL_CHOICE_TEXT_COLOR, True, $iW - (2 * $FORUM_SIDE_PAD), 18)
     Local $aLines = ForumScreen_GetSideLines()
     Local $iLineY = $iY + $FORUM_SIDE_PAD + 20
     For $i = 0 To UBound($aLines) - 1
-        RenderOutGameUi_DrawText($hGfx, $aLines[$i], $iX + $FORUM_SIDE_PAD, $iLineY, 9, $COLOR_BRAND_TEAL_DARK, ($i = 0), _
+        RenderOutGameUi_DrawTextFit($hGfx, $aLines[$i], $iX + $FORUM_SIDE_PAD, $iLineY, 9, $COLOR_BRAND_TEAL_DARK, ($i = 0), _
                 $iW - (2 * $FORUM_SIDE_PAD), $FORUM_SIDE_LINE_H)
         $iLineY += $FORUM_SIDE_LINE_H
     Next

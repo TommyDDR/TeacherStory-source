@@ -43,6 +43,7 @@
 #include "test_bubble_style_rules.au3"
 #include "test_super_text_wrap_rules.au3"
 #include "test_token_text_rules.au3"
+#include "test_text_fit_rules.au3"
 #include "test_game_tip_rules.au3"
 #include "test_zlib_inflate.au3"
 #include "test_james_clips.au3"
@@ -169,6 +170,7 @@ Test_StudentInfoRules()
 Test_BubbleStyleRules()
 Test_SuperTextWrapRules()
 Test_TokenTextRules()
+Test_TextFitRules()
 Test_WindowLayoutRules()
 Test_GameTipRules()
 Test_ZlibInflate()

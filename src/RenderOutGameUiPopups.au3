@@ -192,8 +192,9 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
 
     Local $iContentX = $iPopupX + $iPadding
     Local $iContentY = $iPopupY + $iPadding
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderLabel & " : ", $iContentX, $iContentY, 10, $COLOR_WHITE, True, 110, $iHeaderH)
-    RenderOutGameUi_DrawText($hGraphics, $sHeaderValue, $iContentX + RenderOutGameUi_MeasureTextWidth($hGraphics, $sHeaderLabel & " : ", 10, True), $iContentY, 10, $COLOR_WHITE, False, $iPopupWidth - ($iPadding * 2) - 110, $iHeaderH)
+    Local $iHeaderLabelW = RenderOutGameUi_DrawTextInline($hGraphics, $sHeaderLabel & " : ", $iContentX, $iContentY, 10, $COLOR_WHITE, True, $iHeaderH)
+    RenderOutGameUi_DrawTextFit($hGraphics, $sHeaderValue, $iContentX + $iHeaderLabelW, $iContentY, 10, $COLOR_WHITE, False, _
+            $iPopupWidth - ($iPadding * 2) - $iHeaderLabelW, $iHeaderH)
 
     $iContentY += $iHeaderH
     If $iIconAsset >= 0 Then
@@ -201,7 +202,7 @@ Func Render_DrawHelperPopupToGraphics($hGraphics, $iAnchorX, $iAnchorY, $sHeader
     EndIf
 
     Local $iTextX = $iPopupX + $iTextOffsetX
-    RenderOutGameUi_DrawText($hGraphics, $sAccentTitle, $iTextX, $iContentY + 2, 10, 0xFFF0B326, True, $iBodyTextWidth, $iAccentH)
+    RenderOutGameUi_DrawTextFit($hGraphics, $sAccentTitle, $iTextX, $iContentY + 2, 10, 0xFFF0B326, True, $iBodyTextWidth, $iAccentH)
     SkillsUi_DrawTokenizedSmallText($hGraphics, $sBodyText, $iTextX, $iContentY + $iBodyDrawTop, $iBodyTextSize, 0xFFF1F1F1, $iBodyTextWidth)
 EndFunc
 

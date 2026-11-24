@@ -292,9 +292,9 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         If Not $bHeaderBold And $iPart > 0 And $iPart < UBound($aHeaderParts) - 1 Then $iHeaderTextX -= 10
     Next
 
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourStudents"), $iStudentsX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iStudentsW, 16)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_YourObjectives"), $iObjectivesX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iObjectivesW, 16)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Difficulty"), $iActionX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iActionW, 16)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_YourStudents"), $iStudentsX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iStudentsW, 16)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_YourObjectives"), $iObjectivesX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iObjectivesW, 16)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_Difficulty"), $iActionX, $iSectionTitleY, 10, $COLOR_BRAND_ORANGE, True, $iActionW, 16)
 
     Local $iStudentTableY = $iContentY + 5
     Local $iStudentHeaderTextY = $iStudentTableY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_HEADER_TEXT_H) / 2)
@@ -303,11 +303,11 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
     Local $iCharacterOffset = WindowLayoutRules_TightColumn($OUT_UI_MISSION_OFFER_CHARACTER_X, $OUT_UI_MISSION_OFFER_CHARACTER_MIN_X, _
             $iW, $OUT_UI_MISSION_OFFER_W, $OUT_UI_MISSION_OFFER_MIN_W)
     Local $iStudentCharacterX = $iStudentsX + $iCharacterOffset
-    Local $iStudentCharacterCenterX = $iStudentCharacterX + Int(104 / 2)
+    Local $iStudentCharacterCenterX = $iStudentCharacterX + Int($OUT_UI_MISSION_OFFER_CHARACTER_HEADER_W / 2)
     Local $iStudentGradeRightX = $iStudentsX + $iStudentsW - 5
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_ColFirstName"), $iStudentNameX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, $iCharacterOffset - 18, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
-    RenderOutGameUi_DrawText($hGraphics, L10n_Get("OutUi_Character"), $iStudentCharacterX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, 104, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
-    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iStudentsX + $iStudentsW - 5, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, 42, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_ColFirstName"), $iStudentNameX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, $iCharacterOffset - 18, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawTextFit($hGraphics, L10n_Get("OutUi_Character"), $iStudentCharacterX, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_MISSION_OFFER_CHARACTER_HEADER_W, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
+    RenderOutGameUi_DrawTextRight($hGraphics, L10n_Get("OutUi_ColNote"), $iStudentsX + $iStudentsW - 5, $iStudentHeaderTextY, 9, $COLOR_BRAND_TEAL, True, $OUT_UI_MISSION_OFFER_HEADER_TEXT_H)
 
     Local $iStudentRows = RenderOutGameUi_GetMissionOfferStudentRowCount($iOfferIndex)
 
@@ -321,20 +321,19 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         Local $bRevealed = ($iStudent < UBound($aRevealed) And $aRevealed[$iStudent])
         Local $sName = String($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_FIRST_NAME])
         Local $iCharacterId = Int($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_CHARACTER_ID])
-        Local $sCharacter = ($bRevealed ? Data_GetCharacterNameById($iCharacterId) : "Inconnu")
+        Local $sCharacter = ($bRevealed ? Data_GetCharacterNameById($iCharacterId) : L10n_Get("OutUi_UnknownCharacterShort"))
         Local $fGrade = Number($g_aMissionOfferStudents[$iOfferIndex][$iStudent][$MISSION_STUDENT_BASE_GRADE])
         Local $sGradeText = ($bRevealed ? Student_FormatGrade($fGrade) & "/20" : "??/20")
         ; Note masquée : couleur du titre du tableau (pas d'indice rouge/vert).
         Local $iGradeColor = ($bRevealed ? RenderOutGameUi_GetGradeColor($fGrade) : $COLOR_BRAND_TEAL)
         Local $iRowColor = (Mod($iStudent, 2) = 0 ? 0xFFEAEAFB : 0xFFDCDCF6)
         Local $iStudentTextY = $iTextY + Int(($OUT_UI_MISSION_OFFER_ROW_H - $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H) / 2)
-        Local $iCharacterTextW = RenderOutGameUi_MeasureTextWidth($hGraphics, $sCharacter, 8, False)
         Local $iHelpBoxSize = 11
-        Local $iHelpBoxX = $iStudentCharacterX + $iCharacterTextW + 3
         Local $iHelpBoxY = $iStudentTextY + 1
         RenderOutGameUi_FillRect($hGraphics, $iStudentsX, $iTextY, $iStudentsW, $OUT_UI_MISSION_OFFER_ROW_H, $iRowColor)
-        RenderOutGameUi_DrawText($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, $iCharacterOffset - 16, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
-        RenderOutGameUi_DrawText($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, 110, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        RenderOutGameUi_DrawTextFit($hGraphics, $sName, $iStudentNameX, $iStudentTextY, 8, $COLOR_BRAND_TEAL, False, $iCharacterOffset - 16, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        Local $iHelpBoxX = 3 + $iStudentCharacterX + RenderOutGameUi_DrawTextFit($hGraphics, $sCharacter, $iStudentCharacterX, $iStudentTextY, 8, _
+                $COLOR_BRAND_TEAL, False, $OUT_UI_MISSION_OFFER_CHARACTER_W, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         RenderOutGameUi_FillRect($hGraphics, $iHelpBoxX, $iHelpBoxY, $iHelpBoxSize, $iHelpBoxSize, $COLOR_BRAND_TEAL)
         RenderOutGameUi_DrawText($hGraphics, "?", $iHelpBoxX + 2, $iHelpBoxY - 1, 8, $COLOR_WHITE, True, $iHelpBoxSize, $iHelpBoxSize + 2)
         ; Icone "new" a droite de la pastille "?" : caractere inconnu (ligne non
@@ -352,7 +351,7 @@ Func RenderOutGameUi_DrawMissionOfferCard($hGraphics, $iOfferIndex, $iX, $iY, $i
         ; ne pas laisser fuiter l'information cachée.
         Local $iHoverCharacterId = ($bRevealed ? $iCharacterId : -1)
         RenderOutGameUi_AddMissionCharacterHoverRect($iOfferIndex, $iStudent, $iHoverCharacterId, $iStudentCharacterX, $iTextY, ($iHelpBoxX + $iHelpBoxSize) - $iStudentCharacterX, $OUT_UI_MISSION_OFFER_ROW_H, $iStudentCharacterCenterX, $iTextY)
-        RenderOutGameUi_DrawTextRight($hGraphics, $sGradeText, $iStudentGradeRightX, $iStudentTextY, 8, $iGradeColor, True, 42, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
+        RenderOutGameUi_DrawTextRight($hGraphics, $sGradeText, $iStudentGradeRightX, $iStudentTextY, 8, $iGradeColor, True, $OUT_UI_MISSION_OFFER_STUDENT_TEXT_H)
         $iTextY += $OUT_UI_MISSION_OFFER_ROW_H
     Next
 

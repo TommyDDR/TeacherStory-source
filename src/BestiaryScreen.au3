@@ -241,7 +241,7 @@ EndFunc
 ; fleche droite.
 Func BestiaryScreen_DrawSelector($hGfx, $iSel, $iX, $iY, $iW)
     If Mod($iSel, 2) = 0 Then RenderOutGameUi_FillRect($hGfx, $iX, $iY, $iW, $BEST_SEL_ROW_H - 2, $COLOR_LIGHT_GREY)
-    RenderOutGameUi_DrawText($hGfx, L10n_Get(BestiaryRules_SelectorKey($iSel)), $iX + 6, $iY + 5, 10, $SKILL_CHOICE_TEXT_COLOR, True, _
+    RenderOutGameUi_DrawTextFit($hGfx, L10n_Get(BestiaryRules_SelectorKey($iSel)), $iX + 6, $iY + 5, 10, $SKILL_CHOICE_TEXT_COLOR, True, _
             $BEST_SEL_LABEL_W, 18)
 
     Local $iArrowY = $iY + Int(($BEST_SEL_ROW_H - 2 - $BEST_SEL_ARROW_H) / 2)
