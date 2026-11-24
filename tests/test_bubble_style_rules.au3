@@ -67,6 +67,27 @@ Func Test_BubbleStyleRules()
     _eq($aBox[$BUBBLE_LAYOUT_W] & "x" & $aBox[$BUBBLE_LAYOUT_H], "55x17", "event : texte + 15, texte + 5")
     _eq($aBox[$BUBBLE_LAYOUT_Y], 12 - 50, "event : y = headY - 50")
 
+    ; --- Bulle sous le personnage (issue #1481) ---------------------------------------
+    _CheckBubbleTailSymmetry($BUBBLE_KIND_SAY, 12, $BUBBLE_HEAD_Y_STUDENT, 28, "say d'un eleve")
+    _CheckBubbleTailSymmetry($BUBBLE_KIND_SAY, 48, $BUBBLE_HEAD_Y_STUDENT, 28, "say d'un eleve sur plusieurs lignes")
+    _CheckBubbleTailSymmetry($BUBBLE_KIND_SAY, 12, $BUBBLE_HEAD_Y_TEACHER, 22, "say de James")
+    _CheckBubbleTailSymmetry($BUBBLE_KIND_SAY, 12, $BUBBLE_HEAD_Y_DEFAULT, 16, "say, headY 0")
+    _CheckBubbleTailSymmetry($BUBBLE_KIND_EVENT, 12, $BUBBLE_HEAD_Y_STUDENT, 31, "event d'un eleve")
+    Local $aAbove = BubbleStyle_Layout($BUBBLE_KIND_SAY, 40, 12, $BUBBLE_HEAD_Y_STUDENT, False, False)
+    Local $aBelow = BubbleStyle_Layout($BUBBLE_KIND_SAY, 40, 12, $BUBBLE_HEAD_Y_STUDENT, False, True)
+    _eq($aBelow[$BUBBLE_LAYOUT_TAIL_Y1] & "," & $aBelow[$BUBBLE_LAYOUT_TAIL_Y2] & "," & $aBelow[$BUBBLE_LAYOUT_TAIL_Y3], "0,0,-4", "dessous : pointe sur le bord haut")
+    _eq($aBelow[$BUBBLE_LAYOUT_X] & "," & $aBelow[$BUBBLE_LAYOUT_TAIL_X3], $aAbove[$BUBBLE_LAYOUT_X] & "," & $aAbove[$BUBBLE_LAYOUT_TAIL_X3], "dessous : meme abscisse")
+    _eq($aBelow[$BUBBLE_LAYOUT_W] & "x" & $aBelow[$BUBBLE_LAYOUT_H], $aAbove[$BUBBLE_LAYOUT_W] & "x" & $aAbove[$BUBBLE_LAYOUT_H], "dessous : meme taille")
+    _eq(BubbleStyle_AboveTop($BUBBLE_KIND_SAY, 40, 12, 12), 12 - 12 - 30 + 3 - 2, "bord haut : glissement fini, halo compris")
+    ; Pointe a 24 + 28 sous le sprite, 4 px de pointe, 19 de fond, 2 de halo.
+    _eq(BubbleStyle_BelowBottom($BUBBLE_KIND_SAY, 40, 12, 12), 52 + 4 + 19 + 2, "bord bas : glissement fini, halo compris")
+    _eq(BubbleStyle_PickBelow($BUBBLE_KIND_SAY, False, 0, 77, 390), False, "la bulle tient tout juste : au-dessus")
+    _eq(BubbleStyle_PickBelow($BUBBLE_KIND_SAY, False, -1, 77, 390), True, "coupee d'un pixel : dessous")
+    _eq(BubbleStyle_PickBelow($BUBBLE_KIND_SAY, True, 7, 85, 390), True, "dessous : y reste tant que la marge manque")
+    _eq(BubbleStyle_PickBelow($BUBBLE_KIND_SAY, True, 8, 86, 390), False, "dessous : remonte avec 8 px de marge")
+    _eq(BubbleStyle_PickBelow($BUBBLE_KIND_EVENT, False, -1, 391, 390), False, "ne tient pas dessous non plus : au-dessus")
+    _eq(BubbleStyle_PickBelow($BUBBLE_KIND_AMBIANT, False, -50, 77, 390), False, "ambiant : jamais dessous")
+
     ; --- Retour a la ligne -----------------------------------------------------------
     _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_SAY, True), 250, "say : setSize(250, 300)")
     _eq(BubbleStyle_WrapWidth($BUBBLE_KIND_AMBIANT, True), 130, "ambiant en classe : 130")
@@ -92,4 +113,18 @@ Func Test_BubbleStyleRules()
     _eq(BubbleStyle_SlideY($BUBBLE_KIND_SAY, 300), 3, "say : descend de 3 px")
     _eq(BubbleStyle_SlideY($BUBBLE_KIND_AMBIANT, 1000), 3, "ambiant : descend de 3 px")
     _eq(BubbleStyle_SlideY($BUBBLE_KIND_EVENT, 300), 10, "event : descend de 10 px")
+    _eq(BubbleStyle_SlideY($BUBBLE_KIND_SAY, 300, True), -3, "say dessous : monte de 3 px")
+    _eq(BubbleStyle_SlideY($BUBBLE_KIND_EVENT, 300, True), -10, "event dessous : monte de 10 px")
+EndFunc
+
+; Glissement fini, la pointe est a $iGap px au-dessus de la tete (sprite + 2 x
+; headY a l'ecran), et autant en dessous quand la bulle est retournee.
+Func _CheckBubbleTailSymmetry($iKind, $iTextH, $iHeadY, $iGap, $sLabel)
+    Local $aAbove = BubbleStyle_Layout($iKind, 40, $iTextH, $iHeadY, False, False)
+    Local $aBelow = BubbleStyle_Layout($iKind, 40, $iTextH, $iHeadY, False, True)
+    Local $iHead = 2 * $iHeadY
+    Local $iTipAbove = $aAbove[$BUBBLE_LAYOUT_Y] + $aAbove[$BUBBLE_LAYOUT_TAIL_Y3] + BubbleStyle_SlideY($iKind, 300, False)
+    Local $iTipBelow = $aBelow[$BUBBLE_LAYOUT_Y] + $aBelow[$BUBBLE_LAYOUT_TAIL_Y3] + BubbleStyle_SlideY($iKind, 300, True)
+    _eq($iHead - $iTipAbove, $iGap, $sLabel & " : pointe au-dessus de la tete")
+    _eq($iTipBelow - $iHead, $iGap, $sLabel & " : pointe autant en dessous")
 EndFunc
