@@ -25,10 +25,13 @@
 ;      sa sortie ;
 ;   5. si le jeu a plante (erreur fatale AutoIt sur sa sortie, code de sortie
 ;      non nul), propose d'envoyer un rapport (issues #1095, #1097) : zip dans
-;      reports\ des donnees du joueur, envoye en ligne ; s'il ne part pas, il
-;      reste dans reports\ et le dossier s'ouvre.
+;      reports\ des donnees du joueur, envoye en ligne ; s'il ne part pas, le
+;      joueur peut reessayer, et a defaut il reste dans reports\ et le dossier
+;      s'ouvre.
 ;
-; Tout echec de mise a jour laisse la version installee intacte et la demarre.
+; Tout echec de mise a jour laisse la version installee intacte, et le joueur
+; choisit de reessayer ou de jouer avec elle. Les etapes 1 a 3 sont reservees a un
+; seul launcher a la fois (issue #1469) : un second passe la main au premier.
 ; Journal : launcher.log, a cote de game.log.
 ;
 ; Tests contre un serveur ou un fichier local : launcher.ini a cote de l'exe
@@ -55,6 +58,9 @@ Global $g_idLauncherStatus = 0
 Global $g_idLauncherProgress = 0
 Global $g_idLauncherCancel = 0
 Global $g_iLauncherExpectedSize = 0
+Global $g_hLauncherLock = 0
+; Bouton qui annule l'envoi en cours d'un rapport.
+Global $g_idLauncherSendCancel = 0
 Global $g_sLauncherLocale = $L10N_DEFAULT_LOCALE
 
 Launcher_Main()
@@ -70,9 +76,17 @@ Func Launcher_Main()
     Local $sInstalled = Launcher_GetInstalledGameVersion($sInstallDir)
     Log_Info("Launcher " & Launcher_GetOwnVersion() & ", jeu installe : " & ($sInstalled = "" ? "absent" : $sInstalled) & _
             ", langue : " & $g_sLauncherLocale)
+    If Not Launcher_AcquireLock($sInstallDir, $g_hLauncherLock) Then
+        ; L'autre lancera le jeu : sa fenetre, s'il en a une, passe devant.
+        Log_Info("Un autre launcher est deja ouvert : arret")
+        WinActivate("[REGEXPTITLE:^" & $LAUNCHER_TITLE & "$; CLASS:AutoIt v3 GUI]")
+        Log_Close()
+        Return
+    EndIf
     Launcher_CleanupLeftovers($sInstallDir, @ScriptFullPath)
 
     Launcher_CheckForUpdate($sInstallDir, $sUserDir)
+    Launcher_ReleaseLock($g_hLauncherLock)
     Launcher_StartGame($sInstallDir, $sUserDir)
     Log_Close()
 EndFunc
@@ -165,29 +179,57 @@ Func Launcher_AskUpdate(ByRef $aManifest, $sInstalled)
     Return $bUpdate
 EndFunc
 
+; Mise a jour, reprise tant que le joueur choisit de reessayer.
 Func Launcher_RunUpdate($sInstallDir, $sUserDir, ByRef $aManifest)
-    Local $sVersion = $aManifest[$MANIFEST_VERSION]
     If Not Launcher_IsDirWritable($sInstallDir) Then
         Log_Warn("Dossier d'installation non modifiable : mise a jour impossible")
-        MsgBox(48, $LAUNCHER_TITLE, LauncherTexts_Get("Launcher_FolderNotWritable") & @CRLF & @CRLF & _
-                LauncherTexts_Get("Launcher_InstalledWillStart"))
+        Local $sText = LauncherTexts_Get("Launcher_FolderNotWritable")
+        If Launcher_GetInstalledGameVersion($sInstallDir) <> "" Then $sText &= @CRLF & @CRLF & LauncherTexts_Get("Launcher_InstalledWillStart")
+        MsgBox(48, $LAUNCHER_TITLE, $sText)
         Return
     EndIf
+
+    While 1
+        Local $sFailure = Launcher_TryUpdate($sInstallDir, $sUserDir, $aManifest)
+        Local $bCancelled = (@error <> 0)
+        If $bCancelled Or $sFailure = "" Then Return
+        If Not Launcher_AskRetry($sFailure, Launcher_GetInstalledGameVersion($sInstallDir) <> "") Then Return
+        Log_Info("Mise a jour relancee par le joueur")
+    WEnd
+EndFunc
+
+; Un essai de mise a jour. "" si elle est faite (le launcher se relance s'il a ete
+; remplace), sinon le texte de l'echec pour le joueur ; @error = 1 si le joueur a
+; annule.
+Func Launcher_TryUpdate($sInstallDir, $sUserDir, ByRef $aManifest)
+    Local $sVersion = $aManifest[$MANIFEST_VERSION]
     If ProcessExists($LAUNCHER_GAME_EXE) Then
         Log_Warn("Jeu deja en cours d'execution : mise a jour impossible")
-        MsgBox(48, $LAUNCHER_TITLE, LauncherTexts_Get("Launcher_GameRunning"))
-        Return
+        Return LauncherTexts_Get("Launcher_GameRunning")
     EndIf
 
     Local $sUpdateDir = $sUserDir & "\update"
     DirCreate($sUpdateDir)
     Local $sZip = $sUpdateDir & "\TeacherStory-" & $sVersion & ".zip"
     Local $sStaging = $sInstallDir & "\" & $LAUNCHER_STAGING_DIR
+    ; Reste d'un launcher tue pendant un telechargement.
+    FileDelete($sUpdateDir & "\TeacherStory-*.zip")
+
+    Local $iMissingMb = Launcher_GetMissingSpaceMb($aManifest[$MANIFEST_SIZE], $sUpdateDir, $sInstallDir)
+    If $iMissingMb > 0 Then
+        Log_Error("Espace disque insuffisant : il manque " & $iMissingMb & " Mo")
+        Return LauncherTexts_Get("Launcher_NotEnoughSpace", "size", $iMissingMb)
+    EndIf
 
     $g_iLauncherExpectedSize = $aManifest[$MANIFEST_SIZE]
     Launcher_ShowProgress(LauncherTexts_Get("Launcher_Downloading", "version", $sVersion))
     Log_Info("Telechargement de " & Log_FileName($aManifest[$MANIFEST_URL]))
-    If Not Launcher_Download($aManifest[$MANIFEST_URL], $sZip, 0, "Launcher_OnDownloadProgress") Then
+    If Not Launcher_DownloadWithRetries($aManifest[$MANIFEST_URL], $sZip, $LAUNCHER_DOWNLOAD_ATTEMPTS, $LAUNCHER_DOWNLOAD_RETRY_MS, _
+            $LAUNCHER_DOWNLOAD_STALL_MS, "Launcher_OnDownloadProgress", "Launcher_OnDownloadAttempt") Then
+        If @error = $LAUNCHER_DOWNLOAD_ERR_CANCELLED Then
+            Launcher_DiscardUpdate($sZip, $sStaging)
+            Return SetError(1, 0, "")
+        EndIf
         Return Launcher_UpdateFailed("Launcher_FailDownload", $sZip, $sStaging)
     EndIf
 
@@ -201,6 +243,8 @@ Func Launcher_RunUpdate($sInstallDir, $sUserDir, ByRef $aManifest)
         Return Launcher_UpdateFailed("Launcher_FailExtract", $sZip, $sStaging)
     EndIf
     If Not Launcher_ApplyUpdate($sInstallDir, $sStaging) Then
+        ; Jeu precedent deja renomme et non remis : seconde chance immediate.
+        Launcher_RestoreInterruptedUpdate($sInstallDir)
         Return Launcher_UpdateFailed("Launcher_FailReplace", $sZip, $sStaging)
     EndIf
     Log_Info("Jeu mis a jour en " & $sVersion)
@@ -215,26 +259,61 @@ Func Launcher_RunUpdate($sInstallDir, $sUserDir, ByRef $aManifest)
             Log_Warn("Launcher non remplace : il le sera a la prochaine mise a jour")
         EndIf
     EndIf
-    DirRemove($sStaging, 1)
-    FileDelete($sZip)
-    Launcher_HideProgress()
+    Launcher_DiscardUpdate($sZip, $sStaging)
 
     If $bRelaunch Then
         Log_Info("Launcher mis a jour : relance")
         Log_Close()
+        ; Verrou rendu avant : le nouveau launcher le prend aussitot.
+        Launcher_ReleaseLock($g_hLauncherLock)
         Run('"' & @ScriptFullPath & '" ' & $CmdLineRaw, $sInstallDir)
         Exit
     EndIf
+    Return ""
 EndFunc
 
-; $sReasonKey : cle du texte de la raison.
-Func Launcher_UpdateFailed($sReasonKey, $sZip, $sStaging)
-    Log_Error("Mise a jour en echec : " & LauncherTexts_GetReference($sReasonKey))
+; Fichiers de travail supprimes, fenetre de progression fermee.
+Func Launcher_DiscardUpdate($sZip, $sStaging)
     DirRemove($sStaging, 1)
     FileDelete($sZip)
     Launcher_HideProgress()
-    MsgBox(48, $LAUNCHER_TITLE, LauncherTexts_Get("Launcher_UpdateFailed", "reason", LauncherTexts_Get($sReasonKey)) & _
-            @CRLF & @CRLF & LauncherTexts_Get("Launcher_InstalledWillStart"))
+EndFunc
+
+; Echec d'un essai : travail supprime, texte pour le joueur. $sReasonKey : cle du
+; texte de la raison.
+Func Launcher_UpdateFailed($sReasonKey, $sZip, $sStaging)
+    Log_Error("Mise a jour en echec : " & LauncherTexts_GetReference($sReasonKey))
+    Launcher_DiscardUpdate($sZip, $sStaging)
+    Return LauncherTexts_Get("Launcher_UpdateFailed", "reason", LauncherTexts_Get($sReasonKey))
+EndFunc
+
+; Fenetre d'echec : True pour reessayer, False pour jouer avec la version
+; installee (ou fermer, s'il n'y en a pas).
+Func Launcher_AskRetry($sFailure, $bInstalled)
+    Local Const $iWidth = 420
+    Local $iInner = $iWidth - 2 * $LAUNCHER_MARGIN
+    Local $iTextHeight = LauncherLayout_GetTextHeight($sFailure, $iInner)
+    Local $iButtonsY = $LAUNCHER_MARGIN + $iTextHeight + 22
+    Local $hGui = Launcher_CreateWindow($iWidth, $iButtonsY + $LAUNCHER_BUTTON_HEIGHT + $LAUNCHER_MARGIN)
+    GUICtrlCreateLabel($sFailure, $LAUNCHER_MARGIN, $LAUNCHER_MARGIN, $iInner, $iTextHeight)
+    Local $iRight = $iWidth - $LAUNCHER_MARGIN
+    Local $idPlay = Launcher_AddButton(LauncherTexts_Get($bInstalled ? "Launcher_Play" : "Launcher_Close"), $iRight, $iButtonsY)
+    Local $idRetry = Launcher_AddButton(LauncherTexts_Get("BugReport_Retry"), $iRight, $iButtonsY, $BS_DEFPUSHBUTTON)
+    GUISetState(@SW_SHOW, $hGui)
+    GUICtrlSetState($idRetry, $GUI_FOCUS)
+
+    Local $bRetry = False
+    While 1
+        Switch GUIGetMsg()
+            Case $idRetry
+                $bRetry = True
+                ExitLoop
+            Case $idPlay, $GUI_EVENT_CLOSE
+                ExitLoop
+        EndSwitch
+    WEnd
+    GUIDelete($hGui)
+    Return $bRetry
 EndFunc
 
 ; --- Fenetres ------------------------------------------------------------------------
@@ -247,9 +326,14 @@ Func Launcher_CreateWindow($iWidth, $iHeight)
 EndFunc
 
 ; Bouton a la largeur de son texte, cale a droite sur $iRight, qui passe a la
-; place du bouton suivant (a sa gauche).
-Func Launcher_AddButton($sText, ByRef $iRight, $iY, $iStyle = -1)
+; place du bouton suivant (a sa gauche). $sOtherText : autre texte qu'il prendra,
+; pour qui il doit aussi etre assez large.
+Func Launcher_AddButton($sText, ByRef $iRight, $iY, $iStyle = -1, $sOtherText = "")
     Local $iWidth = LauncherLayout_GetButtonWidth($sText)
+    If $sOtherText <> "" Then
+        Local $iOtherWidth = LauncherLayout_GetButtonWidth($sOtherText)
+        If $iOtherWidth > $iWidth Then $iWidth = $iOtherWidth
+    EndIf
     Local $idButton = GUICtrlCreateButton($sText, $iRight - $iWidth, $iY, $iWidth, $LAUNCHER_BUTTON_HEIGHT, $iStyle)
     $iRight -= $iWidth + $LAUNCHER_BUTTON_GAP
     Return $idButton
@@ -296,6 +380,11 @@ Func Launcher_OnDownloadProgress($iRead, $iTotal)
     Return True
 EndFunc
 
+; Rappel de Launcher_DownloadWithRetries, avant chaque nouvel essai.
+Func Launcher_OnDownloadAttempt($iAttempt, $iAttempts)
+    Launcher_SetStatus(LauncherTexts_Get("Launcher_DownloadRetry", "attempt", $iAttempt & "/" & $iAttempts), 0)
+EndFunc
+
 ; --- Lancement du jeu --------------------------------------------------------------
 
 Func Launcher_StartGame($sInstallDir, $sUserDir)
@@ -334,7 +423,7 @@ EndFunc
 ; Fenetre « Le jeu a planté » : message capte, ce que faisait le joueur et son
 ; contact (facultatifs), sauvegarde a joindre ou non, [Envoyer le rapport] /
 ; [Fermer]. Le rapport est cree et envoye fenetre ouverte (« Envoi en
-; cours... »), puis le resultat s'affiche.
+; cours... », annulable) ; en echec, la fenetre reste et propose de reessayer.
 Func Launcher_ShowCrashWindow($sInstallDir, $sUserDir, $iExitCode, $sMessage)
     Local $sShown = $sMessage
     If $sShown = "" Then $sShown = LauncherTexts_Get("Launcher_CrashNoMessage", "code", Launcher_GetExitCodeText($iExitCode))
@@ -354,7 +443,10 @@ Func Launcher_ShowCrashWindow($sInstallDir, $sUserDir, $iExitCode, $sMessage)
     Local $iContactLabelY = $iDescriptionY + 70 + 10
     Local $iContactY = $iContactLabelY + $iContactLabelHeight + 2
     Local $iSaveY = $iContactY + 24 + 10
-    Local $iButtonsY = $iSaveY + 20 + 22
+    ; Etat de l'envoi, sur toute la largeur : la raison d'un echec peut etre longue.
+    Local $iStatusY = $iSaveY + 20 + 10
+    Local $iStatusHeight = Launcher_GetStatusHeight($iInner)
+    Local $iButtonsY = $iStatusY + $iStatusHeight + 8
 
     Local $hGui = Launcher_CreateWindow($iWidth, $iButtonsY + $LAUNCHER_BUTTON_HEIGHT + $LAUNCHER_MARGIN)
     GUICtrlCreateLabel($sIntro, $iX, $LAUNCHER_MARGIN, $iInner, $iIntroHeight)
@@ -365,56 +457,98 @@ Func Launcher_ShowCrashWindow($sInstallDir, $sUserDir, $iExitCode, $sMessage)
     GUICtrlCreateLabel($sContactLabel, $iX, $iContactLabelY, $iInner, $iContactLabelHeight)
     Local $idContact = GUICtrlCreateInput("", $iX, $iContactY, $iInner, 24)
     Local $idSave = GUICtrlCreateCheckbox(LauncherTexts_Get("BugReport_IncludeSave"), $iX, $iSaveY, $iInner, 20)
+    Local $idStatus = GUICtrlCreateLabel("", $iX, $iStatusY, $iInner, $iStatusHeight)
     Local $iRight = $iWidth - $iX
-    Local $idClose = Launcher_AddButton(LauncherTexts_Get("Launcher_Close"), $iRight, $iButtonsY)
-    Local $idSend = Launcher_AddButton(LauncherTexts_Get("BugReport_Send"), $iRight, $iButtonsY, $BS_DEFPUSHBUTTON)
-    ; « Envoi en cours... » dans la place restee a gauche des boutons.
-    Local $idStatus = GUICtrlCreateLabel("", $iX, $iButtonsY + 7, $iRight - $iX, 20)
+    ; Boutons larges assez pour leurs deux textes (Fermer / Annuler, Envoyer / Reessayer).
+    Local $idClose = Launcher_AddButton(LauncherTexts_Get("Launcher_Close"), $iRight, $iButtonsY, -1, LauncherTexts_Get("BugReport_Cancel"))
+    Local $idSend = Launcher_AddButton(LauncherTexts_Get("BugReport_Send"), $iRight, $iButtonsY, $BS_DEFPUSHBUTTON, LauncherTexts_Get("BugReport_Retry"))
     GUISetState(@SW_SHOW, $hGui)
     GUICtrlSetState($idSend, $GUI_FOCUS)
 
-    Local $bSent = False
+    Local $aFields[4] = [$idDescription, $idContact, $idSave, $idSend]
     Local $sZip = ""
-    Local $iUpload = $BUGREPORTUPLOAD_FAILED
+    Local $iUpload = $BUGREPORTUPLOAD_CANCELLED
     Local $sRef = ""
     While 1
         Switch GUIGetMsg()
             Case $idSend
+                Local $bIncludeSave = (BitAND(GUICtrlRead($idSave), $GUI_CHECKED) = $GUI_CHECKED)
                 Local $sDescription = StringStripWS(GUICtrlRead($idDescription), 3)
                 Local $sContact = StringStripWS(GUICtrlRead($idContact), 3)
-                Local $bIncludeSave = (BitAND(GUICtrlRead($idSave), $GUI_CHECKED) = $GUI_CHECKED)
-                Local $aLocked[5] = [$idDescription, $idContact, $idSave, $idSend, $idClose]
-                For $i = 0 To UBound($aLocked) - 1
-                    GUICtrlSetState($aLocked[$i], $GUI_DISABLE)
-                Next
+                Launcher_SetControlsState($aFields, $GUI_DISABLE)
+                GUICtrlSetData($idClose, LauncherTexts_Get("BugReport_Cancel"))
                 GUICtrlSetData($idStatus, LauncherTexts_Get("BugReport_Sending"))
-                $sZip = Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, $sDescription, $sContact, $bIncludeSave)
-                If $sZip <> "" Then $iUpload = Launcher_SendReport($sZip, $sRef)
-                $bSent = True
-                ExitLoop
+                $g_idLauncherSendCancel = $idClose
+                Local $sPreviousZip = $sZip
+                Local $bCreated = False
+                While 1
+                    Local $sNewZip = Launcher_CreateCrashReport($sInstallDir, $sUserDir, $iExitCode, $sMessage, $sDescription, $sContact, $bIncludeSave)
+                    $bCreated = ($sNewZip <> "")
+                    If Not $bCreated Then ExitLoop
+                    ; Le rapport d'un essai precedent ne sert plus.
+                    If $sPreviousZip <> "" Then FileDelete($sPreviousZip)
+                    $sZip = $sNewZip
+                    $sPreviousZip = $sZip
+                    $iUpload = Launcher_SendReport($sZip, $sRef)
+                    If $iUpload <> $BUGREPORTUPLOAD_TOO_LARGE Or Not $bIncludeSave Then ExitLoop
+                    ; 4 + 32 = question Oui / Non ; 6 = Oui.
+                    If MsgBox(4 + 32, $LAUNCHER_TITLE, LauncherTexts_Get("BugReport_TooLargeWithoutSave"), 0, $hGui) <> 6 Then ExitLoop
+                    $bIncludeSave = False
+                    GUICtrlSetState($idSave, $GUI_UNCHECKED)
+                WEnd
+                If $bCreated And $iUpload = $BUGREPORTUPLOAD_SENT Then ExitLoop
+                ; Echec : la fenetre reste, texte saisi compris.
+                GUICtrlSetData($idStatus, LauncherTexts_Get($bCreated ? BugReportUpload_GetFailureKey($iUpload) : "BugReport_Failed"))
+                GUICtrlSetData($idSend, LauncherTexts_Get("BugReport_Retry"))
+                GUICtrlSetData($idClose, LauncherTexts_Get("Launcher_Close"))
+                Launcher_SetControlsState($aFields, $GUI_ENABLE)
             Case $idClose, $GUI_EVENT_CLOSE
                 ExitLoop
         EndSwitch
     WEnd
     GUIDelete($hGui)
-    If $bSent Then Launcher_ShowReportOutcome($sZip, $iUpload, $sRef)
+    If $sZip <> "" Then Launcher_ShowReportOutcome($sZip, $iUpload, $sRef)
 EndFunc
 
-; Resultat pour le joueur. Envoye : le zip local est supprime (il peut contenir
-; la sauvegarde). Sinon il reste dans reports\, dont le dossier s'ouvre.
+Func Launcher_SetControlsState(ByRef $aControls, $iState)
+    For $i = 0 To UBound($aControls) - 1
+        GUICtrlSetState($aControls[$i], $iState)
+    Next
+EndFunc
+
+; Hauteur de l'etat d'un envoi : celle du plus long de ses textes.
+Func Launcher_GetStatusHeight($iWidth)
+    Local $iMax = LauncherLayout_GetTextHeight(LauncherTexts_Get("BugReport_Failed"), $iWidth)
+    For $iResult = $BUGREPORTUPLOAD_FAILED To $BUGREPORTUPLOAD_CANCELLED
+        Local $iHeight = LauncherLayout_GetTextHeight(LauncherTexts_Get(BugReportUpload_GetFailureKey($iResult)), $iWidth)
+        If $iHeight > $iMax Then $iMax = $iHeight
+    Next
+    Return $iMax
+EndFunc
+
+; Rappel de BugReportUpload_Send : False si le joueur annule l'envoi.
+Func Launcher_OnUploadWait()
+    Switch GUIGetMsg()
+        Case $g_idLauncherSendCancel, $GUI_EVENT_CLOSE
+            Return False
+    EndSwitch
+    Return True
+EndFunc
+
+; Fin de la fenetre de crash, pour un rapport cree. Envoye ou envoi annule : le
+; zip local est supprime (il peut contenir la sauvegarde). Sinon il reste dans
+; reports\, dont le dossier s'ouvre.
 Func Launcher_ShowReportOutcome($sZip, $iUpload, $sRef)
-    If $sZip = "" Then
-        MsgBox(16, $LAUNCHER_TITLE, LauncherTexts_Get("BugReport_Failed"))
+    If $iUpload = $BUGREPORTUPLOAD_CANCELLED Then
+        FileDelete($sZip)
         Return
     EndIf
     If $iUpload = $BUGREPORTUPLOAD_SENT Then
         FileDelete($sZip)
-        MsgBox(64, $LAUNCHER_TITLE, LauncherTexts_Get("BugReport_Sent") & _
-                ($sRef = "" ? "" : @CRLF & @CRLF & LauncherTexts_Get("BugReport_SentRef", "ref", $sRef)))
+        MsgBox(64, $LAUNCHER_TITLE, LauncherTexts_Get("BugReport_Sent") & @CRLF & @CRLF & LauncherTexts_Get("BugReport_SentRef", "ref", $sRef))
         Return
     EndIf
-    MsgBox(48, $LAUNCHER_TITLE, Launcher_GetUploadFailureText($iUpload) & @CRLF & @CRLF & _
-            LauncherTexts_Get("BugReport_KeptLocally", "file", Log_FileName($sZip)))
+    MsgBox(48, $LAUNCHER_TITLE, LauncherTexts_Get("BugReport_KeptLocally", "file", Log_FileName($sZip)))
     Run('explorer.exe /select,"' & $sZip & '"')
 EndFunc
 
@@ -424,25 +558,15 @@ Func Launcher_GetExitCodeText($iExitCode)
     Return LauncherTexts_Get("Launcher_ExitCode", "code", Launcher_FormatExitCode($iExitCode))
 EndFunc
 
-; Raison d'un envoi en echec, pour le joueur (memes textes que le jeu).
-Func Launcher_GetUploadFailureText($iUpload)
-    Switch $iUpload
-        Case $BUGREPORTUPLOAD_BUSY
-            Return LauncherTexts_Get("BugReport_SendBusy")
-        Case $BUGREPORTUPLOAD_TOO_LARGE
-            Return LauncherTexts_Get("BugReport_SendTooLarge")
-    EndSwitch
-    Return LauncherTexts_Get("BugReport_SendFailed")
-EndFunc
-
 ; Envoi en ligne du zip (BugReportUpload.au3). Renvoie l'issue de l'envoi
 ; ($BUGREPORTUPLOAD_*), $sRef la reference du rapport.
 Func Launcher_SendReport($sZip, ByRef $sRef)
-    Local $iUpload = BugReportUpload_Send($sZip, "TeacherStory/" & Launcher_GetOwnVersion() & " (launcher)", $sRef)
+    Local $iUpload = BugReportUpload_Send($sZip, "TeacherStory/" & Launcher_GetOwnVersion() & " (launcher)", $sRef, "Launcher_OnUploadWait")
+    Local $iStatus = @extended
     If $iUpload = $BUGREPORTUPLOAD_SENT Then
         Log_Info("Rapport envoye" & ($sRef = "" ? "" : ", reference " & $sRef))
     Else
-        Log_Warn("Envoi du rapport en echec (" & BugReportUpload_DescribeResult($iUpload) & ") : garde dans " & $GAME_REPORTS_DIR_NAME)
+        Log_Warn("Envoi du rapport en echec (" & BugReportUpload_DescribeFailure($iUpload, $iStatus, $g_sBugReportUploadComError) & ") : garde dans " & $GAME_REPORTS_DIR_NAME)
     EndIf
     Return $iUpload
 EndFunc

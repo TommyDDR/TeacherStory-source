@@ -140,8 +140,11 @@ Cloudflare des rapports ([worker/README.md](worker/README.md)), qui :
 
 Envoyé, le zip est supprimé du poste du joueur, qui reçoit une référence de
 8 caractères, la même que dans l'issue. Si l'envoi échoue (pas de connexion,
-trop d'envois, plus de 10 Mo, serveur en panne), le zip reste dans `reports\`,
-le dossier s'ouvre et le joueur peut l'envoyer lui-même.
+délai dépassé, trop d'envois, plus de 10 Mo, serveur en panne, rapport refusé),
+la fenêtre reste ouverte et propose de réessayer ; un rapport trop gros peut
+partir sans la sauvegarde. À la fermeture, le zip reste dans `reports\`, le
+dossier s'ouvre et le joueur peut l'envoyer lui-même. Un envoi annulé supprime
+le zip. Le journal note le code HTTP ou l'erreur réseau de chaque échec.
 
 Les issues sont créées au nom du propriétaire du jeton GitHub du Worker, qui
 n'en est donc pas notifié : les suivre avec le filtre `label:bug-joueur`.

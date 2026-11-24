@@ -631,6 +631,7 @@ BugReport_AttachedInfo=la version du jeu et de Windows, la scène, la mission, l
 BugReport_AttachedSave=votre sauvegarde
 BugReport_Send=Envoyer le rapport
 BugReport_Cancel=Annuler
+BugReport_Retry=Réessayer
 BugReport_Failed=Le rapport n'a pas pu être créé.
 
 # --- Signalement de bug : envoi en ligne (issue #1097) ---
@@ -640,6 +641,11 @@ BugReport_SentRef=Référence du rapport : ::ref::
 BugReport_SendFailed=L'envoi du rapport a échoué (pas de connexion internet ?).
 BugReport_SendBusy=Trop de rapports ont été envoyés depuis votre connexion : réessayez plus tard.
 BugReport_SendTooLarge=Le rapport est trop gros pour être envoyé (10 Mo au plus).
+BugReport_TooLargeWithoutSave=Le rapport est trop gros pour être envoyé avec la sauvegarde. L'envoyer sans elle ?
+BugReport_SendTimeout=Le serveur des rapports met trop de temps à répondre : réessayez plus tard.
+BugReport_SendServer=Le serveur des rapports ne fonctionne pas pour le moment : réessayez plus tard.
+BugReport_SendRefused=Le serveur a refusé le rapport.
+BugReport_SendCancelled=Envoi annulé.
 BugReport_KeptLocally=Le rapport est gardé sur votre ordinateur : ::file::. Le dossier des rapports va s'ouvrir, vous pouvez envoyer ce fichier vous-même à l'auteur du jeu.
 
 # --- Launcher (issue #1467) : apres un changement ici ou dans BugReport_*, relancer tools/dump_launcher_texts.au3 ---
@@ -649,7 +655,7 @@ Launcher_NoNotes=(pas de notes de version)
 Launcher_Update=Mettre à jour
 Launcher_Later=Plus tard
 Launcher_FolderNotWritable=Teacher Story est installé dans un dossier qui ne peut pas être modifié (Program Files, par exemple). Déplacez le dossier du jeu ailleurs, dans Documents par exemple, pour recevoir les mises à jour.
-Launcher_GameRunning=Teacher Story est déjà ouvert. Fermez-le, puis relancez Teacher Story pour installer la mise à jour.
+Launcher_GameRunning=Teacher Story est déjà ouvert. Fermez-le, puis choisissez Réessayer pour installer la mise à jour.
 Launcher_Downloading=Téléchargement de la version ::version::...
 Launcher_Verifying=Vérification...
 Launcher_Installing=Installation...
@@ -659,6 +665,9 @@ Launcher_FailVerify=fichier téléchargé incomplet ou altéré
 Launcher_FailExtract=extraction impossible
 Launcher_FailReplace=remplacement du jeu impossible (un fichier du jeu est-il ouvert ?)
 Launcher_InstalledWillStart=La version installée va démarrer.
+Launcher_DownloadRetry=Connexion interrompue, nouvel essai (::attempt::)...
+Launcher_NotEnoughSpace=Il manque ::size:: Mo d'espace disque pour installer la mise à jour.
+Launcher_Play=Jouer
 Launcher_GameMissing=Le jeu est introuvable (dossier game). Téléchargez à nouveau Teacher Story.
 Launcher_CannotStart=Impossible de lancer le jeu.
 Launcher_CrashTitle=Le jeu a planté.

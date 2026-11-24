@@ -1,4 +1,5 @@
 #include-once
+#include <WinAPIFiles.au3>
 #include "..\launcher\LauncherCore.au3"
 #include "_assert.au3"
 
@@ -17,11 +18,49 @@
 ;      un fichier du jeu ouvert fait echouer le remplacement sans rien abimer.
 ;   6. LE LAUNCHER LUI-MEME : detection d'une version differente, remplacement
 ;      de l'exe avec conservation de l'ancien en .old, nettoyage des restes.
+;      Une mise a jour coupee en plein remplacement est reparee (#1469).
+;   6 bis. LE TELECHARGEMENT (#1469), contre un vrai serveur HTTP local : complet,
+;      fige, annule, plusieurs essais ; espace disque ; verrou.
 ;   7. LA CAPTURE DES CRASHS (#1095) : erreur fatale extraite de la sortie (sans
 ;      le chemin), crash decide par l'erreur ou le code de sortie, code de
 ;      sortie et sortie de vrais processus, dont un script AutoIt qui plante.
 
 Global $g_sTestLauncherDir = ""
+
+; Serveur HTTP minimal, dans le meme script : les rappels du telechargement
+; (_Test_LauncherServe) acceptent la connexion et repondent.
+Global $g_iTestLauncherListen = -1
+Global $g_aTestLauncherSockets[0]
+Global $g_bTestLauncherStall = False ; reponse incomplete, connexion gardee ouverte
+Global $g_iTestLauncherAttempts = 0
+
+Func _Test_LauncherServe($iRead, $iTotal)
+    #forceref $iRead, $iTotal
+    Local $iSocket = TCPAccept($g_iTestLauncherListen)
+    If $iSocket <> -1 Then
+        Sleep(50)
+        TCPRecv($iSocket, 4096)
+        TCPSend($iSocket, "HTTP/1.1 200 OK" & @CRLF & "Content-Length: 10" & @CRLF & "Connection: close" & @CRLF & @CRLF & _
+                ($g_bTestLauncherStall ? "01234" : "0123456789"))
+        If $g_bTestLauncherStall Then
+            ReDim $g_aTestLauncherSockets[UBound($g_aTestLauncherSockets) + 1]
+            $g_aTestLauncherSockets[UBound($g_aTestLauncherSockets) - 1] = $iSocket
+        Else
+            TCPCloseSocket($iSocket)
+        EndIf
+    EndIf
+    Return True
+EndFunc
+
+Func _Test_LauncherCancel($iRead, $iTotal)
+    #forceref $iRead, $iTotal
+    Return False
+EndFunc
+
+Func _Test_LauncherCountAttempt($iAttempt, $iAttempts)
+    #forceref $iAttempts
+    $g_iTestLauncherAttempts = $iAttempt
+EndFunc
 
 Func _Test_LauncherWrite($sPath, $sText)
     Local $hFile = FileOpen($sPath, 2 + 8 + 256)
@@ -145,14 +184,100 @@ Func Test_Launcher()
     _eq(_Test_LauncherRead($sSelf), "launcher v2", "nouveau launcher en place")
     _eq(_Test_LauncherRead($sSelf & ".old"), "launcher v1", "ancien launcher conserve en .old")
 
+    _ok(Not FileExists($sSelf & ".new"), "copie de travail du launcher retiree")
+    ; Ouvert sans aucun partage : ni lecture, ni renommage possibles.
+    Local $hSelfLock = _WinAPI_CreateFile($sSelf, 2, 2, 0)
+    FileDelete($sSelf & ".old")
+    _ok(Not Launcher_ReplaceSelf($sSelf, $sStaging), "launcher verrouille : remplacement refuse")
+    _WinAPI_CloseHandle($hSelfLock)
+    _eq(_Test_LauncherRead($sSelf), "launcher v2", "launcher verrouille : toujours en place")
+    _ok(Not FileExists($sSelf & ".new"), "launcher verrouille : copie de travail retiree")
+    _Test_LauncherWrite($sSelf & ".old", "ancien")
+    _Test_LauncherWrite($sSelf & ".new", "interrompu")
+
+    ; Coupure entre les deux renommages : game.old est la seule copie du jeu.
+    DirMove($sInstall & "\game", $sInstall & "\game.old")
+    Launcher_CleanupLeftovers($sInstall, $sSelf & ".absent")
+    _eq(_Test_LauncherRead($sInstall & "\game\assets\a.txt"), "en cours", "mise a jour coupee : jeu remis en place")
+    _ok(Not FileExists($sInstall & "\game.old"), "mise a jour coupee : game.old renomme")
+    ; Meme coupure, game\ recree sans son exe (copie partielle).
+    DirMove($sInstall & "\game", $sInstall & "\game.old")
+    _Test_LauncherWrite($sInstall & "\game\assets\b.txt", "partiel")
+    _ok(Launcher_RestoreInterruptedUpdate($sInstall), "game sans exe : jeu precedent remis en place")
+    _ok(FileExists($sInstall & "\game\TeacherStoryGame.exe") And Not FileExists($sInstall & "\game\assets\b.txt"), "game sans exe : remplace en entier")
+    ; game.old sans jeu et game absent : rien a restaurer, rien de supprime.
+    DirMove($sInstall & "\game", $sInstall & "\ailleurs")
+    _Test_LauncherWrite($sInstall & "\game.old\assets\c.txt", "reste")
+    Launcher_CleanupLeftovers($sInstall, $sSelf & ".absent")
+    _ok(FileExists($sInstall & "\game.old\assets\c.txt"), "sans jeu installe, game.old n'est jamais supprime")
+    DirRemove($sInstall & "\game.old", 1)
+    ; Jeu absent, precedent en game.old : installer ne touche pas a cette copie avant la fin.
+    _ok(Launcher_ExtractPackage($sZip, $sStaging), "paquet extrait pour une installation sans jeu")
+    _ok(Launcher_ApplyUpdate($sInstall, $sStaging), "jeu installe dans un dossier sans jeu")
+    _ok(Launcher_ExtractPackage($sZip, $sStaging), "paquet extrait a nouveau (nettoyage)")
+
     DirCreate($sInstall & "\game.old")
     Launcher_CleanupLeftovers($sInstall, $sSelf)
-    _ok(Not FileExists($sInstall & "\game.old") And Not FileExists($sSelf & ".old") And Not FileExists($sStaging), _
-            "restes nettoyes (game.old, .old, update.tmp)")
+    _ok(Not FileExists($sInstall & "\game.old") And Not FileExists($sSelf & ".old") And Not FileExists($sSelf & ".new") And Not FileExists($sStaging), _
+            "restes nettoyes (game.old, .old, .new, update.tmp)")
     _ok(Launcher_IsDirWritable($g_sTestLauncherDir), "dossier modifiable detecte")
 
     _eq(Log_GetArchiveName("launcher.log"), "launcher.1.log", "archive du journal du launcher")
     _eq(Log_GetArchiveName("game.log"), "game.1.log", "archive du journal du jeu")
+
+    ; --- 6 bis. Telechargement, espace disque, verrou (#1469) -------------------------
+    TCPStartup()
+    Local $iPort = 0
+    For $i = 0 To 19
+        $iPort = Random(20000, 60000, 1)
+        $g_iTestLauncherListen = TCPListen("127.0.0.1", $iPort)
+        If $g_iTestLauncherListen > 0 Then ExitLoop
+    Next
+    Local $sUrl = "http://127.0.0.1:" & $iPort & "/paquet.zip"
+    Local $sDownloaded = $g_sTestLauncherDir & "\telecharge.zip"
+    _ok(Launcher_Download($sUrl, $sDownloaded, 10000, "_Test_LauncherServe", 5000), "telechargement complet")
+    _eq(_Test_LauncherRead($sDownloaded), "0123456789", "contenu telecharge")
+    $g_bTestLauncherStall = True
+    Local $bDownloaded = Launcher_Download($sUrl, $sDownloaded, 15000, "_Test_LauncherServe", 700)
+    _eq(@error, $LAUNCHER_DOWNLOAD_ERR_STALLED, "telechargement fige : abandonne sans attendre le delai total")
+    _ok(Not $bDownloaded And Not FileExists($sDownloaded), "telechargement fige : fichier partiel supprime")
+    Launcher_Download($sUrl, $sDownloaded, 700, "_Test_LauncherServe")
+    _eq(@error, $LAUNCHER_DOWNLOAD_ERR_TIMEOUT, "delai total depasse")
+    $g_bTestLauncherStall = False
+    Launcher_Download($sUrl, $sDownloaded, 10000, "_Test_LauncherCancel")
+    _eq(@error, $LAUNCHER_DOWNLOAD_ERR_CANCELLED, "telechargement annule : distinct d'un echec")
+
+    $g_iTestLauncherAttempts = 0
+    Launcher_DownloadWithRetries($g_sTestLauncherDir & "\absent.zip", $sDownloaded, 3, 10, 0, "", "_Test_LauncherCountAttempt")
+    _eq(@error, $LAUNCHER_DOWNLOAD_ERR_FAILED, "echec definitif apres tous les essais")
+    _eq($g_iTestLauncherAttempts, 3, "trois essais annonces")
+    $g_iTestLauncherAttempts = 0
+    Launcher_DownloadWithRetries($sUrl, $sDownloaded, 3, 10, 0, "_Test_LauncherCancel", "_Test_LauncherCountAttempt")
+    _eq(@error, $LAUNCHER_DOWNLOAD_ERR_CANCELLED, "annulation : erreur transmise")
+    _eq($g_iTestLauncherAttempts, 0, "annulation : pas de nouvel essai")
+    _ok(Launcher_DownloadWithRetries($sAbc, $sDownloaded, 3, 10, 0), "essai reussi : telechargement termine")
+    For $i = 0 To UBound($g_aTestLauncherSockets) - 1
+        TCPCloseSocket($g_aTestLauncherSockets[$i])
+    Next
+    TCPCloseSocket($g_iTestLauncherListen)
+    TCPShutdown()
+
+    _eq(Launcher_ComputeMissingSpaceMb(50 * 1048576, True, 1000, 1000), 0, "espace suffisant")
+    _eq(Launcher_ComputeMissingSpaceMb(50 * 1048576, True, 100, 100), 50, "meme disque : zip et extraction additionnes")
+    _eq(Launcher_ComputeMissingSpaceMb(50 * 1048576, False, 60, 110), 0, "deux disques : chacun sa part")
+    _eq(Launcher_ComputeMissingSpaceMb(50 * 1048576, False, 20, 1000), 30, "deux disques : manque sur celui du zip")
+    _eq(Launcher_ComputeMissingSpaceMb(50 * 1048576, False, 1000, 90.5), 10, "deux disques : manque sur celui du jeu, arrondi au-dessus")
+    _eq(Launcher_ComputeMissingSpaceMb(50 * 1048576, True, -1, -1), 0, "espace illisible : suppose suffisant")
+    _eq(Launcher_GetMissingSpaceMb(1, @TempDir, @TempDir), 0, "espace reel lu")
+
+    Local $hLock1 = 0, $hLock2 = 0
+    _ok(Launcher_AcquireLock("C:\Jeux\Test " & @AutoItPID, $hLock1), "verrou pris")
+    _ok(Not Launcher_AcquireLock("c:\jeux\test " & @AutoItPID, $hLock2), "second launcher de la meme installation refuse (casse ignoree)")
+    _ok(Launcher_AcquireLock("C:\Jeux\Autre " & @AutoItPID, $hLock2), "autre installation : verrou distinct")
+    Launcher_ReleaseLock($hLock2)
+    Launcher_ReleaseLock($hLock1)
+    _ok(Launcher_AcquireLock("C:\Jeux\Test " & @AutoItPID, $hLock1), "verrou rendu puis repris")
+    Launcher_ReleaseLock($hLock1)
 
     ; --- 7. Capture des crashs (#1095) ---------------------------------------------------------
     ; Sortie reelle d'un exe compile lance avec /ErrorStdOut (mesuree avec

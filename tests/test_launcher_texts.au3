@@ -98,9 +98,13 @@ Func Test_LauncherTexts()
     _ok(LauncherLayout_GetTextHeight("Teacher Story Teacher Story Teacher Story", 80) > $iOne, "un texte coupe prend plusieurs lignes")
     For $l = 0 To UBound($aLocales) - 1
         LauncherTexts_Init($aLocales[$l])
-        Local $iCrash = LauncherLayout_GetButtonWidth(LauncherTexts_Get("BugReport_Send")) + LauncherLayout_GetButtonWidth(LauncherTexts_Get("Launcher_Close"))
-        Local $aSending = LauncherLayout_MeasureText(LauncherTexts_Get("BugReport_Sending"), 1000)
-        _ok($iCrash + $aSending[0] + 2 * 8 <= 448, $aLocales[$l] & " : boutons et etat d'envoi cote a cote")
+        Local $sTooWide = ""
+        Local $aPairs[4][2] = [["BugReport_Send", "Launcher_Close"], ["BugReport_Retry", "BugReport_Cancel"], ["Launcher_Update", "Launcher_Later"], ["BugReport_Retry", "Launcher_Play"]]
+        For $i = 0 To UBound($aPairs) - 1
+            If LauncherLayout_GetButtonWidth(LauncherTexts_Get($aPairs[$i][0])) + LauncherLayout_GetButtonWidth(LauncherTexts_Get($aPairs[$i][1])) + 8 > 388 Then _
+                    $sTooWide &= " " & $aPairs[$i][0]
+        Next
+        _eq($sTooWide, "", $aLocales[$l] & " : boutons cote a cote dans la plus petite fenetre")
     Next
     LauncherTexts_Init("fr")
 EndFunc
