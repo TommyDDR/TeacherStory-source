@@ -2872,24 +2872,29 @@ Func Game_FinalizeLoadedState()
     Scene_InvalidateTableLayoutCache()
     Scene_RefreshStudentSeatWorldPositions()
     Student_BuildTintLayers()
+    ; Depart lance avant de quitter, encore hors classe : le joueur a ferme le jeu
+    ; pendant le choix de competence qui suit la cinematique (issue #1463). Aucune
+    ; cinematique ne survit au chargement : le depart est a refaire, les layouts
+    ; remettent le drapeau a faux (chrono et bouton visibles).
+    Local $bDepartureInterrupted = $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED]
     If Scene_IsStaffRoom() Then
-        Local $bGoToClassUsed = $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED]
         Local $iStaffRoomTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED])
         Scene_ApplyStaffRoomLayout($g_tScene)
-        $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
         $g_tScene[$SCENE_TURN_ELAPSED] = $iStaffRoomTurnElapsed
     ElseIf Scene_IsHome() Then
-        Local $bGoToClassUsed = $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED]
         Local $iHomeTurnElapsed = Int($g_tScene[$SCENE_TURN_ELAPSED])
         Local $fHomeProfX = $g_tScene[$SCENE_PROF_X]
         Local $fHomeProfY = $g_tScene[$SCENE_PROF_Y]
         ; Save chargee directement en home : menu de deco referme (issue #371).
         HomeDecoMenu_Reset()
         Scene_ApplyHomeLayout($g_tScene)
-        $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = $bGoToClassUsed
         $g_tScene[$SCENE_TURN_ELAPSED] = $iHomeTurnElapsed
-        $g_tScene[$SCENE_PROF_X] = $fHomeProfX
-        $g_tScene[$SCENE_PROF_Y] = $fHomeProfY
+        ; Depart interrompu : la position sauvegardee est sur le lit, James garde
+        ; sa place d'entree.
+        If Not $bDepartureInterrupted Then
+            $g_tScene[$SCENE_PROF_X] = $fHomeProfX
+            $g_tScene[$SCENE_PROF_Y] = $fHomeProfY
+        EndIf
     Else
         ; Save chargee directement en classe : Scene_SetActiveScene n'est pas
         ; appele, on derive donc ici la salle depuis la matiere (issue #628).
