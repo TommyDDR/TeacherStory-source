@@ -272,3 +272,45 @@ Func BugReport_Create($sReportsDir, ByRef $aInfo, $aFiles)
     EndIf
     Return $sZip
 EndFunc
+
+; Remplace dans le rapport $sZip le fichier qui porte le nom de $sFile par sa
+; version actuelle : apres un envoi en echec, le journal du zip garde contient
+; ainsi la ligne de cet echec (issue #1473). Les autres fichiers ne changent pas.
+; False en cas d'echec : le zip reste alors tel quel.
+Func BugReport_RefreshFile($sZip, $sFile)
+    If Not FileExists($sZip) Or Not FileExists($sFile) Then Return False
+    Local $sZipName = StringRegExpReplace($sZip, "^.*[\\/]", "")
+    Local $sWorkDir = $sZip & ".tmp"
+    Local $sNewZip = $sZip & ".new.zip"
+    DirRemove($sWorkDir, 1)
+    If Not DirCreate($sWorkDir) Then Return False
+
+    Local $bDone = __BugReport_Repack($sZipName, $sWorkDir, $sFile)
+    If $bDone Then $bDone = (FileMove($sNewZip, $sZip, 1) = 1)
+    FileDelete($sNewZip)
+    DirRemove($sWorkDir, 1)
+    Return $bDone
+EndFunc
+
+; Extrait le zip dans $sWorkDir, y remplace le fichier du nom de $sFile, et refait
+; le tout dans <zip>.new.zip.
+Func __BugReport_Repack($sZipName, $sWorkDir, $sFile)
+    Local $sTar = '"' & @SystemDir & '\tar.exe"'
+    Local $iExit = RunWait($sTar & ' -x -f "..\' & $sZipName & '"', $sWorkDir, @SW_HIDE)
+    If @error Or $iExit <> 0 Then Return False
+    Local $sTarget = $sWorkDir & "\" & StringRegExpReplace($sFile, "^.*[\\/]", "")
+    If Not FileExists($sTarget) Then Return False
+    If Not FileCopy($sFile, $sTarget, 1) Then Return False
+
+    Local $sArgs = ""
+    Local $hFind = FileFindFirstFile($sWorkDir & "\*")
+    If $hFind = -1 Then Return False
+    While 1
+        Local $sName = FileFindNextFile($hFind)
+        If @error Then ExitLoop
+        If $sName <> $BUGREPORT_JSON_NAME Then $sArgs &= ' "' & $sName & '"'
+    WEnd
+    FileClose($hFind)
+    $iExit = RunWait($sTar & ' -a -c -f "..\' & $sZipName & '.new.zip" ' & $BUGREPORT_JSON_NAME & $sArgs, $sWorkDir, @SW_HIDE)
+    Return (Not @error And $iExit = 0)
+EndFunc

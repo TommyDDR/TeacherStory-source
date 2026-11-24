@@ -489,7 +489,7 @@ Func Launcher_ShowCrashWindow($sInstallDir, $sUserDir, $iExitCode, $sMessage)
                     If $sPreviousZip <> "" Then FileDelete($sPreviousZip)
                     $sZip = $sNewZip
                     $sPreviousZip = $sZip
-                    $iUpload = Launcher_SendReport($sZip, $sRef)
+                    $iUpload = Launcher_SendReport($sZip, $sUserDir, $sRef)
                     If $iUpload <> $BUGREPORTUPLOAD_TOO_LARGE Or Not $bIncludeSave Then ExitLoop
                     ; 4 + 32 = question Oui / Non ; 6 = Oui.
                     If MsgBox(4 + 32, $LAUNCHER_TITLE, LauncherTexts_Get("BugReport_TooLargeWithoutSave"), 0, $hGui) <> 6 Then ExitLoop
@@ -560,13 +560,16 @@ EndFunc
 
 ; Envoi en ligne du zip (BugReportUpload.au3). Renvoie l'issue de l'envoi
 ; ($BUGREPORTUPLOAD_*), $sRef la reference du rapport.
-Func Launcher_SendReport($sZip, ByRef $sRef)
+Func Launcher_SendReport($sZip, $sUserDir, ByRef $sRef)
     Local $iUpload = BugReportUpload_Send($sZip, "TeacherStory/" & Launcher_GetOwnVersion() & " (launcher)", $sRef, "Launcher_OnUploadWait")
-    Local $iStatus = @extended
     If $iUpload = $BUGREPORTUPLOAD_SENT Then
         Log_Info("Rapport envoye" & ($sRef = "" ? "" : ", reference " & $sRef))
     Else
-        Log_Warn("Envoi du rapport en echec (" & BugReportUpload_DescribeFailure($iUpload, $iStatus, $g_sBugReportUploadComError) & ") : garde dans " & $GAME_REPORTS_DIR_NAME)
+        Log_Warn("Envoi du rapport en echec (" & BugReportUpload_DescribeFailure($iUpload, $g_aBugReportUploadTrace) & ") : garde dans " & $GAME_REPORTS_DIR_NAME)
+        ; Le zip date d'avant l'envoi : son journal recoit la ligne de l'echec.
+        If $iUpload <> $BUGREPORTUPLOAD_CANCELLED And Not BugReport_RefreshFile($sZip, $sUserDir & "\" & $GAME_LOGS_DIR_NAME & "\" & $GAME_LAUNCHER_LOG_FILE_NAME) Then
+            Log_Warn("Journal du rapport garde non mis a jour")
+        EndIf
     EndIf
     Return $iUpload
 EndFunc

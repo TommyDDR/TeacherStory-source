@@ -30,6 +30,10 @@
 ;      refuse avant tout envoi ; Worker injoignable = echec signale, sans
 ;      erreur COM fatale. Contre un serveur HTTP local (#1469) : rapport recu,
 ;      serveur en panne, reponse d'un proxy, refus, envoi annule.
+;   9. LE RELEVE D'UN ECHEC (#1473) : etape, duree, taille, code et texte COM,
+;      erreur du Worker, en-tetes ; echec du poste distinct d'un echec reseau ;
+;      ni chemin, ni corps ou nom venu d'une reponse etrangere. Le zip garde
+;      recoit le journal a jour, sans rien perdre.
 
 Global $g_sTestBugReportDir = ""
 
@@ -64,10 +68,10 @@ EndFunc
 
 ; Envoie $sZip a un serveur qui repond $iStatus et $sBody. Renvoie l'issue, le
 ; code HTTP dans @extended.
-Func _Test_BugReportSendTo($sZip, $iStatus, $sBody, ByRef $sRef)
+Func _Test_BugReportSendTo($sZip, $iStatus, $sBody, ByRef $sRef, $sHeaders = "Content-Type: application/json")
     $g_iTestBugReportSocket = -1
     $g_iTestBugReportReceived = 0
-    $g_sTestBugReportResponse = "HTTP/1.1 " & $iStatus & " Test" & @CRLF & "Content-Type: application/json" & @CRLF & _
+    $g_sTestBugReportResponse = "HTTP/1.1 " & $iStatus & " Test" & @CRLF & $sHeaders & @CRLF & _
             "Content-Length: " & StringLen($sBody) & @CRLF & "Connection: close" & @CRLF & @CRLF & $sBody
     Local $iResult = BugReportUpload_Send($sZip, "test", $sRef, "_Test_BugReportServe")
     Local $iHttp = @extended
@@ -210,6 +214,25 @@ Func Test_BugReport()
     Local $sZip2 = BugReport_Create($sReports, $aInfo, $aFiles)
     _eq($sZip2, $sReports & "\TeacherStory-crash-0.2.0-20261003-215501-2.zip", "rapport de la meme seconde : nom distinct")
 
+    ; Journal d'un rapport garde mis a jour, ouvert en ecriture comme en jeu.
+    Local $hGameLog = FileOpen($sData & "\logs\game.log", 1 + 256)
+    FileWrite($hGameLog, ", envoi en echec")
+    FileFlush($hGameLog)
+    _ok(BugReport_RefreshFile($sZip2, $sData & "\logs\game.log"), "journal du rapport garde mis a jour")
+    FileClose($hGameLog)
+    DirRemove($sExtract, 1)
+    DirCreate($sExtract)
+    RunWait('"' & @SystemDir & '\tar.exe" -x -f "' & $sZip2 & '"', $sExtract, @SW_HIDE)
+    _eq(_Test_BugReportRead($sExtract & "\game.log"), "journal du jeu, envoi en echec", "rapport garde : ligne de l'echec presente")
+    _ok(StringInStr(_Test_BugReportRead($sExtract & "\report.json"), '"message": "erreur"') > 0 _
+            And _Test_BugReportRead($sExtract & "\launcher.log") = "journal du launcher" _
+            And _Test_BugReportRead($sExtract & "\savegame.db") = "sauvegarde", "rapport garde : autres fichiers inchanges")
+    _ok(Not FileExists($sZip2 & ".tmp") And Not FileExists($sZip2 & ".new.zip"), "rapport garde : fichiers de travail supprimes")
+    Local $iZip2Size = FileGetSize($sZip2)
+    _ok(Not BugReport_RefreshFile($sZip2, $sData & "\logs\absent.log") And FileGetSize($sZip2) = $iZip2Size, "rapport garde : journal absent, zip intact")
+    _Test_BugReportWrite($sData & "\logs\autre.log", "autre")
+    _ok(Not BugReport_RefreshFile($sZip2, $sData & "\logs\autre.log") And FileGetSize($sZip2) = $iZip2Size, "rapport garde : fichier hors du rapport refuse, zip intact")
+
     $aInfo[$BUGREPORT_TYPE] = $BUGREPORT_TYPE_PLAYER
     _eq(BugReport_GetFileName($aInfo), "TeacherStory-player-0.2.0-20261003-215501.zip", "nom du zip d'un signalement")
 
@@ -259,8 +282,7 @@ Func _Test_BugReportUpload($sZip)
     _eq(BugReportUpload_ResultFromError($BUGREPORTUPLOAD_ERR_NETWORK, "80072EE2"), $BUGREPORTUPLOAD_TIMEOUT, "envoi : delai WinHttp depasse")
     _eq(BugReportUpload_ResultFromError($BUGREPORTUPLOAD_ERR_TIMEOUT, ""), $BUGREPORTUPLOAD_TIMEOUT, "envoi : delai total depasse")
     _eq(BugReportUpload_ResultFromError($BUGREPORTUPLOAD_ERR_CANCELLED, ""), $BUGREPORTUPLOAD_CANCELLED, "envoi : annule")
-    _eq(BugReportUpload_DescribeFailure($BUGREPORTUPLOAD_SERVER, 503, ""), "serveur en panne ou reponse inattendue, HTTP 503", "envoi : code HTTP journalise")
-    _eq(BugReportUpload_DescribeFailure($BUGREPORTUPLOAD_FAILED, 0, "80072EFD"), "serveur injoignable, erreur 0x80072EFD", "envoi : erreur reseau journalisee")
+    _Test_BugReportTrace()
     ; Chaque echec a sa raison, dans les textes de toutes les langues.
     L10n_Init("fr")
     Local $sMissingKeys = "", $mFailureKeys[]
@@ -277,6 +299,7 @@ Func _Test_BugReportUpload($sZip)
     Local $sRef = "ancienne"
     EnvSet($BUGREPORTUPLOAD_URL_ENV, "http://127.0.0.1:9/report")
     _eq(BugReportUpload_Send($g_sTestBugReportDir & "\absent.zip", "test", $sRef), $BUGREPORTUPLOAD_FAILED, "envoi : zip absent = echec")
+    _ok(StringInStr(_Test_BugReportFailure($BUGREPORTUPLOAD_FAILED), "echec sur le poste, etape lecture du zip, ") = 1, "releve : zip absent = echec du poste")
     _eq($sRef, "", "envoi : reference videe")
     Local $sBig = $g_sTestBugReportDir & "\gros.zip"
     Local $bData = Binary("0x504B0304")
@@ -290,9 +313,15 @@ Func _Test_BugReportUpload($sZip)
     _eq(BugReportUpload_Send($sBig, "test", $sRef), $BUGREPORTUPLOAD_TOO_LARGE, "envoi : zip au-dela de 10 Mo refuse sans envoi")
     ; Port ferme : WinHttp leve une erreur COM, qui doit revenir en echec.
     _eq(BugReportUpload_Send($sZip, "test", $sRef), $BUGREPORTUPLOAD_FAILED, "envoi : Worker injoignable = echec, sans crash")
+    Local $sFailure = _Test_BugReportFailure($BUGREPORTUPLOAD_FAILED)
+    _ok(StringRegExp($sFailure, "^serveur injoignable, etape attente de la reponse, erreur 0x80072EFD \(.+\), \d+ ms, zip \d+ Ko, proxy Windows \S+, proxy WinHttp \S+$"), _
+            "releve : port ferme, " & $sFailure)
+    _ok(Not StringInStr($sFailure, @TempDir) And Not StringInStr($sFailure, ":\"), "releve : aucun chemin")
     EnvSet($BUGREPORTUPLOAD_URL_ENV, "http://example.com/report")
     _eq(BugReportUpload_Send($sZip, "test", $sRef), $BUGREPORTUPLOAD_FAILED, "envoi : adresse refusee = echec")
-    _ok($g_sBugReportUploadComError = "", "envoi : pas d'erreur reseau sans tentative")
+    _ok($g_aBugReportUploadTrace[$BUGREPORTUPLOAD_TRACE_COM_CODE] = "" And $g_aBugReportUploadTrace[$BUGREPORTUPLOAD_TRACE_NETWORK] = "", _
+            "envoi : pas d'erreur reseau sans tentative")
+    _ok(StringInStr(_Test_BugReportFailure($BUGREPORTUPLOAD_FAILED), "echec sur le poste, etape adresse du serveur, ") = 1, "releve : adresse refusee = echec du poste")
 
     TCPStartup()
     Local $iPort = 0
@@ -311,6 +340,15 @@ Func _Test_BugReportUpload($sZip)
     _ok($iResult = $BUGREPORTUPLOAD_SERVER And $iHttp = 503, "envoi : serveur en panne")
     $iResult = _Test_BugReportSendTo($sZip, 400, '{"error":"invalid_report"}', $sRef)
     _eq($iResult, $BUGREPORTUPLOAD_REFUSED, "envoi : rapport refuse")
+    $iResult = _Test_BugReportSendTo($sZip, 400, '{"error":"invalid_report","detail":"contact invalide"}', $sRef, _
+            "Content-Type: application/json; charset=utf-8" & @CRLF & "Server: cloudflare" & @CRLF & "CF-RAY: a5fa32623ca13d7b-CDG")
+    _ok(StringRegExp(_Test_BugReportFailure($iResult), "^rapport refuse par le serveur, etape lecture de la reponse, HTTP 400, " & _
+            "reponse invalid_report \(contact invalide\), serveur cloudflare, CF-RAY a5fa32623ca13d7b-CDG, type application/json, \d+ ms, zip \d+ Ko$"), _
+            "releve : refus du Worker, " & _Test_BugReportFailure($iResult))
+    $iResult = _Test_BugReportSendTo($sZip, 403, '<html>Bob, 10.0.0.12, page bloquee</html>', $sRef, _
+            "Content-Type: text/html" & @CRLF & "Server: squid/3.5 (proxy.bob.lan)")
+    _ok(StringRegExp(_Test_BugReportFailure($iResult), "^rapport refuse par le serveur, etape lecture de la reponse, HTTP 403, " & _
+            "serveur squid, type text/html, \d+ ms, zip \d+ Ko$"), "releve : page d'un proxy, sans son contenu, " & _Test_BugReportFailure($iResult))
     $iResult = _Test_BugReportSendTo($sZip, 200, '<html>portail</html>', $sRef)
     _ok($iResult = $BUGREPORTUPLOAD_SERVER And $sRef = "", "envoi : 200 sans reference (proxy) n'est pas un envoi")
     _eq(BugReportUpload_Send($sZip, "test", $sRef, "_Test_BugReportCancel"), $BUGREPORTUPLOAD_CANCELLED, "envoi : annule par le joueur")
@@ -318,6 +356,47 @@ Func _Test_BugReportUpload($sZip)
     TCPShutdown()
     _ok(FileExists($sZip), "envoi : zip local jamais supprime par l'envoi")
     EnvSet($BUGREPORTUPLOAD_URL_ENV, $sSavedUrl)
+EndFunc
+
+; Ligne de journal du dernier envoi.
+Func _Test_BugReportFailure($iResult)
+    Return BugReportUpload_DescribeFailure($iResult, $g_aBugReportUploadTrace)
+EndFunc
+
+; Releve d'un echec, sans envoi.
+Func _Test_BugReportTrace()
+    Local $aTrace = BugReportUpload_NewTrace()
+    $aTrace[$BUGREPORTUPLOAD_TRACE_STAGE] = $BUGREPORTUPLOAD_STAGE_RESPONSE
+    $aTrace[$BUGREPORTUPLOAD_TRACE_STATUS] = 503
+    $aTrace[$BUGREPORTUPLOAD_TRACE_ELAPSED_MS] = 240
+    $aTrace[$BUGREPORTUPLOAD_TRACE_ZIP_BYTES] = 1025
+    _eq(BugReportUpload_DescribeFailure($BUGREPORTUPLOAD_SERVER, $aTrace), _
+            "serveur en panne ou reponse inattendue, etape lecture de la reponse, HTTP 503, 240 ms, zip 2 Ko", "releve : code HTTP")
+    $aTrace = BugReportUpload_NewTrace()
+    $aTrace[$BUGREPORTUPLOAD_TRACE_STAGE] = $BUGREPORTUPLOAD_STAGE_WAIT
+    $aTrace[$BUGREPORTUPLOAD_TRACE_COM_CODE] = "80072EE7"
+    $aTrace[$BUGREPORTUPLOAD_TRACE_COM_TEXT] = "nom non resolu"
+    $aTrace[$BUGREPORTUPLOAD_TRACE_NETWORK] = "DNS echec 9003"
+    _eq(BugReportUpload_DescribeFailure($BUGREPORTUPLOAD_FAILED, $aTrace), _
+            "serveur injoignable, etape attente de la reponse, erreur 0x80072EE7 (nom non resolu), 0 ms, DNS echec 9003", "releve : erreur reseau")
+    $aTrace[$BUGREPORTUPLOAD_TRACE_STAGE] = $BUGREPORTUPLOAD_STAGE_OBJECT
+    _ok(StringInStr(BugReportUpload_DescribeFailure($BUGREPORTUPLOAD_FAILED, $aTrace), "echec sur le poste, etape objet WinHttp") = 1, "releve : WinHttp absent = echec du poste")
+    _ok(BugReportUpload_IsNetworkFailure($BUGREPORTUPLOAD_TIMEOUT, $BUGREPORTUPLOAD_STAGE_WAIT) _
+            And Not BugReportUpload_IsNetworkFailure($BUGREPORTUPLOAD_FAILED, $BUGREPORTUPLOAD_STAGE_OBJECT) _
+            And Not BugReportUpload_IsNetworkFailure($BUGREPORTUPLOAD_CANCELLED, $BUGREPORTUPLOAD_STAGE_WAIT) _
+            And Not BugReportUpload_IsNetworkFailure($BUGREPORTUPLOAD_REFUSED, $BUGREPORTUPLOAD_STAGE_RESPONSE), "releve : reseau examine apres un echec reseau seulement")
+
+    _eq(BugReportUpload_ParseError('{"error":"issue_failed"}'), "issue_failed", "releve : erreur du Worker")
+    _eq(BugReportUpload_ParseError('{"error":"invalid_report","detail":"report.json n' & "'" & 'est pas du JSON"}'), _
+            "invalid_report (report.json n'est pas du JSON)", "releve : erreur du Worker et sa raison")
+    _eq(BugReportUpload_ParseError('{"error":"denied","detail":"bob@10.0.0.12"}'), "denied", "releve : raison etrangere ignoree")
+    _eq(BugReportUpload_ParseError('<html>{"error":"x"}</html>'), "", "releve : page etrangere ignoree")
+
+    _eq(BugReportUpload_ResolveHost("127.0.0.1"), "", "releve : adresse deja connue, pas de DNS")
+    _eq(BugReportUpload_ResolveHost("localhost"), "127.0.0.1", "releve : adresse donnee par le DNS")
+    _ok(StringRegExp(BugReportUpload_ResolveHost("teacherstory.invalid"), "^echec \d+$"), "releve : nom inconnu du DNS")
+    _ok(StringRegExp(BugReportUpload_GetWindowsProxy(), "^(oui|script|non)$"), "releve : proxy de Windows")
+    _ok(StringRegExp(BugReportUpload_GetWinHttpProxy(), "^(oui|non)$"), "releve : proxy de WinHttp")
 EndFunc
 
 ; DIB 32 bits dessinee par GDI+ via son DC, comme le backbuffer du jeu : fond
