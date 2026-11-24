@@ -61,4 +61,21 @@ Func Test_RestChrono()
     _ok($iHeal > 0 And $iHeal < $iScene, "self-control rendu avant le cours")
     _ok(StringInStr(_Test_RestChronoFuncBody("RoomCutscenes.au3", "SickLeave_OnVoluntaryFadeOutEnd"), "StaffRoom_StartChrono()", 1) > 0, _
             "arret volontaire : chrono plein")
+
+    ; --- Depart interrompu par la fermeture du jeu (#1463) -------------------------
+    Local $sFinalize = _Test_RestChronoFuncBody("main.au3", "Game_FinalizeLoadedState")
+    _ok($sFinalize <> "" And Not StringRegExp($sFinalize, "(?i)\$g_tScene\[\$SCENE_STAFF_ROOM_GO_TO_CLASS_USED\]\s*=(?!=)\s*\S"), _
+            "chargement : drapeau de depart jamais restaure")
+    Local $sStaffLayout = _Test_RestChronoFuncBody("Scene.au3", "Scene_ApplyStaffRoomLayout")
+    Local $sHomeLayout = _Test_RestChronoFuncBody("Scene.au3", "Scene_ApplyHomeLayout")
+    _ok(StringInStr($sStaffLayout, "[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False", 1) > 0, "salle des profs : le layout rend le depart")
+    _ok(StringInStr($sHomeLayout, "[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED] = False", 1) > 0, "maison : le layout rend le depart")
+    _ok(StringInStr($sFinalize, "$g_tScene[$SCENE_TURN_ELAPSED] = $iStaffRoomTurnElapsed", 1) > 0 And _
+            StringInStr($sFinalize, "$g_tScene[$SCENE_TURN_ELAPSED] = $iHomeTurnElapsed", 1) > 0, _
+            "chargement : actions deja jouees restaurees")
+    Local $iRead = StringInStr($sFinalize, "$bDepartureInterrupted = $g_tScene[$SCENE_STAFF_ROOM_GO_TO_CLASS_USED]", 1)
+    _ok($iRead > 0 And $iRead < StringInStr($sFinalize, "Scene_ApplyStaffRoomLayout(", 1) And _
+            $iRead < StringInStr($sFinalize, "Scene_ApplyHomeLayout(", 1), "depart interrompu lu avant les layouts")
+    _ok(StringRegExp($sFinalize, "If Not \$bDepartureInterrupted Then\s+\$g_tScene\[\$SCENE_PROF_X\] = \$fHomeProfX\s+\$g_tScene\[\$SCENE_PROF_Y\] = \$fHomeProfY\s+EndIf"), _
+            "maison : position rendue seulement sans depart interrompu")
 EndFunc
