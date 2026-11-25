@@ -63,8 +63,6 @@ Global Const $SATK_FIRECRACKER_SPEED = 2
 Global Const $SATK_FIRECRACKER_W = 5
 Global Const $SATK_FIRECRACKER_H = 2
 
-; L'avion en papier de l'original est un projObject de vitesse 2 (l. 7812).
-Global Const $SATK_PAPER_PLANE_SPEED = 2
 
 ;--- Partition par defaut (l. 8139) ------------------------------------------
 
@@ -454,8 +452,8 @@ EndFunc
 ;     end("projEnd"); SBANK.projHit().play(); s.setAnim();
 ;   else s.lookAt(0,0);
 ;
-; L'avion est le sprite du jeu (StudentPaperPlane.au3, avion et ombre cuits dans
-; l'image) ; il vole le temps du projObject de l'original.
+; L'avion et son ombre sont dessines par StudentPaperPlane.au3 ; il vole le temps du
+; projObject de l'original.
 Func StudentAttackScore_BuildPaperPlane($iAttacker = -1, $iAttackIndex = -1)
     Local $aSteps[15][$SAT_COLS] = [ _
             [$SKS_WAIT, 700, 0, 0, 0, 0, 1], _
@@ -477,15 +475,19 @@ Func StudentAttackScore_BuildPaperPlane($iAttacker = -1, $iAttackIndex = -1)
     Return $aSteps
 EndFunc
 
-; L'avion part de la tete du lanceur vers celle de James, le temps qu'aurait mis le
-; projObject de l'original (vitesse 2, depart 6 px sous la tete).
+; L'avion part 6 px sous la tete du lanceur vers celle de James, a la vitesse 2 du
+; projObject, tourne selon l'angle qui va du sprite de l'un a celui de l'autre.
 Func StudentAttackScore_LaunchPaperPlane($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iFx = 0, $iFy = 0, $iTx = 0, $iTy = 0
     If Not SkillScore_GetWhoPoint($SKS_WHO_ATTACKER, $SKS_PT_HEAD, -1, $iFx, $iFy) Then Return
     If Not SkillScore_GetWhoPoint($SKS_WHO_TEACHER, $SKS_PT_HEAD, -1, $iTx, $iTy) Then Return
+    Local $iFromSx = 0, $iFromSy = 0, $iToSx = 0, $iToSy = 0
+    If Not SkillScore_GetWhoPoint($SKS_WHO_ATTACKER, $SKS_PT_SPRITE, -1, $iFromSx, $iFromSy) Then Return
+    If Not SkillScore_GetWhoPoint($SKS_WHO_TEACHER, $SKS_PT_SPRITE, -1, $iToSx, $iToSy) Then Return
     If Anim_IsMuted() Then Return
-    Local $iFlightMs = Projectile_EstimateFlightMs($iFx, $iFy + $CFG_PROJOBJECT_START_DY, $iTx, $iTy, $SATK_PAPER_PLANE_SPEED)
-    $iFlightMs = StudentPaperPlane_Launch($g_iSkillScoreTarget, $iFlightMs)
+    $iFy += $CFG_PROJOBJECT_START_DY
+    Local $iFlightMs = Projectile_EstimateFlightMs($iFx, $iFy, $iTx, $iTy, $PAPER_PLANE_SPEED)
+    $iFlightMs = StudentPaperPlane_Launch($iFx, $iFy, $iTx, $iTy, PaperPlaneRules_Angle($iFromSx, $iFromSy, $iToSx, $iToSy), $iFlightMs)
     SkillScore_MarkProjEnd($iFlightMs)
 EndFunc
 
