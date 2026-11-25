@@ -24,8 +24,8 @@
 ;                 « Attentif ». No -> comme une main ignoree : il s'enrage.
 ;   HW_Note     : etat 16 « Note +1 », distinct de celui d'Antiseche (15) :
 ;                 les deux se cumulent.
-;   HW_Heal     : +3 (40 %), +4 (40 %), +5 (10 %) ou +6 (10 %) de self-control.
-;   m_hat       : idem.
+;   HW_Heal     : +3 (40 %), +4 (40 %), +5 (10 %) ou +6 (10 %) de self-control ;
+;                 dite par m_hat si James porte un chapeau.
 ;   S_Question  : popup de reponses (QuestionAnswerRules.au3) ; chaque reponse
 ;                 payante affiche son cout a droite de la ligne.
 ;
@@ -123,13 +123,13 @@ Global Const $RAISE_HAND_STATE_KO = 6
 Global Const $RAISE_HAND_STATE_TRAVAIL_PERSO = 25
 Global Const $RAISE_HAND_STATE_EXERCICE = 38
 
-; Demande formulee par l'eleve.
+; Demande formulee par l'eleve. Valeurs enregistrees dans la sauvegarde (rejeu
+; d'un echange, US #770) : ne pas les renumeroter. 3 n'est plus attribuee.
 Global Enum _
         $RH_REQ_OUT = 0, _
-        $RH_REQ_NOTE, _
-        $RH_REQ_HEAL, _
-        $RH_REQ_HAT, _
-        $RH_REQ_QUESTION
+        $RH_REQ_NOTE = 1, _
+        $RH_REQ_HEAL = 2, _
+        $RH_REQ_QUESTION = 4
 
 ; Nature d'une ligne de la popup de choix.
 Global Enum _
@@ -795,8 +795,7 @@ Func RaiseHand_CbStudentRequest($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 EndFunc
 
 ; Demande jouee ($RH_REQ_*) pour la nature portee par l'attaque ($STR_HAND_*,
-; issue #1195). Le soin a deux formulations, tirees au hasard ; une demande sans
-; nature est tiree parmi toutes.
+; issue #1195). Une demande sans nature est tiree parmi toutes.
 Func RaiseHand_ResolveRequest($iHandRequest)
     Switch $iHandRequest
         Case $STR_HAND_QUESTION
@@ -806,15 +805,15 @@ Func RaiseHand_ResolveRequest($iHandRequest)
         Case $STR_HAND_NOTE
             Return $RH_REQ_NOTE
         Case $STR_HAND_HEAL
-            Return (Random(0, 1, 1) = 0) ? $RH_REQ_HEAL : $RH_REQ_HAT
+            Return $RH_REQ_HEAL
     EndSwitch
-    Return Random($RH_REQ_OUT, $RH_REQ_QUESTION, 1)
+    Return RaiseHand_ResolveRequest(Random(0, $STR_HAND_COUNT - 1, 1))
 EndFunc
 
 ; Step CALL du rejeu (US #770) : la NATURE de la demande vient de la sauvegarde
 ; et n'est pas re-tiree. Seule sa formulation l'est, pour les demandes portees
-; par un groupe de repliques aleatoires ("m_out", "m_hat") : le sens de la
-; demande et les lignes de choix, eux, ne bougent pas.
+; par un groupe de repliques aleatoires ("m_out") : le sens de la demande
+; et les lignes de choix, eux, ne bougent pas.
 Func RaiseHand_CbRestoreStudentRequest($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     RaiseHand_SayRequestLine()
 EndFunc
@@ -827,9 +826,9 @@ Func RaiseHand_SayRequestLine()
         Case $RH_REQ_NOTE
             RaiseHand_ShowStudentSay(L10n_Get("HW_Note"))
         Case $RH_REQ_HEAL
-            RaiseHand_ShowStudentSay(L10n_Get("HW_Heal"))
-        Case $RH_REQ_HAT
-            RaiseHand_ShowStudentSay(L10n_Random("m_hat"))
+            ; Compliment sur le chapeau si James en porte un a cet instant, sinon
+            ; « prof prefere » (Manager.hx l. 5470 : teacher.hat>0).
+            RaiseHand_ShowStudentSay(($g_sSelectedHat <> "") ? L10n_Random("m_hat") : L10n_Get("HW_Heal"))
         Case Else ; $RH_REQ_QUESTION
             RaiseHand_ShowStudentSay(L10n_Get("S_Question"))
     EndSwitch
@@ -1163,7 +1162,7 @@ Func RaiseHand_CbApplyOutcome($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
             $g_iRaiseHandPhase = $RH_PHASE_IDLE
             Return
 
-        Case $RH_REQ_HEAL, $RH_REQ_HAT
+        Case $RH_REQ_HEAL
             GameFeedback_PlayRequestHeal($iStudent)
             Scene_AdjustProfHp(QuestionAnswerRules_DrawHealRequest())
             $g_iRaiseHandPhase = $RH_PHASE_IDLE
