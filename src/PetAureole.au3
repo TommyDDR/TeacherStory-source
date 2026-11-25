@@ -91,6 +91,9 @@ EndFunc
 Func PetAureole_DrawForStudent($iStudent, $iFloatY)
     Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
     Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    ; Aureole et points sont accroches au sprite (linkedSprites de iso/Student.hx) :
+    ; ils suivent son saut et ses decalages (issue #1496).
+    Render_AddStudentDrawOffset($iStudent, $iScreenX, $iScreenY)
     Local $hGraphics = $g_tEngine[$ENGINE_LOGICAL_GFX]
 
     Render_DrawAssetScreenToGraphics($hGraphics, $ASSET_AUREOLE, _

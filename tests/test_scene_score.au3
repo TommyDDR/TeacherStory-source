@@ -547,6 +547,23 @@ Func Test_SceneScore()
             And StringInStr($sStopAnim, "$JAMES_ANIM_FRONT_SCRIBE") > StringInStr($sStopAnim, "Teacher_FaceBoard()"), _
             "James se retourne avant d'ecrire")
 
+    ; --- Accroches d'un eleve en mouvement (issue #1496) -----------------------
+    Local $asAttached[3][2] = [["PetAureole.au3", "PetAureole_DrawForStudent"], _
+            ["StudentSleepBubble.au3", "SleepBubble_DrawForStudent"], ["RaiseHand.au3", "RaiseHand_GetBubbleRect"]]
+    For $i = 0 To UBound($asAttached) - 1
+        _ok(StringInStr(_Test_ScsFuncBody($asAttached[$i][0], $asAttached[$i][1]), "Render_AddStudentDrawOffset(") > 0, _
+                $asAttached[$i][1] & " suit le decalage de l'eleve")
+    Next
+    Local $sAureole = _Test_ScsFuncBody("PetAureole.au3", "PetAureole_DrawForStudent")
+    _ok(StringInStr($sAureole, "Render_AddStudentDrawOffset(") < StringInStr($sAureole, "Render_DrawAssetScreenToGraphics(") _
+            And StringInStr($sAureole, "Render_AddStudentDrawOffset(") < StringInStr($sAureole, "Render_DrawStudentBars("), _
+            "aureole et points : decales avant d'etre dessines")
+    _ok(StringInStr(_Test_ScsFuncBody("RenderStudents.au3", "Render_DrawDepthSortedClassroom"), "$g_iStudentDrawOffsetCount = 0") > 0, _
+            "les decalages repartent de zero a chaque passe")
+    _ok(StringInStr(_Test_ScsFuncBody("RenderStudents.au3", "Render_DrawTableGroup"), _
+            "Render_NoteStudentDrawOffset($iStudentIndex, $g_iSkillAnimMoveDx, $g_iSkillAnimMoveDy)") > 0, _
+            "le decalage retenu est celui du corps dessine")
+
     ; --- 7. Les couleurs dans la palette ---------------------------------------
     Local $sUtils = _Test_ScsReadSrc("gfx\Utils.au3")
     Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)
