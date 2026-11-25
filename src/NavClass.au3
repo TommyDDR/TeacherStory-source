@@ -572,8 +572,7 @@ Func NavClass_TeacherOnArrive()
     ; Au tableau, James ecrit tourne vers la gauche : setDir(2) de
     ; Teacher.onArrive (waitingAt(Const.BOARD)), quel que soit son dernier pas.
     If NavClass_IsTeacherAtSpot($NAV_SPOT_BOARD) Then
-        $g_tScene[$SCENE_PROF_FACING_BACK] = False
-        $g_tScene[$SCENE_PROF_FLIP_X] = SkillScoreUnits_DirIsFlipped(2)
+        Teacher_FaceBoard()
         Return
     EndIf
     Local $iSx = 0, $iSy = 0
