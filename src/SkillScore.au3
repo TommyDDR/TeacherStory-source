@@ -140,9 +140,10 @@ Global Const $SKS_TA_CLIPS[$SKS_TA_COUNT][2] = [ _
 ; StudentAnim de l'original (iso/Student.hx, setAnim) : les frames de bouche,
 ; d'yeux et de bras sont celles de nos feuilles, a l'index pres. Un s.setAnim()
 ; remet d'abord la pose a zero (resetPose) et le regard droit (lookAt(0,0)) : ce
-; que la pose ne nomme pas revient au jeu (-1). Trois poses sont ANIMEES : la
-; bouche qui parle (« talk »), les bras qui ecrivent (« write ») et la tete qui
-; secoue (SA_Cry, issue #1485 : StudentCryRules.au3).
+; que la pose ne nomme pas revient au jeu (-1). Cinq poses sont ANIMEES : la
+; bouche qui parle (« talk »), les bras qui ecrivent (« write »), la tete qui
+; secoue (SA_Cry, issue #1485 : StudentCryRules.au3) et celle qui saute (SA_Laugh,
+; SA_EvilLaugh, issue #1487 : StateFx_LaughBobY).
 ;
 ; Les onze dernieres sont celles des attaques d'eleves (issue #1136). Trois de
 ; leurs frames n'ont pas de nom dans le jeu : les yeux 13 et la bouche 19
@@ -153,7 +154,7 @@ Global Enum $SKS_SA_TALK = 0, $SKS_SA_WRITE, $SKS_SA_SMILE, $SKS_SA_SAD, $SKS_SA
         $SKS_SA_LAUGH, $SKS_SA_EVIL_LAUGH, $SKS_SA_YAWN, $SKS_SA_GRIN, $SKS_SA_EVIL, $SKS_SA_EVIL_GRIN, _
         $SKS_SA_TONGUE, $SKS_SA_EVIL_EYES, $SKS_SA_SNEEZE, $SKS_SA_BORED, $SKS_SA_TIRED, $SKS_SA_COUNT
 
-Global Enum $SKS_SA_ANIM_NONE = 0, $SKS_SA_ANIM_TALK, $SKS_SA_ANIM_WRITE, $SKS_SA_ANIM_CRY
+Global Enum $SKS_SA_ANIM_NONE = 0, $SKS_SA_ANIM_TALK, $SKS_SA_ANIM_WRITE, $SKS_SA_ANIM_CRY, $SKS_SA_ANIM_LAUGH
 
 Global Const $SKS_SA_EYES_EVIL = 13
 Global Const $SKS_SA_MOUTH_BORED = 19
@@ -172,8 +173,8 @@ Global Const $SKS_SA_TABLE[$SKS_SA_COUNT][4] = [ _
         [-1, $STUDENT_EYES_ASLEEP, -1, $SKS_SA_ANIM_NONE], _
         [$STUDENT_MOUTH_EFFRAYE, $STUDENT_EYES_ASLEEP, -1, $SKS_SA_ANIM_CRY], _
         [-1, -1, $STUDENT_ARMS_RAISE_HAND, $SKS_SA_ANIM_NONE], _
-        [$STUDENT_MOUTH_OUVERTE, -1, -1, $SKS_SA_ANIM_NONE], _
-        [$STUDENT_MOUTH_DENTS, $STUDENT_EYES_MECHANT, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_OUVERTE, -1, -1, $SKS_SA_ANIM_LAUGH], _
+        [$STUDENT_MOUTH_DENTS, $STUDENT_EYES_MECHANT, -1, $SKS_SA_ANIM_LAUGH], _
         [$STUDENT_MOUTH_OOH, $STUDENT_EYES_ASLEEP, -1, $SKS_SA_ANIM_NONE], _
         [$STUDENT_MOUTH_DENTS, -1, -1, $SKS_SA_ANIM_NONE], _
         [$STUDENT_MOUTH_SOURIRE, $STUDENT_EYES_MECHANT, -1, $SKS_SA_ANIM_NONE], _
@@ -2373,6 +2374,9 @@ Func SkillScore_SetStudentPose($iStudent, $iPose)
     Local $iArms = $SKS_SA_TABLE[$iPose][2]
     If $iAnim = $SKS_SA_ANIM_TALK Then $iMouth = $STUDENT_MOUTH_OOH
     If $iAnim = $SKS_SA_ANIM_WRITE Then $iArms = $STUDENT_ARMS_WRITE_FIRST
+    ; Pose prise en marchant (sortie a la sonnerie, issue #1487) : le resetPose de
+    ; setAnim arrete l'animation de marche des bras, les jambes continuent.
+    If $iArms < 0 And StudentWalk_GetWalkStep($iStudent) >= 0 Then $iArms = $STUDENT_ARMS_IDLE_STAND
     Student_SetExpression($iStudent, $iMouth, $SKS_SA_TABLE[$iPose][1], $iArms)
 
     If $iAnim = $SKS_SA_ANIM_NONE Then Return
@@ -2382,6 +2386,10 @@ Func SkillScore_SetStudentPose($iStudent, $iPose)
     $g_aSkillScoreAnimPoses[$iRow][$SKS_ANIMPOSE_KIND] = $iAnim
     $g_aSkillScoreAnimPoses[$iRow][$SKS_ANIMPOSE_FRAME] = 0
     $g_aSkillScoreAnimPoses[$iRow][$SKS_ANIMPOSE_MS] = 0
+    If $iAnim = $SKS_SA_ANIM_LAUGH Then
+        StateFx_SetBobOwnedByAnim($iStudent, True)
+        Student_SetHeadBobY($iStudent, 0)
+    EndIf
     SkillScore_UpdateGlowSuspension()
 EndFunc
 
@@ -2393,6 +2401,9 @@ Func SkillScore_ClearStudentPose($iStudent)
 EndFunc
 
 Func SkillScore_RemoveAnimPose($iStudent)
+    ; La tete tenue par SA_Laugh revient a sa place, meme quand la liste vient d'etre
+    ; videe d'un coup (SkillScore_StopRuntime).
+    StateFx_ReleaseBob($iStudent)
     Local $i = 0
     While $i < UBound($g_aSkillScoreAnimPoses)
         If Int($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_STUDENT]) <> $iStudent Then
@@ -2430,6 +2441,12 @@ Func SkillScore_UpdateAnimPoses($fDeltaMs)
             ; SA_Cry : lookAt(-1, 0) / lookAt(0, 0) en alternance (Student.hx l. 895).
             $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS] += $fDeltaMs
             Student_SetFaceShakeX($iStudent, StudentCryRules_LookX($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS]))
+            ContinueLoop
+        EndIf
+        If $iKind = $SKS_SA_ANIM_LAUGH Then
+            ; SA_Laugh, SA_EvilLaugh : la tete saute (Student.hx l. 881).
+            $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS] += $fDeltaMs
+            Student_SetHeadBobY($iStudent, StateFx_LaughBobY($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS]))
             ContinueLoop
         EndIf
         Local $iFrameMs = ($iKind = $SKS_SA_ANIM_TALK) ? $SKS_TALK_FRAME_MS : $SKS_WRITE_FRAME_MS

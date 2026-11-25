@@ -5,7 +5,8 @@
 ; Trois etats portent un effet qui EVOLUE dans le temps, la ou $STATE_VFX_TABLE
 ; ne sait decrire qu'un visage fixe :
 ;   - Enerve      : la tete rougit puis se decolore, une fois, sur 1 s ;
-;   - Mort de rire: la tete pompe d'1 px, en boucle, tant que l'etat tient ;
+;   - Mort de rire: la tete pompe d'1 px, en boucle, tant que l'etat tient ; les
+;     poses SA_Laugh et SA_EvilLaugh suivent la meme courbe (issue #1487) ;
 ;   - Criterium   : un bruit revient a intervalle aleatoire.
 ; Ce module tient les COURBES de ces trois effets, et rien d'autre. Le pilote
 ; (StudentStateFx.au3) y ajoute les horloges, les eleves et le rendu.
@@ -32,8 +33,8 @@ Global Const $STATE_FX_ANGER_FLASH_OUT_MS = 500
 Global Const $STATE_FX_ANGER_TINT_STEPS = 8
 
 ; --- Mort de rire : bond de la tete -----------------------------------------
-; Cycle complet du bond : la tete est BASSE la premiere moitie, a sa place la
-; seconde. L'US demande 200 ms entre deux bonds.
+; SA_Laugh (Student.hx l. 881) : toutes les 3 images, la tete descend d'un pixel ou
+; revient a sa place. Elle part droite : 3 images a sa place, 3 images basse.
 Global Const $STATE_FX_LAUGH_CYCLE_MS = 200
 ; Amplitude en px MONDE, vers le BAS (l'axe Y de l'ecran descend).
 Global Const $STATE_FX_LAUGH_BOB_PX = 1
@@ -159,39 +160,37 @@ Func StateFx_PulseRatio($iStep)
 EndFunc
 
 ; --- Bond de tete en boucle ---------------------------------------------------
-; Tete BASSE la premiere moitie du cycle, a sa place la seconde. Parametre en
-; cycle et en amplitude depuis l'US #1007 : le rire n'en est plus le seul client,
-; une mise en scene d'attaque peut faire pomper une tete a son propre rythme.
-; $iPhaseMs dephase l'eleve dans le cycle : deux voisins qui rient ne pompent pas
-; en synchro (meme idee que $STATE_VFX_FX_PHASE_STEP_MS).
-; Un cycle nul ne fait rien bouger, plutot que de diviser par zero.
-Func StateFx_LoopBobY($fElapsedMs, $iCycleMs, $iBobPx, $iPhaseMs = 0)
-    If $iCycleMs <= 0 Then
+; Tete a sa place la premiere moitie du cycle, BASSE la seconde. Un cycle nul ne fait
+; rien bouger, plutot que de diviser par zero.
+Func StateFx_LoopBobY($fElapsedMs, $iCycleMs, $iBobPx)
+    If $iCycleMs <= 0 Or $fElapsedMs < 0 Then
         Return 0
     EndIf
-    Local $fCycle = Mod($fElapsedMs + $iPhaseMs, $iCycleMs)
-    If $fCycle < 0 Then
-        $fCycle += $iCycleMs
-    EndIf
-    If $fCycle < $iCycleMs / 2 Then
-        Return $iBobPx
-    EndIf
-    Return 0
-EndFunc
-
-; Duree de N cycles complets : ce que doit attendre une animation qui demande un
-; nombre de bonds. Elle tombe donc PILE sur un debut de cycle, la ou la courbe
-; vaut $iBobPx -- c'est au pilote de remettre la tete a sa place en sortant.
-Func StateFx_BobCyclesDurationMs($iCycles, $iCycleMs)
-    If $iCycles < 0 Then
+    If Mod($fElapsedMs, $iCycleMs) < $iCycleMs / 2 Then
         Return 0
     EndIf
-    Return $iCycles * $iCycleMs
+    Return $iBobPx
 EndFunc
 
-; Bond du mort de rire : la courbe ci-dessus, figee sur les reglages de l'US #1000.
-Func StateFx_LaughBobY($fNowMs, $iPhaseMs = 0)
-    Return StateFx_LoopBobY($fNowMs, $STATE_FX_LAUGH_CYCLE_MS, $STATE_FX_LAUGH_BOB_PX, $iPhaseMs)
+; Bond du rire, $fElapsedMs apres la pose (l'etat Mort de rire ou SA_Laugh /
+; SA_EvilLaugh).
+Func StateFx_LaughBobY($fElapsedMs)
+    Return StateFx_LoopBobY($fElapsedMs, $STATE_FX_LAUGH_CYCLE_MS, $STATE_FX_LAUGH_BOB_PX)
+EndFunc
+
+; Les bras montent quand la tete descend (skin.arms.y), mais debout seulement : assis,
+; les bras affiches (overArms) ne suivent pas arms.y.
+Func StateFx_LaughArmsY($iHeadBobY, $bSeated)
+    If $bSeated Then Return 0
+    Return -$iHeadBobY
+EndFunc
+
+; Le Mort de rire rit-il a cette image ? L'animation de son etat (updatePose l. 743)
+; cede a une pose posee par une mise en scene (setAnim), a la bouche qui parle de
+; celui qui discute ou chantonne a sa table (SA_Talk, posee apres), et a la marche
+; (goto : resetPose).
+Func StateFx_IsLaughAnimated($bLaughing, $bVisible, $bWalking, $bPosed, $bTalksAtSeat)
+    Return ($bLaughing And $bVisible And Not $bWalking And Not $bPosed And Not $bTalksAtSeat)
 EndFunc
 
 ; --- Discute, Chantonne : bouche qui parle (issue #1284) ----------------------

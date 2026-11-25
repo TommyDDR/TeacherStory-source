@@ -38,6 +38,14 @@ Func Test_StudentCryRules()
     _ok(Not DecorAnimRules_IsGlobeHopOver(100) And DecorAnimRules_IsGlobeHopOver(134), "saut de quatre images")
 
     _Test_ExcludeScore()
+
+    ; --- Poses de rire (issue #1487) : animees, et rendues a leur place. --------
+    Local $sPoses = FileRead(@ScriptDir & "\..\src\SkillScore.au3")
+    _ok(StringInStr($sPoses, "[$STUDENT_MOUTH_OUVERTE, -1, -1, $SKS_SA_ANIM_LAUGH]") > 0, "SA_Laugh est animee")
+    _ok(StringInStr($sPoses, "[$STUDENT_MOUTH_DENTS, $STUDENT_EYES_MECHANT, -1, $SKS_SA_ANIM_LAUGH]") > 0, "SA_EvilLaugh est animee")
+    _ok(StringInStr(_Test_ExcludeBody("SkillScore.au3", "SkillScore_RemoveAnimPose"), "StateFx_ReleaseBob(") > 0, "fin de pose : la tete revient a sa place")
+    _ok(StringInStr(_Test_ExcludeBody("SkillScore.au3", "SkillScore_SetStudentPose"), "StudentWalk_GetWalkStep($iStudent) >= 0 Then $iArms = $STUDENT_ARMS_IDLE_STAND") > 0, _
+            "pose prise en marchant : bras immobiles")
 EndFunc
 
 ; L'ordre de la partition et de la sortie, lu dans src\ (pas incluable hors du jeu).
