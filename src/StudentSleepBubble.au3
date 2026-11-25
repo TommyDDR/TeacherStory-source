@@ -70,7 +70,7 @@ EndFunc
 ; visuel d'etat GAGNANT (US #934) : un etat plus prioritaire -- le KO, qui est
 ; « insensible a tout » -- l'eteint. La priorite est dans $STATE_VFX_TABLE, et
 ; StateVfx_IsVisibleFor ecarte l'eleve qui n'est pas dans la salle (retard,
-; exclusion, toilettes, sortie en cours) et qui n'est de toute facon pas dessine.
+; exclusion, toilettes, sorti) et qui n'est de toute facon pas dessine.
 Func SleepBubble_IsVisibleFor($iStudent)
     If StateVfx_GetActiveRow($iStudent) <> $STATE_VFX_ROW_ASLEEP Then
         Return False

@@ -75,16 +75,13 @@ Func PetAureole_Draw()
             ContinueLoop
         EndIf
         Local $iStudent = Int($g_aStudentActiveStates[$i][$STATE_ACTIVE_STUDENT_ID])
-        ; Meme predicat que le bonus de chouchou cote logique (cf.
-        ; Skills_GetFavoriteStudentIndex) : un chouchou vaincu, en retard, exclu ou
-        ; aux toilettes ne donne plus rien, il ne porte donc plus son aureole.
-        If Not State_IsStudentActive($iStudent) Then
+        ; Comme dans l'original (issue #1483), l'aureole suit le chouchou tant qu'il
+        ; est visible : elle l'accompagne dans ses marches, y compris vers la porte
+        ; (sortie, exclusion, toilettes), et s'eteint avec ses points en l'atteignant.
+        If Not StudentWalk_IsVisible($iStudent) Then
             ContinueLoop
         EndIf
-        ; Sortie de classe (issue #638) : ses points de vie/ennui sont masques, on
-        ; ne peut donc pas les redessiner par-dessus -- et l'aureole partirait avec
-        ; lui vers la porte. Elle s'eteint le temps de la sortie.
-        If StudentWalk_IsExitRunner($iStudent) Then
+        If Int($g_aStudents[$iStudent][$STUDENT_HP]) <= 0 Then
             ContinueLoop
         EndIf
         PetAureole_DrawForStudent($iStudent, $iFloatY)

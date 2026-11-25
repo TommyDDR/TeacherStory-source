@@ -652,15 +652,14 @@ Func Render_DrawWalkingStudent($iIndex)
     Local $iScrY = Render_WorldToScreenY($g_aStudents[$iIndex][$STUDENT_WORLD_Y])
     Local $bDefeated = Render_IsStudentDefeated($iIndex)
 
-    ; Sortie de classe (issue #638) : fondu de disparition a la porte, et
-    ; barres de vie/ennui masquees pour un eleve en train de quitter la salle.
+    ; Sortie de classe (issue #638) : fondu de disparition a la porte.
     ; Le cours est fini : les vaincus se levent "degrise" et retrouvent leurs
     ; teintes d'origine (le grisage n'est qu'un attribut de dessin).
     Local $bExitRunner = StudentWalk_IsExitRunner($iIndex)
     If $bExitRunner Then $bDefeated = False
-    ; Un eleve au coin n'est pas en train de sortir : il garde ses jauges et son
-    ; contour hostile (issue #1230).
-    Local $bHideBars = ($bExitRunner And Not StudentCorner_IsHeldInCorner($iIndex))
+    ; Les points et les fleches d'etat suivent l'eleve dans toutes ses marches et
+    ; s'eteignent a la porte, avant son fondu (issue #1483).
+    Local $bHideBars = Not StudentWalk_IsVisible($iIndex)
     $g_fStudentWalkDrawAlpha = StudentWalk_GetExitDrawAlpha($iIndex)
     ; Eleve en retard en cours d'entree (US #711) : fondu d'apparition pilote par
     ; l'automate d'entree, jamais grise (il n'est pas battu).

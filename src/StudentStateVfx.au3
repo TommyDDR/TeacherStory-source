@@ -273,17 +273,11 @@ Func StateVfx_RowTrait($iRow, $iColumn, $iTier)
     Return Int($STATE_VFX_TABLE[$iRow][$iColumn])
 EndFunc
 
-; L'eleve peut-il montrer un visuel d'etat ? Un eleve absent de la salle (retard,
-; exclusion, toilettes) n'est de toute facon pas dessine ; un eleve en route vers
-; la porte emporterait son effet avec lui.
+; L'eleve peut-il montrer un visuel d'etat ? Tant qu'il est visible dans la classe,
+; en marche compris (Student.hx l. 931-950 : if( fl_visible && ... )). Absent (retard,
+; exclusion, toilettes) ou arrive a la porte, il n'en montre plus (issue #1483).
 Func StateVfx_IsVisibleFor($iStudent)
-    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then
-        Return False
-    EndIf
-    If Student_IsLate($iStudent) Or Student_IsExcluded($iStudent) Or Student_IsAtToilet($iStudent) Then
-        Return False
-    EndIf
-    Return Not StudentWalk_IsExitRunner($iStudent)
+    Return StudentWalk_IsVisible($iStudent)
 EndFunc
 
 ; Passe de particules, appelee une fois par frame apres le tri de profondeur de

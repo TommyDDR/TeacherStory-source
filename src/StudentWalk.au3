@@ -820,8 +820,21 @@ Func StudentExit_AllGone()
     Return True
 EndFunc
 
-; True si l'eleve est en train de quitter la classe (course ou fondu) : son
-; rendu de marcheur masque alors les barres de vie/ennui.
+; L'eleve est-il visible dans la classe (fl_visible de l'original, issue #1483) ? Son
+; interface -- points, fleches d'etat, aureole, effets d'etat -- suit cette reponse
+; dans toutes ses marches (StudentVisibilityRules.au3).
+Func StudentWalk_IsVisible($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return False
+    Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
+    Local $bFading = False
+    If $iWalker >= 0 Then $bFading = (Int($g_aStudentWalkers[$iWalker][$SWALK_EXIT_MODE]) = $STUDENT_EXIT_MODE_FADING)
+    Return StudentVisibilityRules_IsVisible($g_aStudents[$iStudent][$STUDENT_SEATED], $iWalker >= 0, $bFading, _
+            LateStudent_IsEntranceActor($iStudent))
+EndFunc
+
+; True si l'eleve a un marcheur hors marche normale (sortie, fondu, debout) : son
+; rendu de marcheur le degrise alors s'il est vaincu. Son interface, elle, suit
+; StudentWalk_IsVisible.
 Func StudentWalk_IsExitRunner($iStudent)
     Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
     If $iWalker < 0 Then Return False
