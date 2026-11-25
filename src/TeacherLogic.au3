@@ -938,6 +938,12 @@ Func Teacher_IsAtSchoolBackboard()
     Return NavClass_IsTeacherAtSpot($NAV_SPOT_BOARD)
 EndFunc
 
+; James tourne vers le tableau : setDir(2).
+Func Teacher_FaceBoard()
+    $g_tScene[$SCENE_PROF_FACING_BACK] = False
+    $g_tScene[$SCENE_PROF_FLIP_X] = SkillScoreUnits_DirIsFlipped(2)
+EndFunc
+
 ; Ombre de James coupee par une mise en scene : le t.setShadow(false) de
 ; l'original pendant qu'il est assis sur un canape (issue #1343). Rendue a la fin
 ; de toute animation speciale.
@@ -966,6 +972,9 @@ Func Teacher_StopSpecialAnimation()
         Return
     EndIf
     If Teacher_IsAtSchoolBackboard() Then
+        ; Une scene jouee sur place (objet, Plus de choix) laisse l'orientation de
+        ; sa partition : il se retourne avant d'ecrire (issue #1495).
+        Teacher_FaceBoard()
         Teacher_SetAnimation($JAMES_ANIM_FRONT_SCRIBE)
     ElseIf $g_tScene[$SCENE_PROF_FACING_BACK] Then
         Teacher_SetAnimation($JAMES_ANIM_BACK_STAND)

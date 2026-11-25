@@ -527,6 +527,26 @@ Func Test_SceneScore()
             And StringInStr(_Test_ScsFuncBody("ClassLight.au3", "ClassLight_HandleSwitchClick"), "ClassLight_SetNeon(") > 0, _
             "fin de cours et clic du joueur : le clic s'entend")
 
+    ; --- Retour au tableau apres un objet (issue #1495) ------------------------
+    Local $asBoardScenes[4] = ["SceneScore_StartTwinoid", "SceneScore_StartDrink", "SceneScore_StartSponge", "SceneScore_StartMoreSlots"]
+    For $i = 0 To UBound($asBoardScenes) - 1
+        Local $sBoardScene = _Test_ScsFuncBody("SceneScore.au3", $asBoardScenes[$i])
+        Local $iBoardBack = StringInStr($sBoardScene, "SceneScore_AddBackToBoard($aSteps, $iRow)")
+        _ok($iBoardBack > StringInStr($sBoardScene, "SceneScore_AddPart(", 0, -1) And $iBoardBack < StringInStr($sBoardScene, "SceneScore_AddEnd("), _
+                $asBoardScenes[$i] & " finit par le retour au tableau")
+    Next
+    Local $sBoardSteps = _Test_ScsFuncBody("SceneScore.au3", "SceneScore_AddBackToBoard")
+    Local $iBoardPose = StringInStr($sBoardSteps, '"SkillScore_OnEndPose"')
+    Local $iBoardWait = StringInStr($sBoardSteps, "$TCS_WAIT, $SKS_END_POSE_HOLD_MS")
+    Local $iBoardPull = StringInStr($sBoardSteps, '"SkillScore_OnEndPull"')
+    _ok($iBoardPose > 0 And $iBoardWait > $iBoardPose And $iBoardPull > $iBoardWait _
+            And StringInStr($sBoardSteps, "$NAV_SPOT_BOARD") > $iBoardPull, "setAnim, 300 ms, pull, retour au tableau")
+    _ok(StringInStr($sBoardSteps, "If Not Scene_IsSchool() Then Return") > 0, "retour au tableau : en classe seulement")
+    Local $sStopAnim = _Test_ScsFuncBody("TeacherLogic.au3", "Teacher_StopSpecialAnimation")
+    _ok(StringInStr($sStopAnim, "Teacher_FaceBoard()") > 0 _
+            And StringInStr($sStopAnim, "$JAMES_ANIM_FRONT_SCRIBE") > StringInStr($sStopAnim, "Teacher_FaceBoard()"), _
+            "James se retourne avant d'ecrire")
+
     ; --- 7. Les couleurs dans la palette ---------------------------------------
     Local $sUtils = _Test_ScsReadSrc("gfx\Utils.au3")
     Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)

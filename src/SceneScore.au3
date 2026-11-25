@@ -365,6 +365,21 @@ Func SceneScore_IsSettled()
     Return Not SkillScore_IsActive()
 EndFunc
 
+; Fin commune d'une action en classe (Manager.hx l. 7573, issue #1495) :
+;
+;     t.setAnim(); 300; t.pull(0,0, 300); t.back(); end;
+;     t.setDir(2); t.setAnim(TA_WriteBoard);
+;
+; Deja sur la case du tableau, la marche ne dure rien : le setDir(2) vient de la
+; fin de la cinematique (Teacher_StopSpecialAnimation). Hors classe, rien.
+Func SceneScore_AddBackToBoard(ByRef $aSteps, ByRef $iRow)
+    If Not Scene_IsSchool() Then Return
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SkillScore_OnEndPose")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $SKS_END_POSE_HOLD_MS)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SkillScore_OnEndPull")
+    SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
+EndFunc
+
 ; Fin d'une scene d'objet : la scene est rangee, James reprend sa pose.
 Func SceneScore_OnItemSceneEnd()
     SceneScore_End()
@@ -387,6 +402,7 @@ Func SceneScore_StartMoreSlots()
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_MoreSlots")
+    SceneScore_AddBackToBoard($aSteps, $iRow)
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
     TeacherCutscene_Start($aSteps, "SceneScore_OnMoreSlotsSceneEnd")
@@ -417,6 +433,7 @@ Func SceneScore_StartSponge($iStudent)
     Local $iRow = 0
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_Sponge", 0, 0, $iStudent)
+    SceneScore_AddBackToBoard($aSteps, $iRow)
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
     TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
@@ -429,6 +446,7 @@ Func SceneScore_StartTwinoid()
     SceneScore_AddBegin($aSteps, $iRow)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_TwinoidStart")
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_TwinoidEnd")
+    SceneScore_AddBackToBoard($aSteps, $iRow)
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
     TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
@@ -448,6 +466,7 @@ Func SceneScore_StartDrink($iDrinkAnim)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DrinkStart", $iPose, $iPyjama)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDrinkHeal", $iDrinkAnim)
     SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_DrinkEnd")
+    SceneScore_AddBackToBoard($aSteps, $iRow)
     SceneScore_AddSettle($aSteps, $iRow)
     SceneScore_AddEnd($aSteps, $iRow)
     TeacherCutscene_Start($aSteps, "SceneScore_OnItemSceneEnd")
