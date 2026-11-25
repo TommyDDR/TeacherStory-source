@@ -87,11 +87,27 @@ Func Test_StateFxTiming()
 
     ; --- Bond de tete du mort de rire ---------------------------------------
     Local $iHalf = $STATE_FX_LAUGH_CYCLE_MS / 2
-    _eq(StateFx_LaughBobY(0), $STATE_FX_LAUGH_BOB_PX, "debut de cycle : tete basse")
-    _eq(StateFx_LaughBobY($iHalf - 1), $STATE_FX_LAUGH_BOB_PX, "fin de la 1re moitie : tete encore basse")
+    _eq($iHalf, 100, "une bascule toutes les 3 images a 30 i/s")
+    _eq(StateFx_LaughBobY(0), 0, "debut du rire : tete a sa place")
+    _eq(StateFx_LaughBobY($iHalf - 1), 0, "fin des 3 premieres images : tete encore a sa place")
+    _eq(StateFx_LaughBobY($iHalf), $STATE_FX_LAUGH_BOB_PX, "3 images suivantes : tete basse")
+    _eq(StateFx_LaughBobY($STATE_FX_LAUGH_CYCLE_MS - 1), $STATE_FX_LAUGH_BOB_PX, "fin de cycle : tete basse")
     ; L'assertion qui compte : la tete repasse par 0, sinon elle reste enfoncee.
-    _eq(StateFx_LaughBobY($iHalf), 0, "2nde moitie : tete a sa place")
-    _eq(StateFx_LaughBobY($STATE_FX_LAUGH_CYCLE_MS - 1), 0, "fin de cycle : tete a sa place")
+    _eq(StateFx_LaughBobY($STATE_FX_LAUGH_CYCLE_MS), 0, "cycle suivant : tete a sa place")
+    _eq(StateFx_LaughBobY(-5), 0, "avant la pose : tete a sa place")
+
+    ; --- Bras du rire (issue #1487) -----------------------------------------
+    _eq(StateFx_LaughArmsY($STATE_FX_LAUGH_BOB_PX, False), -1, "debout : les bras montent quand la tete descend")
+    _eq(StateFx_LaughArmsY(0, False), 0, "debout, tete a sa place : bras a leur place")
+    _eq(StateFx_LaughArmsY($STATE_FX_LAUGH_BOB_PX, True), 0, "assis : les bras ne bougent pas (overArms)")
+
+    ; --- Mort de rire : quand l'animation de l'etat joue-t-elle ? ------------
+    _ok(StateFx_IsLaughAnimated(True, True, False, False, False), "mort de rire a sa table : il rit")
+    _ok(Not StateFx_IsLaughAnimated(False, True, False, False, False), "sans l'etat : non")
+    _ok(Not StateFx_IsLaughAnimated(True, False, False, False, False), "hors de la classe : non")
+    _ok(Not StateFx_IsLaughAnimated(True, True, True, False, False), "en marche : goto leve la pose")
+    _ok(Not StateFx_IsLaughAnimated(True, True, False, True, False), "une pose de mise en scene passe devant")
+    _ok(Not StateFx_IsLaughAnimated(True, True, False, False, True), "discute ou chantonne a sa table : SA_Talk passe devant")
 
     ; Periodicite : le cycle se repete a l'identique, aussi loin qu'aille
     ; l'horloge du module (elle n'est jamais remise a zero de la partie).
@@ -103,12 +119,6 @@ Func Test_StateFxTiming()
         _eq(StateFx_LaughBobY($fT + $STATE_FX_LAUGH_CYCLE_MS * 500), StateFx_LaughBobY($fT), _
                 "bond periodique a " & $fT & " ms (+500 cycles)")
     Next
-
-    ; Le dephasage decale l'eleve dans le cycle sans changer la forme du bond :
-    ; deux voisins qui rient ne pompent pas a l'unisson.
-    _eq(StateFx_LaughBobY(0, $iHalf), 0, "dephase d'une demi-periode : tete a sa place au temps 0")
-    _eq(StateFx_LaughBobY($iHalf, $iHalf), $STATE_FX_LAUGH_BOB_PX, "dephase d'une demi-periode : tete basse a mi-cycle")
-    _eq(StateFx_LaughBobY(42, $STATE_FX_LAUGH_CYCLE_MS), StateFx_LaughBobY(42), "dephasage d'un cycle entier sans effet")
 
     ; Le bond va vers le BAS (l'axe Y de l'ecran descend) : jamais negatif.
     _ok($STATE_FX_LAUGH_BOB_PX > 0, "le bond enfonce la tete, il ne la souleve pas")
@@ -170,24 +180,13 @@ Func Test_StateFxTiming()
     ; --- Bond parametre (US #1007) -------------------------------------------
     ; Un autre cycle et une autre amplitude que ceux du rire : c'est ce qu'une
     ; mise en scene d'attaque demande.
-    _eq(StateFx_LoopBobY(0, 400, 3), 3, "debut de cycle : tete basse de l'amplitude demandee")
-    _eq(StateFx_LoopBobY(199, 400, 3), 3, "1re moitie du cycle : tete encore basse")
-    ; L'assertion qui compte : la tete repasse par 0 a l'interieur du cycle.
-    _eq(StateFx_LoopBobY(200, 400, 3), 0, "2nde moitie du cycle : tete a sa place")
-    _eq(StateFx_LoopBobY(399, 400, 3), 0, "fin de cycle : tete a sa place")
-    _eq(StateFx_LoopBobY(400, 400, 3), 3, "cycle suivant : la tete repart en bas")
+    _eq(StateFx_LoopBobY(0, 400, 3), 0, "debut de cycle : tete a sa place")
+    _eq(StateFx_LoopBobY(199, 400, 3), 0, "1re moitie du cycle : tete encore a sa place")
+    _eq(StateFx_LoopBobY(200, 400, 3), 3, "2nde moitie du cycle : tete basse de l'amplitude demandee")
+    _eq(StateFx_LoopBobY(399, 400, 3), 3, "fin de cycle : tete basse")
+    ; L'assertion qui compte : la tete repasse par 0.
+    _eq(StateFx_LoopBobY(400, 400, 3), 0, "cycle suivant : la tete revient a sa place")
     _eq(StateFx_LoopBobY(10, 0, 3), 0, "cycle nul : la tete ne bouge pas")
-    _eq(StateFx_LoopBobY(0, 400, 3, 200), 0, "dephasage d'une demi-periode au temps 0")
-
-    ; Duree de N bonds : ce qu'attend une animation qui en demande un nombre.
-    _eq(StateFx_BobCyclesDurationMs(3, 200), 600, "3 bonds de 200 ms durent 600 ms")
-    _eq(StateFx_BobCyclesDurationMs(0, 200), 0, "aucun bond demande : rien a attendre")
-    _eq(StateFx_BobCyclesDurationMs(-2, 200), 0, "nombre de bonds negatif borne a 0")
-    ; La duree tombe PILE sur un debut de cycle, ou la courbe est en bas : c'est
-    ; pourquoi un pilote qui prend la main sur le bond doit remettre la tete a sa
-    ; place en sortant.
-    _eq(StateFx_LoopBobY(StateFx_BobCyclesDurationMs(3, 200), 200, $STATE_FX_LAUGH_BOB_PX), _
-            $STATE_FX_LAUGH_BOB_PX, "la fin des bonds tombe sur un debut de cycle, tete basse")
 
     ; --- Fondu entrant-sortant adouci (issue #1049) ----------------------------
     ; Cuit dans le composite de table comme la teinte : memes bornes a tenir. Un

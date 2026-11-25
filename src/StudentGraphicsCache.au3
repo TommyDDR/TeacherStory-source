@@ -704,6 +704,8 @@ Func Student_DrawUpperArmsToGraphics($hGraphics, $iIndex, $iDstX, $iDstY, $iArms
     If $iArmsIndex < 0 Then
         $iArmsIndex = Student_GetCurrentArmsIndex($iIndex)
     EndIf
+    ; Rire debout (issue #1487) : les bras montent quand la tete descend.
+    $iDstY += Render_ScaledOffset(StateFx_LaughArmsY(Student_GetHeadBobY($iIndex), $g_aStudents[$iIndex][$STUDENT_SEATED]))
     Student_DrawLookArmsToGraphics($hGraphics, $g_aStudents[$iIndex][$STUDENT_SEX], $iArmsIndex, Student_GetSkinRgb($iIndex), $iDstX, $iDstY)
 EndFunc
 
@@ -984,14 +986,20 @@ Func Student_SetRestLook($iIndex, $iLook)
     $g_aStudentRestLook[$iIndex] = Int($iLook)
 EndFunc
 
+; Une pose (bouche, yeux ou bras) est-elle posee sur cet eleve par une animation ?
+Func Student_HasExpression($iIndex)
+    If $iIndex < 0 Or $iIndex >= UBound($g_aStudentExprMouth) Then Return False
+    If Int($g_aStudentExprMouth[$iIndex]) >= 0 Or Int($g_aStudentExprMouth[$iIndex]) = $STUDENT_MOUTH_HIDE Then Return True
+    Return (Int($g_aStudentExprEyes[$iIndex]) >= 0 Or Int($g_aStudentExprArms[$iIndex]) >= 0)
+EndFunc
+
 ; Une animation tient-elle le visage ou le regard de cet eleve ? Expression posee
 ; (bouche, yeux ou bras), tete tournee, visage decale ou tete deplacee : dans
 ; tous ces cas le regard au repos lui cede la place, comme le currentAnim et les
 ; lookAt de l'original prennent le pas sur l'attente.
 Func Student_IsPosedByAnimation($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudentExprMouth) Then Return False
-    If Int($g_aStudentExprMouth[$iIndex]) >= 0 Or Int($g_aStudentExprMouth[$iIndex]) = $STUDENT_MOUTH_HIDE Then Return True
-    If Int($g_aStudentExprEyes[$iIndex]) >= 0 Or Int($g_aStudentExprArms[$iIndex]) >= 0 Then Return True
+    If Student_HasExpression($iIndex) Then Return True
     If Int($g_aStudentFaceShakeX[$iIndex]) <> 0 Then Return True
     If Int($g_aStudentHeadOffsetX[$iIndex]) <> 0 Or Int($g_aStudentHeadOffsetY[$iIndex]) <> 0 Then Return True
     If $iIndex < UBound($g_aStudentHeadTurned) And $g_aStudentHeadTurned[$iIndex] Then Return True

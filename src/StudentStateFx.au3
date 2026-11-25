@@ -91,8 +91,10 @@ Global $g_aStateFxBlinkEyes[0]
 ; rire ci-dessous ne touche plus au bond de cet eleve -- ni pour le poser, ni
 ; pour le remettre a 0, ce qu'elle fait par frame et qui ecraserait en silence
 ; le bond de l'animation. C'est l'animation qui rend la tete a sa place en
-; sortant (cf. StudentAttackAnim_ClearBob).
+; sortant (StateFx_ReleaseBob).
 Global $g_aStateFxBobAnimOwned[0]
+; Debut du rire en cours de l'eleve mort de rire (horloge du module), -1 sinon.
+Global $g_aStateFxLaughStartMs[0]
 
 ; Horloge du module en ms, demarree au premier appel.
 Func StateFx_NowMs()
@@ -122,6 +124,7 @@ Func StateFx_EnsureSchedule()
     ReDim $g_aStateFxHasCriterium[$iNew]
     ReDim $g_aStateFxIsSinging[$iNew]
     ReDim $g_aStateFxBobAnimOwned[$iNew]
+    ReDim $g_aStateFxLaughStartMs[$iNew]
     ReDim $g_aStateFxIsChatting[$iNew]
     ReDim $g_aStateFxChatPartner[$iNew]
     ReDim $g_aStateFxHasBook[$iNew]
@@ -146,6 +149,7 @@ Func StateFx_EnsureSchedule()
         $g_aStateFxHasCriterium[$i] = False
         $g_aStateFxIsSinging[$i] = False
         $g_aStateFxBobAnimOwned[$i] = False
+        $g_aStateFxLaughStartMs[$i] = -1
         $g_aStateFxIsChatting[$i] = False
         $g_aStateFxChatPartner[$i] = -1
         $g_aStateFxHasBook[$i] = False
@@ -186,6 +190,7 @@ Func StateFx_Reset()
     ReDim $g_aStateFxHasCriterium[0]
     ReDim $g_aStateFxIsSinging[0]
     ReDim $g_aStateFxBobAnimOwned[0]
+    ReDim $g_aStateFxLaughStartMs[0]
     ReDim $g_aStateFxIsChatting[0]
     ReDim $g_aStateFxChatPartner[0]
     ReDim $g_aStateFxHasBook[0]
@@ -243,6 +248,15 @@ Func StateFx_SetBobOwnedByAnim($iStudent, $bOwned)
     $g_aStateFxBobAnimOwned[$iStudent] = $bOwned
 EndFunc
 
+; Fin de la pose animee de l'eleve : sa tete est rendue a sa place (resetPose :
+; skin.head.y = 0) et la passe du rire reprend la main.
+Func StateFx_ReleaseBob($iStudent)
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStateFxBobAnimOwned) Then Return
+    If Not $g_aStateFxBobAnimOwned[$iStudent] Then Return
+    $g_aStateFxBobAnimOwned[$iStudent] = False
+    Student_SetHeadBobY($iStudent, 0)
+EndFunc
+
 ; Passe par frame de la scene ecole.
 Func StateFx_Update()
     Local $iStudentCount = UBound($g_aStudents)
@@ -288,7 +302,9 @@ Func StateFx_Update()
     For $i = 0 To $iStudentCount - 1
         Local $bVisible = StateVfx_IsVisibleFor($i)
         StateFx_UpdateHeadTint($i, $fNowMs)
-        StateFx_UpdateLaughBob($i, $fNowMs, $g_aStateFxIsLaughing[$i] And $bVisible)
+        Local $bTalksAtSeat = ($g_aStudents[$i][$STUDENT_SEATED] And ($g_aStateFxIsChatting[$i] Or $g_aStateFxIsSinging[$i]))
+        StateFx_UpdateLaughBob($i, $fNowMs, $g_aStateFxIsLaughing[$i] _
+                And StateFx_IsLaughAnimated(True, $bVisible, Student_GetWalkStep($i) >= 0, Student_HasExpression($i), $bTalksAtSeat))
         StateFx_UpdateCriteriumNoise($i, $fNowMs, $g_aStateFxHasCriterium[$i] And $bVisible)
         StateFx_UpdateSingNotes($i, $fNowMs, $g_aStateFxIsSinging[$i] And $bVisible)
         ; Discute et Chantonne ne font parler l'eleve qu'a sa table (Student.hx
@@ -467,21 +483,23 @@ Func StateFx_UpdateHeadTint($iStudent, $fNowMs)
     EndIf
 EndFunc
 
-; Bond de la tete du mort de rire. Le dephasage par indice d'eleve evite que deux
-; voisins pompent a l'unisson (meme intention que $STATE_VFX_FX_PHASE_STEP_MS
-; pour les gerbes de particules).
+; Bond de la tete du mort de rire, depuis la pose de son animation : il part tete
+; droite (Student.hx l. 881).
 Func StateFx_UpdateLaughBob($iStudent, $fNowMs, $bLaughing)
     ; Bond tenu par une animation (US #1007) : on ne touche a rien, PAS MEME au 0
     ; du cas « ne rit pas » -- ce 0 par frame est exactement ce qui ecrasait le
     ; bond d'une mise en scene.
     If $iStudent >= 0 And $iStudent < UBound($g_aStateFxBobAnimOwned) And $g_aStateFxBobAnimOwned[$iStudent] Then
+        $g_aStateFxLaughStartMs[$iStudent] = -1
         Return
     EndIf
     If Not $bLaughing Then
+        $g_aStateFxLaughStartMs[$iStudent] = -1
         Student_SetHeadBobY($iStudent, 0)
         Return
     EndIf
-    Student_SetHeadBobY($iStudent, StateFx_LaughBobY($fNowMs, $iStudent * $STATE_VFX_FX_PHASE_STEP_MS))
+    If $g_aStateFxLaughStartMs[$iStudent] < 0 Then $g_aStateFxLaughStartMs[$iStudent] = $fNowMs
+    Student_SetHeadBobY($iStudent, StateFx_LaughBobY($fNowMs - $g_aStateFxLaughStartMs[$iStudent]))
 EndFunc
 
 ; Bruit de criterium : un clic plus une onomatopee, a intervalle aleatoire. La

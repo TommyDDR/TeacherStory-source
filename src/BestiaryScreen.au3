@@ -683,6 +683,7 @@ Func BestiaryScreen_DrawStudent($hGfx, $fMs, $iFeetX, $iFeetY)
     Local $iFoot = 0
     Local $bKo = False
     Local $iFaceX = 0
+    Local $iBobY = 0
     Switch $g_iBestiaryStudentAnim
         Case $BEST_SANIM_STAND
             $iArms = $STUDENT_ARMS_IDLE_STAND
@@ -716,6 +717,8 @@ Func BestiaryScreen_DrawStudent($hGfx, $fMs, $iFeetX, $iFeetY)
                         $iArms = $STUDENT_ARMS_WRITE_FIRST + BestiaryRules_CycleFrame($fMs, $SKS_WRITE_FRAME_MS, $STUDENT_ARMS_WRITE_FRAME_COUNT)
                     Case $SKS_SA_ANIM_CRY
                         $iFaceX = Render_ScaledOffset(StudentCryRules_LookX($fMs))
+                    Case $SKS_SA_ANIM_LAUGH
+                        $iBobY = StateFx_LaughBobY($fMs)
                 EndSwitch
             EndIf
     EndSwitch
@@ -730,9 +733,11 @@ Func BestiaryScreen_DrawStudent($hGfx, $fMs, $iFeetX, $iFeetY)
     If $bKo Then Student_DrawLookArmsToGraphics($hGfx, $iSex, $iArms, $iSkin, $iX, $iY)
     If $iFoot >= 0 Then Student_DrawLookFeetToGraphics($hGfx, $iFoot, $iX, $iY)
     Local $bArmsOverHead = ($iArms = $STUDENT_ARMS_RAISE_HAND)
-    If Not $bKo And Not $bArmsOverHead Then Student_DrawLookArmsToGraphics($hGfx, $iSex, $iArms, $iSkin, $iX, $iY)
+    If Not $bKo And Not $bArmsOverHead Then
+        Student_DrawLookArmsToGraphics($hGfx, $iSex, $iArms, $iSkin, $iX, $iY + Render_ScaledOffset(StateFx_LaughArmsY($iBobY, False)))
+    EndIf
     Local $iHeadX = $iX
-    Local $iHeadY = $iY
+    Local $iHeadY = $iY + Render_ScaledOffset($iBobY)
     If $bKo Then
         $iHeadX += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_X)
         $iHeadY += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_Y)
