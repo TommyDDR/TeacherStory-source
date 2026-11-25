@@ -1728,6 +1728,8 @@ Func TeacherCutscene_TickStep($iIdx, $iType)
                 EndIf
                 Return True
             EndIf
+            ; fx.fadeOut / fadeIn : tween en TEase (issue #1493).
+            $fRatio = SceneFadeRules_Ease($fRatio)
             If $g_iTeacherCutsceneSceneFadeDirection = $TCS_FADE_IN Then
                 $g_fTeacherCutsceneSceneFadeAlpha = 1.0 - $fRatio
             Else
@@ -1908,9 +1910,10 @@ Func TeacherCutscene_GetCrossFadeAlpha()
     If $fFade < 1 Then $fFade = 1
     Local $fT = TimerDiff($g_hTeacherCutsceneCrossFadeTimer)
     Local $fBackAt = $g_iTeacherCutsceneCrossFadeGapMs + $fFade
-    If $fT < $fFade Then Return $fT / $fFade
+    ; Deux tweens en TEase (Fx.crossFade, issue #1493).
+    If $fT < $fFade Then Return SceneFadeRules_Ease($fT / $fFade)
     If $fT < $fBackAt Then Return 1.0
-    If $fT < $fBackAt + $fFade Then Return 1.0 - (($fT - $fBackAt) / $fFade)
+    If $fT < $fBackAt + $fFade Then Return 1.0 - SceneFadeRules_Ease(($fT - $fBackAt) / $fFade)
     $g_hTeacherCutsceneCrossFadeTimer = 0
     Return 0.0
 EndFunc

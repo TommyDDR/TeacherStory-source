@@ -1,7 +1,8 @@
 #include-once
 
+; Voile de sortie propre au jeu, la ou l'original change de page sans fondu : fin de
+; cours et depart en arret maladie volontaire.
 Global Const $FADE_MS = 800
-Global Const $FADE_COLOR = 0x2B1E41
 
 Global $g_bRoomCutsceneCameraActive = False
 Global $g_iRoomCutsceneCameraTargetX = 0
@@ -808,7 +809,7 @@ Func Home_BuildGoToBedCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Home_AddLieDownSteps($aSteps, $iRow, True)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $HOME_GO_TO_BED_ASLEEP_MS)
     SceneScore_AddSettle($aSteps, $iRow)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $SCS_SKIP_FADE_MS, $SCS_SHADOW_RGB)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
@@ -856,7 +857,7 @@ EndFunc
 ; mission. Appelée directement en fin de cinématique, ou après la fermeture du
 ; choix de skill (level-up) le cas échéant.
 Func Home_FinalizeNewMission()
-    TeacherCutscene_ForceSceneFadeOverlay(0, $FADE_COLOR)
+    TeacherCutscene_ForceSceneFadeOverlay(0, $SCS_SHADOW_RGB)
     ; Nouvelle journee : la lumiere eteinte au coucher se rallume.
     HomeLight_Reset()
     Mission_GenerateDefaultOffers()
@@ -923,9 +924,9 @@ EndFunc
 ; atterrit directement a l'intercours d'apres, a home, alite : cette pause
 ; herite automatiquement de la tuile "Arret Maladie" (cf.
 ; Mission_IsSickLeaveRestCell, qui la derive du cours defaite qui precede).
-; Un second fondu revele la scene. Le "Se lever !" qui suivra a cet intercours
-; est le flux normal, inchange (SickLeave_OnGetUpEnd), et enchaine sur le
-; premier cours reellement joue.
+; Le voile d'arrivee revele la scene (SceneArrivalFade). Le "Se lever !" qui
+; suivra a cet intercours est le flux normal, inchange (SickLeave_OnGetUpEnd), et
+; enchaine sur le premier cours reellement joue.
 ;
 ; Avant le fondu, L_GoToIll de l'original (Manager.hx l. 5916, issue #1138) :
 ; James sursaute, annonce [T_GoToIll], puis chez lui passe en pyjama, va au lit
@@ -954,7 +955,7 @@ Func SickLeave_BuildVoluntaryFadeOutCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0,
         SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbStaffDoor", 0)
     EndIf
     SceneScore_AddSettle($aSteps, $iRow)
-    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $SCS_SHADOW_RGB)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc
@@ -967,7 +968,7 @@ EndFunc
 Func SickLeave_OnVoluntaryFadeOutEnd()
     SceneScore_End()
     ; James quitte le clip « bed » : laisse en place, son decalage sur le lit
-    ; s'ajouterait a celui de l'alitement pendant le fondu d'entree (#1156).
+    ; s'ajouterait a celui de l'alitement sous le voile d'arrivee (#1156).
     Teacher_StopSpecialAnimation()
     ; Marque la pause d'ou l'arret a ete declenche (4e sprite de sa tuile
     ; normale, cf. RenderOutGameUi_DrawTimelineCellSprite) : a calculer avant
@@ -989,33 +990,6 @@ Func SickLeave_OnVoluntaryFadeOutEnd()
     StaffRoom_StartChrono()
     $g_tScene[$SCENE_PROF_X] = 185
     $g_tScene[$SCENE_PROF_Y] = 100
-    SickLeave_StartVoluntaryFadeInCutscene()
-EndFunc
-
-Func SickLeave_BuildVoluntaryFadeInCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
-    ; Le sprite "malade" est normalement applique automatiquement par
-    ; Render_DrawTeacherSprite (Mission_IsCurrentSceneSickLeave), mais cette
-    ; regle se desactive tant qu'une cutscene tourne (Teacher_HasSpecialAnimation).
-    ; Sans cet override explicite, James apparaitrait debout pendant tout le
-    ; fondu d'entree et ne passerait sous la couette qu'a la toute fin.
-    Local $aSteps[3][$TCS_COLS] = [ _
-            [$TCS_SPRITE_OVERRIDE, $ASSET_JAMES_MALADE, 0, 0, 0, 0], _
-            [$TCS_SCENE_FADE, $TCS_FADE_IN, $FADE_MS, $FADE_COLOR, 0, 0], _
-            [$TCS_END, 0, 0, 0, 0, 0] _
-            ]
-    Return $aSteps
-EndFunc
-
-Func SickLeave_StartVoluntaryFadeInCutscene()
-    ; Force le fondu a 1.0 avant de le faire disparaitre, comme School_BuildArrivalCutscene :
-    ; evite un flash si l'overlay orphelin s'etait deja mis a se resorber seul.
-    TeacherCutscene_ForceSceneFadeOverlay(1.0, $FADE_COLOR)
-    Local $aSteps = SickLeave_BuildVoluntaryFadeInCutscene()
-    TeacherCutscene_Start($aSteps, "SickLeave_OnVoluntaryFadeInEnd")
-EndFunc
-
-Func SickLeave_OnVoluntaryFadeInEnd()
-    Teacher_StopSpecialAnimation()
 EndFunc
 
 ; Clic sur la machine a cafe de la salle des profs (Manager.hx l. 2473, issue
@@ -1465,7 +1439,6 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $iBaseCameraX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($iViewWidth / $WORLD_RENDER_SCALE) / 2) + 12
     Local $iBaseCameraY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
 
-    Local $iFadeInMs = 800
     Local $iCameraTravelMs = 2000
     Local $iSplashMs = 1200
 
@@ -1496,15 +1469,14 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     $g_tScene[$SCENE_PROF_Y] = $iJamesCorridorStartY
     Teacher_SetAnimation($JAMES_ANIM_BACK_STAND)
     $g_tScene[$SCENE_PROF_FRAME] = 0
-    TeacherCutscene_ForceSceneFadeOverlay(1.0, $FADE_COLOR)
     ; teacher.setSuitcase(newDay) : mallette a la main le matin, sur le bureau
     ; l'apres-midi.
     TeacherSuitcase_Set($bMorning)
-    ; Le matin, James est sur le scooter : son sprite pieton est masque des le
-    ; fondu d'entree et ne reapparait qu'apres le passage (JamesScooter_End).
+    ; Le matin, James est sur le scooter : son sprite pieton est masque des
+    ; l'arrivee et ne reapparait qu'apres le passage (JamesScooter_End).
     JamesScooter_SetTeacherHidden($bMorning)
     ; Les eleves attendent debout a cote de leur chaise jusqu'au "bonjour"
-    ; (issue #652) ; masque par le fondu noir initial ci-dessus.
+    ; (issue #652) ; sous le voile d'arrivee.
     School_ArrivalStandAllStudents()
 
     Local $aSteps[0][$TCS_COLS]
@@ -1513,8 +1485,8 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY)
     ; if( newDay ) radio.playOnChannel(...) : la radio part avec la cinematique.
     If $bMorning Then SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "JamesScooter_StartRadio")
-    ; Le fondu d'entree du jeu tient lieu du « 500; » initial.
-    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_IN, $iFadeInMs, $FADE_COLOR)
+    ; 500; -- le voile d'arrivee se leve pendant ce temps, sans la retenir (#1493).
+    SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 500)
 
     If $bMorning Then
         ; tweenScroll(RWID*0.7, scroll.cy, 1500); 1100; _startScooter();
@@ -1685,6 +1657,9 @@ Func School_BeginCourseArrival()
     ; ou il etait cuit.
     $g_bStudentBarsHiddenUntilFight = True
     Render_InvalidateAllCaches()
+    ; Tout premier choix de mission : la scene etait deja l'ecole (#417), son voile
+    ; part ici (issue #1493).
+    SceneArrivalFade_Start()
     School_StartArrivalCutscene()
 EndFunc
 
@@ -1829,7 +1804,7 @@ Func School_BuildCourseEndCutscene($iCause)
         SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "DecorFx_SkullySaySomething")
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, $DECORFX_SKULLY_SAY_WAIT_MS)
     EndIf
-    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $FADE_COLOR)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_SCENE_FADE, $TCS_FADE_OUT, $FADE_MS, $SCS_SHADOW_RGB)
     SceneScore_AddEnd($aSteps, $iRow)
     Return $aSteps
 EndFunc

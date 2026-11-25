@@ -108,8 +108,8 @@ Func HomeMedic_IsSickAtHome()
     Return Scene_IsHome() And Mission_IsCurrentSceneSickLeave()
 EndFunc
 
-; La scene attend que la maison soit montree : aucune autre cinematique (le fondu
-; d'entree de l'arret volontaire), aucun ecran par-dessus (bilan de la crise).
+; La scene attend que la maison soit montree : aucune autre cinematique, aucun ecran
+; par-dessus (bilan de la crise). Le voile d'arrivee ne la retient pas (issue #1493).
 Func HomeMedic_CanStartVisit()
     If TeacherCutscene_IsActive() Then Return False
     If Game_IsMusicBlocked() Then Return False

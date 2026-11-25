@@ -156,7 +156,8 @@ EndFunc
 Func PhotoMode_EnterScene($iSceneType)
     If Int($g_tScene[$SCENE_ACTIVE_TYPE]) <> $iSceneType Then Scene_SetActiveScene($iSceneType)
     If TeacherCutscene_IsActive() Then TeacherCutscene_SkipToEnd()
-    TeacherCutscene_ForceSceneFadeOverlay(0, $FADE_COLOR)
+    TeacherCutscene_ForceSceneFadeOverlay(0, $SCS_SHADOW_RGB)
+    SceneArrivalFade_Stop()
     Room_ResetCutsceneCamera()
 EndFunc
 

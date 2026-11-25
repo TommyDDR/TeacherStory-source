@@ -109,6 +109,7 @@
 ; de la fin de cours, de la crise de nerfs, des assistants et des objets. Sans
 ; dependance au jeu (tests/test_scene_score.au3).
 #include "SceneScoreRules.au3"
+#include "SceneFadeRules.au3"
 ; Multiplicateurs et enchainements des deplacements mis en scene en classe
 ; (#1161) : arrivee, fin de cours, retardataire, echanges, livreur... Sans
 ; dependance au jeu (tests/test_scene_move_rules.au3).
@@ -2562,6 +2563,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "ActionLock.au3"
 ; Bandes cinema tant que les actions sont bloquees (issue #1200).
 #include "CineBands.au3"
+#include "SceneArrivalFade.au3"
 ; Decor de Noel du 1er au 31 decembre, touche N (issue #1200).
 #include "XmasDecor.au3"
 ; Cadeaux de Noel : stock, bouton « Ouvrir un cadeau » et ouverture (issue #1271).
@@ -2769,6 +2771,8 @@ Func Game_Init()
     ; Chrono hors classe ecoule pendant l'absence du joueur (issue #1461) : en
     ; dernier, l'arrivee en cours joue ses sons et recadre la camera.
     If $bGameLoaded Then RestChrono_OnGameLoaded()
+    ; La scene chargee se decouvre, comme a toute page de l'original (issue #1493).
+    SceneArrivalFade_Start()
 EndFunc
 
 Func Game_FatalStartupError($sMessage)
@@ -2966,9 +2970,10 @@ Func Game_ShowLoadingScreen()
         Return
     EndIf
 
-    ; Fond : meme violet que les fondus de scene.
+    ; Fond : meme violet que les voiles de scene (Const.SHADOW_COLOR) ; celui
+    ; d'arrivee s'y enchaine.
     If $g_tEngine[$ENGINE_LOGICAL_GFX] = 0 Then
-        GUISetBkColor($FADE_COLOR, $g_tEngine[$ENGINE_GUI])
+        GUISetBkColor($SCS_SHADOW_RGB, $g_tEngine[$ENGINE_GUI])
         Return
     EndIf
 
@@ -2976,7 +2981,7 @@ Func Game_ShowLoadingScreen()
     Local $iWidth = $g_tEngine[$ENGINE_LOGICAL_WIDTH]
     Local $iHeight = $g_tEngine[$ENGINE_LOGICAL_HEIGHT]
 
-    Local $hBrush = Render_CreateSolidBrush(BitOR(0xFF000000, $FADE_COLOR))
+    Local $hBrush = Render_CreateSolidBrush(BitOR(0xFF000000, $SCS_SHADOW_RGB))
     _GDIPlus_GraphicsFillRect($hGraphics, 0, 0, $iWidth, $iHeight, $hBrush)
     _GDIPlus_BrushDispose($hBrush)
 
@@ -6138,6 +6143,8 @@ Func Game_Update()
     ; pour tourner quel que soit l'ecran affiche.
     If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_GFX)
     TeacherCutscene_UpdateOrphanSceneFade()
+    ; Voile d'arrivee dans la scene (issue #1493).
+    SceneArrivalFade_Update()
 
     ; Moteur de particules (US #787) : avance avant le return « Chez soi » pour
     ; que les effets en vol finissent leur vie meme derriere un ecran plein
