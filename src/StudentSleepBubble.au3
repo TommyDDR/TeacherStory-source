@@ -131,10 +131,16 @@ Func SleepBubble_DrawForStudent($iStudent, $fElapsedMs)
         Return
     EndIf
 
+    ; Enfant du sprite (iso/Student.hx l. 219) : la bulle suit ses sauts et ses
+    ; decalages (issue #1496).
+    Local $iScreenX = Render_WorldToScreenX($iWorldX)
+    Local $iScreenY = Render_WorldToScreenY($iWorldY)
+    Render_AddStudentDrawOffset($iStudent, $iScreenX, $iScreenY)
+
     Local $iSrcX = SleepBubble_GetFrameIndex($fElapsedMs) * $SLEEP_BUBBLE_FRAME_W
     _GDIPlus_GraphicsDrawImageRectRect($g_tEngine[$ENGINE_LOGICAL_GFX], $g_aAssets[$iAsset], _
             $iSrcX, 0, $SLEEP_BUBBLE_FRAME_W, $SLEEP_BUBBLE_FRAME_H, _
-            Render_WorldToScreenX($iWorldX), Render_WorldToScreenY($iWorldY), _
+            $iScreenX, $iScreenY, _
             Render_ScaledSize($SLEEP_BUBBLE_FRAME_W), Render_ScaledSize($SLEEP_BUBBLE_FRAME_H))
 EndFunc
 

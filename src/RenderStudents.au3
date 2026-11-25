@@ -285,7 +285,39 @@ EndFunc
 ; element n = $RENDER_FLOOR_DECOR_KIND_BASE - n (issue #1177).
 Global Const $RENDER_FLOOR_DECOR_KIND_BASE = -100
 
+; Decalages d'eleve dessines par la passe de la classe en cours (issue #1496) :
+; saut, recul, tremblement ou glissement d'assise d'un eleve assis, en pixels ECRAN.
+; Ce qui est accroche a lui hors du composite de sa table (aureole, points, bulles)
+; les relit : les recalculer tirerait un autre tremblement que celui du corps. Vide
+; tant qu'aucun eleve ne bouge.
+Global Enum $STUDENT_DRAW_OFFSET_STUDENT = 0, $STUDENT_DRAW_OFFSET_X, $STUDENT_DRAW_OFFSET_Y, $STUDENT_DRAW_OFFSET_COLS
+Global $g_aStudentDrawOffsets[8][$STUDENT_DRAW_OFFSET_COLS]
+Global $g_iStudentDrawOffsetCount = 0
+
+Func Render_NoteStudentDrawOffset($iStudent, $iDx, $iDy)
+    If $iStudent < 0 Then Return
+    If $g_iStudentDrawOffsetCount >= UBound($g_aStudentDrawOffsets) Then
+        ReDim $g_aStudentDrawOffsets[$g_iStudentDrawOffsetCount * 2][$STUDENT_DRAW_OFFSET_COLS]
+    EndIf
+    $g_aStudentDrawOffsets[$g_iStudentDrawOffsetCount][$STUDENT_DRAW_OFFSET_STUDENT] = $iStudent
+    $g_aStudentDrawOffsets[$g_iStudentDrawOffsetCount][$STUDENT_DRAW_OFFSET_X] = $iDx
+    $g_aStudentDrawOffsets[$g_iStudentDrawOffsetCount][$STUDENT_DRAW_OFFSET_Y] = $iDy
+    $g_iStudentDrawOffsetCount += 1
+EndFunc
+
+; Ajoute a ($iX, $iY), en pixels ECRAN, le decalage avec lequel l'eleve vient d'etre
+; dessine ; ne change rien s'il est a sa place.
+Func Render_AddStudentDrawOffset($iStudent, ByRef $iX, ByRef $iY)
+    For $i = 0 To $g_iStudentDrawOffsetCount - 1
+        If $g_aStudentDrawOffsets[$i][$STUDENT_DRAW_OFFSET_STUDENT] <> $iStudent Then ContinueLoop
+        $iX += $g_aStudentDrawOffsets[$i][$STUDENT_DRAW_OFFSET_X]
+        $iY += $g_aStudentDrawOffsets[$i][$STUDENT_DRAW_OFFSET_Y]
+        Return
+    Next
+EndFunc
+
 Func Render_DrawDepthSortedClassroom()
+    $g_iStudentDrawOffsetCount = 0
     ; Page « scene » du profiler (issue #1191) : preparation et tri des acteurs,
     ; puis groupes de tables et acteurs, cumules sur la passe.
     Local $bPerf = $g_bPerfEnabled
@@ -1165,6 +1197,7 @@ Func Render_DrawTableGroup($iTableIndex, $iTableAsset, $bSelectionMode, $bGlowSe
     ; Le registre porte les hooks de tous les modules concernes ; un decalage nul
     ; peut valoir revendication (cf. SkillAnim_GetTableMoveOffset).
     If $bDrawChair And SkillAnim_GetTableMoveOffset($iTableIndex) Then
+        Render_NoteStudentDrawOffset($iStudentIndex, $g_iSkillAnimMoveDx, $g_iSkillAnimMoveDy)
         Render_DrawTableGroupDirect($iTableIndex, $iTableAsset, $iStudentIndex, $bDefeated, $iBagStudent, _
                 $g_iSkillAnimMoveDy, $g_iSkillAnimMoveDx)
         Return

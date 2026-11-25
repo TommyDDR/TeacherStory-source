@@ -554,6 +554,9 @@ Func RaiseHand_GetBubbleRect($iStudent, ByRef $iX, ByRef $iY, ByRef $iW, ByRef $
 
     Local $iScreenX = Render_WorldToScreenX($g_aStudents[$iStudent][$STUDENT_WORLD_X])
     Local $iScreenY = Render_WorldToScreenY($g_aStudents[$iStudent][$STUDENT_WORLD_Y])
+    ; Le bouton de l'original suit le sprite (Iso.updateButton) : saut et decalages
+    ; compris (issue #1496).
+    Render_AddStudentDrawOffset($iStudent, $iScreenX, $iScreenY)
     $iX = $iScreenX + Render_ScaledOffset($STUDENT_COMPOSITE_LEFT) - Render_ScaledOffset($RAISE_HAND_POPUP_GAP) - $iW
     $iY = $iScreenY + Render_ScaledOffset($STUDENT_COMPOSITE_TOP) + RaiseHand_GetBobOffset()
     Return True
