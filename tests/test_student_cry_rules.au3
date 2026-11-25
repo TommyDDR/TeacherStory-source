@@ -65,6 +65,13 @@ Func _Test_ExcludeScore()
             "partition coupee : l'exclu sort")
     _ok(StringInStr(_Test_ExcludeBody("StudentWalk.au3", "StudentWalk_FinishAll"), "$g_iStudentExcludeLeaving") > 0, _
             "sauvegarde pendant la sortie : l'exclu n'est plus assis")
+    ; La poussiere de la porte claquee part de la case EXIT, devant la porte (27 px de
+    ; large) : iso a (28, 7) du coin du dessin, puis (-5, +20).
+    Local $sScene = FileRead(@ScriptDir & "\..\src\SceneScore.au3")
+    _ok(StringRegExp($sScene, '(?m)^Global Const \$SCS_DOOR_ISO_DX = 28\b') And StringRegExp($sScene, '(?m)^Global Const \$SCS_DOOR_ISO_DY = 7\b'), _
+            "iso de la porte, depuis le coin de son dessin")
+    _ok(StringInStr($sScene, "$SCS_SLAM_DUST_DX = $SCS_DOOR_ISO_DX - 5") > 0 And StringInStr($sScene, "$SCS_SLAM_DUST_DY = $SCS_DOOR_ISO_DY + 20") > 0, _
+            "poussiere devant la porte")
     ; closeDoor(true) fait sauter le globe ; scaleX = 1 a l'arrivee.
     _ok(StringInStr(_Test_ExcludeBody("SceneScore.au3", "SceneScore_CbDoor"), "DecorFx_TriggerGlobeHop()") > 0, "porte claquee : le globe saute")
     _ok(StringRegExp(_Test_ExcludeBody("StudentWalk.au3", "StudentWalk_AdvanceWalker"), '\[\$SWALK_EXCLUDE\]\) <> 0 Then\s+\$g_aStudentWalkers\[\$iWalker\]\[\$SWALK_FACING_RIGHT\] = 0'), _
