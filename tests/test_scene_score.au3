@@ -518,6 +518,15 @@ Func Test_SceneScore()
     _ok(StringRegExp($sLivreur, '(?m)^Global Const \$LIVREUR_VISIBILITY_MS = 250\b'), "livreur : 250 ms")
     _ok(StringInStr(_Test_ScsFuncBody("Livreur.au3", "Livreur_DrawCorridor"), "Livreur_GetAlpha()") > 0, "livreur : fondu aussi dans le couloir")
 
+    ; --- Neons du debut de cours (issue #1494) : ni son, ni « Clic. » ----------
+    Local $sNeonStart = _Test_ScsFuncBody("ClassLight.au3", "ClassLight_OnCourseStart")
+    _ok(StringInStr($sNeonStart, "$g_bClassLightNeon = True") > 0, "debut de cours : neons allumes")
+    _ok(StringInStr($sNeonStart, "ClassLight_SetNeon(") = 0 And StringInStr($sNeonStart, "Sound_") = 0, _
+            "debut de cours : pas de clic d'interrupteur")
+    _ok(StringInStr(_Test_ScsFuncBody("ClassLight.au3", "ClassLight_CbExitSwitchOff"), "ClassLight_SetNeon(False)") > 0 _
+            And StringInStr(_Test_ScsFuncBody("ClassLight.au3", "ClassLight_HandleSwitchClick"), "ClassLight_SetNeon(") > 0, _
+            "fin de cours et clic du joueur : le clic s'entend")
+
     ; --- 7. Les couleurs dans la palette ---------------------------------------
     Local $sUtils = _Test_ScsReadSrc("gfx\Utils.au3")
     Local $aBases = StringRegExp($sUtils, '(?m)^Global Const \$CFG_PALETTE_BASES\s*=\s*([0-9]+)', 3)
