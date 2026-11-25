@@ -4,7 +4,8 @@
 ;
 ;  - skully / bonaparte : petit saut sur place au clic.
 ;  - hamster            : le clip lib.Hamster de l'original au clic (issue #1179).
-;  - globe              : le clip « globe » de l'original au clic (issue #1258).
+;  - globe              : le clip « globe » de l'original au clic (issue #1258) ; il
+;                         saute avec sa feuille quand la porte claque (issue #1485).
 ;
 ; Skully, bonaparte et hamster sont normalement baques dans la scene statique.
 ; Pendant leur animation ils en sont exclus (DecorFx_Is*Animating, teste dans
@@ -79,6 +80,7 @@ Global $g_hDecorFxHamsterShakeTimer = 0
 Global $g_hDecorFxHamsterCooldownTimer = 0
 Global $g_hDecorFxGlobeTimer = 0
 Global $g_hDecorFxGlobeCooldownTimer = 0
+Global $g_hDecorFxGlobeHopTimer = 0
 
 ; --- Etat "en cours d'animation" (utilise pour exclure du bake statique) ------
 
@@ -199,6 +201,19 @@ Func DecorFx_StopGlobe()
     If DecorFx_IsGlobeInStaticPlan() Then Render_RebuildStaticScene()
 EndFunc
 
+; Porte claquee : le globe saute sur sa table. Dans l'original il n'existe que dans la
+; salle du cours (furns.exists("earth")), donc jamais hors du tri de profondeur ; un
+; clip deja lance continue (play()).
+Func DecorFx_TriggerGlobeHop()
+    If Not Scene_IsSchool() Or DecorFx_IsGlobeInStaticPlan() Then Return
+    If $g_hDecorFxGlobeHopTimer = 0 Then $g_hDecorFxGlobeHopTimer = TimerInit()
+EndFunc
+
+Func DecorFx_GlobeHopY()
+    If $g_hDecorFxGlobeHopTimer = 0 Then Return 0
+    Return DecorAnimRules_GlobeHopY(TimerDiff($g_hDecorFxGlobeHopTimer))
+EndFunc
+
 ; Colonne courante du clip, -1 une fois ses images jouees.
 Func DecorFx_GlobeColumn()
     If $g_hDecorFxGlobeTimer = 0 Then Return -1
@@ -242,6 +257,10 @@ Func DecorFx_Update()
     EndIf
 
     If $g_hDecorFxGlobeTimer <> 0 And DecorFx_GlobeColumn() < 0 Then DecorFx_StopGlobe()
+
+    If $g_hDecorFxGlobeHopTimer <> 0 And DecorAnimRules_IsGlobeHopOver(TimerDiff($g_hDecorFxGlobeHopTimer)) Then
+        $g_hDecorFxGlobeHopTimer = 0
+    EndIf
 EndFunc
 
 ; --- Calcul des offsets courants ----------------------------------------------

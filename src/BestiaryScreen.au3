@@ -682,6 +682,7 @@ Func BestiaryScreen_DrawStudent($hGfx, $fMs, $iFeetX, $iFeetY)
     Local $iMouth = $g_aBestiaryLook[$SLOOK_MOUTH]
     Local $iFoot = 0
     Local $bKo = False
+    Local $iFaceX = 0
     Switch $g_iBestiaryStudentAnim
         Case $BEST_SANIM_STAND
             $iArms = $STUDENT_ARMS_IDLE_STAND
@@ -713,6 +714,8 @@ Func BestiaryScreen_DrawStudent($hGfx, $fMs, $iFeetX, $iFeetY)
                         $iMouth = (BestiaryRules_CycleFrame($fMs, $SKS_TALK_FRAME_MS, 2) = 0) ? $STUDENT_MOUTH_OOH : $STUDENT_MOUTH_SOURIRE
                     Case $SKS_SA_ANIM_WRITE
                         $iArms = $STUDENT_ARMS_WRITE_FIRST + BestiaryRules_CycleFrame($fMs, $SKS_WRITE_FRAME_MS, $STUDENT_ARMS_WRITE_FRAME_COUNT)
+                    Case $SKS_SA_ANIM_CRY
+                        $iFaceX = Render_ScaledOffset(StudentCryRules_LookX($fMs))
                 EndSwitch
             EndIf
     EndSwitch
@@ -735,7 +738,7 @@ Func BestiaryScreen_DrawStudent($hGfx, $fMs, $iFeetX, $iFeetY)
         $iHeadY += Render_ScaledOffset($STUDENT_KO_HEAD_OFFSET_Y)
     EndIf
     Student_DrawLookHeadToGraphics($hGfx, $iSex, $g_aBestiaryLook[$SLOOK_HEAD], $iEyes, $iMouth, _
-            $g_aBestiaryTintLayers[$STUDENT_TINT_HAIR], $iSkin, 0, $iHeadX, $iHeadY)
+            $g_aBestiaryTintLayers[$STUDENT_TINT_HAIR], $iSkin, $iFaceX, $iHeadX, $iHeadY)
     If $bArmsOverHead Then Student_DrawLookArmsToGraphics($hGfx, $iSex, $iArms, $iSkin, $iX, $iY)
     ; Inverse exact plutot que ResetTransform (#703).
     _GDIPlus_GraphicsScaleTransform($hGfx, 1 / $BEST_STUDENT_ZOOM, 1 / $BEST_STUDENT_ZOOM)

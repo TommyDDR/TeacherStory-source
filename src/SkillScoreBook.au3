@@ -1410,15 +1410,19 @@ EndFunc
 ;     s.setAnim(SA_Cry);
 ;     SBANK.debuff03().play();
 ;     700;
-;     s.cd.set("forceCry", 90);
-;   L_StudentGoOut :
+;     s.cd.set("forceCry", 90);          -- StudentCry.au3
+;   Les etats perdus (L_RemoveState), puis L_StudentGoOut :
 ;     s.jump(1);
 ;     500;
-;     s.goto(Const.EXIT, 0.8) > end;   -- StudentExclude_StartRunner, a la
-;     openDoor() > 500;                   resolution du skill
+;     s.goto(Const.EXIT, 0.8) > end;     -- SkillScore_SendTargetOut, le marcheur
+;     s.sprite.scaleX = 1;                  de sortie (StudentWalk) fait le reste
+;     openDoor() > 500;
 ;     closeDoor(true);
+;
+; L_EndTeacherAction vient apres (St, methode 4853) : James attend la porte claquee
+; pour se redresser et rentrer (StudentExclude_IsOver, SkillScore_BuildCutscene).
 Func SkillScore_BuildExclusion($iSkillId, $iTarget)
-    Local $aSteps[25][$SAT_COLS] = [ _
+    Local $aSteps[27][$SAT_COLS] = [ _
             [$SKS_SFX, $SKS_SFX_WIND_LONG, 0, 0, 0, 0, 0], _
             [$SKS_POSE, $SKS_TA_POINT_COOL, 0, 0, 0, 0, 0], _
             [$SKS_WAIT, 100, 0, 0, 0, 0, 1], _
@@ -1439,12 +1443,42 @@ Func SkillScore_BuildExclusion($iSkillId, $iTarget)
             [$SKS_SPOSE, $SKS_WHO_TARGET, $SKS_SA_CRY, 0, 0, 0, 0], _
             [$SKS_SFX, $SKS_SFX_DEBUFF_03, 0, 0, 0, 0, 0], _
             [$SKS_WAIT, 700, 0, 0, 0, 0, 1], _
+            [$SKS_CALL, "SkillScore_ForceTargetCry", 0, 0, 0, 0, 0], _
+            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_WAIT_UNTIL, "SkillScore_AreFeedbacksDone", $SKILL_CAST_WAIT_TIMEOUT_MS, 0, 0, 0, 1], _
             [$SKS_JUMP, $SKS_WHO_TARGET, 1, 0, 0, 0, 0], _
             [$SKS_WAIT, 500, 0, 0, 0, 0, 1], _
-            [$SKS_RESOLVE, 0, 0, 0, 0, 0, 0], _
+            [$SKS_CALL, "SkillScore_SendTargetOut", 0, 0, 0, 0, 0], _
             [$SKS_END, 0, 0, 0, 0, 0, 0] _
             ]
     Return $aSteps
+EndFunc
+
+; La partition d'Exclusion joue-t-elle sur cet eleve ? Elle le fera sortir elle-meme.
+Func SkillScore_IsExcluding($iStudent)
+    If $g_iSkillScoreContext <> $SKS_CTX_SKILL Or Int($iStudent) <> $g_iSkillScoreTarget Then Return False
+    If Not SkillAnim_IsSkillInList($g_aExclusionSkillIds, $g_iSkillScoreSkillId) Then Return False
+    Return SatTimeline_IsActive($g_aSkillScoreTimeline)
+EndFunc
+
+; s.cd.set("forceCry", 90).
+Func SkillScore_ForceTargetCry($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    StudentCry_Force($g_iSkillScoreTarget)
+EndFunc
+
+; Les retours de jeu du skill (etats perdus) sont passes : les logs de l'original se
+; jouent un par un.
+Func SkillScore_AreFeedbacksDone()
+    Return Not GameFeedback_IsQueueBusy()
+EndFunc
+
+; s.goto(Const.EXIT, 0.8) : la pose est levee (resetPose), l'exclu part. Rien si le
+; skill n'a pas pu s'appliquer.
+Func SkillScore_SendTargetOut($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
+    Local $iStudent = Int($g_iSkillScoreTarget)
+    If Not StudentExclude_IsLeaving($iStudent) Then Return
+    SkillScore_ClearStudentPose($iStudent)
+    StudentExclude_Leave($iStudent)
 EndFunc
 
 ;--- Rafale de savoir -------------------------------------------------------

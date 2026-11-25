@@ -1074,6 +1074,9 @@ Func Student_GetCurrentEyesId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return 0
     EndIf
+    ; Pleurs d'Exclusion (issue #1485) : l'original reecrit les yeux et la bouche a
+    ; chaque image, par-dessus tout etat et toute expression.
+    If UBound($g_aStudentCry) > 0 And StudentCry_IsFaceHeld($iIndex) Then Return $STUDENT_EYES_ASLEEP
     Local $iStateRow = StateVfx_GetTraitRow($iIndex, $STATE_VFX_EYES)
     Local $iForcedEyes = StateVfx_RowTrait($iStateRow, $STATE_VFX_EYES, $STATE_VFX_TIER_FORCE)
     If $iForcedEyes <> $STATE_VFX_KEEP Then
@@ -1121,6 +1124,7 @@ Func Student_GetCurrentMouthId($iIndex)
     If $iIndex < 0 Or $iIndex >= UBound($g_aStudents) Then
         Return $STUDENT_MOUTH_IDLE_FIRST
     EndIf
+    If UBound($g_aStudentCry) > 0 And StudentCry_IsFaceHeld($iIndex) Then Return $STUDENT_MOUTH_EFFRAYE
     Local $iStateRow = StateVfx_GetTraitRow($iIndex, $STATE_VFX_MOUTH)
     Local $iForcedMouth = StateVfx_RowTrait($iStateRow, $STATE_VFX_MOUTH, $STATE_VFX_TIER_FORCE)
     ; L'eleve qui discute ou chantonne a sa table PARLE (issue #1284) : dans

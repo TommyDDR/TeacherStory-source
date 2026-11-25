@@ -33,11 +33,16 @@ Global Const $SCS_CRAZY_DUST_MS = 200
 Global Const $SCS_CRAZY_DUST_COUNT = 5
 
 ; closeDoor(true) (l. 2863) : shake(0.5, 900) et la poussiere du plafond au-dessus
-; de la porte (dustCeil(porte.x - 5, porte.y + 20, 15)).
+; devant la porte : dustCeil(door.iso.sprite.x - 5, door.iso.sprite.y + 20, 15).
+; door.iso est la case EXIT, dans la salle, pas le coin du dessin de la porte : celui-ci
+; (lib.Porte, pose a (-16, 17) de l'iso, porte ouverte a (-12, -24) dans le clip) est a
+; (-28, -7) de l'iso (issue #1485).
 Global Const $SCS_SLAM_SHAKE_POW = 0.5
 Global Const $SCS_SLAM_SHAKE_MS = 900
-Global Const $SCS_SLAM_DUST_DX = -5
-Global Const $SCS_SLAM_DUST_DY = 20
+Global Const $SCS_DOOR_ISO_DX = 28
+Global Const $SCS_DOOR_ISO_DY = 7
+Global Const $SCS_SLAM_DUST_DX = $SCS_DOOR_ISO_DX - 5
+Global Const $SCS_SLAM_DUST_DY = $SCS_DOOR_ISO_DY + 20
 Global Const $SCS_SLAM_DUST_RADIUS = 15
 
 ; death (l. 4777) : fx.dustCeil(200, 100, 200), en pixels d'ecran de l'original
@@ -224,6 +229,8 @@ Func SceneScore_CbDoor($iOpen = 0, $iViolent = 0, $iArg3 = 0, $iArg4 = 0)
     EndIf
     Sound_PlaySfxEx($SCS_SFX_DOOR_SLAM)
     If Anim_IsMuted() Then Return
+    ; furns.get("earth").furnMc.play().
+    DecorFx_TriggerGlobeHop()
     TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCS_SLAM_SHAKE_POW), $SCS_SLAM_SHAKE_MS)
     If Not $g_bGfxReady Then Return
     Local $iDoorX = 0, $iDoorY = 0
@@ -232,8 +239,8 @@ Func SceneScore_CbDoor($iOpen = 0, $iViolent = 0, $iArg3 = 0, $iArg4 = 0)
             $SCS_SLAM_DUST_RADIUS)
 EndFunc
 
-; Le coin haut-gauche du sprite de la porte de la salle active, en coordonnees
-; monde (door.iso.sprite de l'original).
+; Le coin haut-gauche du dessin de la porte de la salle active, en coordonnees monde.
+; L'iso de la porte (door.iso.sprite de l'original) est a ($SCS_DOOR_ISO_DX, _DY) de la.
 Func SceneScore_GetDoorWorldPoint(ByRef $iX, ByRef $iY)
     $iX = Int($g_tScene[$SCENE_ACTIVE_ROOM_X]) + $CLASSROOM_DOOR_OFFSET_X
     $iY = Int($g_tScene[$SCENE_ACTIVE_ROOM_Y]) + $CLASSROOM_DOOR_OFFSET_Y
