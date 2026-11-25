@@ -4640,16 +4640,18 @@ Func Skills_HandleExcludeStudent($iTargetStudent)
     ; L'exclu perd ses etats negatifs et critiques, Discute compris, et garde les
     ; positifs (St, methode 4853 ; issue #1217). Son bavard et son amoureux en
     ; subissent les suites (StateLinks.au3).
-    State_RemoveNegativeAndCriticalStates($iTargetStudent)
+    Local $bStatesLost = State_RemoveNegativeAndCriticalStates($iTargetStudent)
 
     ; L'eleve sort par la porte (marche + porte + fondu), la sortie de classe de
-    ; l'original (L_StudentGoOut). Sa partition (SkillScore_BuildExclusion, issue
-    ; #1134) a deja joue le pointage, les pleurs et le petit saut qui la precede.
-    ; Le runner passe $STUDENT_SEATED a False et dessine l'eleve jusqu'a la fin du
-    ; fondu.
-    StudentExclude_StartRunner($iTargetStudent)
-    If Not StudentWalk_IsWalking($iTargetStudent) Then
-        $g_aStudents[$iTargetStudent][$STUDENT_SEATED] = False
+    ; l'original (L_StudentGoOut). Sa partition (SkillScore_BuildExclusion) joue
+    ; encore le petit saut et les 500 ms qui la precedent : c'est elle qui le fait
+    ; partir (issue #1485). Sans partition en cours, il part aussitot. Le runner
+    ; passe $STUDENT_SEATED a False et dessine l'eleve jusqu'a la fin du fondu.
+    If StudentExclude_DeferLeave($iTargetStudent) Then
+        ; L_RemoveState : s.updatePose(), la pose SA_Cry est levee.
+        If $bStatesLost Then SkillScore_ClearStudentPose($iTargetStudent)
+    Else
+        StudentExclude_Leave($iTargetStudent)
     EndIf
     Return True
 EndFunc

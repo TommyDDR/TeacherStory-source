@@ -140,8 +140,9 @@ Global Const $SKS_TA_CLIPS[$SKS_TA_COUNT][2] = [ _
 ; StudentAnim de l'original (iso/Student.hx, setAnim) : les frames de bouche,
 ; d'yeux et de bras sont celles de nos feuilles, a l'index pres. Un s.setAnim()
 ; remet d'abord la pose a zero (resetPose) et le regard droit (lookAt(0,0)) : ce
-; que la pose ne nomme pas revient au jeu (-1). Deux poses sont ANIMEES : la
-; bouche qui parle (« talk ») et les bras qui ecrivent (« write »).
+; que la pose ne nomme pas revient au jeu (-1). Trois poses sont ANIMEES : la
+; bouche qui parle (« talk »), les bras qui ecrivent (« write ») et la tete qui
+; secoue (SA_Cry, issue #1485 : StudentCryRules.au3).
 ;
 ; Les onze dernieres sont celles des attaques d'eleves (issue #1136). Trois de
 ; leurs frames n'ont pas de nom dans le jeu : les yeux 13 et la bouche 19
@@ -152,7 +153,7 @@ Global Enum $SKS_SA_TALK = 0, $SKS_SA_WRITE, $SKS_SA_SMILE, $SKS_SA_SAD, $SKS_SA
         $SKS_SA_LAUGH, $SKS_SA_EVIL_LAUGH, $SKS_SA_YAWN, $SKS_SA_GRIN, $SKS_SA_EVIL, $SKS_SA_EVIL_GRIN, _
         $SKS_SA_TONGUE, $SKS_SA_EVIL_EYES, $SKS_SA_SNEEZE, $SKS_SA_BORED, $SKS_SA_TIRED, $SKS_SA_COUNT
 
-Global Enum $SKS_SA_ANIM_NONE = 0, $SKS_SA_ANIM_TALK, $SKS_SA_ANIM_WRITE
+Global Enum $SKS_SA_ANIM_NONE = 0, $SKS_SA_ANIM_TALK, $SKS_SA_ANIM_WRITE, $SKS_SA_ANIM_CRY
 
 Global Const $SKS_SA_EYES_EVIL = 13
 Global Const $SKS_SA_MOUTH_BORED = 19
@@ -169,7 +170,7 @@ Global Const $SKS_SA_TABLE[$SKS_SA_COUNT][4] = [ _
         [$STUDENT_MOUTH_O, $STUDENT_EYES_ETONNE, -1, $SKS_SA_ANIM_NONE], _
         [$STUDENT_MOUTH_EFFRAYE, $STUDENT_EYES_ETONNE, -1, $SKS_SA_ANIM_NONE], _
         [-1, $STUDENT_EYES_ASLEEP, -1, $SKS_SA_ANIM_NONE], _
-        [$STUDENT_MOUTH_EFFRAYE, $STUDENT_EYES_ASLEEP, -1, $SKS_SA_ANIM_NONE], _
+        [$STUDENT_MOUTH_EFFRAYE, $STUDENT_EYES_ASLEEP, -1, $SKS_SA_ANIM_CRY], _
         [-1, -1, $STUDENT_ARMS_RAISE_HAND, $SKS_SA_ANIM_NONE], _
         [$STUDENT_MOUTH_OUVERTE, -1, -1, $SKS_SA_ANIM_NONE], _
         [$STUDENT_MOUTH_DENTS, $STUDENT_EYES_MECHANT, -1, $SKS_SA_ANIM_NONE], _
@@ -614,11 +615,14 @@ Func SkillScore_BuildCutscene($bFlipX)
     SkillAnim_SetStep($aSteps, $iRow + 4, $TCS_CALL, "SkillScore_OnMoveArrived")
     SkillAnim_SetStep($aSteps, $iRow + 5, $TCS_WAIT_CALL, "SkillScore_IsDone", $SKILL_CAST_WAIT_TIMEOUT_MS)
     SkillAnim_SetStep($aSteps, $iRow + 6, $TCS_CALL, "SkillScore_EnsureResolved")
-    SkillAnim_SetStep($aSteps, $iRow + 7, $TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS)
-    SkillAnim_SetStep($aSteps, $iRow + 8, $TCS_CALL, "SkillScore_OnEndPose")
-    SkillAnim_SetStep($aSteps, $iRow + 9, $TCS_WAIT, $SKS_END_POSE_HOLD_MS)
-    SkillAnim_SetStep($aSteps, $iRow + 10, $TCS_CALL, "SkillScore_OnEndPull")
-    $iRow += 11
+    ; Exclusion : James attend la porte claquee (issue #1485). Sans garde-fou : la
+    ; marche d'un eleve lent depuis le fond de la classe depasse celui des autres.
+    SkillAnim_SetStep($aSteps, $iRow + 7, $TCS_WAIT_CALL, "StudentExclude_IsOver")
+    SkillAnim_SetStep($aSteps, $iRow + 8, $TCS_WAIT_CALL, "SkillCast_ArePostAnimationsDone", $SKILL_CAST_WAIT_TIMEOUT_MS)
+    SkillAnim_SetStep($aSteps, $iRow + 9, $TCS_CALL, "SkillScore_OnEndPose")
+    SkillAnim_SetStep($aSteps, $iRow + 10, $TCS_WAIT, $SKS_END_POSE_HOLD_MS)
+    SkillAnim_SetStep($aSteps, $iRow + 11, $TCS_CALL, "SkillScore_OnEndPull")
+    $iRow += 12
 
     ; t.back() : retour au tableau.
     SkillAnim_SetStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BOARD)
@@ -1131,6 +1135,7 @@ Func SkillScore_StopRuntime()
         If $iStudent >= 0 And $iStudent < UBound($g_aStudents) Then SkillScore_ClearStudentPose($iStudent)
     Next
     ReDim $g_aSkillScoreTouched[0]
+    StudentExclude_FlushLeaving()
 EndFunc
 
 ; Hook de mise a jour du registre (bloc « ecole » de Game_Update).
@@ -2421,6 +2426,12 @@ Func SkillScore_UpdateAnimPoses($fDeltaMs)
     For $i = 0 To UBound($g_aSkillScoreAnimPoses) - 1
         Local $iStudent = Int($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_STUDENT])
         Local $iKind = $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_KIND]
+        If $iKind = $SKS_SA_ANIM_CRY Then
+            ; SA_Cry : lookAt(-1, 0) / lookAt(0, 0) en alternance (Student.hx l. 895).
+            $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS] += $fDeltaMs
+            Student_SetFaceShakeX($iStudent, StudentCryRules_LookX($g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS]))
+            ContinueLoop
+        EndIf
         Local $iFrameMs = ($iKind = $SKS_SA_ANIM_TALK) ? $SKS_TALK_FRAME_MS : $SKS_WRITE_FRAME_MS
         $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS] += $fDeltaMs
         If $g_aSkillScoreAnimPoses[$i][$SKS_ANIMPOSE_MS] < $iFrameMs Then ContinueLoop
@@ -2557,6 +2568,17 @@ Func SkillScore_UpdateMotions($fDeltaMs)
         Next
         ReDim $g_aSkillScoreMotions[$iCount - 1][$SKS_MOT_COLS]
     WEnd
+EndFunc
+
+; Hauteur courante du saut d'un eleve, en unites MONDE (negatif = vers le haut).
+Func SkillScore_GetStudentHopWorld($iStudent)
+    For $i = 0 To UBound($g_aSkillScoreMotions) - 1
+        If Int($g_aSkillScoreMotions[$i][$SKS_MOT_STUDENT]) <> $iStudent Then ContinueLoop
+        Local $iDur = $g_aSkillScoreMotions[$i][$SKS_MOT_HOP_DUR]
+        If $iDur <= 0 Or $g_aSkillScoreMotions[$i][$SKS_MOT_HOP_MS] >= $iDur Then Return 0
+        Return SkillHop_OffsetY($g_aSkillScoreMotions[$i][$SKS_MOT_HOP_MS] / $iDur, $g_aSkillScoreMotions[$i][$SKS_MOT_HOP_PEAK], 1)
+    Next
+    Return 0
 EndFunc
 
 ;--- Rendu des tables -------------------------------------------------------

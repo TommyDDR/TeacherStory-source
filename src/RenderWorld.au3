@@ -1284,12 +1284,14 @@ EndFunc
 ; dans le plan statique, il est omis (dessine par-dessus par DecorFx).
 Func Render_DrawRoom1GlobeGroupAtToGraphics($hGraphics, $iRoom1X, $iRoom1Y, $bPerFrame = False)
     Render_DrawDecorGroupAsset($hGraphics, $ASSET_GLOBE_TABLE, $iRoom1X + 174, $iRoom1Y + 149, $bPerFrame)
+    ; Porte claquee (issue #1485) : le globe et sa feuille sautent, pas leur table.
+    Local $iHopY = ($bPerFrame ? DecorFx_GlobeHopY() : 0)
     If Not DecorFx_IsGlobeAnimating() Then
-        Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141, $bPerFrame)
+        Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_GLOBE, $iRoom1X + 182, $iRoom1Y + 141 + $iHopY, $bPerFrame)
     ElseIf $bPerFrame Then
-        DecorFx_DrawGlobeAt($hGraphics, $iRoom1X, $iRoom1Y)
+        DecorFx_DrawGlobeAt($hGraphics, $iRoom1X, $iRoom1Y + $iHopY)
     EndIf
-    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150, $bPerFrame)
+    Render_DrawDecorGroupAsset($hGraphics, $ASSET_DECO_PAPER_SHEET, $iRoom1X + 175, $iRoom1Y + 150 + $iHopY, $bPerFrame)
 EndFunc
 
 Func Render_DrawRoom1GlobeGroup()

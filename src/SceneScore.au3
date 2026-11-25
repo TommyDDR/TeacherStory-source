@@ -224,6 +224,8 @@ Func SceneScore_CbDoor($iOpen = 0, $iViolent = 0, $iArg3 = 0, $iArg4 = 0)
     EndIf
     Sound_PlaySfxEx($SCS_SFX_DOOR_SLAM)
     If Anim_IsMuted() Then Return
+    ; furns.get("earth").furnMc.play().
+    DecorFx_TriggerGlobeHop()
     TeacherCutscene_StartScreenShake(0, SkillScoreUnits_ShakePx($SCS_SLAM_SHAKE_POW), $SCS_SLAM_SHAKE_MS)
     If Not $g_bGfxReady Then Return
     Local $iDoorX = 0, $iDoorY = 0

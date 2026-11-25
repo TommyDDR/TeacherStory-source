@@ -87,6 +87,10 @@ Global Const $STUDENT_EXCLUDE_RUNNER_HURRIED = 2
 Global Const $STUDENT_EXCLUDE_DOOR_HOLD_MS = 500
 Global Const $STUDENT_EXIT_STAGGER_MAX_MS = 400    ; depart echelonne aleatoire
 
+; Exclu encore assis (issue #1485) : le skill est applique, mais sa partition joue
+; d'abord le saut et les 500 ms de L_StudentGoOut. -1 = aucun.
+Global $g_iStudentExcludeLeaving = -1
+
 ; File des departs echelonnes vers la porte : [eleve, delai restant en ms, pose
 ; $SKS_SA_* prise au depart (-1 = aucune), issue #1138].
 Global Enum _
@@ -460,6 +464,7 @@ Func StudentWalk_AdvanceWalker($iWalker, $fDeltaMs)
         ; avant le fondu (contrairement a la fin de cours ou elle est deja
         ; ouverte). Elle se refermera a la fin du fondu (StudentWalk_Update).
         If Int($g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE]) <> 0 Then
+            $g_aStudentWalkers[$iWalker][$SWALK_FACING_RIGHT] = 0 ; s.sprite.scaleX = 1
             StudentExclude_OpenDoor()
         EndIf
         Return False
@@ -615,6 +620,7 @@ Func StudentWalk_Update()
                 ; porte reste ouverte $STUDENT_EXCLUDE_DOOR_HOLD_MS (issue #1138).
                 Local $fFadeTarget = ($bExcludeRunner ? $STUDENT_EXCLUDE_DOOR_HOLD_MS : $STUDENT_EXIT_FADE_MS)
                 If Number($g_aStudentWalkers[$i][$SWALK_EXIT_FADE_MS]) >= $fFadeTarget Then
+                    StudentCry_Stop(Int($g_aStudentWalkers[$i][$SWALK_STUDENT]))
                     StudentWalk_RemoveWalker($i)
                     ; Exclusion (US #727) : le fondu est termine, l'eleve a quitte
                     ; la classe (EXCLUDED deja pose, SEATED False) ; on claque la
@@ -669,6 +675,13 @@ Func StudentWalk_FinishAll()
     Next
     ReDim $g_aStudentWalkers[0][$SWALK_MAX]
     WalkIndex_Reset()
+    ; Exclu pas encore leve (issue #1485) : il a quitte la classe, comme celui qui
+    ; marche deja vers la porte.
+    If $g_iStudentExcludeLeaving >= 0 And $g_iStudentExcludeLeaving < UBound($g_aStudents) Then
+        $g_aStudents[$g_iStudentExcludeLeaving][$STUDENT_SEATED] = False
+    EndIf
+    $g_iStudentExcludeLeaving = -1
+    StudentCry_Reset()
     ; Porte laissee ouverte par une sortie d'exclusion interrompue : refermee.
     StudentExclude_CloseDoor()
 EndFunc
@@ -775,6 +788,46 @@ Func StudentExclude_StartRunner($iStudent, $iMode = $STUDENT_EXCLUDE_RUNNER_CRYI
     Local $iWalker = StudentWalk_FindWalkerIndex($iStudent)
     If $iWalker < 0 Then Return
     $g_aStudentWalkers[$iWalker][$SWALK_EXCLUDE] = $iMode
+EndFunc
+
+; Le depart de l'exclu est confie a la partition d'Exclusion en cours (issue #1485) :
+; il reste a sa table jusqu'a StudentExclude_Leave. Faux hors partition (animations
+; soldees) : l'appelant le fait partir aussitot.
+Func StudentExclude_DeferLeave($iStudent)
+    If Not SkillScore_IsExcluding($iStudent) Then Return False
+    StudentExclude_FlushLeaving()
+    $g_iStudentExcludeLeaving = Int($iStudent)
+    Return True
+EndFunc
+
+Func StudentExclude_IsLeaving($iStudent)
+    Return ($g_iStudentExcludeLeaving >= 0 And $g_iStudentExcludeLeaving = $iStudent)
+EndFunc
+
+; L'exclu se leve et marche vers la porte (s.goto(Const.EXIT, 0.8)). Hors ecole,
+; aucun marcheur : il disparait.
+Func StudentExclude_Leave($iStudent)
+    If StudentExclude_IsLeaving($iStudent) Then $g_iStudentExcludeLeaving = -1
+    StudentExclude_StartRunner($iStudent)
+    If Not StudentWalk_IsWalking($iStudent) Then $g_aStudents[$iStudent][$STUDENT_SEATED] = False
+EndFunc
+
+; Partition coupee avant le depart : l'exclu sort quand meme.
+Func StudentExclude_FlushLeaving()
+    Local $iStudent = $g_iStudentExcludeLeaving
+    $g_iStudentExcludeLeaving = -1
+    If $iStudent < 0 Or $iStudent >= UBound($g_aStudents) Then Return
+    If Student_IsExcluded($iStudent) Then StudentExclude_Leave($iStudent)
+EndFunc
+
+; Step WAIT_CALL de la cinematique de James : l'exclu est dehors et la porte claquee.
+; L'eleve qui sort aux toilettes ne retient pas James.
+Func StudentExclude_IsOver()
+    If $g_iStudentExcludeLeaving >= 0 Then Return False
+    For $i = 0 To UBound($g_aStudentWalkers) - 1
+        If Int($g_aStudentWalkers[$i][$SWALK_EXCLUDE]) = $STUDENT_EXCLUDE_RUNNER_CRYING Then Return False
+    Next
+    Return True
 EndFunc
 
 ; Nombre de runners d'exclusion encore en sortie (course ou fondu). Sert a ne

@@ -1304,6 +1304,10 @@ Func Render_IsStudentDefeated($iStudentIndex)
         Return False
     EndIf
 
+    ; L'exclu encore a sa table (issue #1485) : le saut et l'attente qui precedent sa
+    ; marche. L'original ne grise que l'eleve battu (isDone : life <= 0).
+    If StudentExclude_IsLeaving($iStudentIndex) Then Return False
+
     Return Not State_IsStudentActive($iStudentIndex)
 EndFunc
 

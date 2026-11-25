@@ -98,6 +98,7 @@
 #include "test_neighborhood.au3"
 #include "test_student_turn_rules.au3"
 #include "test_student_visibility_rules.au3"
+#include "test_student_cry_rules.au3"
 #include "test_hand_draw_rules.au3"
 #include "test_question_answer_rules.au3"
 #include "test_question_answer_rules.au3"
@@ -213,6 +214,7 @@ Test_PetSkillRules()
 Test_Neighborhood()
 Test_StudentTurnRules()
 Test_StudentVisibilityRules()
+Test_StudentCryRules()
 Test_HandDrawRules()
 Test_QuestionAnswerRules()
 Test_StateDecayRules()

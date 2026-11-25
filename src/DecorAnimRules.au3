@@ -96,6 +96,25 @@ Func DecorAnimRules_LoopWindowAt($aSteps, $fElapsedMs, ByRef $fFromMs, ByRef $fU
     Return $aSteps[$iCount - 1][0]
 EndFunc
 
+; lib.TableGlobe (« table globe » de gfx.fla) : clip arrete sur sa 1re image, que la
+; porte claquee relance (closeDoor(true), Manager.hx l. 2864, issue #1485). Ses quatre
+; images suivantes levent le globe et sa feuille, la table ne bouge pas ; le clip
+; revient ensuite a la 1re et s'arrete (stop()).
+Global Const $DECOR_GLOBE_HOP_FRAME_MS = 1000 / 30
+Global Const $DECOR_GLOBE_HOP_DY[4] = [-3, -5, -3, 0]
+
+; Decalage vertical du globe et de sa feuille, en unites monde.
+Func DecorAnimRules_GlobeHopY($fElapsedMs)
+    If $fElapsedMs < 0 Or DecorAnimRules_IsGlobeHopOver($fElapsedMs) Then Return 0
+    Local $iFrame = Int($fElapsedMs / $DECOR_GLOBE_HOP_FRAME_MS)
+    If $iFrame >= UBound($DECOR_GLOBE_HOP_DY) Then Return 0
+    Return $DECOR_GLOBE_HOP_DY[$iFrame]
+EndFunc
+
+Func DecorAnimRules_IsGlobeHopOver($fElapsedMs)
+    Return ($fElapsedMs >= UBound($DECOR_GLOBE_HOP_DY) * $DECOR_GLOBE_HOP_FRAME_MS)
+EndFunc
+
 ; Colonne de la lumiere d'une fenetre : ouverte, en train de se fermer depuis
 ; $fClosingMs (< 0 : pas de fermeture en cours), ou -1 (rien a dessiner).
 Func DecorAnimRules_WindowSunColumn($bOpen, $fClosingMs)

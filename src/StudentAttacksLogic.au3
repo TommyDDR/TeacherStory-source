@@ -877,6 +877,9 @@ Func StudentAttacks_HasPendingAnimations()
     ; ripostent qu'une fois qu'il est rassis -- sinon la riposte part pendant
     ; qu'il traverse encore la classe.
     If SkillScore_IsStudentWalkPending() Then Return True
+    ; Un eleve sort seul (exclu, toilettes) : L_StudentGoOut se joue jusqu'a la porte
+    ; claquee avant les logs suivants (issue #1485).
+    If StudentExclude_CountRunners() > 0 Then Return True
     Return False
 EndFunc
 

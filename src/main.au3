@@ -52,6 +52,9 @@
 ; Visibilite d'un eleve et de son interface dans la classe (issue #1483). Sans
 ; dependance au jeu (tests/test_student_visibility_rules.au3).
 #include "StudentVisibilityRules.au3"
+; Pleurs d'un eleve, SA_Cry et forceCry (issue #1485). Sans dependance au jeu
+; (tests/test_student_cry_rules.au3).
+#include "StudentCryRules.au3"
 ; Regles du tour des eleves (#1195) : hostiles, initiative, tirage au poids des
 ; actions, mains levees ignorees. Sans dependance au jeu
 ; (tests/test_student_turn_rules.au3).
@@ -1701,6 +1704,10 @@ Global $g_aStudentExprArms[0]
 ; repos). Cuit dans le composite haut comme la bouche et les yeux ci-dessus, il a
 ; donc sa propre colonne de cle. Cf. Student_SetFaceShakeX.
 Global $g_aStudentFaceShakeX[0]
+; Eleves qui pleurent en continu (issue #1485, StudentCry.au3) : [eleve, ms depuis
+; la pose de forceCry]. Vide la plupart du temps, lu par le rendu du visage.
+Global Enum $STUDENT_CRY_STUDENT = 0, $STUDENT_CRY_MS, $STUDENT_CRY_COLS
+Global $g_aStudentCry[0][$STUDENT_CRY_COLS]
 Global $g_aStudentCompositeFaceShakeX[0]
 ; Teinte rouge de la tete de l'eleve enerve (US #1000) : palier de teinte, de 0
 ; (pas de teinte) a $STATE_FX_ANGER_TINT_STEPS (teinte pleine). La tete n'a pas de
@@ -2478,6 +2485,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; les offsets de gerbe et la garde de visibilite), Gfx.au3, SoundSystem.au3 et
 ; TeacherLogic.au3, qu'il fait tous jouer.
 #include "StudentStateFx.au3"
+#include "StudentCry.au3"
 #include "StudentSleepBubble.au3"
 #include "PetAureole.au3"
 #include "MoveTableAnim.au3"
@@ -6239,6 +6247,7 @@ Func Game_Update()
         If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_STUDENTS)
         HeadTraits_Update($g_tEngine[$ENGINE_DELTA_MS])
         StateFx_Update()
+        StudentCry_Update($g_tEngine[$ENGINE_DELTA_MS])
         If $g_bPerfEnabled Then Perf_End($PERF_SECTION_UP_STUDENTS)
         If $g_bPerfEnabled Then Perf_Begin($PERF_SECTION_UP_ACTORS)
         AssistVisual_Update()
