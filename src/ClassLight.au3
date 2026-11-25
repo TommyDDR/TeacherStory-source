@@ -90,9 +90,11 @@ Func ClassLight_SetNeon($bOn)
     $g_bClassLightNeon = ($bOn ? True : False)
 EndFunc
 
-; Debut de cours (School_BeginCourseArrival) : setNeon(true) de la fin d'init.
+; Debut de cours (School_BeginCourseArrival) : setNeon(true) de la fin d'init,
+; joue entre Sfx.disable() (l. 778) et Sfx.enable() (l. 1403) et sous le voile de
+; chargement : ni son, ni « Clic. » (issue #1494).
 Func ClassLight_OnCourseStart()
-    ClassLight_SetNeon(True)
+    $g_bClassLightNeon = True
 EndFunc
 
 ; Cible d'un $TCS_CALL de la fin de cours : James sorti, il eteint les neons
