@@ -49,6 +49,9 @@
 ; Index eleve -> marcheur (#1295). Meme raison : sans dependance au jeu, tenu a
 ; jour par StudentWalk.au3 (tests/test_walk_index.au3).
 #include "StudentWalkIndex.au3"
+; Visibilite d'un eleve et de son interface dans la classe (issue #1483). Sans
+; dependance au jeu (tests/test_student_visibility_rules.au3).
+#include "StudentVisibilityRules.au3"
 ; Regles du tour des eleves (#1195) : hostiles, initiative, tirage au poids des
 ; actions, mains levees ignorees. Sans dependance au jeu
 ; (tests/test_student_turn_rules.au3).
