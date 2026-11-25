@@ -519,6 +519,8 @@ Func Scene_SetActiveScene($iSceneType)
     ; cliquables, le hit-test relisant l'etat a jour a chaque frame).
     Skills_InvalidateVisibilityCache()
     Render_InvalidateAllCaches()
+    ; La nouvelle scene se decouvre (issue #1493).
+    SceneArrivalFade_Start()
     If $iSceneType = $SCENE_TYPE_SCHOOL Then
         ; Le tirage de la main est differe jusqu'a la fin de la cinematique
         ; d'arrivee (issue #325) : les slots restent vides pendant l'entree.

@@ -1123,6 +1123,8 @@ Func RenderOutGameUi_DrawGameView()
     If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
     SpeechBubble_DrawAll($g_tEngine[$ENGINE_LOGICAL_GFX])
     _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
+    ; Voile d'arrivee (issue #1493) : couvre la scene et ses bulles, pas le HUD.
+    SceneArrivalFade_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
     If $bPerf Then Perf_End($PERF_SECTION_RE_UNDER_HUD)
 
     Perf_Begin($PERF_SECTION_HUD)
