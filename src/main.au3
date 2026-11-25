@@ -55,6 +55,9 @@
 ; Pleurs d'un eleve, SA_Cry et forceCry (issue #1485). Sans dependance au jeu
 ; (tests/test_student_cry_rules.au3).
 #include "StudentCryRules.au3"
+; Vol et dessin de l'avion en papier (issue #1488). Sans dependance au jeu
+; (tests/test_paper_plane_rules.au3).
+#include "StudentPaperPlaneRules.au3"
 ; Regles du tour des eleves (#1195) : hostiles, initiative, tirage au poids des
 ; actions, mains levees ignorees. Sans dependance au jeu
 ; (tests/test_student_turn_rules.au3).
@@ -211,7 +214,7 @@ Global Const $WALK_FRAME_FAST_MS = 100
 ; classe. C'est un effet de perspective, pas une autre echelle.
 Global Const $SPEED_WALK_SLOW = 16       ; le vieux
 Global Const $SPEED_WALK_STREET = 22     ; prof de couloir, passant + chien, tout nouveau pieton de rue
-Global Const $SPEED_WALK = 40            ; James hors classe, avion en papier
+Global Const $SPEED_WALK = 40            ; James hors classe
 Global Const $SPEED_WALK_HURRIED = 45    ; voleur, livreur dans le couloir
 Global Const $SPEED_SKATE = 56           ; le skateboarder
 Global Const $SPEED_VEHICLE_SLOW = 90    ; le bus
@@ -1260,7 +1263,6 @@ Global Enum _
     $ASSET_HUD_ITEM_ACHAT, _
     $ASSET_ANIM_SPONGE, _
     $ASSET_ANIM_CLASS_OBJECT, _
-    $ASSET_ANIM_PAPER_PLANE, _
     $ASSET_HUD_ACTION_SWAP, _
     $ASSET_HUD_ACTION_CHOOSE_PET, _
     $ASSET_HUD_ACTION_GIFT, _
@@ -2519,7 +2521,7 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 #include "StudentAnimTimeline.au3"
 #include "SkillScore.au3"
 #include "SkillScoreBook.au3"
-; Avion en papier (US #1009) : le projectile SPRITE d'une partition d'attaque.
+; Avion en papier (US #1009, #1488) : le projectile dessine d'une partition d'attaque.
 #include "StudentPaperPlane.au3"
 #include "StudentAttackScoreBook.au3"
 ; Mises en scene des attaques d'ELEVES (US #1006, #1136) : registre, annonce,
@@ -3669,8 +3671,6 @@ Func Render_LoadAssets()
     $g_aAssets[$ASSET_HUD_ITEM_ACHAT] = Render_LoadImage("assets/images/usables/achat.png")
     $g_aAssets[$ASSET_ANIM_SPONGE] = Render_LoadImage("assets/images/anim_objects/sponge.png")
     $g_aAssets[$ASSET_ANIM_CLASS_OBJECT] = Render_LoadImage("assets/images/anim_objects/objet.png")
-    ; Avion en papier (US #1009) : une seule image, qui contient l'avion ET SON OMBRE.
-    $g_aAssets[$ASSET_ANIM_PAPER_PLANE] = Render_LoadImage("assets/images/gfx/avion_papier.png")
     $g_aAssets[$ASSET_HUD_ACTION_SWAP] = Render_LoadImage("assets/images/skills/special_actions/swap.png")
     $g_aAssets[$ASSET_HUD_ACTION_CHOOSE_PET] = Render_LoadImage("assets/images/skills/special_actions/ChoosePet.png")
     ; « Ouvrir un cadeau » (issue #1271) : l'objet de collection Cadeau, faute de
