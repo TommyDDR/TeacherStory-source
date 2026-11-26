@@ -22,6 +22,8 @@ Func SceneArrivalFade_Start()
     $g_fSceneArrivalFadeMs = 0
     ; Animations coupees (US #1075) : pas de voile.
     $g_bSceneArrivalFade = Not Anim_IsDisabled()
+    ; Le travelling d'arrivee part avec le voile (issue #1502).
+    CameraScroll_BeginSceneArrival()
 EndFunc
 
 Func SceneArrivalFade_Stop()
@@ -36,9 +38,15 @@ Func SceneArrivalFade_Update()
         SceneArrivalFade_Stop()
         Return
     EndIf
-    If Game_IsMusicBlocked() Or Celebration_IsActive() Or ScreenNav_GetCurrent() <> $SCREEN_NAV_GAME Then Return
+    If SceneArrivalFade_IsSceneHidden() Then Return
     $g_fSceneArrivalFadeMs += SceneFadeRules_Step($g_tEngine[$ENGINE_DELTA_MS])
     If SceneFadeRules_IsArrivalOver($g_fSceneArrivalFadeMs) Then SceneArrivalFade_Stop()
+EndFunc
+
+; Vrai tant qu'un ecran masque la zone de jeu : le voile et le travelling
+; d'arrivee (CameraScroll_Update) l'attendent.
+Func SceneArrivalFade_IsSceneHidden()
+    Return (Game_IsMusicBlocked() Or Celebration_IsActive() Or ScreenNav_GetCurrent() <> $SCREEN_NAV_GAME)
 EndFunc
 
 ; Sous le HUD, par-dessus la scene et ses bulles.

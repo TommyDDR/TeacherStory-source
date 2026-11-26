@@ -27,6 +27,9 @@
 ; cases, tremblement, direction. Meme raison : sans dependance au jeu
 ; (tests/test_skill_score_units.au3).
 #include "SkillScoreUnits.au3"
+; Regles de la camera des scenes de l'original (issue #1502) : scroll, travellings,
+; cadence du tremblement. Sans dependance au jeu (tests/test_camera_rules.au3).
+#include "CameraRules.au3"
 ; Grille de navigation de l'original et deplacement case a case (US #1160) :
 ; A*, couts, reperes de la classe, port d'Iso.update. Sans dependance au jeu
 ; (tests/test_nav_grid.au3, tests/test_nav_mover.au3) ; ses constantes
@@ -2564,6 +2567,8 @@ Global Const $hDllNtdll = DllOpen("ntdll.dll")
 ; Bandes cinema tant que les actions sont bloquees (issue #1200).
 #include "CineBands.au3"
 #include "SceneArrivalFade.au3"
+; Scroll de la camera des scenes, travellings de l'original (issue #1502).
+#include "CameraScroll.au3"
 ; Decor de Noel du 1er au 31 decembre, touche N (issue #1200).
 #include "XmasDecor.au3"
 ; Cadeaux de Noel : stock, bouton « Ouvrir un cadeau » et ouverture (issue #1271).
@@ -6425,6 +6430,7 @@ Func Camera_Update()
         $iMaxCameraY = 0
     EndIf
 
+    ; Camera posee en absolu par l'outillage (mode photo, autopilote perf).
     Local $iCutsceneCameraX = 0
     Local $iCutsceneCameraY = 0
     If Room_GetCutsceneCameraTarget($iCutsceneCameraX, $iCutsceneCameraY) Then
@@ -6454,44 +6460,29 @@ Func Camera_Update()
         $iBaseTargetY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
     EndIf
 
-    ; Menu de personnalisation de la maison (issue #1380) : decalage tweene de
-    ; tweenScroll / centerScroll. Pendant le tween, la camera suit la courbe
-    ; sans lissage ; les bornes s'elargissent du decalage (la camera de
-    ; l'original n'en a pas, le fond peint toute la vue au-dela du monde).
-    Local $fMenuDx = 0, $fMenuDy = 0
-    Local $bMenuTween = False
-    If Scene_IsHome() Then
-        $bMenuTween = HomeDecoMenu_UpdateCameraOffset($fMenuDx, $fMenuDy)
+    ; Cadrage centre de la scene, dans les bornes du monde.
+    If $iBaseTargetX < 0 Then
+        $iBaseTargetX = 0
+    ElseIf $iBaseTargetX > $iMaxCameraX Then
+        $iBaseTargetX = $iMaxCameraX
+    EndIf
+    If $iBaseTargetY < 0 Then
+        $iBaseTargetY = 0
+    ElseIf $iBaseTargetY > $iMaxCameraY Then
+        $iBaseTargetY = $iMaxCameraY
     EndIf
 
-    $g_tCamera[$CAMERA_TARGET_X] = $iBaseTargetX + $fMenuDx
-    $g_tCamera[$CAMERA_TARGET_Y] = $iBaseTargetY + $fMenuDy
-
-    If Anim_IsDisabled() Or $bMenuTween Then
-        ; Animations coupees (US #1075) : la camera est posee sur sa cible.
-        $g_tCamera[$CAMERA_X] = $g_tCamera[$CAMERA_TARGET_X]
-        $g_tCamera[$CAMERA_Y] = $g_tCamera[$CAMERA_TARGET_Y]
-    Else
-        $g_tCamera[$CAMERA_X] += ($g_tCamera[$CAMERA_TARGET_X] - $g_tCamera[$CAMERA_X]) * 0.11
-        $g_tCamera[$CAMERA_Y] += ($g_tCamera[$CAMERA_TARGET_Y] - $g_tCamera[$CAMERA_Y]) * 0.11
-    EndIf
-
-    Local $fMinCameraX = ($fMenuDx < 0) ? $fMenuDx : 0
-    Local $fMinCameraY = ($fMenuDy < 0) ? $fMenuDy : 0
-    Local $fMaxCameraX = $iMaxCameraX + (($fMenuDx > 0) ? $fMenuDx : 0)
-    Local $fMaxCameraY = $iMaxCameraY + (($fMenuDy > 0) ? $fMenuDy : 0)
-    If $g_tCamera[$CAMERA_X] < $fMinCameraX Then
-        $g_tCamera[$CAMERA_X] = $fMinCameraX
-    EndIf
-    If $g_tCamera[$CAMERA_Y] < $fMinCameraY Then
-        $g_tCamera[$CAMERA_Y] = $fMinCameraY
-    EndIf
-    If $g_tCamera[$CAMERA_X] > $fMaxCameraX Then
-        $g_tCamera[$CAMERA_X] = $fMaxCameraX
-    EndIf
-    If $g_tCamera[$CAMERA_Y] > $fMaxCameraY Then
-        $g_tCamera[$CAMERA_Y] = $fMaxCameraY
-    EndIf
+    ; Scroll de l'original (issue #1502) : travellings des arrivees et du menu
+    ; de la maison, en decalage du cadrage centre. Pas de bornes : la camera de
+    ; l'original n'en a pas, le fond peint toute la vue au-dela du monde. Pas de
+    ; lissage non plus : au repos, la camera est fixe.
+    CameraScroll_Update()
+    Local $iScrollDx = 0, $iScrollDy = 0
+    CameraScroll_GetOffset($iScrollDx, $iScrollDy)
+    $g_tCamera[$CAMERA_TARGET_X] = $iBaseTargetX + $iScrollDx
+    $g_tCamera[$CAMERA_TARGET_Y] = $iBaseTargetY + $iScrollDy
+    $g_tCamera[$CAMERA_X] = $g_tCamera[$CAMERA_TARGET_X]
+    $g_tCamera[$CAMERA_Y] = $g_tCamera[$CAMERA_TARGET_Y]
 EndFunc
 
 Func Render_Frame()

@@ -1432,31 +1432,11 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     Local $bMorning = Mission_IsMorningCourse()
     Local $bCrash = $bMorning And ArrivalRules_IsCrash(Random(0, 99, 1))
 
-    Local $iViewWidth = $g_tEngine[$ENGINE_GAME_VIEW_WIDTH]
-    If $iViewWidth <= 0 Then
-        $iViewWidth = $GAME_VIEW_WIDTH
-    EndIf
-    Local $iBaseCameraX = $g_tScene[$SCENE_ROOM_CENTER_X] - Int(($iViewWidth / $WORLD_RENDER_SCALE) / 2) + 12
-    Local $iBaseCameraY = $g_tScene[$SCENE_ROOM_CENTER_Y] - Int($g_tEngine[$ENGINE_WORLD_VIEW_HEIGHT] / 2) - 21
-
-    Local $iCameraTravelMs = 2000
     Local $iSplashMs = 1200
 
     ; Replique de debut de cours, tiree dans la liste de la matiere du cours.
     Local $sStartSay = L10n_Random(ArrivalRules_StartSayGroup($g_tMission[$MISSION_COURSE_TYPE]))
     Local $iStartSayMs = TeacherCutscene_SayDurationMs($sStartSay)
-
-    Local $iCameraIntroX = $iBaseCameraX + 42
-    Local $iCameraIntroY = $iBaseCameraY
-    Local $iCameraDoorX = $iBaseCameraX - 70
-    Local $iCameraDoorY = $iBaseCameraY - 19
-    Local $iCameraBoardX = $iBaseCameraX
-    Local $iCameraBoardY = $iBaseCameraY
-    ; tweenScroll(RWID * 0.7, scroll.cy, 1500) : le petit traveling bas-droite
-    ; qui montre la rue au passage du scooter (issue #701).
-    Local $iCameraScooterX = $iCameraIntroX + 40
-    Local $iCameraScooterY = $iCameraIntroY + 20
-    Local $iScooterCamTravelMs = 1500
 
     Local $iJamesCorridorStartX = NavClass_SpotFeetX($NAV_SPOT_CORRIDOR)
     Local $iJamesCorridorStartY = NavClass_SpotFeetY($NAV_SPOT_CORRIDOR)
@@ -1481,7 +1461,8 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
 
     Local $aSteps[0][$TCS_COLS]
     Local $iRow = 0
-    SceneScore_AddStep($aSteps, $iRow, $TCS_CAMERA_JUMP, $iCameraIntroX, $iCameraIntroY)
+    ; setScroll(7, 3) : la camera de l'original (CameraScroll, issue #1502).
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "School_ArrivalCameraStart")
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iJamesCorridorStartX, $iJamesCorridorStartY)
     ; if( newDay ) radio.playOnChannel(...) : la radio part avec la cinematique.
     If $bMorning Then SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "JamesScooter_StartRadio")
@@ -1491,7 +1472,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     If $bMorning Then
         ; tweenScroll(RWID*0.7, scroll.cy, 1500); 1100; _startScooter();
         ; 1000 >> _turnHeads(1); end; [scooter retire]; 500;
-        SceneScore_AddStep($aSteps, $iRow, $TCS_CAMERA_TRAVEL, $iCameraScooterX, $iCameraScooterY, $iScooterCamTravelMs, 0)
+        SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "School_ArrivalCameraScooter")
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 1100)
         SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "JamesScooter_ArrivalBegin")
         SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 1000)
@@ -1524,7 +1505,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     ; asynchrone (AssistVisual_Update), sans effet sans assistant ;
     ; AssistVisual_OnGameStarted, au retour de James au tableau apres « Fight »,
     ; lance rondes et balades. Multiplicateurs de l'original (US #1161).
-    SceneScore_AddStep($aSteps, $iRow, $TCS_CAMERA_TRAVEL, $iCameraDoorX, $iCameraDoorY, $iCameraTravelMs, 0)
+    SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "School_ArrivalCameraDoor")
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_DOOR_OUTSIDE, 0, $SMR_ARRIVAL_CORRIDOR_MUL)
     SceneScore_AddStep($aSteps, $iRow, $TCS_ANIM, $JAMES_ANIM_FRONT_STAND)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "AssistVisual_ArrivalBegin")
@@ -1543,7 +1524,7 @@ Func School_BuildArrivalCutscene($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 0)
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbDoor", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_WAIT, 200)
     SceneScore_AddStep($aSteps, $iRow, $TCS_TELEPORT, $iJamesInsideX, $iJamesInsideY)
-    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_ArrivalInside", $iCameraBoardX, $iCameraBoardY)
+    SceneScore_AddPart($aSteps, $iRow, "SceneScoreBook_ArrivalInside")
     SceneScore_AddStep($aSteps, $iRow, $TCS_CALL, "SceneScore_CbTeacherVisible", 1)
     SceneScore_AddStep($aSteps, $iRow, $TCS_MOVE_NODE, $SCENE_TYPE_SCHOOL, $NAV_SPOT_BONJOUR, 0, $SMR_ARRIVAL_AFTER_DOOR_MUL)
     If $bMorning Then
@@ -1611,11 +1592,6 @@ Func School_ArrivalBuildingDoorSfx($iArg1 = 0, $iArg2 = 0, $iArg3 = 0, $iArg4 = 
     Sound_PlaySfxEx($ARRIVAL_SFX_DOOR_CREEK, $ARRIVAL_BUILDING_DOOR_CREEK_VOLUME, $ARRIVAL_BUILDING_DOOR_PAN)
 EndFunc
 
-; centerScroll(1000) : la camera se recentre sur la classe.
-Func School_ArrivalCenterCamera($iCameraX = 0, $iCameraY = 0, $iArg3 = 0, $iArg4 = 0)
-    Room_CutsceneCameraTravel(Int($iCameraX), Int($iCameraY), 1000)
-EndFunc
-
 ; Sequence d'entree en cours : arme le passage de bus, differe le tirage de la
 ; main jusqu'a la fin de la cinematique (issue #325, slots vides pendant l'entree)
 ; puis lance la cinematique d'arrivee. Appelee a chaque passage en classe, que ce
@@ -1679,6 +1655,8 @@ Func School_OnArrivalCutsceneEnd()
     ; l'un ou l'autre en plan. Releve AVANT les remises en ordre ci-dessous.
     Local $bCutShort = ($g_bSchoolIntroDoorOpen Or $g_bStudentBarsHiddenUntilFight)
     Room_ResetCutsceneCamera()
+    ; Ecourtee, elle n'a peut-etre pas recentre la camera (issue #1502).
+    If $bCutShort Then CameraScroll_Center()
     $g_bSchoolIntroDoorOpen = False
     ; Filet de securite (issue #701) : si la variante scooter a ete ecourtee
     ; avant JamesScooter_End, on re-affiche James et on nettoie le scooter.

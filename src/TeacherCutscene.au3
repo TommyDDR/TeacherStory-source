@@ -193,6 +193,11 @@ Global $g_hTeacherCutsceneScreenShakeTimer = 0
 Global $g_iTeacherCutsceneScreenShakeDurationMs = 0
 ; Retard avant le debut du tremblement (le « 200 >> shake() » de l'original).
 Global $g_iTeacherCutsceneScreenShakeDelayMs = 0
+; Tirage courant du tremblement : l'image Flash (30 i/s) qu'il couvre et ses
+; ecarts, gardes jusqu'a l'image suivante (issue #1502).
+Global $g_iTeacherCutsceneScreenShakeSample = -1
+Global $g_iTeacherCutsceneScreenShakeSampleX = 0
+Global $g_iTeacherCutsceneScreenShakeSampleY = 0
 
 ; Etat du fade du personnage en cours. Persiste entre les steps : un
 ; FADE_OUT laisse James invisible jusqu'au prochain FADE_IN ou Stop.
@@ -613,11 +618,13 @@ Func TeacherCutscene_StartScreenShake($iDeltaX, $iDeltaY, $iDurationMs, $iDelayM
     $g_iTeacherCutsceneScreenShakeDurationMs = $iDurationMs
     $g_iTeacherCutsceneScreenShakeDelayMs = ($iDelayMs > 0) ? $iDelayMs : 0
     $g_hTeacherCutsceneScreenShakeTimer = TimerInit()
+    $g_iTeacherCutsceneScreenShakeSample = -1
 EndFunc
 
 ; Renvoie True si un shake d'ecran est actif et fournit l'offset : un ecart tire
-; a chaque frame, dans les deux sens, sous l'enveloppe TShakeBoth (part de la
-; moitie, culmine vers le milieu, retombe a 0 a l'echeance).
+; a chaque image du SWF (30 i/s, quelle que soit la cadence du rendu, issue
+; #1502), dans les deux sens, sous l'enveloppe TShakeBoth (part de la moitie,
+; culmine vers le milieu, retombe a 0 a l'echeance).
 Func TeacherCutscene_GetScreenShakeOffset(ByRef $iOffsetX, ByRef $iOffsetY)
     $iOffsetX = 0
     $iOffsetY = 0
@@ -626,13 +633,21 @@ Func TeacherCutscene_GetScreenShakeOffset(ByRef $iOffsetX, ByRef $iOffsetY)
     If $iElapsed < 0 Then Return False
     If $iElapsed >= $g_iTeacherCutsceneScreenShakeDurationMs Then Return False
 
-    Local $fT = $iElapsed / $g_iTeacherCutsceneScreenShakeDurationMs
-    If $g_iTeacherCutsceneScreenShakeDeltaX > 0 Then
-        $iOffsetX = SkillScoreUnits_ShakeBothOffset($g_iTeacherCutsceneScreenShakeDeltaX, $fT, Random(), Random(0, 1, 1))
+    Local $iSample = CameraRules_ShakeSampleIndex($iElapsed)
+    If $iSample <> $g_iTeacherCutsceneScreenShakeSample Then
+        $g_iTeacherCutsceneScreenShakeSample = $iSample
+        $g_iTeacherCutsceneScreenShakeSampleX = 0
+        $g_iTeacherCutsceneScreenShakeSampleY = 0
+        Local $fT = CameraRules_ShakeSampleMs($iSample) / $g_iTeacherCutsceneScreenShakeDurationMs
+        If $g_iTeacherCutsceneScreenShakeDeltaX > 0 Then
+            $g_iTeacherCutsceneScreenShakeSampleX = SkillScoreUnits_ShakeBothOffset($g_iTeacherCutsceneScreenShakeDeltaX, $fT, Random(), Random(0, 1, 1))
+        EndIf
+        If $g_iTeacherCutsceneScreenShakeDeltaY > 0 Then
+            $g_iTeacherCutsceneScreenShakeSampleY = SkillScoreUnits_ShakeBothOffset($g_iTeacherCutsceneScreenShakeDeltaY, $fT, Random(), Random(0, 1, 1))
+        EndIf
     EndIf
-    If $g_iTeacherCutsceneScreenShakeDeltaY > 0 Then
-        $iOffsetY = SkillScoreUnits_ShakeBothOffset($g_iTeacherCutsceneScreenShakeDeltaY, $fT, Random(), Random(0, 1, 1))
-    EndIf
+    $iOffsetX = $g_iTeacherCutsceneScreenShakeSampleX
+    $iOffsetY = $g_iTeacherCutsceneScreenShakeSampleY
     Return True
 EndFunc
 

@@ -22,8 +22,8 @@
 ;      et 14 s'affichent ensemble.
 ;   7. LE NUANCIER ET LA TEINTE (#1379) : palette HSV de l'original (30 x 4,
 ;      Math.round), coefficients de getColorizeMatrixFilter(c, 0.8, 0.2).
-;   8. LA CAMERA DU MENU (#1380) : tweenScroll(4, 2) depuis centerScroll de
-;      la maison, avec les Std.int de Iso.isoToScreenStatic.
+;   (La camera du menu, #1380, est testee avec celle des scenes :
+;   test_camera_rules.au3.)
 
 Func Test_HomeCustomRules()
     _Test_Section("Personnalisation de l'appartement (#1378)")
@@ -137,16 +137,6 @@ Func Test_HomeCustomRules()
     _ok(Abs($aCoefs[1] - 0.8 * 128 / 255) < 1e-9, "teinte : g = 0.8 x 128/255")
     _ok(Abs($aCoefs[2]) < 1e-9, "teinte : b = 0")
     _eq($HCR_COLORIZE_RATIO_OLD, 0.2, "teinte : 20 % de la texture conservee")
-
-    ; --- 8. Camera du menu ---------------------------------------------------
-    Local $iSx = 0, $iSy = 0
-    HomeCustomRules_ScrollToScreen(2.2, 2.6, $iSx, $iSy)
-    _eq($iSx & "," & $iSy, "148,3", "scroll centre de la maison : decor a (148, 3)")
-    HomeCustomRules_ScrollToScreen(4, 2, $iSx, $iSy)
-    _eq($iSx & "," & $iSy, "115,-5", "scroll du menu (4, 2) : decor a (115, -5)")
-    Local $iDx = 0, $iDy = 0
-    HomeCustomRules_MenuScrollOffset($iDx, $iDy)
-    _eq($iDx & "," & $iDy, "33,8", "menu ouvert : camera decalee de (33, 8)")
 EndFunc
 
 ; Requete -> tableau 2D [n][$iCols].

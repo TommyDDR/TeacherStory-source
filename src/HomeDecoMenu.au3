@@ -159,67 +159,25 @@ EndFunc
 ; === Camera (issue #1380) ===================================================
 ; A l'ouverture, l'original fait glisser la camera de la maison
 ; (man.tweenScroll(4, 2, 800)), a la fermeture il la recentre
-; (centerScroll(800)), en TEase. Ici, un decalage (pixels monde) s'ajoute a la
-; cible de la camera de la maison (Camera_Update) : il va vers celui du menu
-; ouvert (HomeCustomRules_MenuScrollOffset) ou vers 0. Un nouveau tween repart
-; de la valeur courante. Animations coupees : pose directe (setScroll de
-; cm.turbo).
-Global $g_fHomeDecoCamX = 0.0
-Global $g_fHomeDecoCamY = 0.0
-Global $g_fHomeDecoCamFromX = 0.0
-Global $g_fHomeDecoCamFromY = 0.0
-Global $g_fHomeDecoCamToX = 0.0
-Global $g_fHomeDecoCamToY = 0.0
-Global $g_fHomeDecoCamElapsedMs = $HCR_MENU_SCROLL_MS
-
-; Lance le tween de camera vers la position de l'etat courant (ouvert / ferme).
+; (centerScroll(800)). C'est le scroll de la camera des scenes (CameraScroll,
+; issue #1502) : un clic pendant un travelling (arrivee, menu) le reprend en
+; route, en TEaseOut. Animations coupees : pose directe (cm.turbo).
 Func HomeDecoMenu_StartCameraTween()
-    $g_fHomeDecoCamFromX = $g_fHomeDecoCamX
-    $g_fHomeDecoCamFromY = $g_fHomeDecoCamY
-    $g_fHomeDecoCamToX = 0
-    $g_fHomeDecoCamToY = 0
     If $g_bHomeDecoMenuOpen Then
-        Local $iDx = 0, $iDy = 0
-        HomeCustomRules_MenuScrollOffset($iDx, $iDy)
-        $g_fHomeDecoCamToX = $iDx
-        $g_fHomeDecoCamToY = $iDy
+        CameraScroll_Tween($HCR_MENU_SCROLL_CX, $HCR_MENU_SCROLL_CY, $HCR_MENU_SCROLL_MS)
+    Else
+        CameraScroll_Center($HCR_MENU_SCROLL_MS)
     EndIf
-    $g_fHomeDecoCamElapsedMs = 0
 EndFunc
 
-; Appelee une fois par frame par Camera_Update dans la maison : avance le tween
-; et renvoie le decalage courant. Rend True tant que le tween court : la camera
-; suit alors la courbe telle quelle, sans son lissage.
-Func HomeDecoMenu_UpdateCameraOffset(ByRef $fDx, ByRef $fDy)
-    Local $bRunning = ($g_fHomeDecoCamElapsedMs < $HCR_MENU_SCROLL_MS)
-    If $bRunning Then
-        If Anim_IsDisabled() Then
-            $g_fHomeDecoCamElapsedMs = $HCR_MENU_SCROLL_MS
-        Else
-            $g_fHomeDecoCamElapsedMs += $g_tEngine[$ENGINE_DELTA_MS]
-        EndIf
-        Local $fT = $g_fHomeDecoCamElapsedMs / $HCR_MENU_SCROLL_MS
-        If $fT > 1 Then $fT = 1
-        Local $fEase = Tween_Interpolate($TW_EASE, $fT)
-        $g_fHomeDecoCamX = $g_fHomeDecoCamFromX + ($g_fHomeDecoCamToX - $g_fHomeDecoCamFromX) * $fEase
-        $g_fHomeDecoCamY = $g_fHomeDecoCamFromY + ($g_fHomeDecoCamToY - $g_fHomeDecoCamFromY) * $fEase
-    EndIf
-    $fDx = $g_fHomeDecoCamX
-    $fDy = $g_fHomeDecoCamY
-    Return $bRunning
-EndFunc
-
-; Arrivee dans la maison (ou sauvegarde chargee) : menu ferme sans fondu, camera
-; sans decalage, nuancier retire. L'original recree son HomeCustomizer a chaque
+; Arrivee dans la maison (ou sauvegarde chargee) : menu ferme sans fondu,
+; nuancier retire (la camera part de l'arrivee, CameraScroll_BeginSceneArrival). L'original recree son HomeCustomizer a chaque
 ; visite (issue #371, #1380).
 Func HomeDecoMenu_Reset()
     $g_bHomeDecoMenuOpen = False
     $g_fHomeDecoMenuFade = 0.0
     $g_fHomeDecoMenuFadeFrom = 0.0
     $g_fHomeDecoMenuFadeElapsedMs = $HOMEDECO_MENU_FADE_MS
-    $g_fHomeDecoCamX = 0.0
-    $g_fHomeDecoCamY = 0.0
-    $g_fHomeDecoCamElapsedMs = $HCR_MENU_SCROLL_MS
     HomeDecoColorPicker_Close()
 EndFunc
 
