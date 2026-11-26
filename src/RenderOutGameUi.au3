@@ -1114,8 +1114,11 @@ Func RenderOutGameUi_DrawGameView()
     ; Classe : teinte orangee du cours de l'apres-midi (issue #1199).
     AfternoonTint_DrawUnderHud($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Bandes cinema des actions bloquees (issue #1200) : sous le HUD, et sous
-    ; les voiles des cinematiques, qui les couvrent avec la scene.
+    ; les voiles des cinematiques, qui les couvrent avec la scene. Posees dans
+    ; le buffer de l'original, elles tremblent avec lui (issue #1502).
+    If $bShakeActive Then _GDIPlus_GraphicsTranslateTransform($g_tEngine[$ENGINE_LOGICAL_GFX], $iShakeX, $iShakeY)
     CineBands_Draw($g_tEngine[$ENGINE_LOGICAL_GFX])
+    _GDIPlus_GraphicsResetTransform($g_tEngine[$ENGINE_LOGICAL_GFX])
     TeacherCutscene_DrawUnderHudOverlays($g_tEngine[$ENGINE_LOGICAL_GFX])
     ; Bulles de dialogue (gscroller de l'original, issue #1309) : au-dessus de la
     ; scene et de ses voiles, sous le HUD et le fondu enchaine. Elles suivent

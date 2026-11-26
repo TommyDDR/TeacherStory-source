@@ -219,33 +219,8 @@ EndFunc
 ; === Camera du menu (HomeCustomizer.attachButtons, issue #1380) ==============
 ; A l'ouverture du menu, l'original fait glisser la camera de la maison vers la
 ; case (4, 2) (man.tweenScroll(4, 2, 800)) ; a la fermeture, il la recentre
-; (centerScroll(800) : RWID x 0.4 - 1, RHEI x 0.4 - 1 dans la maison 8 x 9).
-Global Const $HCR_HOME_RWID = 8
-Global Const $HCR_HOME_RHEI = 9
+; (centerScroll(800)). Le travelling est celui de la camera des scenes
+; (CameraRules.au3, CameraScroll.au3, issue #1502).
 Global Const $HCR_MENU_SCROLL_CX = 4
 Global Const $HCR_MENU_SCROLL_CY = 2
 Global Const $HCR_MENU_SCROLL_MS = 800
-; Iso.CENTER_X / CENTER_Y de l'original.
-Global Const $HCR_ISO_CENTER_X = 185
-Global Const $HCR_ISO_CENTER_Y = 30
-
-; Decalage du decor pour un scroll (cx, cy) : Manager.updateScroll, recalage
-; (cx + 1, cy - 2) puis Iso.isoToScreenStatic(-cx, -cy) avec ses Std.int.
-; Int() tronque vers zero, comme Std.int.
-Func HomeCustomRules_ScrollToScreen($fCx, $fCy, ByRef $iX, ByRef $iY)
-    Local $fRx = -($fCx + 1)
-    Local $fRy = -($fCy - 2)
-    $iX = Int($HCR_ISO_CENTER_X + $fRx * 14 - $fRy * 14)
-    $iY = Int($HCR_ISO_CENTER_Y + $fRx * 7 + $fRy * 7)
-EndFunc
-
-; Deplacement de la camera (pixels monde) entre le scroll centre de la maison
-; et celui du menu ouvert. Le decor recule de ce que la camera avance : on
-; renvoie l'oppose du decalage du decor.
-Func HomeCustomRules_MenuScrollOffset(ByRef $iDx, ByRef $iDy)
-    Local $iCenterX = 0, $iCenterY = 0, $iMenuX = 0, $iMenuY = 0
-    HomeCustomRules_ScrollToScreen($HCR_HOME_RWID * 0.4 - 1, $HCR_HOME_RHEI * 0.4 - 1, $iCenterX, $iCenterY)
-    HomeCustomRules_ScrollToScreen($HCR_MENU_SCROLL_CX, $HCR_MENU_SCROLL_CY, $iMenuX, $iMenuY)
-    $iDx = $iCenterX - $iMenuX
-    $iDy = $iCenterY - $iMenuY
-EndFunc

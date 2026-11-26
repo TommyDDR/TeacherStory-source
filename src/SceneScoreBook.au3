@@ -1423,10 +1423,10 @@ EndFunc
 ; (School_BuildArrivalCutscene, RoomCutscenes.au3).
 
 ; James vient de passer la porte : 800 >> closeDoor(); 400 >> centerScroll(1000);
-Func SceneScoreBook_ArrivalInside($iCameraX = 0, $iCameraY = 0)
+Func SceneScoreBook_ArrivalInside($iArg1 = 0, $iArg2 = 0)
     Local $aSteps[0][$SAT_COLS]
     SceneScoreBook_After($aSteps, 400)
-    SceneScoreBook_Call($aSteps, "School_ArrivalCenterCamera", $iCameraX, $iCameraY)
+    SceneScoreBook_Call($aSteps, "School_ArrivalCenterCamera")
     SceneScoreBook_After($aSteps, 800)
     SceneScoreBook_Call($aSteps, "SceneScore_CbDoor", 0)
     Return $aSteps

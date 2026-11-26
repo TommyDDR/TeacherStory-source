@@ -95,6 +95,7 @@
 #include "test_bestiary_rules.au3"
 #include "test_hit_rules.au3"
 #include "test_arrival_rules.au3"
+#include "test_camera_rules.au3"
 #include "test_pet_skill_rules.au3"
 #include "test_neighborhood.au3"
 #include "test_student_turn_rules.au3"
@@ -213,6 +214,7 @@ Test_StudentAttackRules()
 Test_CollectionItemWeights()
 Test_HitRules()
 Test_ArrivalRules()
+Test_CameraRules()
 Test_PetSkillRules()
 Test_Neighborhood()
 Test_StudentTurnRules()
