@@ -1,79 +1,45 @@
 # Teacher Story
-This project contains everything needed to configure an AI coding agent (Claude-style)
-to build the game **Teacher Story** in AutoIt.
 
-## Goal
-Create an isometric, turn-based classroom management game using:
-- AutoIt
-- GDI+ (_GDIPlus_*)
-- Double buffering for performance
+Portage en AutoIt du jeu Teacher Story : gestion de classe au tour par tour,
+en vue isométrique, rendu GDI+ avec double buffering.
 
-## Structure
-- AGENTS.md → Instructions for the coding agent
-- GAME_SPEC.md → Full game design
-- TASKS.md → Step-by-step roadmap
-- /assets → Game assets (to be filled)
-- /src → Source code
+Le jeu est en français, anglais et espagnol.
 
-## Usage
-1. Plug this repo into your coding agent (Claude / similar)
-2. Start with TASKS.md
-3. Let the agent implement step by step
+## Jouer
 
-## Publier une version
+Télécharger le launcher depuis les
+[releases](https://github.com/TommyDDR/TeacherStory-releases/releases/latest).
+Il installe le jeu et le met à jour automatiquement.
 
-`tools/publish_release.ps1` fait tout : contrôles, tests, build, tag et
-publication. Dès que la release publique existe, le launcher des joueurs propose
-la mise à jour. Prérequis et procédure complète : [RELEASING.md](RELEASING.md).
+## Lancer depuis les sources
 
-### Avant de publier
+1. Installer [AutoIt](https://www.autoitscript.com/site/autoit/downloads/)
+   3.3.16 ou plus récent, et de préférence l'éditeur SciTE4AutoIt3 proposé sur
+   la même page.
+2. Cloner le dépôt.
+3. Ouvrir `src/main.au3` avec SciTE et lancer avec F5, ou faire un clic droit
+   sur `src/main.au3` > Run Script.
 
-1. Merger dans `main` les pull requests à inclure.
-2. Avoir un arbre propre, sans modification non commitée (au besoin,
-   `git stash push <fichier>` avant, `git stash pop` après).
-3. Si le schéma de `savegame.db` a changé, vérifier que sa migration est écrite
-   (« Database Rule » de [AGENTS.md](AGENTS.md)).
-4. Vérifier que `tools/release/save_integrity.key` est présent. Ne jamais le
-   remplacer : une nouvelle clé rendrait illisibles les sauvegardes des joueurs.
+Les DLL SQLite (x86 et x64) sont fournies dans `src/`. La sauvegarde
+(`savegame.db`) est créée au premier lancement.
 
-### Essai à blanc (facultatif)
+## Tests
 
-Contrôles, tests et build, sans rien publier. Possible depuis une branche.
+Lancer `tests/run_all.au3` avec AutoIt.
 
-```powershell
-powershell -ExecutionPolicy Bypass -File tools\publish_release.ps1 -Version x.y.z -DryRun
-```
+## Organisation
 
-### Publication
+- `src/` : code du jeu (point d'entrée `main.au3`)
+- `assets/` : images, sons, polices
+- `lang/` : textes fr / en / es (voir [lang/README.md](lang/README.md))
+- `tests/` : tests automatisés
+- `tools/` : outils de build, de release et de traduction
+- `launcher/` : launcher et mise à jour automatique
+- `worker/` : réception des rapports de bug, un Cloudflare Worker (voir
+  [worker/README.md](worker/README.md))
 
-À lancer dans un terminal interactif, avec une version supérieure à toutes
-celles déjà publiées :
+Publier une version : voir [RELEASING.md](RELEASING.md).
 
-```powershell
-git checkout main
-git pull
-powershell -ExecutionPolicy Bypass -File tools\publish_release.ps1 -Version x.y.z -Notes "Texte FR" -NotesEn "English text" -NotesEs "Texto ES"
-```
+## Licence
 
-Le script :
-
-1. contrôle le dépôt : `main` propre et égal à `origin/main`, version jamais
-   publiée ;
-2. lance Au3Check, puis les tests en x86 et en x64 ;
-3. construit le paquet et vérifie qu'il ne contient aucune source ;
-4. demande de **retaper la version** : c'est la dernière occasion d'annuler ;
-5. pousse le tag `vx.y.z`, crée la release privée, puis la release publique ;
-6. vérifie que `latest.json` annonce la nouvelle version.
-
-Sans `-Notes`, les notes reprennent les titres des pull requests mergées depuis
-la version précédente. Sans `-NotesEn` ou `-NotesEs`, les joueurs de ces langues
-voient les notes en français.
-
-**Irréversible** : une version publiée ne se republie jamais, et supprimer la
-release publique ne ramène pas en arrière les joueurs déjà mis à jour. Une
-version défectueuse se corrige en publiant vite la suivante.
-
-### Worker des rapports de bug
-
-Il se déploie à part, avec `npx wrangler deploy` depuis `worker/` : voir
-[worker/README.md](worker/README.md).
+Assets : voir [assets/LICENSE.txt](assets/LICENSE.txt) (CC BY-NC-SA 4.0).

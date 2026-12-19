@@ -17,6 +17,16 @@ privé ne sont pas disponibles, et aucun jeton n'est à créer.
   publier dans TeacherStory-releases fait exécuter son code chez tous les
   joueurs.
 
+## Avant de publier
+
+1. Merger dans `main` les pull requests à inclure.
+2. Avoir un arbre propre, sans modification non commitée (au besoin,
+   `git stash push <fichier>` avant, `git stash pop` après).
+3. Si le schéma de `savegame.db` a changé, vérifier que sa migration est écrite
+   (« Database Rule » de [AGENTS.md](AGENTS.md)).
+4. Vérifier que `tools/release/save_integrity.key` est présent. Ne jamais le
+   remplacer : une nouvelle clé rendrait illisibles les sauvegardes des joueurs.
+
 ## Essai à blanc
 
 ```
