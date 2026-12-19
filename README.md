@@ -1,6 +1,5 @@
-# Teacher Story - Codex Agent Project
-
-This project contains everything needed to configure an AI coding agent (Codex-style)
+# Teacher Story
+This project contains everything needed to configure an AI coding agent (Claude-style)
 to build the game **Teacher Story** in AutoIt.
 
 ## Goal
@@ -17,7 +16,7 @@ Create an isometric, turn-based classroom management game using:
 - /src → Source code
 
 ## Usage
-1. Plug this repo into your coding agent (Codex / similar)
+1. Plug this repo into your coding agent (Claude / similar)
 2. Start with TASKS.md
 3. Let the agent implement step by step
 
