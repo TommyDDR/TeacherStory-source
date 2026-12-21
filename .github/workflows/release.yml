@@ -1,0 +1,247 @@
+name: Release
+
+# Compile, atteste et publie une version de Teacher Story (issue #1511).
+# Procedure complete : RELEASING.md.
+#
+# Ce workflow ne publie que dans le depot public des sources
+# (TommyDDR/TeacherStory-source), ou il tourne : l'exe distribue est compile
+# ici, a partir du tag, et son attestation de provenance permet a chacun de
+# verifier qu'il sort de ces sources :
+#   gh attestation verify TeacherStory.exe --repo TommyDDR/TeacherStory-source
+#
+#  - push d'un tag vX.Y.Z pointant sur un commit de main : publication reelle ;
+#  - lancement manuel (Actions > Release > Run workflow) avec une version :
+#    essai a blanc, rien n'est publie, le paquet est recuperable dans les
+#    artefacts du run.
+#
+# Notes de version : message du tag annote, pose par tools/publish_release.ps1.
+# Notes en francais, puis facultativement une ligne [en] suivie des notes en
+# anglais et une ligne [es] suivie des notes en espagnol.
+
+on:
+  push:
+    tags: [ 'v*' ]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version x.y.z (essai a blanc : rien n est publie)'
+        required: true
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    # Le depot prive n'a pas de minutes Actions : seul le depot public publie.
+    if: github.repository == 'TommyDDR/TeacherStory-source'
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: checks
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      # Installeur de SciTE4AutoIt3 (fournit Au3Stripper), epingle : la chaine
+      # qui produit ce qu'installent les joueurs n'execute pas un binaire qui
+      # aurait change sans verification. Mise a jour : RELEASING.md.
+      SCITE_URL: https://www.autoitscript.com/autoit3/scite/download/SciTE4AutoIt3.exe
+      SCITE_SHA256: 31889854814cec3248986d503631aa00cb92976f6b9f284010fbfd8cdb67938b
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Version et mode
+        id: meta
+        shell: pwsh
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          GH_TOKEN: ${{ github.token }}
+          SAVE_INTEGRITY_KEY: ${{ secrets.SAVE_INTEGRITY_KEY }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          # Le checkout peut ramener un tag annote sous forme legere : on
+          # recupere les vrais tags (leur message sert de notes de version).
+          git fetch --force --tags --quiet
+          if ($env:GITHUB_EVENT_NAME -eq 'push') {
+            $tag = $env:GITHUB_REF_NAME
+            $version = $tag.Substring(1)
+            $publish = 'true'
+          } else {
+            $version = $env:INPUT_VERSION.Trim()
+            $tag = "v$version"
+            $publish = 'false'
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+$') {
+            Write-Error "Version invalide : '$version' (attendu x.y.z, tag vX.Y.Z)."
+            exit 1
+          }
+          if (-not $env:SAVE_INTEGRITY_KEY) {
+            Write-Error "Secret SAVE_INTEGRITY_KEY absent : voir RELEASING.md."
+            exit 1
+          }
+          if ($publish -eq 'true') {
+            git merge-base --is-ancestor HEAD origin/main
+            if ($LASTEXITCODE -ne 0) {
+              Write-Error "Le tag $tag ne pointe pas sur un commit de main."
+              exit 1
+            }
+            gh release view $tag --repo $env:GITHUB_REPOSITORY *> $null
+            if ($LASTEXITCODE -eq 0) {
+              Write-Error "La version $tag est deja publiee : une version ne se republie jamais."
+              exit 1
+            }
+            $published = @(gh release list --repo $env:GITHUB_REPOSITORY --limit 100 --json tagName --jq '.[].tagName')
+            foreach ($t in $published) {
+              if ($t -match '^v(\d+)\.(\d+)\.(\d+)$' -and [version]$version -le [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])") {
+                Write-Error "La version $version n'est pas superieure a la version publiee $t."
+                exit 1
+              }
+            }
+          }
+          Write-Host "Version $version, publication : $publish"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "publish=$publish" >> $env:GITHUB_OUTPUT
+
+      - name: Notes de version
+        shell: pwsh
+        env:
+          TAG: ${{ steps.meta.outputs.tag }}
+          PUBLISH: ${{ steps.meta.outputs.publish }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $false
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          $text = ''
+          if ($env:PUBLISH -eq 'true' -and (git cat-file -t "refs/tags/$env:TAG") -eq 'tag') {
+            $text = (git tag -l --format='%(contents)' $env:TAG | Out-String)
+          }
+          # [fr, 'en', texte, 'es', texte] : sections [en] / [es] facultatives.
+          $parts = [regex]::Split($text.Replace("`r`n", "`n"), '(?m)^\[(en|es)\][ \t]*$')
+          $notes = @{ fr = $parts[0].Trim(); en = ''; es = '' }
+          for ($i = 1; $i + 1 -lt $parts.Count; $i += 2) {
+            $notes[$parts[$i]] = $parts[$i + 1].Trim()
+          }
+          if ($notes.fr -eq '') {
+            $notes.fr = 'Corrections et ameliorations.'
+          }
+          foreach ($lang in 'fr', 'en', 'es') {
+            [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\notes_$lang.md", $notes[$lang], $utf8)
+            Write-Host "--- Notes $lang ---"
+            Write-Host $notes[$lang]
+          }
+          # Notes de la page de release : les trois langues.
+          $page = $notes.fr
+          if ($notes.en -ne '') { $page += "`n`n**English**`n`n" + $notes.en }
+          if ($notes.es -ne '') { $page += "`n`n**Español**`n`n" + $notes.es }
+          $page += "`n`nVérifier l'origine de l'exe : ``gh attestation verify TeacherStory.exe --repo $env:GITHUB_REPOSITORY``"
+          [System.IO.File]::WriteAllText("$env:RUNNER_TEMP\notes_page.md", $page + "`n", $utf8)
+
+      - name: Installer AutoIt et SciTE4AutoIt3
+        shell: pwsh
+        run: |
+          choco install autoit -y --no-progress
+          $installer = Join-Path $env:RUNNER_TEMP 'SciTE4AutoIt3.exe'
+          Invoke-WebRequest -Uri $env:SCITE_URL -OutFile $installer
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash.ToLowerInvariant()
+          if ($hash -ne $env:SCITE_SHA256) {
+            Write-Error "SciTE4AutoIt3 : empreinte $hash inattendue (nouvelle version publiee ?). Voir RELEASING.md avant de mettre a jour SCITE_SHA256."
+            exit 1
+          }
+          Start-Process -FilePath $installer -ArgumentList '/S' -Wait
+          $stripper = Get-ChildItem -Path "${env:ProgramFiles(x86)}\AutoIt3", "$env:ProgramFiles\AutoIt3" -Recurse -Filter 'AU3Stripper.exe' -ErrorAction SilentlyContinue | Select-Object -First 1
+          if (-not $stripper) {
+            Write-Error "Au3Stripper introuvable apres l'installation de SciTE4AutoIt3."
+            exit 1
+          }
+          Write-Host "Au3Stripper : $($stripper.FullName)"
+
+      - name: Build
+        shell: powershell
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+          SAVE_INTEGRITY_KEY: ${{ secrets.SAVE_INTEGRITY_KEY }}
+        run: |
+          $utf8 = New-Object System.Text.UTF8Encoding($false)
+          $fr = [System.IO.File]::ReadAllText("$env:RUNNER_TEMP\notes_fr.md", $utf8)
+          $en = [System.IO.File]::ReadAllText("$env:RUNNER_TEMP\notes_en.md", $utf8)
+          $es = [System.IO.File]::ReadAllText("$env:RUNNER_TEMP\notes_es.md", $utf8)
+          & .\tools\build_release.ps1 -Version $env:VERSION -Notes $fr -NotesEn $en -NotesEs $es
+
+      - name: Controle du paquet (aucune source)
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          $entries = & "$env:SystemRoot\System32\tar.exe" -t -f "dist\TeacherStory-$env:VERSION.zip"
+          $sources = @($entries | Where-Object { $_ -match '\.(au3|ps1|py|md|bat|cmd|yml)$' })
+          if ($sources.Count -gt 0) {
+            Write-Error ("Fichiers sources dans le paquet : " + ($sources -join ', '))
+            exit 1
+          }
+          Write-Host "Paquet sans source : $($entries.Count) entrees."
+
+      - name: Artefacts du run
+        uses: actions/upload-artifact@v4
+        with:
+          name: TeacherStory-${{ steps.meta.outputs.version }}
+          path: |
+            dist/
+            build/stripped/
+          retention-days: 30
+
+      - name: Attestation de provenance
+        if: steps.meta.outputs.publish == 'true'
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            dist/TeacherStory-${{ steps.meta.outputs.version }}.zip
+            build/work/package/TeacherStory/TeacherStory.exe
+            build/work/package/TeacherStory/game/TeacherStoryGame.exe
+
+      - name: Release (paquet, empreinte, manifest, scripts fusionnes)
+        if: steps.meta.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          # Point de non-retour : le launcher des joueurs voit latest.json aussitot.
+          gh release create $env:TAG --repo $env:GITHUB_REPOSITORY --verify-tag --latest `
+            --title "Teacher Story $env:VERSION" --notes-file "$env:RUNNER_TEMP\notes_page.md" `
+            "dist\TeacherStory-$env:VERSION.zip" `
+            "dist\TeacherStory-$env:VERSION.zip.sha256" `
+            "dist\latest.json" `
+            "build\stripped\TeacherStory-$env:VERSION-stripped.au3" `
+            "build\stripped\TeacherStory-$env:VERSION-launcher-stripped.au3"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verification du manifest publie
+        if: steps.meta.outputs.publish == 'true'
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          # La redirection /releases/latest/ peut viser la release precedente
+          # quelques secondes apres la creation : plusieurs lectures.
+          $url = "https://github.com/$env:GITHUB_REPOSITORY/releases/latest/download/latest.json"
+          $published = ''
+          for ($i = 1; $i -le 12; $i++) {
+            Start-Sleep -Seconds 5
+            try { $published = "$((Invoke-RestMethod -Uri $url).version)" } catch { $published = "erreur : $($_.Exception.Message)" }
+            if ($published -eq $env:VERSION) { break }
+            Write-Host "Essai $i/12 : latest.json annonce encore '$published'."
+          }
+          if ($published -ne $env:VERSION) {
+            Write-Error "latest.json publie annonce '$published' au lieu de '$env:VERSION'."
+            exit 1
+          }
+          Write-Host "Teacher Story $env:VERSION publie."

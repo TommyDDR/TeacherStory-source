@@ -9,6 +9,8 @@ on:
     branches: [ main ]
   push:
     branches: [ main ]
+  # Rejoue par le workflow Release avant tout build (issue #1511).
+  workflow_call:
 
 jobs:
   check-and-test:

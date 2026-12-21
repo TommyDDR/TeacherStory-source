@@ -92,7 +92,7 @@ Func Test_Launcher()
     ; --- 2. Manifest --------------------------------------------------------------------
     Local $sSha = "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
     Local $sJson = '{' & @CRLF & '  "version": "0.2.0",' & @CRLF & _
-            '  "url": "https://github.com/TommyDDR/TeacherStory-releases/releases/download/v0.2.0/TeacherStory-0.2.0.zip",' & @CRLF & _
+            '  "url": "https://github.com/TommyDDR/TeacherStory-source/releases/download/v0.2.0/TeacherStory-0.2.0.zip",' & @CRLF & _
             '  "sha256": "' & StringUpper($sSha) & '",' & @CRLF & '  "size": 1234,' & @CRLF & _
             '  "notes": "Nouveaut\u00e9s :\n- \"Sonnerie\" corrig\u00e9e\\fin"' & @CRLF & '}'
     Local $aManifest[$MANIFEST_MAX]

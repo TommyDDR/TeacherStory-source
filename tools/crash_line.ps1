@@ -16,7 +16,8 @@
 
     Ce script rejoue cette numerotation et affiche la ligne fautive dans son
     contexte. Le script fusionne est pris dans build\stripped\, sinon telecharge
-    depuis la release privee de la version (gh authentifie).
+    depuis la release de la version (gh authentifie) : depot public
+    TeacherStory-source, ou depot prive pour les versions anterieures.
 
 .PARAMETER Version
     Version x.y.z du jeu qui a plante (game_version du report.json).
@@ -61,6 +62,7 @@ Set-StrictMode -Version 2
 
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $PrivateRepo = 'TommyDDR/TeacherStory'
+$PublicRepo = 'TommyDDR/TeacherStory-source'
 
 function Fail([string]$Message) {
     throw "crash_line : $Message"
@@ -75,11 +77,24 @@ if ($PSCmdlet.ParameterSetName -eq 'Version') {
     $strippedDir = Join-Path $RepoRoot 'build\stripped'
     $Script = Join-Path $strippedDir $name
     if (-not (Test-Path -LiteralPath $Script)) {
-        Write-Host "$name absent de build\stripped : telechargement depuis la release privee v$Version"
         New-Item -ItemType Directory -Path $strippedDir -Force | Out-Null
-        & gh release download "v$Version" --repo $PrivateRepo --pattern $name --dir $strippedDir
-        if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $Script)) {
-            Fail "script fusionne de la version $Version introuvable (release privee v$Version)."
+        # Release publique du depot des sources (issue #1511), sinon release
+        # privee des versions publiees avant elle.
+        foreach ($repo in @($PublicRepo, $PrivateRepo)) {
+            Write-Host "$name absent de build\stripped : telechargement depuis la release v$Version de $repo"
+            # Sous Windows PowerShell 5.1, le stderr d'une commande native leve
+            # une exception avec ErrorActionPreference = Stop ("release not
+            # found" est attendu sur le premier depot pour une ancienne version).
+            $ErrorActionPreference = 'Continue'
+            & gh release download "v$Version" --repo $repo --pattern $name --dir $strippedDir 2>&1 | Out-Null
+            $downloadExit = $LASTEXITCODE
+            $ErrorActionPreference = 'Stop'
+            if ($downloadExit -eq 0 -and (Test-Path -LiteralPath $Script)) {
+                break
+            }
+        }
+        if (-not (Test-Path -LiteralPath $Script)) {
+            Fail "script fusionne de la version $Version introuvable (releases v$Version de $PublicRepo et $PrivateRepo)."
         }
     }
 }
