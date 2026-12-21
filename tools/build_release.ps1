@@ -62,12 +62,14 @@
 .PARAMETER BaseUrl
     Adresse du dossier ou le zip sera publie : l'URL du manifest vaut
     <BaseUrl>/TeacherStory-<version>.zip. Par defaut, la Release v<version> du
-    depot public TeacherStory-releases. Pour un test local : un dossier
+    depot public TeacherStory-source. Pour un test local : un dossier
     (C:\...) ou http://localhost:<port>.
 
 .PARAMETER InitSaveKey
-    Cree la cle de signature des sauvegardes (tools\release\save_integrity.key,
-    ignoree par git) si elle n'existe pas encore. A ne faire QU'UNE FOIS : la
+    Cle de signature des sauvegardes : variable d'environnement
+    SAVE_INTEGRITY_KEY si elle est definie (CI), sinon
+    tools\release\save_integrity.key (ignoree par git).
+    Cree ce fichier s'il n'existe pas encore. A ne faire QU'UNE FOIS : la
     cle doit rester la meme pour toutes les versions publiees, sinon aucune
     sauvegarde de joueur ne se charge plus. La conserver en lieu sur.
 
@@ -119,8 +121,11 @@ $SaveKeyPath = Join-Path $PSScriptRoot 'release\save_integrity.key'
 # Ligne de src\SaveIntegrity.au3 remplacee dans le script fusionne du jeu.
 $DevSaveKeyLine = 'Global Const $SAVE_INTEGRITY_KEY = "5465616368657253746f72792d6465762d636c652d6e6f6e2d7365637265746521"'
 if ($BaseUrl -eq '') {
-    $BaseUrl = "https://github.com/TommyDDR/TeacherStory-releases/releases/download/v$Version"
+    $BaseUrl = "https://github.com/TommyDDR/TeacherStory-source/releases/download/v$Version"
 }
+# En CI (issue #1511), la cle vient du secret SAVE_INTEGRITY_KEY du depot
+# public, passe dans cette variable d'environnement.
+$SaveKeyEnvName = 'SAVE_INTEGRITY_KEY'
 
 # Extensions admises dans le paquet : tout le reste (sources, scripts, notes)
 # fait echouer le build.
@@ -185,6 +190,14 @@ function Remove-DirWithRetry([string]$Path) {
 # Cle de signature des sauvegardes (issue #1411) : 64 caracteres hexadecimaux
 # lus dans $SaveKeyPath, jamais versionnes. -InitSaveKey la cree une fois.
 function Get-SaveKey {
+    $envKey = [Environment]::GetEnvironmentVariable($SaveKeyEnvName)
+    if ($envKey) {
+        $key = $envKey.Trim().ToLowerInvariant()
+        if ($key -notmatch '^[0-9a-f]{64}$') {
+            Fail "cle de signature invalide dans la variable $SaveKeyEnvName (64 caracteres hexadecimaux attendus)."
+        }
+        return $key
+    }
     if (-not (Test-Path $SaveKeyPath)) {
         if (-not $InitSaveKey) {
             Fail "cle de signature des sauvegardes introuvable ($SaveKeyPath). Premiere release : relancer avec -InitSaveKey, puis conserver ce fichier en lieu sur. Sinon : restaurer le fichier d'origine (une nouvelle cle rendrait illisibles toutes les sauvegardes des joueurs)."

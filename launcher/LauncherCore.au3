@@ -32,7 +32,11 @@ Global Const $LAUNCHER_PACKAGE_ROOT = "TeacherStory"
 Global Const $LAUNCHER_STAGING_DIR = "update.tmp"
 Global Const $LAUNCHER_OLD_SUFFIX = ".old"
 Global Const $LAUNCHER_NEW_SUFFIX = ".new"
-Global Const $LAUNCHER_DEFAULT_MANIFEST_URL = "https://github.com/TommyDDR/TeacherStory-releases/releases/latest/download/latest.json"
+; Releases compilees et attestees par GitHub Actions dans le depot public des
+; sources (issue #1511). Les launchers anterieurs lisent encore l'ancien depot
+; TeacherStory-releases, archive sur la version de transition qui installe
+; celui-ci.
+Global Const $LAUNCHER_DEFAULT_MANIFEST_URL = "https://github.com/TommyDDR/TeacherStory-source/releases/latest/download/latest.json"
 
 ; Telechargement (issue #1469) : causes d'un echec (@error de Launcher_Download),
 ; delai sans octet recu avant abandon, nombre d'essais et pause entre eux.

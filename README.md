@@ -8,7 +8,7 @@ Le jeu est en français, anglais et espagnol.
 ## Jouer
 
 Télécharger le launcher depuis les
-[releases](https://github.com/TommyDDR/TeacherStory-releases/releases/latest).
+[releases](https://github.com/TommyDDR/TeacherStory-source/releases/latest).
 Il installe le jeu et le met à jour automatiquement.
 
 ## Lancer depuis les sources

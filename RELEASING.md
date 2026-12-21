@@ -1,20 +1,34 @@
 # Publier une version de Teacher Story
 
-Les joueurs installent et mettent à jour le jeu depuis le dépôt **public**
-[TeacherStory-releases](https://github.com/TommyDDR/TeacherStory-releases),
-qui ne contient aucune source : seulement les paquets compilés, leur empreinte
-et le manifest `latest.json` lu par le launcher.
+Les joueurs installent et mettent à jour le jeu depuis les releases du dépôt
+**public** des sources,
+[TeacherStory-source](https://github.com/TommyDDR/TeacherStory-source) : paquet
+compilé, empreinte, manifest `latest.json` lu par le launcher, et scripts
+fusionnés.
 
-Les versions se publient **depuis ce poste**, avec `tools/publish_release.ps1`
-et l'authentification `gh` de la machine : les minutes GitHub Actions du dépôt
-privé ne sont pas disponibles, et aucun jeton n'est à créer.
+Le paquet est **compilé par GitHub Actions** dans ce dépôt public, à partir du
+tag (`.github/workflows/release.yml`), avec une attestation de provenance :
+chacun peut vérifier que l'exe sort des sources publiées.
+
+```
+gh attestation verify TeacherStory.exe --repo TommyDDR/TeacherStory-source
+```
+
+Le dépôt public est une copie nettoyée de `main` (adresses et fichiers
+personnels retirés de l'historique), produite par un script de copie publique
+conservé **hors de ce dépôt**. Le relancer avec `--push` pousse `main` et les
+tags ; il donne toujours le même historique, donc chaque publication est un
+simple ajout.
 
 ## Prérequis
 
-- AutoIt et SciTE4AutoIt3 (Au3Stripper) installés, `gh` authentifié avec les
-  droits d'écriture sur les deux dépôts (`gh auth status`).
+- AutoIt et SciTE4AutoIt3 (Au3Stripper) installés en local, `gh` authentifié
+  (`gh auth status`).
+- Dans le dépôt public : GitHub Actions activé, et le secret
+  `SAVE_INTEGRITY_KEY` égal au contenu de `tools/release/save_integrity.key`
+  (`gh secret set SAVE_INTEGRITY_KEY --repo TommyDDR/TeacherStory-source < tools\release\save_integrity.key`).
 - **Double authentification** activée sur le compte GitHub : quiconque peut
-  publier dans TeacherStory-releases fait exécuter son code chez tous les
+  pousser un tag dans le dépôt public fait exécuter son code chez tous les
   joueurs.
 
 ## Avant de publier
@@ -25,7 +39,8 @@ privé ne sont pas disponibles, et aucun jeton n'est à créer.
 3. Si le schéma de `savegame.db` a changé, vérifier que sa migration est écrite
    (« Database Rule » de [AGENTS.md](AGENTS.md)).
 4. Vérifier que `tools/release/save_integrity.key` est présent. Ne jamais le
-   remplacer : une nouvelle clé rendrait illisibles les sauvegardes des joueurs.
+   remplacer, ni le secret `SAVE_INTEGRITY_KEY` : une nouvelle clé rendrait
+   illisibles les sauvegardes des joueurs.
 
 ## Essai à blanc
 
@@ -33,44 +48,88 @@ privé ne sont pas disponibles, et aucun jeton n'est à créer.
 powershell -ExecutionPolicy Bypass -File tools\publish_release.ps1 -Version 0.2.0 -DryRun
 ```
 
-Tout est contrôlé et construit, rien n'est publié ni tagué : paquet dans
+Tout est contrôlé et construit en local, rien n'est tagué : paquet dans
 `dist\`, scripts fusionnés dans `build\stripped\`. Possible depuis une branche
 ou un arbre modifié (le script le signale).
+
+Le workflow se teste aussi sans rien publier : Actions > Release > Run workflow
+dans le dépôt public, avec une version ; le paquet est dans les artefacts du
+run.
 
 ## Publier
 
 ```
 git checkout main
 git pull
-powershell -ExecutionPolicy Bypass -File tools\publish_release.ps1 -Version 0.2.0 -Notes "Nouveautés..."
+powershell -ExecutionPolicy Bypass -File tools\publish_release.ps1 -Version 0.2.0 -Notes "Nouveautés..." -NotesEn "News..." -NotesEs "Novedades..."
 ```
 
 Le script :
 
 1. refuse une branche autre que `main`, un arbre non propre, un `main` différent
    de `origin/main`, une version déjà taguée ou publiée, ou inférieure à la
-   dernière publiée ;
+   dernière publiée (dépôt public et ancien dépôt TeacherStory-releases) ;
 2. rejoue Au3Check (jeu et launcher) et la suite de tests en x86 et en x64 ;
-3. construit le paquet (`tools/build_release.ps1`) et vérifie qu'il ne contient
-   aucune source ; le build échoue si `assets\` contient un fichier que le jeu
-   ne charge jamais (`tools/check_assets.ps1`, lançable seul : il liste ces
-   fichiers) ;
-4. demande de **retaper la version** pour confirmer, puis :
-   - pose et pousse le tag annoté `v0.2.0` (message = notes de version) ;
-   - crée la release **privée** `v0.2.0` ici : paquet + scripts fusionnés ;
-   - crée la release **publique** `v0.2.0` : paquet, `.sha256`, `latest.json`.
-     Dès qu'elle existe, les launchers des joueurs proposent la mise à jour ;
-   - vérifie que le manifest publié annonce bien la nouvelle version.
+3. fait un build de contrôle (`tools/build_release.ps1`, jamais publié) et
+   vérifie que le paquet ne contient aucune source ; le build échoue si
+   `assets\` contient un fichier que le jeu ne charge jamais
+   (`tools/check_assets.ps1`, lançable seul : il liste ces fichiers) ;
+4. demande de **retaper la version** pour confirmer, puis pose et pousse le tag
+   annoté `v0.2.0`, dont le message porte les notes de version.
+
+Ensuite :
+
+1. lancer le script de copie publique avec `--push` : il pousse `main` et le
+   tag dans le dépôt public ;
+2. le workflow Release du dépôt public rejoue les contrôles, compile, atteste
+   le zip et les deux exe, crée la release `v0.2.0` (paquet, `.sha256`,
+   `latest.json`, scripts fusionnés) et vérifie que le manifest publié annonce
+   la nouvelle version. Dès que la release existe, les launchers des joueurs
+   proposent la mise à jour. Suivre le run : `gh run watch --repo TommyDDR/TeacherStory-source`.
 
 Notes de version (affichées par le launcher, « Mettre à jour / Plus tard ») :
 `-Notes`, sinon les titres des PR mergées depuis la version précédente.
 `-NotesEn` et `-NotesEs` les remplacent pour les joueurs en anglais et en
-espagnol ; sans elles, ils voient les notes en français.
+espagnol ; sans elles, ils voient les notes en français. Dans le message du
+tag, les notes anglaises et espagnoles suivent une ligne `[en]` et une ligne
+`[es]`.
 
 Les versions suivent `x.y.z` et ne font que croître : une version publiée ne se
 republie jamais. Une version défectueuse se corrige en publiant vite la
 suivante ; supprimer la release publique ne ramène pas en arrière les joueurs
 déjà mis à jour (le launcher n'installe jamais une version plus ancienne).
+
+Si le workflow échoue avant de créer la release, rien n'est publié : corriger,
+supprimer le tag des deux dépôts (`git push origin :refs/tags/v0.2.0`, idem
+pour le dépôt public, et `git tag -d v0.2.0` en local), puis recommencer.
+
+### SciTE4AutoIt3 épinglé
+
+Le workflow vérifie l'empreinte SHA-256 de l'installeur de SciTE4AutoIt3
+(`SCITE_SHA256`) : une nouvelle version publiée par son auteur fait échouer le
+build. Télécharger l'installeur, vérifier sa provenance, puis mettre à jour
+`SCITE_SHA256` dans `.github/workflows/release.yml`
+(`Get-FileHash SciTE4AutoIt3.exe -Algorithm SHA256`).
+
+## Transition depuis TeacherStory-releases
+
+Jusqu'à la version 1.4.x, les paquets étaient publiés dans le dépôt
+TeacherStory-releases, et les launchers installés lisent encore son
+`latest.json`. La première version publiée par le workflow est la **version de
+transition** : son launcher lit le dépôt public des sources. Une fois sa
+release publiée sur TeacherStory-source :
+
+```
+gh release download v1.5.0 --repo TommyDDR/TeacherStory-source --pattern latest.json --dir transition
+gh release create v1.5.0 --repo TommyDDR/TeacherStory-releases --latest --title "Teacher Story 1.5.0" --notes "Les mises à jour sont désormais publiées sur https://github.com/TommyDDR/TeacherStory-source" transition\latest.json
+gh repo archive TommyDDR/TeacherStory-releases
+```
+
+Ce `latest.json` désigne le paquet de TeacherStory-source : les anciens
+launchers l'installent, se remplacent par le nouveau, et lisent ensuite
+TeacherStory-source. **Ne jamais supprimer TeacherStory-releases** : un joueur
+qui relance le jeu des mois plus tard doit encore y trouver la version de
+transition.
 
 ## Tester une mise à jour en local
 
@@ -172,11 +231,11 @@ powershell -ExecutionPolicy Bypass -File tools\crash_line.ps1 -Version 0.2.0 -Li
 ```
 
 Le script prend le script fusionné dans `build\stripped\`, sinon le télécharge
-depuis la release privée `v0.2.0`, rejoue la numérotation d'Aut2Exe et affiche
-la ligne fautive, sa fonction et quelques lignes autour. `-Launcher` vise le
+depuis la release `v0.2.0` du dépôt public (ou du dépôt privé pour les versions
+antérieures à la transition), rejoue la numérotation d'Aut2Exe et affiche la
+ligne fautive, sa fonction et quelques lignes autour. `-Launcher` vise le
 script du launcher, `-Script <chemin>` un script quelconque.
 
-Les scripts fusionnés sont attachés à la release privée de chaque version :
+Les scripts fusionnés sont attachés à la release de chaque version :
 `TeacherStory-x.y.z-stripped.au3` pour le jeu,
-`TeacherStory-x.y.z-launcher-stripped.au3` pour le launcher. Ce sont le code
-source complet : ils ne quittent jamais ce dépôt privé.
+`TeacherStory-x.y.z-launcher-stripped.au3` pour le launcher.

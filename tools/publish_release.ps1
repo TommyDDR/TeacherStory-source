@@ -1,26 +1,25 @@
 <#
 .SYNOPSIS
-    Publie une version de Teacher Story (issue #1094). Procedure : RELEASING.md.
+    Prepare et tague une version de Teacher Story (issues #1094, #1511).
+    Procedure : RELEASING.md.
 
 .DESCRIPTION
-    Execute en local (les minutes GitHub Actions du depot prive ne sont pas
-    disponibles), avec l'authentification gh de la machine : aucun jeton a creer.
+    La version est compilee, attestee et publiee par GitHub Actions dans le
+    depot public des sources (TeacherStory-source, workflow
+    .github/workflows/release.yml), a partir du tag. Ce script fait, en local :
 
       1. Controles : sur main, arbre propre, a jour avec origin/main ; version
-         jamais publiee ni taguee.
+         jamais taguee ni publiee, superieure a toutes les versions publiees.
       2. Au3Check du jeu et du launcher, suite de tests en x86 et en x64.
-      3. Build (tools\build_release.ps1) et controle qu'aucune source n'est dans
-         le paquet.
-      4. Avec -DryRun : arret ici, rien n'est publie.
-      5. Confirmation, puis :
-         - tag annote vX.Y.Z (message = notes de version) pousse sur origin ;
-         - release PRIVEE vX.Y.Z (ce depot) : paquet + scripts fusionnes, qui
-           donnent les lignes des erreurs fatales. Ces scripts SONT le code
-           source : ils ne vont jamais ailleurs ;
-         - release PUBLIQUE vX.Y.Z (TeacherStory-releases) : paquet, empreinte,
-           latest.json, et rien d'autre. Point de non-retour : le launcher des
-           joueurs la voit aussitot ;
-         - verification du manifest publie.
+      3. Build de controle (tools\build_release.ps1) et controle qu'aucune
+         source n'est dans le paquet. Ce paquet n'est jamais publie.
+      4. Avec -DryRun : arret ici.
+      5. Confirmation, puis tag annote vX.Y.Z pousse sur origin. Son message
+         porte les notes de version, lues par le workflow.
+
+    Ensuite (affiche a la fin) : pousser la copie publique avec le script de
+    copie publique, conserve hors du depot, qui pousse aussi le tag ; le
+    workflow Release du depot public prend le relais.
 
     Notes de version : -Notes, sinon titres des PR mergees depuis la version
     precedente (corps des commits de merge GitHub), sinon texte par defaut.
@@ -39,7 +38,7 @@
     Notes affichees aux joueurs en espagnol.
 
 .PARAMETER DryRun
-    Tout construire et controler, sans rien publier ni taguer.
+    Tout controler et construire, sans taguer.
 
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File tools\publish_release.ps1 -Version 0.1.0 -DryRun
@@ -70,8 +69,10 @@ $OutputEncoding = [System.Text.Encoding]::UTF8
 
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 $RepoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
-$PrivateRepo = 'TommyDDR/TeacherStory'
-$PublicRepo = 'TommyDDR/TeacherStory-releases'
+$PublicRepo = 'TommyDDR/TeacherStory-source'
+# Ancien depot des paquets, archive apres la version de transition : ses
+# versions comptent encore pour refuser un numero deja utilise.
+$LegacyReleasesRepo = 'TommyDDR/TeacherStory-releases'
 $Tag = "v$Version"
 
 function Fail([string]$Message) {
@@ -178,16 +179,22 @@ Invoke-NativeRaw git @('rev-parse', '--verify', '--quiet', "refs/tags/$Tag") | O
 if ($script:NativeExitCode -eq 0) {
     Fail "le tag $Tag existe deja : une version ne se republie jamais."
 }
-Invoke-NativeRaw gh @('release', 'view', $Tag, '--repo', $PublicRepo) | Out-Null
-if ($script:NativeExitCode -eq 0) {
-    Fail "la version $Tag est deja publiee sur $PublicRepo."
-}
-$publishedTags = @(Invoke-Native gh @('release', 'list', '--repo', $PublicRepo, '--limit', '100', '--json', 'tagName', '--jq', '.[].tagName'))
-foreach ($publishedTag in $publishedTags) {
-    if ($publishedTag -match '^v(\d+)\.(\d+)\.(\d+)$') {
-        $current = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
-        if ([version]$Version -le $current) {
-            Fail "la version $Version n'est pas superieure a la version publiee $publishedTag."
+foreach ($repo in @($PublicRepo, $LegacyReleasesRepo)) {
+    Invoke-NativeRaw gh @('release', 'view', $Tag, '--repo', $repo) | Out-Null
+    if ($script:NativeExitCode -eq 0) {
+        Fail "la version $Tag est deja publiee sur $repo."
+    }
+    $publishedTags = @(Invoke-NativeRaw gh @('release', 'list', '--repo', $repo, '--limit', '100', '--json', 'tagName', '--jq', '.[].tagName'))
+    if ($script:NativeExitCode -ne 0) {
+        Write-Host "Releases de $repo illisibles (depot absent ?) : ignore."
+        continue
+    }
+    foreach ($publishedTag in $publishedTags) {
+        if ($publishedTag -match '^v(\d+)\.(\d+)\.(\d+)$') {
+            $current = [version]"$($Matches[1]).$($Matches[2]).$($Matches[3])"
+            if ([version]$Version -le $current) {
+                Fail "la version $Version n'est pas superieure a la version publiee $publishedTag ($repo)."
+            }
         }
     }
 }
@@ -201,14 +208,26 @@ if ($Notes.Trim() -eq '') {
         $Notes = $titles -join "`n"
     }
     if ($Notes.Trim() -eq '') {
-        $Notes = 'Premiere version publique de Teacher Story.'
+        $Notes = 'Corrections et ameliorations.'
     }
 }
 $Notes = $Notes.Replace("`r`n", "`n").Trim()
+$NotesEn = $NotesEn.Replace("`r`n", "`n").Trim()
+$NotesEs = $NotesEs.Replace("`r`n", "`n").Trim()
+foreach ($text in @($Notes, $NotesEn, $NotesEs)) {
+    if ($text -match '(?m)^\[(en|es)\][ \t]*$') {
+        Fail 'une ligne [en] ou [es] seule dans les notes couperait le message du tag : la reformuler.'
+    }
+}
+# Message du tag : notes en francais, puis sections [en] / [es] facultatives,
+# decoupees par le workflow Release.
+$TagMessage = $Notes
+if ($NotesEn -ne '') { $TagMessage += "`n`n[en]`n" + $NotesEn }
+if ($NotesEs -ne '') { $TagMessage += "`n`n[es]`n" + $NotesEs }
 $NotesFile = Join-Path $env:TEMP "teacherstory_notes_$Version.md"
-[System.IO.File]::WriteAllText($NotesFile, $Notes + "`n", $Utf8NoBom)
-Write-Host $Notes
-if ($NotesEn.Trim() -eq '' -or $NotesEs.Trim() -eq '') {
+[System.IO.File]::WriteAllText($NotesFile, $TagMessage + "`n", $Utf8NoBom)
+Write-Host $TagMessage
+if ($NotesEn -eq '' -or $NotesEs -eq '') {
     Write-Host 'Notes non traduites (-NotesEn, -NotesEs) : les joueurs de ces langues verront celles-ci.'
 }
 
@@ -220,14 +239,10 @@ Invoke-Au3Check $Au3Check (Join-Path $RepoRoot 'launcher') 'Launcher.au3'
 Invoke-TestSuite (Join-Path $AutoIt 'AutoIt3.exe')
 Invoke-TestSuite (Join-Path $AutoIt 'AutoIt3_x64.exe')
 
-Step 'Build'
+Step 'Build de controle (jamais publie)'
 & (Join-Path $PSScriptRoot 'build_release.ps1') -Version $Version -Notes $Notes -NotesEn $NotesEn -NotesEs $NotesEs
 $Zip = Join-Path $RepoRoot "dist\TeacherStory-$Version.zip"
-$Sha = "$Zip.sha256"
-$Manifest = Join-Path $RepoRoot 'dist\latest.json'
-$GameScript = Join-Path $RepoRoot "build\stripped\TeacherStory-$Version-stripped.au3"
-$LauncherScript = Join-Path $RepoRoot "build\stripped\TeacherStory-$Version-launcher-stripped.au3"
-foreach ($file in @($Zip, $Sha, $Manifest, $GameScript, $LauncherScript)) {
+foreach ($file in @($Zip, "$Zip.sha256", (Join-Path $RepoRoot 'dist\latest.json'))) {
     if (-not (Test-Path -LiteralPath $file)) {
         Fail "sortie du build absente : $file"
     }
@@ -242,14 +257,13 @@ if ($sources.Count -gt 0) {
 Write-Host "Paquet sans source : $($entries.Count) entrees."
 
 if ($DryRun) {
-    Step 'Essai a blanc termine : rien n''a ete publie'
-    Write-Host "Paquet   : $Zip"
-    Write-Host "Manifest : $Manifest (URL publique, inutilisable en local)"
+    Step 'Essai a blanc termine : rien n''a ete tague'
+    Write-Host "Paquet : $Zip"
     exit 0
 }
 
 Step 'Confirmation'
-Write-Host "Publier Teacher Story $Version ? Les joueurs se verront proposer la mise a jour des la fin du script."
+Write-Host "Taguer Teacher Story $Version ? Une fois la copie publique poussee, la version est compilee et publiee aux joueurs."
 $answer = Read-Host 'Taper la version pour confirmer'
 if ($answer.Trim() -ne $Version) {
     Fail 'publication annulee.'
@@ -259,40 +273,8 @@ Step "Tag $Tag"
 Invoke-Native git @('tag', '-a', $Tag, '-F', $NotesFile) | Out-Null
 Invoke-Native git @('push', 'origin', $Tag) | Out-Null
 
-Step 'Release privee (paquet et scripts fusionnes)'
-Invoke-Native gh @('release', 'create', $Tag, '--repo', $PrivateRepo, '--verify-tag',
-    '--title', "Teacher Story $Version", '--notes-file', $NotesFile,
-    $Zip, $GameScript, $LauncherScript) | Out-Null
-
-Step 'Release publique (paquet, empreinte, manifest)'
-Invoke-Native gh @('release', 'create', $Tag, '--repo', $PublicRepo, '--latest',
-    '--title', "Teacher Story $Version", '--notes-file', $NotesFile,
-    $Zip, $Sha, $Manifest) | Out-Null
-
-Step 'Verification du manifest publie'
-# La redirection /releases/latest/ de GitHub peut encore viser la release
-# precedente quelques secondes apres la creation : on relit le manifest
-# plusieurs fois avant de conclure a un echec.
-$LatestManifestUrl = "https://github.com/$PublicRepo/releases/latest/download/latest.json"
-$TagManifestUrl = "https://github.com/$PublicRepo/releases/download/$Tag/latest.json"
-$ManifestAttempts = 12
-$ManifestDelaySeconds = 5
-$publishedVersion = ''
-for ($attempt = 1; $attempt -le $ManifestAttempts; $attempt++) {
-    Start-Sleep -Seconds $ManifestDelaySeconds
-    try {
-        $publishedManifest = Invoke-RestMethod -Uri $LatestManifestUrl
-        $publishedVersion = "$($publishedManifest.version)"
-    } catch {
-        $publishedVersion = "erreur : $($_.Exception.Message)"
-    }
-    if ($publishedVersion -eq $Version) {
-        break
-    }
-    Write-Host "Essai $attempt/$ManifestAttempts : latest.json annonce encore '$publishedVersion'."
-}
-if ($publishedVersion -ne $Version) {
-    Fail ("latest.json publie annonce '$publishedVersion' au lieu de '$Version' apres " +
-        "$($ManifestAttempts * $ManifestDelaySeconds) s. Manifest du tag : $TagManifestUrl")
-}
-Write-Host "Teacher Story $Version publie : $($publishedManifest.url)"
+Step 'Suite'
+Write-Host "Tag $Tag pose. Pour publier :"
+Write-Host "  1. lancer le script de copie publique avec --push (hors depot, voir RELEASING.md) ;"
+Write-Host "  2. suivre le build : gh run watch --repo $PublicRepo"
+Write-Host "     (ou https://github.com/$PublicRepo/actions)."
